@@ -61,8 +61,8 @@ const StudentAdmissionListPrint = ({
             {!hideRegistrationColumn && (<th className="w-20 border border-black px-1 py-2 text-base font-bold">{t.col.regNo}</th>)}
             <th className="border border-black px-1 py-2 text-base font-bold">{t.col.studentName}</th>
             <th className="border border-black px-1 py-2 text-base font-bold">{t.col.fatherName}</th>
-            <th className="border border-black px-1 py-2 text-base font-bold">{t.col.currentClass}</th>
             <th className="border border-black px-1 py-2 text-base font-bold">{t.col.district}</th>
+            <th className="border border-black px-1 py-2 text-base font-bold">{t.col.mobileNo}</th>
           </tr>
         </thead>
         )}
@@ -73,17 +73,17 @@ const StudentAdmissionListPrint = ({
               {!hideRegistrationColumn && (<td className="h-8 border border-black px-1 text-base">
                 {printCell(row, "registration_no")}
               </td>)}
-              <td className="h-8 border border-black px-1 text-start font-semibold text-base">
+              <td className={`h-8 border border-black px-1 pl-2 text-base font-semibold ${row.student_name ? "text-start" : "text-center"}`}>
                 {printCell(row, "student_name")}
               </td>
-              <td className="h-8 border border-black px-1 text-start text-base">
+              <td className={`h-8 border border-black px-1 text-base ${row.father_name ? "text-start" : "text-center"}`}>
                 {printCell(row, "father_name")}
               </td>
-              <td className="h-8 border border-black px-1 text-start text-base">
-                {rawValue(row, ["class_name", "class_name_bn"]) || "—"}
-              </td>
-              <td className="h-8 border border-black px-1 text-start text-base">
+              <td className={`h-8 border border-black px-1 text-base ${row.district ? "text-start" : "text-center"}`}>
                 {printCell(row, "district")}
+              </td>
+              <td className="h-8 border border-black px-1 text-base">
+                {printCell(row, "guardian_phone")}
               </td>
             </tr>
           ))}

@@ -128,7 +128,7 @@ const ExamSignatureNumberSheet = ({
               {!hideRegistrationColumn && (
                 <td className="h-9 border border-black px-1 text-base">{printCell(row, "registration_no")}</td>
               )}
-              <td className="h-9 border border-black px-2 text-start text-base font-semibold">
+              <td className="h-9 border border-black px-2 pl-3 text-start text-base font-semibold">
                 {printCell(row, "student_name")}
               </td>
               <td className="h-9 border border-black px-1" />

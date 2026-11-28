@@ -133,7 +133,7 @@ const ExamNumberSheet = ({
                   {printCell(row, "registration_no")}
                 </td>
               )}
-              <td className="h-8 border border-black px-1 text-start text-base font-semibold">
+              <td className="h-8 border border-black px-1 pl-2 text-start text-base font-semibold">
                 {printCell(row, "student_name")}
               </td>
               {subjects.map(([key]) => (

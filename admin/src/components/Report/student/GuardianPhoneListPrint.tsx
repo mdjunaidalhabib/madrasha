@@ -70,7 +70,7 @@ const GuardianPhoneListPrint = ({
             {!hideRegistrationColumn && (<th className="w-24 border border-black px-1 py-2 text-base font-bold">{t.col.regNo}</th>)}
             <th className="border border-black px-1 py-2 text-base font-bold">{t.col.studentName}</th>
             <th className="border border-black px-1 py-2 text-base font-bold">{t.col.fatherName}</th>
-            <th className="w-32 border border-black px-1 py-2 text-base font-bold">{t.col.mobileNo}</th>
+            <th className="w-48 border border-black px-1 py-2 text-base font-bold">{t.col.mobileNo}</th>
           </tr>
         </thead>
         )}
@@ -82,10 +82,10 @@ const GuardianPhoneListPrint = ({
               <tr key={`guardian-phone-${startIndex + index}-${row.id || row.student_id || index}`}>
                 <td className="h-8 border border-black px-1 text-base">{printCell(row, "roll")}</td>
                 {!hideRegistrationColumn && (<td className="h-8 border border-black px-1 text-base">{printCell(row, "registration_no")}</td>)}
-                <td className="h-8 border border-black px-1 text-start font-semibold text-base">
+                <td className={`h-8 border border-black px-1 pl-2 text-base font-semibold ${row.student_name ? "text-start" : "text-center"}`}>
                   {printCell(row, "student_name")}
                 </td>
-                <td className="h-8 border border-black px-1 text-start text-base">
+                <td className={`h-8 border border-black px-1 text-base ${row.father_name ? "text-start" : "text-center"}`}>
                   {printCell(row, "father_name")}
                 </td>
                 <td className="h-8 border border-black px-1 font-semibold text-base">

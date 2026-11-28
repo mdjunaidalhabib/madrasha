@@ -19,7 +19,13 @@ export class TrashRepository {
   }
 
   permanentDeleteStaff(id: number, madrasaId: number) {
-    return prisma.staff.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.staff.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+      if (result.count) {
+        await tx.$executeRaw`DELETE FROM personnel_number_reservations WHERE madrasa_id = ${madrasaId} AND kind = 'staff-registration' AND person_id = ${id}`;
+      }
+      return result;
+    });
   }
   /* ================= LIST ================= */
 
@@ -289,7 +295,13 @@ export class TrashRepository {
   // Same reasoning as students — Teacher's children (PayrollRecord,
   // TeacherAssignment) are Cascade, ClassRoutine.teacher is SetNull.
   permanentDeleteTeacher(id: number, madrasaId: number) {
-    return prisma.teacher.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+    return prisma.$transaction(async (tx) => {
+      const result = await tx.teacher.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+      if (result.count) {
+        await tx.$executeRaw`DELETE FROM personnel_number_reservations WHERE madrasa_id = ${madrasaId} AND kind = 'teacher-registration' AND person_id = ${id}`;
+      }
+      return result;
+    });
   }
 
   /** Unlike Student/Teacher, `Mark.exam` and `ResultMaster.exam` are

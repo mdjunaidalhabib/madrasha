@@ -22,6 +22,7 @@ import {
 } from "../../utils/studentStatus";
 import { type Session } from "../../services/sessionApi";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
+import { UserRound } from "lucide-react";
 
 type StudentColumnKey =
   | "roll"
@@ -152,6 +153,7 @@ type ClassItem = {
 
 type Student = {
   id: number | string;
+  image?: string | null;
   registration_no?: number | string | null;
   name_bn?: string;
   name?: string;
@@ -456,6 +458,14 @@ const StudentListPage = () => {
     village: (s) => orNone(s.village),
     admissionStatus: (s) => admissionStatusLabel(s.admission_status),
     admissionType: (s) => admissionTypeLabel(s.admission_type),
+  };
+
+  const tableColumnWidth = (key: StudentColumnKey) => {
+    if (key === "roll") return "w-14 min-w-14 whitespace-nowrap";
+    if (key === "registration" || key === "previousResult") return "w-24 min-w-24 whitespace-nowrap";
+    if (key === "fatherName") return "w-52 min-w-48";
+    if (key === "phone") return "w-40 min-w-36 whitespace-nowrap";
+    return "";
   };
 
   // দৃশ্যমান কলামগুলো ব্যবহারকারীর ঠিক করা ক্রমে — টেবিলের হেডার/সেল এই ক্রমেই বসে।
@@ -802,7 +812,20 @@ const StudentListPage = () => {
                         onChange={() => toggleSelectOne(student.id)}
                         className="mt-1 h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                       />
-                      <div>
+                      <div className="flex min-w-0 items-start gap-3">
+                        {student.image ? (
+                          <img
+                            src={student.image}
+                            alt={student.name_bn || student.name || t.none}
+                            className="h-12 w-12 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700"
+                            loading="lazy"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                            <UserRound size={23} strokeWidth={1.6} aria-hidden="true" />
+                          </div>
+                        )}
+                        <div className="min-w-0">
                         <p className="text-base font-semibold text-gray-800 dark:text-slate-100">
                           {student.name_bn || student.name || t.none}
                         </p>
@@ -810,6 +833,7 @@ const StudentListPage = () => {
                           {t.registrationLabel} {student.registration_no || t.none}
                         </p>
                         <div className="mt-1">{statusBadge(student.is_active)}</div>
+                        </div>
                       </div>
                     </div>
                     <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
@@ -861,10 +885,10 @@ const StudentListPage = () => {
             {/* Desktop / large tablet: table (md and up) */}
             <div className="hidden overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 md:block">
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[900px] border-collapse text-center">
+                <table className="w-full min-w-[960px] border-collapse text-center">
                   <thead className="bg-blue-800 text-sm text-white">
                     <tr>
-                      <th className="border p-2.5 dark:border-slate-700">
+                      <th className="border px-2 py-1.5 dark:border-slate-700">
                         <input
                           type="checkbox"
                           checked={allFilteredSelected}
@@ -872,20 +896,21 @@ const StudentListPage = () => {
                           className="h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                         />
                       </th>
-                      <th className="border p-2.5 dark:border-slate-700">{c.name}</th>
+                      <th className="border px-2 py-1.5 dark:border-slate-700">ছবি</th>
+                      <th className="border px-2 py-1.5 dark:border-slate-700">{c.name}</th>
                       {orderedVisibleColumns.map((key) => (
-                        <th key={key} className="border p-2.5 dark:border-slate-700">
+                        <th key={key} className={`border px-2 py-1.5 dark:border-slate-700 ${tableColumnWidth(key)}`}>
                           {t.columns[key]}
                         </th>
                       ))}
-                      <th className="border p-2.5 dark:border-slate-700">{c.actions}</th>
+                      <th className="border px-2 py-1.5 dark:border-slate-700">{c.actions}</th>
                     </tr>
                   </thead>
 
                   <tbody className="text-sm">
                     {paginatedStudents.map((student) => (
-                      <tr key={student.id} className="border-t transition hover:bg-gray-50 dark:border-slate-700 dark:hover:bg-slate-800">
-                        <td className="border p-2.5 dark:border-slate-700">
+                      <tr key={student.id} className="border-t leading-5 transition hover:bg-blue-50/60 dark:border-slate-700 dark:hover:bg-slate-800">
+                        <td className="border px-2 py-1 dark:border-slate-700">
                           <input
                             type="checkbox"
                             checked={selectedIds.has(String(student.id))}
@@ -894,15 +919,40 @@ const StudentListPage = () => {
                           />
                         </td>
 
-                        <td className="border p-2.5 dark:border-slate-700">{student.name_bn || student.name || t.none}</td>
+                        <td className="border px-2 py-1 dark:border-slate-700">
+                          <div className="flex justify-center">
+                            {student.image ? (
+                              <img
+                                src={student.image}
+                                alt={student.name_bn || student.name || t.none}
+                                className="h-8 w-8 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                                <UserRound size={16} strokeWidth={1.6} aria-hidden="true" />
+                              </div>
+                            )}
+                          </div>
+                        </td>
+                        <td className="border px-2 py-1 text-left font-medium text-gray-800 dark:border-slate-700 dark:text-slate-100">
+                          {student.name_bn || student.name || t.none}
+                        </td>
 
                         {orderedVisibleColumns.map((key) => (
-                          <td key={key} className="border p-2.5 dark:border-slate-700">
-                            {key === "status" ? statusBadge(student.is_active) : columnValueGetters[key](student)}
+                          <td key={key} className={`border px-2 py-1 dark:border-slate-700 ${tableColumnWidth(key)}`}>
+                            {key === "status" ? statusBadge(student.is_active) : key === "phone" && student.guardian_phone ? (
+                              <a
+                                href={`tel:${student.guardian_phone.replace(/[^\d+]/g, "")}`}
+                                className="font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900 dark:text-blue-300 dark:decoration-blue-700 dark:hover:text-blue-200"
+                              >
+                                {columnValueGetters[key](student)}
+                              </a>
+                            ) : columnValueGetters[key](student)}
                           </td>
                         ))}
 
-                        <td className="border p-2.5 dark:border-slate-700">
+                        <td className="border px-2 py-1 dark:border-slate-700">
                           <div className="flex justify-center gap-1.5">
                             <button
                               type="button"

@@ -447,9 +447,6 @@ const ReportShell = ({
   useEffect(() => {
     setSearch("");
     setStudentFilter("");
-    setSelectedDivision("");
-    setSelectedClass("");
-    setClasses([]);
     setSelectedSubject("");
     setPage(1);
     setOrientation(activeReport.defaultOrientation || "portrait");

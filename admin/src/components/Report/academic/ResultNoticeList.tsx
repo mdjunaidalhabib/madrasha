@@ -145,7 +145,7 @@ const ResultNoticeList = ({
                   key={`result-notice-value-${row.student_id || row.id || index}-${column.key}`}
                   className={`border border-slate-500 px-2 py-2 text-base ${
                     column.key === "student_name"
-                      ? "result-notice-student-name text-start font-semibold"
+                      ? "result-notice-student-name pl-3 text-start font-semibold"
                       : "text-center"
                   } ${column.key === "rank_no" || column.key === "place_no" ? "result-notice-rank-cell font-bold" : ""}`}
                 >

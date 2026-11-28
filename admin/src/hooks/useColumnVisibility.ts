@@ -28,7 +28,7 @@ export const useColumnVisibility = <T extends string>(
   storageKey: string | null,
   allKeys: readonly T[],
   defaultVisibleKeys: readonly T[] = allKeys,
-  defaultsMigration?: { version: number; hiddenKeys: readonly T[] },
+  defaultsMigration?: { version: number; hiddenKeys: readonly T[]; shownKeys?: readonly T[] },
 ) => {
   const readInitial = (): StoredState<T> => {
     try {
@@ -40,6 +40,7 @@ export const useColumnVisibility = <T extends string>(
           if (Array.isArray(parsed)) parsed = { visible: parsed, order: [...allKeys] };
           if (isStoredState<T>(parsed)) {
             parsed.visible = parsed.visible.filter((key: T) => !defaultsMigration.hiddenKeys.includes(key));
+            parsed.visible = Array.from(new Set([...parsed.visible, ...(defaultsMigration.shownKeys || [])]));
           }
         }
 

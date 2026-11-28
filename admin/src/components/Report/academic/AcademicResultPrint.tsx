@@ -543,7 +543,7 @@ const AcademicResultPrint = ({
                     const columnClass = [
                       subjectFailed ? "academic-result-fail-cell" : "",
                       column.key === "student_name" || column.key === "father_name"
-                        ? "academic-result-student-name text-start font-semibold"
+                        ? "academic-result-student-name pl-2 text-start font-semibold"
                         : "",
                       column.key === "rank_no" || column.key === "place_no" ? "academic-result-rank-cell font-bold" : "",
                       column.key === "total"

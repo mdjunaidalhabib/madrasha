@@ -88,6 +88,7 @@ type Props<T> = {
   defaultMargins?: PageMargins;
   /** A4/A5, Portrait/Landscape ও প্রিন্ট বাটন লুকিয়ে শুধু Excel/CSV এক্সপোর্ট দেখাতে চাইলে true। */
   hidePrintOptions?: boolean;
+  hidePageSetupOptions?: boolean;
   serverPdfExport?: ServerPdfExportConfig;
   /** "inline" (ডিফল্ট): সব কন্ট্রোল এক flex-wrap সারিতে। "split": বাম দিকে পেজ সেটআপ
    * (+ `setupExtras`), ডান দিকে `summary` ও এক্সপোর্ট বাটন - রিপোর্ট টুলবারের ২য় লাইন। */
@@ -112,6 +113,7 @@ const DataExportPrintActions = <T extends Record<string, any>>({
   onMarginsChange,
   defaultMargins,
   hidePrintOptions = false,
+  hidePageSetupOptions = false,
   serverPdfExport,
   layout = "inline",
   setupExtras,
@@ -628,27 +630,31 @@ const DataExportPrintActions = <T extends Record<string, any>>({
 
   const printOptions = hidePrintOptions ? null : (
     <>
-      <select
-        value={paperSize}
-        onChange={(e) => updatePaperSize(e.target.value as PaperSize)}
-        className={`${selectFieldClass} min-w-[60px] flex-1 sm:flex-none`}
-      >
-        <option value="a4">A4</option>
-        <option value="a5">A5</option>
-      </select>
+      {!hidePageSetupOptions && (
+        <select
+          value={paperSize}
+          onChange={(e) => updatePaperSize(e.target.value as PaperSize)}
+          className={`${selectFieldClass} min-w-[60px] flex-1 sm:flex-none`}
+        >
+          <option value="a4">A4</option>
+          <option value="a5">A5</option>
+        </select>
+      )}
 
-      <select
-        value={orientation}
-        onChange={(e) => updateOrientation(e.target.value as Orientation)}
-        className={`${selectFieldClass} min-w-[88px] flex-1 sm:flex-none`}
-      >
-        <option value="portrait">{t.portrait}</option>
-        <option value="landscape">{t.landscape}</option>
-      </select>
+      {!hidePageSetupOptions && (
+        <select
+          value={orientation}
+          onChange={(e) => updateOrientation(e.target.value as Orientation)}
+          className={`${selectFieldClass} min-w-[88px] flex-1 sm:flex-none`}
+        >
+          <option value="portrait">{t.portrait}</option>
+          <option value="landscape">{t.landscape}</option>
+        </select>
+      )}
 
-      {beforeMargins}
+      {!hidePageSetupOptions && beforeMargins}
 
-      <div ref={marginPanelRef} className="relative w-auto">
+      {!hidePageSetupOptions && <div ref={marginPanelRef} className="relative w-auto">
         <button
           type="button"
           onClick={() => setMarginPanelOpen((open) => !open)}
@@ -712,7 +718,7 @@ const DataExportPrintActions = <T extends Record<string, any>>({
             </div>
           </div>
         )}
-      </div>
+      </div>}
     </>
   );
 

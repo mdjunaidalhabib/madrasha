@@ -61,7 +61,7 @@ export default function StudentListPrint({
               {report.columns.map((column) => (
                 <td
                   key={column.key}
-                  className={`border border-black px-1 py-1 text-base break-words ${column.key === "student_name" ? "text-start font-semibold" : ""}`}
+                  className={`border border-black px-1 py-1 text-base break-words ${column.key === "student_name" ? `pl-2 font-semibold ${row[column.key] ? "text-start" : "text-center"}` : ""}`}
                 >
                   {printCell(row, column.key) || "—"}
                 </td>
