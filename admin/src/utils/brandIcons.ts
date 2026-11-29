@@ -37,6 +37,11 @@ export function setupBrandIcons(institution: AdminDomain | null) {
       startUrl: "/",
       scope: "/",
       icons,
+      // Desktop installed app windows use the browser's native Back/Reload
+      // controls. Phones keep the standalone shell and its in-app controls.
+      display: window.matchMedia?.("(hover: hover) and (pointer: fine)").matches
+        ? "minimal-ui"
+        : "standalone",
     });
   };
   if (institution) {

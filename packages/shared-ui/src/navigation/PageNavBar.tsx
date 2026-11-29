@@ -10,9 +10,9 @@ type Props = {
 };
 
 /**
- * Breadcrumb row of every app shell. The Back / Refresh buttons live in each
- * app's top bar (GlobalBackButton / GlobalRefreshButton), YouTube-style, so
- * they stay put while the page scrolls. This row also mounts
+ * Breadcrumb row of every app shell. Mobile app shells keep Back / Refresh in
+ * their top bar; desktop installed apps use the browser's native controls.
+ * This row also mounts
  * NavigationController (history trail + unsaved-changes guard) once per shell.
  */
 export default function PageNavBar({ breadcrumbs, trailing, className = "" }: Props) {
