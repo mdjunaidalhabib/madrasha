@@ -72,13 +72,13 @@ export default function LanguageSwitcher({
         aria-controls={open ? menuId : undefined}
         aria-label={`${label}: ${LANGUAGE_LABELS[lang]}`}
         title="বাংলা / English"
-        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-teal-200 bg-white py-1 pe-2.5 ps-1 text-xs font-medium text-teal-800 motion-safe:transition-colors hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 focus-visible:ring-offset-2 ${open ? "ring-2 ring-teal-500/10" : ""}`}
+        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-teal-200 bg-white py-1 pe-2.5 ps-1 text-xs font-medium text-teal-800 motion-safe:transition-colors hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 focus-visible:ring-offset-2 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:border-teal-600 dark:hover:bg-slate-800 dark:focus-visible:ring-offset-slate-900 ${open ? "ring-2 ring-teal-500/10 dark:ring-teal-400/20" : ""}`}
       >
-        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700">
+        <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
           <Globe size={14} strokeWidth={1.6} aria-hidden="true" />
         </span>
         <span lang={lang}>{LANGUAGE_LABELS[lang]}</span>
-        <ChevronDown size={12} aria-hidden="true" className={`text-teal-600 motion-safe:transition-transform ${open ? "rotate-180" : ""}`} />
+        <ChevronDown size={12} aria-hidden="true" className={`text-teal-600 motion-safe:transition-transform dark:text-teal-400 ${open ? "rotate-180" : ""}`} />
       </button>
 
       {open && (
@@ -97,7 +97,7 @@ export default function LanguageSwitcher({
             event.preventDefault();
             options.current[next]?.focus();
           }}
-          className={`absolute end-0 z-50 min-w-[11rem] space-y-1 overflow-hidden rounded-2xl border border-teal-100 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,118,110,0.2)] ${dropUp ? "bottom-full mb-2.5" : "top-full mt-2.5"}`}
+          className={`absolute end-0 z-50 min-w-[11rem] space-y-1 overflow-hidden rounded-2xl border border-teal-100 bg-white p-1.5 shadow-[0_12px_32px_-8px_rgba(15,118,110,0.2)] dark:border-slate-700 dark:bg-slate-900 dark:shadow-black/30 ${dropUp ? "bottom-full mb-2.5" : "top-full mt-2.5"}`}
         >
           {languages.map((code, index) => (
             <li key={code} role="none">
@@ -113,10 +113,10 @@ export default function LanguageSwitcher({
                   setOpen(false);
                   trigger.current?.focus();
                 }}
-                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 ${code === lang ? "bg-teal-50 font-semibold text-teal-800" : "text-slate-600 hover:bg-slate-50"}`}
+                className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-start text-sm motion-safe:transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-teal-500 dark:focus-visible:ring-teal-400 ${code === lang ? "bg-teal-50 font-semibold text-teal-800 dark:bg-teal-950 dark:text-teal-200" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"}`}
               >
                 <span>{LANGUAGE_LABELS[code]}</span>
-                {code === lang && <Check size={15} aria-hidden="true" className="text-teal-600" />}
+                {code === lang && <Check size={15} aria-hidden="true" className="text-teal-600 dark:text-teal-400" />}
               </button>
             </li>
           ))}
