@@ -39,3 +39,4 @@ tsc_out.txt
 artifacts/**/*.png
 artifacts/connector-tools/inno/
 artifacts/connector-tools/*.exe
+pdf-invoice-prompt.md
