@@ -13,6 +13,7 @@ interface ExcelUploadProps<T> {
   requiredColumns?: string[];
   /** Slim single dropzone (no outer card / big icon) for tight modals. */
   compact?: boolean;
+  onUploadError?: (message: string) => void;
 }
 
 const ExcelUpload = <T,>({
@@ -21,10 +22,15 @@ const ExcelUpload = <T,>({
   disabled = false,
   requiredColumns = [],
   compact = false,
+  onUploadError,
 }: ExcelUploadProps<T>) => {
   const t = useText(commonUiText);
   const [dragging, setDragging] = useState(false);
   const cleanHeaderKey = (key: string) => key.replace("*", "").trim();
+  const reportUploadError = (message: string) => {
+    onUploadError?.(message);
+    useToastStore.getState().show(message, "error");
+  };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -45,7 +51,7 @@ const ExcelUpload = <T,>({
       file.name.endsWith(".xlsx") || file.name.endsWith(".xls") || file.name.endsWith(".csv");
 
     if (!isValidFile) {
-      useToastStore.getState().show("Only .xlsx, .xls, or .csv file allowed", "error");
+      reportUploadError("Only .xlsx, .xls, or .csv file allowed");
       return;
     }
 
@@ -55,13 +61,13 @@ const ExcelUpload = <T,>({
       try {
         const XLSX = await import("xlsx");
         const result = event.target?.result;
-        if (!result) return useToastStore.getState().show(getText(commonUiText).fileReadFailed, "error");
+        if (!result) return reportUploadError(getText(commonUiText).fileReadFailed);
 
         const data = new Uint8Array(result as ArrayBuffer);
         const workbook = XLSX.read(data, { type: "array" });
 
         const sheetName = workbook.SheetNames[0];
-        if (!sheetName) return useToastStore.getState().show(getText(commonUiText).sheetNotFound, "error");
+        if (!sheetName) return reportUploadError(getText(commonUiText).sheetNotFound);
 
         const sheet = workbook.Sheets[sheetName];
 
@@ -71,18 +77,28 @@ const ExcelUpload = <T,>({
           raw: false,
         });
 
-        if (!allRows.length) return useToastStore.getState().show(getText(commonUiText).excelEmpty, "error");
+        if (!allRows.length) return reportUploadError(getText(commonUiText).excelEmpty);
 
         const headerRowIndex = allRows.findIndex((row) =>
           row.some((cell) => requiredColumns.includes(cleanHeaderKey(String(cell)))),
         );
 
         if (headerRowIndex === -1) {
-          useToastStore.getState().show("Required columns not found in Excel template", "error");
+          const message = "Required columns not found in Excel template";
+          reportUploadError(message);
           return;
         }
 
         const headers = allRows[headerRowIndex].map((header) => cleanHeaderKey(String(header)));
+
+        const missingColumns = requiredColumns.filter(
+          (column) => !headers.includes(cleanHeaderKey(column)),
+        );
+        if (missingColumns.length) {
+          const message = `Required columns missing: ${missingColumns.join(", ")}`;
+          reportUploadError(message);
+          return;
+        }
 
         const cleanedRows = allRows
           .slice(headerRowIndex + 1)
@@ -97,20 +113,20 @@ const ExcelUpload = <T,>({
             return item;
           }) as T[];
 
-        if (!cleanedRows.length) return useToastStore.getState().show(getText(commonUiText).noStudentData, "error");
+        if (!cleanedRows.length) return reportUploadError(getText(commonUiText).noStudentData);
 
         onDataUpload(resolveAcademicExcelIds(XLSX, workbook, cleanedRows, headerRowIndex + 2));
       } catch (error) {
         logger.error("EXCEL UPLOAD ERROR:", error);
         if (error instanceof AcademicExcelIdError) {
-          useToastStore.getState().show(getText(commonUiText).unknownAcademicId(error.row, error.field, error.value), "error");
+          reportUploadError(getText(commonUiText).unknownAcademicId(error.row, error.field, error.value));
           return;
         }
-        useToastStore.getState().show("Invalid Excel file", "error");
+        reportUploadError("Invalid Excel file");
       }
     };
 
-    reader.onerror = () => useToastStore.getState().show(getText(commonUiText).fileReadFailed, "error");
+    reader.onerror = () => reportUploadError(getText(commonUiText).fileReadFailed);
 
     reader.readAsArrayBuffer(file);
   };

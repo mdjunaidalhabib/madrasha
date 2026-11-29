@@ -83,6 +83,8 @@ type ClassItem = {
   division_id?: number;
 };
 
+type SessionItem = { name: string; divisionId?: number | null };
+
 interface AdmissionSuccessInfo {
   isReAdmission: boolean;
   registrationNo: string;
@@ -110,6 +112,7 @@ const AdmissionPage = () => {
   const [formData, setFormData] = useState<AdmissionFormData>(initialState);
   const [errors, setErrors] = useState<AdmissionFormErrors>({});
   const [excelStudents, setExcelStudents] = useState<ExcelAdmissionRow[]>([]);
+  const [bulkUploadError, setBulkUploadError] = useState<string | null>(null);
   const [bulkModalOpen, setBulkModalOpen] = useState(false);
   const [bulkResult, setBulkResult] = useState<BulkAdmissionResultData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -121,6 +124,7 @@ const AdmissionPage = () => {
 
   const [divisions, setDivisions] = useState<DivisionItem[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
+  const [sessions, setSessions] = useState<SessionItem[]>([]);
 
   const [previousStudent, setPreviousStudent] = useState<PreviousStudentData | null>(null);
   const [admissionMode, setAdmissionMode] = useState<"new" | "existing">("new");
@@ -297,6 +301,12 @@ const AdmissionPage = () => {
 
   useEffect(() => {
     const fetchHelperData = async () => {
+      void cachedGet("/sessions")
+        .then((res) => setSessions(extractData(res)))
+        .catch((err) => {
+          logger.error("LOAD ADMISSION SESSIONS ERROR:", err);
+          setSessions([]);
+        });
       try {
         const divRes = await cachedGet("/madrasa-divisions");
         const divData = extractData(divRes);
@@ -350,11 +360,13 @@ const AdmissionPage = () => {
     setBulkModalOpen(false);
     setExcelStudents([]);
     setBulkResult(null);
+    setBulkUploadError(null);
   };
 
   const handleBulkClear = () => {
     setExcelStudents([]);
     setBulkResult(null);
+    setBulkUploadError(null);
   };
 
   const validateForm = () => {
@@ -366,26 +378,51 @@ const AdmissionPage = () => {
     return Object.keys(newErrors).length === 0;
   };
 
-  const validateExcelStudents = () => {
-    if (!excelStudents.length) return t.uploadExcelFirst;
+  const validateExcelRows = (rows: ExcelAdmissionRow[]) => {
+    if (!rows.length) return t.uploadExcelFirst;
 
-    for (let i = 0; i < excelStudents.length; i++) {
-      const student = excelStudents[i];
+    for (let i = 0; i < rows.length; i++) {
+      const student = rows[i];
+      const row = String(i + 2);
+      if (!String(student.name_bn || student.name || "").trim()) return t.rowNoName(row);
+      if (!String(student.academic_year ?? "").trim()) return `সারি ${row}: শিক্ষাবর্ষ আবশ্যক`;
 
-      if (!student.name_bn && !student.name) {
-        return t.rowNoName(String(i + 2));
+      const divisionId = Number(student.academic_division);
+      const division = divisions.find((item) => item.division_id === divisionId);
+      if (!Number.isSafeInteger(divisionId) || !division) return `সারি ${row}: সঠিক বিভাগ নির্বাচন করুন`;
+
+      const academicYear = String(student.academic_year ?? "").trim();
+      if (!sessions.some((session) => session.name === academicYear &&
+        (session.divisionId == null || Number(session.divisionId) === divisionId))) {
+        return `সারি ${row}: নির্বাচিত বিভাগের জন্য সঠিক শিক্ষাবর্ষ দিন`;
       }
 
-      if (!student.academic_division) {
-        return t.rowNoDivision(String(i + 2));
-      }
-
-      if (!student.current_class && !student.class_id) {
-        return t.rowNoClass(String(i + 2));
+      const classId = Number(student.class_id || student.current_class);
+      const cls = classes.find((item) => item.class_id === classId);
+      if (!Number.isSafeInteger(classId) || !cls) return `সারি ${row}: সঠিক বর্তমান শ্রেণি নির্বাচন করুন`;
+      if (cls.division_id != null && Number(cls.division_id) !== divisionId) {
+        return `সারি ${row}: বর্তমান শ্রেণিটি নির্বাচিত বিভাগের সঙ্গে মেলে না`;
       }
     }
 
     return null;
+  };
+
+  const handleExcelDataUpload = (rows: ExcelAdmissionRow[]) => {
+    const error = validateExcelRows(rows);
+    if (error) {
+      setExcelStudents([]);
+      setBulkUploadError(error);
+      useToastStore.getState().show(error, "error");
+      return;
+    }
+    setBulkUploadError(null);
+    setExcelStudents(rows);
+  };
+
+  const handleExcelUploadError = (message: string) => {
+    setExcelStudents([]);
+    setBulkUploadError(message);
   };
 
   const makeExcelPayload = () =>
@@ -394,7 +431,7 @@ const AdmissionPage = () => {
       gender: toGenderNumber(student.gender),
       dob: student.dob || null,
       class_id: Number(student.class_id || student.current_class),
-      academic_year: String(student.academic_year || new Date().getFullYear()),
+      academic_year: String(student.academic_year).trim(),
       previous_class_id: Number(student.previous_class) || null,
       division_id: Number(student.academic_division),
       guardian_phone: cleanPhone(student.guardian_phone || student.parent_phone || ""),
@@ -546,7 +583,7 @@ const AdmissionPage = () => {
   };
 
   const handleExcelSubmit = async () => {
-    const error = validateExcelStudents();
+    const error = validateExcelRows(excelStudents);
     if (error) return useToastStore.getState().show(error, "error");
 
     try {
@@ -571,6 +608,7 @@ const AdmissionPage = () => {
       });
       void refreshSidebarCounts();
       setExcelStudents([]);
+      setBulkUploadError(null);
     } catch (err: any) {
       useToastStore
         .getState()
@@ -722,12 +760,14 @@ const AdmissionPage = () => {
         open={bulkModalOpen}
         loading={loading}
         excelStudents={excelStudents}
+        uploadError={bulkUploadError}
         requiredColumns={requiredColumns}
         divisions={divisions}
         classes={classes}
         result={bulkResult}
         onClose={handleBulkModalClose}
-        onDataUpload={setExcelStudents}
+        onDataUpload={handleExcelDataUpload}
+        onUploadError={handleExcelUploadError}
         onClear={handleBulkClear}
         onSubmit={handleExcelSubmit}
         onDownloadTemplate={downloadTemplate}

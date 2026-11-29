@@ -25,6 +25,7 @@ import {
   RotateCcw,
   Settings2,
   Trash2,
+  Upload,
   Users,
   Video,
 } from "lucide-react";
@@ -69,6 +70,7 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { getPublicSiteUrl } from "../../../utils/publicSiteUrl";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
+import { uploadApi } from "../../../services/phase4Api";
 
 const defaultPages: WebsitePagePayload[] = [
   { page_key: "about", title: "আমাদের সম্পর্কে", content: "", is_published: 1, sort_order: 1 },
@@ -303,6 +305,8 @@ export default function AdminWebsiteSettingsPage() {
   const [pages, setPages] = useState<WebsitePagePayload[]>(defaultPages);
   const [notices, setNotices] = useState<WebsiteNoticePayload[]>([]);
   const [gallery, setGallery] = useState<WebsiteGalleryPayload[]>([]);
+  const [bulkUploading, setBulkUploading] = useState(false);
+  const bulkGalleryInputRef = useRef<HTMLInputElement>(null);
   const [videos, setVideos] = useState<WebsiteVideoPayload[]>([]);
   const [slides, setSlides] = useState<WebsiteSlidePayload[]>([]);
   const [committee, setCommittee] = useState<WebsiteCommitteeMemberPayload[]>([]);
@@ -702,6 +706,43 @@ export default function AdminWebsiteSettingsPage() {
       toast(t.imageSaveFailed, "error");
     } finally {
       setSavingGallery(false);
+    }
+  };
+
+  const uploadGalleryBatch = async (files: FileList | null) => {
+    if (!files?.length || bulkUploading) return;
+    const selected = Array.from(files);
+    const valid = selected.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 10 * 1024 * 1024);
+    if (valid.length !== selected.length) toast("Only JPG, PNG or WebP images up to 10 MB can be uploaded.", "error");
+    if (!valid.length) return;
+    setBulkUploading(true);
+    let added = 0;
+    const appended: WebsiteGalleryPayload[] = [];
+    try {
+      let nextOrder = Math.max(0, ...gallery.map((item) => item.sort_order ?? 0)) + 1;
+      for (const file of valid) {
+        const dataUrl = await new Promise<string>((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result));
+          reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
+          reader.readAsDataURL(file);
+        });
+        const uploaded = await uploadApi.uploadImage(dataUrl, "gallery");
+        const url = uploaded.data?.data?.url;
+        if (!url) throw new Error(`Could not upload ${file.name}`);
+        const saved = await saveWebsiteGalleryItem({ image_url: url, title: file.name.replace(/\\.[^.]+$/, ""), is_published: 1, sort_order: nextOrder++ });
+        appended.push(saved.data);
+        added++;
+      }
+      setGallery((current) => [...current, ...appended]);
+      toast(`${added} image${added === 1 ? "" : "s"} added to the gallery.`, "success");
+    } catch (err) {
+      logger.error("BULK GALLERY UPLOAD ERROR:", err);
+      if (appended.length) setGallery((current) => [...current, ...appended]);
+      toast(added ? `${added} image${added === 1 ? "" : "s"} uploaded; the rest failed.` : t.imageSaveFailed, "error");
+    } finally {
+      setBulkUploading(false);
+      if (bulkGalleryInputRef.current) bulkGalleryInputRef.current.value = "";
     }
   };
 
@@ -1442,26 +1483,33 @@ export default function AdminWebsiteSettingsPage() {
             hint={t.allImagesHint}
             badge={gallery.length}
           >
+              <input ref={bulkGalleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => void uploadGalleryBatch(event.target.files)} />
               <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-3 xl:grid-cols-4">
                 <button
                   type="button"
-                  onClick={() => setGalleryAddOpen(true)}
-                  aria-haspopup="dialog"
-                  className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-3 text-center transition hover:border-blue-500 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:border-blue-900 dark:bg-blue-950/20 dark:hover:border-blue-500 dark:hover:bg-blue-950/40"
+                  onClick={() => bulkGalleryInputRef.current?.click()}
+                  disabled={bulkUploading}
+                  className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-3 text-center transition hover:border-blue-500 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/20 dark:hover:border-blue-500 dark:hover:bg-blue-950/40"
                 >
-                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300"><Plus size={18} /></span>
-                  <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{t.addImage}</span>
+                  <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300">{bulkUploading ? <span className="animate-spin">◌</span> : <Upload size={18} />}</span>
+                  <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{bulkUploading ? t.bulkUploading : t.addImage}</span>
+                  <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.addImageHint}</span>
                 </button>
                 {gallery.map((item) => (
                     <div
                       key={item.id}
                       className="group min-w-0 rounded-xl border border-gray-100 p-2 transition hover:border-gray-200 hover:bg-gray-50/60 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60"
                     >
-                      <img
-                        src={item.image_url}
-                        alt={item.title || "Gallery"}
-                        className="aspect-square w-full rounded-lg object-cover"
-                      />
+                      <div className="aspect-square w-full overflow-hidden rounded-lg bg-gray-100 dark:bg-slate-800">
+                        <img
+                          key={item.image_url}
+                          src={item.image_url}
+                          alt={item.title || "Gallery"}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <p className="truncate font-semibold text-gray-900 dark:text-slate-100">{item.title || t.galleryImage}</p>

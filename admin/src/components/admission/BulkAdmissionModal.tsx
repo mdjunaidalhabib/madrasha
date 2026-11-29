@@ -77,8 +77,10 @@ interface BulkAdmissionModalProps {
   divisions: DivisionItem[];
   classes: ClassItem[];
   result: BulkAdmissionResultData | null;
+  uploadError?: string | null;
   onClose: () => void;
   onDataUpload: (data: ExcelAdmissionRow[]) => void;
+  onUploadError: (message: string) => void;
   onClear: () => void;
   onSubmit: () => void;
   onDownloadTemplate: () => void;
@@ -92,8 +94,10 @@ const BulkAdmissionModal = ({
   divisions,
   classes,
   result,
+  uploadError,
   onClose,
   onDataUpload,
+  onUploadError,
   onClear,
   onSubmit,
   onDownloadTemplate,
@@ -209,6 +213,8 @@ const BulkAdmissionModal = ({
       title={t.bulkTitle}
       subtitle={t.bulkSubtitle}
       rows={excelStudents}
+      uploadError={uploadError}
+      onUploadError={onUploadError}
       columns={columns}
       previewTitle={t.previewStudents}
       previewSubtitle={t.studentsFound(localizeDigits(excelStudents.length, lang))}
@@ -221,6 +227,7 @@ const BulkAdmissionModal = ({
         downloadLabel: t.downloadTemplate,
         buttonText: t.uploadAdmissionExcel,
         requiredColumns,
+        onUploadError,
       }}
       result={
         result

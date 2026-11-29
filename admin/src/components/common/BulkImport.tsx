@@ -147,6 +147,7 @@ interface BulkImportUploadStepsProps<T> {
   requiredColumns: string[];
   onDownloadTemplate: () => void;
   onDataUpload: (data: T[]) => void;
+  onUploadError?: (message: string) => void;
 }
 
 export function BulkImportUploadSteps<T>({
@@ -159,6 +160,7 @@ export function BulkImportUploadSteps<T>({
   requiredColumns,
   onDownloadTemplate,
   onDataUpload,
+  onUploadError,
 }: BulkImportUploadStepsProps<T>) {
   const lang = useLang();
   return (
@@ -195,6 +197,7 @@ export function BulkImportUploadSteps<T>({
             compact
             buttonText={buttonText}
             onDataUpload={onDataUpload}
+            onUploadError={onUploadError}
             disabled={loading}
             requiredColumns={requiredColumns}
           />
@@ -338,6 +341,8 @@ interface BulkImportWizardProps<T, R> {
   onSubmit: () => void;
   onDataUpload: (rows: T[]) => void;
   onDownloadTemplate: () => void;
+  uploadError?: string | null;
+  onUploadError?: (message: string) => void;
 }
 
 /** All bulk imports share the entire upload, preview and completion UI. */
@@ -359,6 +364,8 @@ export function BulkImportWizard<T, R>({
   onSubmit,
   onDataUpload,
   onDownloadTemplate,
+  uploadError,
+  onUploadError,
 }: BulkImportWizardProps<T, R>) {
   const lang = useLang();
   if (!open) return null;
@@ -373,6 +380,16 @@ export function BulkImportWizard<T, R>({
       onSubmit={!result && rows.length > 0 ? onSubmit : undefined}
       submitLabel={submitLabel}
     >
+      {uploadError && !result && (
+        <div role="alert" className="mb-4 flex items-start gap-3 rounded-xl border border-red-300 bg-red-50 p-4 text-red-900 shadow-sm dark:border-red-900/70 dark:bg-red-950/30 dark:text-red-200">
+          <span aria-hidden="true" className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-red-100 text-sm font-bold text-red-700 dark:bg-red-900/60 dark:text-red-200">!</span>
+          <div className="min-w-0">
+            <p className="text-sm font-semibold">ফাইলের তথ্য যাচাই করা যায়নি</p>
+            <p className="mt-1 break-words text-sm leading-6">{uploadError}</p>
+            <p className="mt-1 text-xs text-red-700/80 dark:text-red-300/80">Excel ফাইলটি সংশোধন করে আবার আপলোড করুন।</p>
+          </div>
+        </div>
+      )}
       {result ? (
         <div>
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -411,6 +428,7 @@ export function BulkImportWizard<T, R>({
           {...upload}
           loading={loading}
           onDataUpload={onDataUpload}
+          onUploadError={onUploadError}
           onDownloadTemplate={onDownloadTemplate}
         />
       ) : (
