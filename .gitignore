@@ -7,11 +7,15 @@ dist/
 build/
 */dist/
 */build/
+.next/
+*.tsbuildinfo
 
-# Env files
+# Env files (secret ফাইল push হবে না, শুধু .env.example যাবে)
 .env
 .env.local
 .env.*.local
+.env*
+!.env.example
 
 # Logs
 *.log
@@ -28,3 +32,10 @@ Thumbs.db
 # Misc
 coverage/
 .cache/
+tsc_out.txt
+*.patch
+
+# QA screenshots and third-party tooling (artifacts/)
+artifacts/**/*.png
+artifacts/connector-tools/inno/
+artifacts/connector-tools/*.exe
