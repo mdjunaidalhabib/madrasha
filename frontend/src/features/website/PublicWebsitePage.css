@@ -1,3 +1,27 @@
+/* Public website typography: slightly larger, consistent type across sections. */
+.public-website-theme .text-xs { font-size: 0.875rem; }
+.public-website-theme .text-sm { font-size: 1rem; }
+.public-website-theme .text-base { font-size: 1.125rem; }
+.public-website-theme .text-lg { font-size: 1.25rem; }
+.public-website-theme .text-xl { font-size: 1.375rem; }
+.public-website-theme .text-2xl { font-size: 1.625rem; }
+.public-website-theme .text-3xl { font-size: 2.125rem; }
+.public-website-theme .text-4xl { font-size: 2.375rem; }
+
+.public-website-theme p {
+  text-align: start;
+}
+
+@media (min-width: 768px) {
+  .public-website-theme .md\:text-sm { font-size: 1rem; }
+  .public-website-theme .md\:text-base { font-size: 1.125rem; }
+  .public-website-theme .md\:text-lg { font-size: 1.25rem; }
+  .public-website-theme .md\:text-xl { font-size: 1.375rem; }
+  .public-website-theme .md\:text-2xl { font-size: 1.625rem; }
+  .public-website-theme .md\:text-3xl { font-size: 2.125rem; }
+  .public-website-theme .md\:text-4xl { font-size: 2.375rem; }
+}
+
 .public-website-logo {
   border-radius: 50%;
   outline: 1px solid color-mix(in srgb, var(--website-accent) 35%, transparent);

@@ -8,6 +8,8 @@ import { shellText } from "./shell.text";
 import PlanBadge from "./PlanBadge";
 import ProfileMenu from "./ProfileMenu";
 import { Calendar, Clock, Menu } from "lucide-react";
+import GlobalBackButton from "@madrasha/shared-ui/src/navigation/GlobalBackButton";
+import GlobalRefreshButton from "@madrasha/shared-ui/src/navigation/GlobalRefreshButton";
 
 type TopbarProps = {
   openSidebar: () => void;
@@ -37,6 +39,10 @@ export default function Topbar({ openSidebar }: TopbarProps) {
       {/* Mobile institution name and menu, with the date and time below. */}
       <div className="md:hidden">
         <div className="flex min-h-14 items-center gap-2 border-b border-teal-200 px-3 pt-2.5 pb-1 dark:border-teal-900">
+          <div className="flex shrink-0 items-center gap-1">
+            <GlobalBackButton fallbackPath="/dashboard" size="sm" />
+            <GlobalRefreshButton size="sm" />
+          </div>
           {branding?.report_logo && !logoFailed && (
             <img
               src={branding.report_logo}
@@ -88,6 +94,8 @@ export default function Topbar({ openSidebar }: TopbarProps) {
         </div>
 
         <div className="flex w-full shrink-0 items-center justify-end gap-2 xl:w-auto">
+          <GlobalBackButton fallbackPath="/dashboard" size="sm" />
+          <GlobalRefreshButton size="sm" />
           <PlanBadge />
           <LanguageSwitcher />
           <ThemeToggle className={actionBorderClass} />

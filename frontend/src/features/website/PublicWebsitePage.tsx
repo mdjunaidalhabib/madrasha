@@ -921,10 +921,10 @@ export default function PublicWebsitePage({
                             theme={theme}
                           />
                           <div
-                            className="reveal mt-8 border-s-4 ps-5 md:ps-6"
+                            className="reveal mt-6 border-s-4 ps-4 md:ps-5"
                             style={{ borderColor: accentSolid }}
                           >
-                            <p className="whitespace-pre-line text-sm leading-8 text-slate-600 md:text-base md:leading-9">
+                            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">
                               {pageMap.about.content}
                             </p>
                           </div>
