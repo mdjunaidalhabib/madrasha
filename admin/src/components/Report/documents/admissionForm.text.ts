@@ -50,6 +50,16 @@ export const admissionFormText = defineText({
     rejected: "বাতিলকৃত",
     pending: "পর্যালোচনাধীন",
     signatureNotApplicable: "অনুমোদনের পূর্বে স্বাক্ষর প্রযোজ্য নয়",
+    photo: "ছবি",
+    formNo: "ফরম নং",
+    declarationTitle: "অঙ্গীকারনামা",
+    declaration:
+      "আমি এই মর্মে ঘোষণা করছি যে, উপরে প্রদত্ত সকল তথ্য সম্পূর্ণ সত্য ও নির্ভুল। প্রতিষ্ঠানের নিয়ম-শৃঙ্খলা, আচরণবিধি ও নির্ধারিত ফি পরিশোধের নিয়ম মেনে চলতে আমি সম্মত আছি। তথ্য অসত্য প্রমাণিত হলে কর্তৃপক্ষ ভর্তি বাতিল করার অধিকার রাখেন।",
+    guardianSign: "অভিভাবকের স্বাক্ষর",
+    studentSign: "{{student}}র স্বাক্ষর",
+    officeUse: "অফিস ব্যবহারের জন্য",
+    date: "তারিখ",
+    forOfficeOnly: "কার্যালয়ের মন্তব্য",
   },
   en: {
     male: "Male",
@@ -99,5 +109,15 @@ export const admissionFormText = defineText({
     rejected: "Rejected",
     pending: "Under review",
     signatureNotApplicable: "Signature not applicable before approval",
+    photo: "Photo",
+    formNo: "Form No.",
+    declarationTitle: "Declaration",
+    declaration:
+      "I hereby declare that all the information provided above is true and correct. I agree to abide by the rules, code of conduct and fee payment policy of the institution. The authority reserves the right to cancel the admission if any information is found to be false.",
+    guardianSign: "Guardian's Signature",
+    studentSign: "{{student}}'s Signature",
+    officeUse: "For Office Use",
+    date: "Date",
+    forOfficeOnly: "Office Remarks",
   },
 });

@@ -1,5 +1,6 @@
 import { createKit } from "./kit";
 import { BODY_PLACEHOLDER, type BuiltinDesign } from "./types";
+import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, sealMark, star, titleRibbon } from "./heritage";
 import type { BackendDocumentType } from "../documentTypeMap";
 
 /**
@@ -20,7 +21,7 @@ type LetterConfig = {
   signLabel: string;
   /** স্মারক নং / তারিখ লাইন দেখাবে কিনা (চিঠি-ধাঁচের ডকুমেন্টে)। */
   showRef: boolean;
-  names: [string, string, string];
+  names: [string, string, string, string];
 };
 
 const size = (landscape: boolean) =>
@@ -54,7 +55,7 @@ const gold = (c: LetterConfig): BuiltinDesign => {
     id: -(c.baseId + 1),
     key: `${c.keyPrefix}-gold`,
     type: c.type,
-    name: c.names[0],
+    name: c.names[1],
     description: "সোনালি দ্বৈত ফ্রেম, ঐতিহ্যবাহী ঢঙ",
     width: w,
     height: h,
@@ -102,7 +103,7 @@ const green = (c: LetterConfig): BuiltinDesign => {
     id: -(c.baseId + 2),
     key: `${c.keyPrefix}-green`,
     type: c.type,
-    name: c.names[1],
+    name: c.names[2],
     description: "সবুজ ব্যান্ড ও ফ্রেম, বাম-সারিবদ্ধ হেডার",
     width: w,
     height: h,
@@ -148,7 +149,7 @@ const blue = (c: LetterConfig): BuiltinDesign => {
     id: -(c.baseId + 3),
     key: `${c.keyPrefix}-blue`,
     type: c.type,
-    name: c.names[2],
+    name: c.names[3],
     description: "বাম পাশে নেভি স্ট্রিপ, আধুনিক বাম-সারিবদ্ধ বিন্যাস",
     width: w,
     height: h,
@@ -178,7 +179,51 @@ const blue = (c: LetterConfig): BuiltinDesign => {
   };
 };
 
-const build = (c: LetterConfig) => [gold(c), green(c), blue(c)];
+/** ঐতিহ্যবাহী ইসলামিক - দ্বৈত ফ্রেম, কোণায় তারকা-অলংকার, কেন্দ্রে তারকা-ওয়াটারমার্ক,
+ * সবুজ ফিতা-শিরোনাম, লোগো-মেডালিয়ন ও সীল। সব ডকুমেন্টের (সনদ/প্রত্যয়ন/ছাড়পত্র) সেরা ডিজাইন। */
+const heritage = (c: LetterConfig): BuiltinDesign => {
+  const k = createKit();
+  const { w, h } = size(c.landscape);
+  const { bodyY, signY, bodyH } = flow(c.landscape, h, c.showRef);
+  const pad = 92;
+  const ribbonW = c.landscape ? 420 : 330;
+
+  return {
+    id: -(c.baseId + 4),
+    key: `${c.keyPrefix}-heritage`,
+    type: c.type,
+    name: c.names[0],
+    description: "ক্রিম জমিনে দ্বৈত সবুজ-সোনালি ফ্রেম ও আট-কোণা তারকা অলংকার",
+    width: w,
+    height: h,
+    background: { color: T.cream },
+    layers: [
+      ...heritageFrame(k, w, h),
+      ...star(k, w / 2, h / 2 + 30, c.landscape ? 330 : 400, T.watermark),
+      k.logo((w - 300) / 2, (h - 300) / 2 + 30, 300, { opacity: 0.06 }),
+      k.text(T.bismillah, 0, 40, w, 30, { size: 24, color: T.gold }),
+      ...logoMedallion(k, w / 2, 80, 56),
+      k.text("{{madrasa_name}}", pad, 144, w - pad * 2, 42, { size: c.landscape ? 31 : 27, bold: true, color: T.green, wrap: true, lineHeight: 1.1 }),
+      k.text("{{madrasa_address}}", pad, 186, w - pad * 2, 22, { size: 14.5, color: T.muted }),
+      ...ornamentDivider(k, w / 2, 224, c.landscape ? 300 : 240),
+      ...titleRibbon(k, c.title, (w - ribbonW) / 2, 242, ribbonW, 54, c.landscape ? 34 : 32),
+      ...(c.showRef
+        ? [
+            k.text("স্মারক নং: ............................", pad, 314, 320, 22, { size: 15, align: "left", color: T.muted }),
+            k.text("তারিখ: ............................", w - pad - 320, 314, 320, 22, { size: 15, align: "right", color: T.muted }),
+          ]
+        : []),
+      k.text(BODY_PLACEHOLDER, pad, bodyY + (c.showRef ? 8 : 0), w - pad * 2, bodyH - (c.showRef ? 8 : 0), { ...bodyStyle(c.landscape), color: T.ink }),
+      ...(c.showRef ? [] : [k.text("তারিখ: ............................", pad, signY + 36, 300, 22, { size: 15, align: "left", color: T.muted })]),
+      ...sealMark(k, w / 2, signY + 12, 92),
+      k.text("সীল", w / 2 - 46, signY - 34, 92, 92, { size: 13, color: T.gold }),
+      k.line(w - pad - 250, signY + 28, 250, T.green, 1.5),
+      k.text(c.signLabel, w - pad - 250, signY + 34, 250, 24, { size: 15, bold: true, color: T.green }),
+    ],
+  };
+};
+
+const build = (c: LetterConfig) => [heritage(c), gold(c), green(c), blue(c)];
 
 export const CERTIFICATE_DESIGNS = build({
   type: "CERTIFICATE",
@@ -188,7 +233,7 @@ export const CERTIFICATE_DESIGNS = build({
   title: "সনদপত্র",
   signLabel: "প্রধান শিক্ষকের স্বাক্ষর",
   showRef: false,
-  names: ["স্বর্ণালী সনদ", "সবুজ ইসলামিক সনদ", "রয়্যাল ব্লু সনদ"],
+  names: ["ঐতিহ্যবাহী সনদ", "স্বর্ণালী সনদ", "সবুজ ইসলামিক সনদ", "রয়্যাল ব্লু সনদ"],
 });
 
 export const TESTIMONIAL_DESIGNS = build({
@@ -199,7 +244,7 @@ export const TESTIMONIAL_DESIGNS = build({
   title: "প্রত্যয়ন পত্র",
   signLabel: "প্রধান শিক্ষকের স্বাক্ষর",
   showRef: true,
-  names: ["স্বর্ণালী প্রত্যয়ন", "সবুজ ইসলামিক প্রত্যয়ন", "রয়্যাল ব্লু প্রত্যয়ন"],
+  names: ["ঐতিহ্যবাহী প্রত্যয়ন", "স্বর্ণালী প্রত্যয়ন", "সবুজ ইসলামিক প্রত্যয়ন", "রয়্যাল ব্লু প্রত্যয়ন"],
 });
 
 export const TRANSFER_LETTER_DESIGNS = build({
@@ -210,5 +255,5 @@ export const TRANSFER_LETTER_DESIGNS = build({
   title: "ছাড়পত্র",
   signLabel: "প্রধান শিক্ষকের স্বাক্ষর",
   showRef: true,
-  names: ["স্বর্ণালী ছাড়পত্র", "সবুজ ইসলামিক ছাড়পত্র", "রয়্যাল ব্লু ছাড়পত্র"],
+  names: ["ঐতিহ্যবাহী ছাড়পত্র", "স্বর্ণালী ছাড়পত্র", "সবুজ ইসলামিক ছাড়পত্র", "রয়্যাল ব্লু ছাড়পত্র"],
 });

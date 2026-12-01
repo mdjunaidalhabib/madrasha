@@ -1,5 +1,6 @@
 import { createKit, type Kit } from "./kit";
 import type { BuiltinDesign } from "./types";
+import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, titleRibbon } from "./heritage";
 
 /**
  * প্রবেশপত্র - ল্যান্ডস্কেপ 190 × 132 mm (718 × 499 px)।
@@ -288,6 +289,135 @@ const modernSidebar = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIEL
   };
 };
 
+/** ঐতিহ্যবাহী ইসলামিক - ক্রিম জমিনে দ্বৈত ফ্রেম ও তারকা-অলংকার, মাঝে লোগো-মেডালিয়ন,
+ * সবুজ ফিতা-শিরোনাম, তথ্য-ফিল্ডগুলো সূক্ষ্ম সোনালি বিন্দু-রেখায়। QR/ছবি নেই -
+ * অন্য ডিজাইনের মতোই শুধু মুহতামিমের স্বাক্ষর। */
+const heritage = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): BuiltinDesign => {
+  const k = createKit();
+  const rows = buildFieldRows(k, fields, {
+    x: 58,
+    width: W - 116,
+    topY: 252,
+    bottomLimit: 436,
+    labelW: 175,
+    maxValueSize: 26,
+    labelColor: T.green,
+    ruleColor: T.gold,
+  });
+
+  return {
+    id: -205,
+    key: "admit-heritage",
+    type: "ADMIT_CARD",
+    name: "ঐতিহ্যবাহী ইসলামিক",
+    description: "ক্রিম জমিনে দ্বৈত সবুজ-সোনালি ফ্রেম ও আট-কোণা তারকা অলংকার",
+    width: W,
+    height: H,
+    background: { color: T.cream },
+    layers: [
+      ...heritageFrame(k, W, H, 0.85),
+      k.text(T.bismillah, 0, 26, W, 26, { size: 20, color: T.gold }),
+      ...logoMedallion(k, 96, 66, 52),
+      k.text("{{madrasa_name}}", 150, 60, W - 300, 38, { size: 28, bold: true, color: T.green }),
+      k.text("{{madrasa_address}}", 150, 98, W - 300, 22, { size: 14.5, color: T.muted }),
+      ...ornamentDivider(k, W / 2, 138, 360, 10),
+      ...titleRibbon(k, "প্রবেশপত্র", W / 2 - 120, 154, 240, 40, 26),
+      k.text("{{exam_name}}  —  {{exam_year}}", 60, 206, W - 120, 28, { size: 19, bold: true, color: T.gold }),
+      ...rows,
+      k.line(W - 182, 454, 140, T.green, 1.5),
+      k.text("মুহতামিমের স্বাক্ষর", W - 182, 458, 140, 20, { size: 17, bold: true, color: T.green }),
+    ],
+  };
+};
+
+/** টিল সেমিস্টার - টিল হেডার (সাদা লোগো-ট্যাব, ছেঁড়া-কাগজের কিনারা), হালকা নীল জমিন, রঙিন
+ * পিল-শিরোনাম, সেমিস্টার-চিপ (টিক দেওয়ার চেকবক্সসহ), বিন্দু-রেখার তথ্য-ঘর, নিচে টিল ফুটার।
+ * তথ্য-ফিল্ড (কোনটা দেখাবে) অন্য ডিজাইনের মতোই branding সেটিংস মানে: নাম/পিতার নাম পুরো
+ * প্রস্থে, বাকিগুলো এক সারিতে তিনটা করে। */
+const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): BuiltinDesign => {
+  const k = createKit();
+  const TEAL = "#0e6b86";
+  const INK = "#0b3a4a";
+
+  // ছেঁড়া কিনারা - নিচের দিকে এলোমেলো ধাঁচের জিগজ্যাগ।
+  const tear = [128, 136, 129, 138, 127, 135, 130, 139, 128, 134, 131, 137];
+  const pts: string[] = ["0 0", "100% 0"];
+  const steps = 48;
+  for (let i = steps; i >= 0; i--) {
+    pts.push(`${((i / steps) * 100).toFixed(2)}% ${tear[i % tear.length]}px`);
+  }
+  const header = k.rect(0, 0, W, 140, TEAL, { style: { clipPath: `polygon(${pts.join(",")})` } });
+
+  const visible = fields.filter((f) => f.visible && FIELD_ROW_DEFS[f.key]).map((f) => f.key);
+  const wide = visible.filter((key) => key === "student_name" || key === "father_name");
+  const narrow = visible.filter((key) => !wide.includes(key));
+  const areaX = 40;
+  const areaW = W - 100;
+  const rowH = 34;
+  let y = 288;
+  const rows = [] as ReturnType<typeof fieldRow>;
+  wide.forEach((key) => {
+    const def = FIELD_ROW_DEFS[key];
+    rows.push(...fieldRow(k, def.label, def.token, areaX, y, areaW, { labelW: 140, height: rowH - 4, size: 18, labelSize: 16, labelColor: INK, ruleColor: "#4b7f90" }));
+    y += rowH;
+  });
+  const cellW = areaW / 3;
+  for (let i = 0; i < narrow.length; i += 3) {
+    narrow.slice(i, i + 3).forEach((key, j) => {
+      const def = FIELD_ROW_DEFS[key];
+      rows.push(...fieldRow(k, def.label, def.token, areaX + j * cellW, y, cellW - 14, { labelW: 76, height: rowH - 4, size: 16, labelSize: 14, labelColor: INK, ruleColor: "#4b7f90" }));
+    });
+    y += rowH;
+  }
+
+  const chip = (label: string, x: number, w: number, color: string) => [
+    k.rect(x, 216, 24, 24, "#ffffff", { stroke: "#e0453a", strokeWidth: 1.5, radius: 5 }),
+    k.rect(x + 30, 214, w, 28, color, { radius: 4 }),
+    k.text(label, x + 30, 214, w, 28, { size: 16, bold: true, color: "#ffffff" }),
+  ];
+
+  return {
+    id: -206,
+    key: "admit-teal-semester",
+    type: "ADMIT_CARD",
+    name: "আধুনিক",
+    description: "টিল হেডার, ছেঁড়া কিনারা, রঙিন সেমিস্টার-চিপ ও হালকা নীল জমিন",
+    width: W,
+    height: H,
+    background: { color: "#ffffff" },
+    layers: [
+      k.rect(0, 0, W, H, "linear-gradient(180deg,#ffffff 0%,#e3f3fb 55%,#c9e6f4 100%)"),
+      k.logo(W / 2 - 120, 262, 240, { opacity: 0.07 }),
+      header,
+      k.rect(16, 0, 94, 108, "#ffffff", { style: { borderRadius: "0 0 8px 8px" } }),
+      k.logo(24, 10, 78),
+      k.text("{{madrasa_name}}", 126, 14, W - 146, 50, { size: 30, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.1 }),
+      k.rect(126, 74, W - 150, 32, "#ffffff", { radius: 16 }),
+      k.text("{{madrasa_address}}", 140, 74, W - 178, 32, { size: 15, bold: true, color: INK, align: "left" }),
+      k.rect(W / 2 - 134, 150, 268, 52, "#f5b21b", { radius: 26 }),
+      k.rect(W / 2 - 124, 152, 248, 48, "#f28a1b", { radius: 24 }),
+      k.rect(W / 2 - 108, 154, 216, 44, TEAL, { radius: 22 }),
+      k.text("প্রবেশপত্র", W / 2 - 108, 154, 216, 44, { size: 28, bold: true, color: "#ffffff", spacing: 1 }),
+      ...chip("১ম সেমিস্টার", 34, 118, "#a3239a"),
+      ...chip("২য় সেমিস্টার", 214, 118, "#2b2f8f"),
+      ...chip("বার্ষিক", 394, 76, "#f28a1b"),
+      ...chip("টেস্ট পরীক্ষা", 510, 112, "#6fb83a"),
+      k.text("{{exam_name}}  —  {{exam_year}}", 40, 252, 380, 28, { size: 19, bold: true, color: TEAL, align: "left" }),
+      k.text("তারিখ :", W - 250, 250, 70, 30, { size: 17, bold: true, color: INK, align: "right" }),
+      k.rect(W - 172, 250, 136, 30, "transparent", { stroke: "#6b8f9c", strokeWidth: 1, radius: 5 }),
+      ...rows,
+      k.rect(W - 46, 292, 28, 118, "#f7e7a8", { radius: 14 }),
+      k.rect(W - 40, 322, 16, 82, "#f5a623", { radius: 8 }),
+      k.line(58, 436, 150, "#4b7f90", 1),
+      k.text("শ্রেণি শিক্ষকের স্বাক্ষর", 38, 440, 190, 22, { size: 15, color: INK }),
+      k.line(W - 210, 436, 150, "#4b7f90", 1),
+      k.text("মুহতামিমের স্বাক্ষর", W - 230, 440, 190, 22, { size: 15, color: INK }),
+      k.rect(0, H - 34, W, 34, TEAL),
+      k.text("প্রবেশপত্র ব্যতীত পরীক্ষা কক্ষে প্রবেশ নিষেধ।", 0, H - 34, W, 34, { size: 19, bold: true, color: "#ffffff" }),
+    ],
+  };
+};
+
 /** id অনুযায়ী চারটা বিল্ট-ইন প্রবেশপত্র ডিজাইনের যেকোনোটা লাইভ ফিল্ড-সেটিংসসহ বানায় -
  * useDocumentLayout এটাই কল করে ADMIT_CARD-এ কোনো DB টেমপ্লেট বাছা না থাকলে (id
  * null/undefined বা এই চারটার কোনো একটার ঋণাত্মক id)। */
@@ -298,13 +428,13 @@ export const buildAdmitCardDesign = (
   switch (id) {
     case -202:
       return formalBlue(fields);
-    case -203:
-      return islamicGreen(fields);
     case -204:
       return modernSidebar(fields);
+    case -206:
+      return tealSemester(fields);
     default:
       return plain(fields);
   }
 };
 
-export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), formalBlue(), islamicGreen(), modernSidebar()];
+export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), tealSemester(), formalBlue(), modernSidebar()];

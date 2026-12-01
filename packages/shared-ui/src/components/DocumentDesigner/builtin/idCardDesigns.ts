@@ -1,6 +1,7 @@
 import { createKit, type Kit } from "./kit";
 import type { DocumentLayer } from "../types";
 import type { BuiltinDesign } from "./types";
+import { HERITAGE as T, star } from "./heritage";
 
 /**
  * আইডি কার্ড - CR80 পোর্ট্রেট (54 × 85.6 mm = 204 × 324 px), ছাপার পর কেটে
@@ -201,7 +202,53 @@ const modern = (): BuiltinDesign => {
   };
 };
 
-export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), emerald(), royal(), maroon(), modern()];
+/** ঐতিহ্যবাহী ইসলামিক - উপরে খিলান-কাটা সবুজ হেডার, খিলানাকৃতি ছবির ফ্রেম, তারকা-বিভাজক। */
+const heritage = (): BuiltinDesign => {
+  const k = createKit();
+  const rows: [string, string][] = [
+    ["শ্রেণি", "{{class_name}}"],
+    ["রোল নং", "{{roll}}"],
+    ["রেজি. নং", "{{registration_no}}"],
+    ["পিতা", "{{father_name}}"],
+  ];
+  return {
+    id: -106,
+    key: "id-heritage",
+    type: "ID_CARD",
+    name: "ঐতিহ্যবাহী ইসলামিক",
+    description: "খিলান-কাটা সবুজ হেডার, সোনালি ফ্রেম ও তারকা অলংকার",
+    width: W,
+    height: H,
+    background: { color: T.cream },
+    layers: [
+      k.rect(0, 0, W, 112, T.gold, { style: { borderRadius: "0 0 102px 102px / 0 0 26px 26px" } }),
+      k.rect(0, 0, W, 108, `linear-gradient(160deg,${T.green} 0%,${T.greenMid} 100%)`, {
+        style: { borderRadius: "0 0 102px 102px / 0 0 24px 24px" },
+      }),
+      k.text(T.bismillah, 0, 5, W, 14, { size: 9, color: T.goldLight }),
+      k.circle(W / 2 - 20, 20, 40, "#ffffff", { stroke: T.gold, strokeWidth: 1.5 }),
+      k.logo(W / 2 - 15, 25, 30),
+      k.text("{{madrasa_name}}", 10, 62, W - 20, 26, { size: 11.5, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
+      k.text("{{madrasa_address}}", 14, 90, W - 28, 10, { size: 6.5, color: "#cfe3d6" }),
+      k.rect(56, 114, 92, 104, T.gold, { style: { borderRadius: "46px 46px 5px 5px" } }),
+      k.rect(59, 117, 86, 98, "#ffffff", { style: { borderRadius: "43px 43px 3px 3px" } }),
+      k.photo("image", 61, 119, 82, 94, { borderRadius: "41px 41px 2px 2px" }),
+      k.text("{{student_name}}", 8, 220, W - 16, 26, { size: 13.5, bold: true, color: T.green, wrap: true, lineHeight: 1.1 }),
+      k.line(22, 252, 66, T.gold, 1),
+      k.line(116, 252, 66, T.gold, 1),
+      ...star(k, W / 2, 252.5, 7, T.green),
+      ...rows.flatMap(([label, token], i) => [
+        k.text(label, 16, 260 + i * 12.5, 48, 12, { size: 7.5, color: T.muted, align: "left" }),
+        k.text(`: ${token}`, 62, 260 + i * 12.5, 130, 12, { size: 9, bold: true, color: T.ink, align: "left" }),
+      ]),
+      k.rect(0, 312, W, 12, T.green),
+      k.rect(0, 311, W, 1.5, T.gold),
+      k.text("শিক্ষাবর্ষ {{academic_year}}", 0, 312, W, 12, { size: 7.5, color: "#fdf4d8" }),
+    ],
+  };
+};
+
+export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), heritage(), emerald(), royal(), maroon(), modern()];
 
 /** পিছনের পাতা কিছু না বাছলে (ডিফল্ট) এই ডিজাইনটাই ব্যবহৃত হয়। */
 export const DEFAULT_ID_CARD_BACK_ID = -111;
@@ -365,5 +412,22 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     band: "linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)",
     strip: "#0f766e",
     stripText: "#ffffff",
+  }),
+  backDesign({
+    id: -116,
+    key: "id-back-heritage",
+    chip: T.creamDeep,
+    name: "ঐতিহ্যবাহী ইসলামিক (পিছন)",
+    description: "সবুজ ব্যান্ড, সোনালি ফ্রেম ও তারকা অলংকার",
+    bg: T.cream,
+    ink: T.ink,
+    muted: T.muted,
+    accent: T.gold,
+    titleColor: "#ffffff",
+    band: `linear-gradient(160deg,${T.green} 0%,${T.greenMid} 100%)`,
+    bandBar: T.gold,
+    strip: T.green,
+    stripText: "#fdf4d8",
+    frames: (k) => [k.rect(5, 5, W - 10, H - 10, "transparent", { stroke: T.gold, strokeWidth: 1 })],
   }),
 ];
