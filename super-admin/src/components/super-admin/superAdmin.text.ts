@@ -42,7 +42,7 @@ export const superAdminText = defineBilingualText({
     cleanIrreversible: "এই কাজ অপরিবর্তনীয় - মুছে যাওয়া ডেটা আর ফিরিয়ে আনা যাবে না।",
     modeOperational: "অংশ বেছে ক্লিন করুন",
     modeOperationalDesc:
-      "নিচ থেকে যে অংশগুলো সম্পূর্ণ ক্লিন করতে চান বেছে নিন। শিক্ষার্থী বা শিক্ষক/স্টাফ মুছলে শুধু তাঁদের সঙ্গে যুক্ত রেকর্ডও মুছবে। সেটিংস, বিভাগ/শ্রেণি/বই, ইউজার লগইন ও রোল-পারমিশন থাকবে।",
+      "নিচ থেকে যে অংশগুলো সম্পূর্ণ ক্লিন করতে চান বেছে নিন। শিক্ষার্থী বা শিক্ষক/স্টাফ মুছলে শুধু তাঁদের সঙ্গে যুক্ত রেকর্ডও মুছবে।",
     sectionsTitle: "কোন ডেটা ক্লিন করবেন",
     sectionsHint: "ফি ও হিসাব আলাদাভাবে নির্বাচন করুন। ফি ক্লিনে শুধু ফি-সংক্রান্ত রেকর্ড ও যুক্ত আয়-এন্ট্রি মুছবে। হিসাব ক্লিনে আয়-ব্যয়ের খাতা, ফান্ড ও খাত মুছবে; ফি-পেমেন্ট ও বেতনের রেকর্ড থাকবে। শিক্ষার্থী বা শিক্ষক/স্টাফ ক্লিনে শুধু তাঁদের সঙ্গে যুক্ত রেকর্ডও মুছবে।",
     clearSelection: "নির্বাচন বাতিল",
@@ -55,6 +55,7 @@ export const superAdminText = defineBilingualText({
       personnel: { label: "শিক্ষক, স্টাফ ও বেতন", description: "শিক্ষক/স্টাফ, তাঁদের বেতন ও সংশ্লিষ্ট ব্যয়-এন্ট্রি, দায়িত্ব, উপস্থিতি, বই ধার ও রেজিস্ট্রেশন ইতিহাস মুছবে। শিক্ষার্থীর হিসাব, উপস্থিতি ও বই ধার এবং ইউজার লগইন থাকবে।" },
       library: { label: "লাইব্রেরি ইস্যু", description: "সব বই ধার ও ফেরতের রেকর্ড মুছবে। লাইব্রেরির বই ও ক্যাটাগরি থাকবে।" },
       routines: { label: "ক্লাস রুটিন", description: "সাপ্তাহিক ক্লাস রুটিন মুছবে। পরীক্ষার রুটিন মুছতে পরীক্ষা ও ফলাফল নির্বাচন করুন।" },
+      structure: { label: "বিভাগ/শ্রেণি/বই কাঠামো", description: "প্রতিষ্ঠানের বর্তমান বিভাগ, শ্রেণি ও বইয়ের কাঠামো মুছে ডিফল্ট কাঠামো আবার বসাবে। বিভাগভিত্তিক গ্রেড সেটিংস মুছবে; শিক্ষার্থী, পরীক্ষা, ফলাফল, রুটিন ও লাইব্রেরির রেকর্ড অক্ষত থাকবে।" },
       logs: { label: "নোটিফিকেশন ও লগ", description: "নোটিফিকেশন, অপেক্ষমাণ SMS ও অ্যাক্টিভিটি লগ মুছবে। এই ক্লিনের নতুন লগ রাখা হবে।" },
     },
     modeFull: "একদম সব কিছু (ফ্যাক্টরি রিসেট)",
@@ -122,7 +123,7 @@ export const superAdminText = defineBilingualText({
     cleanIrreversible: "This cannot be undone - deleted data can never be recovered.",
     modeOperational: "Clean selected sections",
     modeOperationalDesc:
-      "Choose sections to clear in full. Deleting students or personnel also clears only records linked to those people. Settings, divisions/classes/books, user logins and role permissions are kept.",
+      "Choose sections to clear in full. Deleting students or personnel also clears only records linked to those people.",
     sectionsTitle: "Choose data to clean",
     sectionsHint: "Select fees and accounts separately. Fee cleaning removes fee records and linked income entries. Account cleaning clears the ledger, funds and categories while keeping fee payments and payroll records. Student or personnel cleaning also removes only records linked to those people.",
     clearSelection: "Clear selection",
@@ -135,6 +136,7 @@ export const superAdminText = defineBilingualText({
       personnel: { label: "Teachers, staff & payroll", description: "Deletes personnel and their payroll, linked expense entries, assignments, attendance, loans and registration history. Keeps student accounts, attendance, loans and user logins." },
       library: { label: "Library issues", description: "Deletes all borrowing and return records. Keeps the library book catalog and categories." },
       routines: { label: "Class routines", description: "Deletes weekly class routines. Select Exams & results to clear exam routines." },
+      structure: { label: "Division/class/book structure", description: "Replaces the institution's current divisions, classes and books with the defaults. Division-specific grade settings are cleared; student, exam, result, routine and library records are preserved." },
       logs: { label: "Notifications & logs", description: "Deletes notifications, queued SMS and activity logs. Records a new log for this clean." },
     },
     modeFull: "Everything (factory reset)",

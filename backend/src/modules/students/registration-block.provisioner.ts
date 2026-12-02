@@ -22,6 +22,7 @@ export async function assignMissingRegistrationBlocksOnTx(
   tx: TransactionClient,
   madrasaId: number,
   planId?: number | null,
+  options: { fillFreeRangesFromOne?: boolean } = {},
 ): Promise<number> {
   const resolvedPlanId =
     planId ??
@@ -71,6 +72,7 @@ export async function assignMissingRegistrationBlocksOnTx(
     (row) => row.class.divisionId != null && blockSize(row.class.divisionId) != null,
   );
   if (!eligible.length) return 0;
+  const reserved = await getReservedPersonnelNumbers(tx, madrasaId, "student-registration");
 
   const divisionRank = new Map(divisionOrder.map((d) => [d.divisionId, d.sortOrder]));
   eligible.sort(
@@ -83,10 +85,56 @@ export async function assignMissingRegistrationBlocksOnTx(
 
   // Same lock as number allocation, so a block is never laid over a number
   // being handed out concurrently.
-  const [blocks, used, reserved] = await Promise.all([
+  if (options.fillFreeRangesFromOne) {
+    const [issuedRows, existingBlocks] = await Promise.all([
+      tx.student.findMany({
+        where: { madrasaId, registrationNo: { not: null } },
+        select: { registrationNo: true },
+      }),
+      tx.madrasaClass.findMany({
+        where: { madrasaId, regNoStart: { not: null }, regNoEnd: { not: null } },
+        select: { regNoStart: true, regNoEnd: true },
+      }),
+    ]);
+    const occupied = new Set([
+      ...issuedRows.flatMap((row) => row.registrationNo == null ? [] : [row.registrationNo]),
+    ]);
+    const ranges = existingBlocks.flatMap((row) =>
+      row.regNoStart == null || row.regNoEnd == null ? [] : [{ start: row.regNoStart, end: row.regNoEnd }],
+    );
+    for (const row of eligible) {
+      const size = blockSize(row.class.divisionId!)!;
+      let start = 1;
+      while (true) {
+        let conflict = false;
+        for (let number = start; number < start + size; number += 1) {
+          if (occupied.has(number)) {
+            start = number + 1;
+            conflict = true;
+            break;
+          }
+        }
+        if (!conflict) {
+          const intersecting = ranges.find((range) => range.start < start + size && range.end >= start);
+          if (intersecting) {
+            start = intersecting.end + 1;
+            continue;
+          }
+          break;
+        }
+      }
+      await tx.madrasaClass.update({
+        where: { id: row.id },
+        data: { regNoStart: start, regNoEnd: start + size - 1 },
+      });
+      ranges.push({ start, end: start + size - 1 });
+    }
+    return eligible.length;
+  }
+
+  const [blocks, used] = await Promise.all([
     tx.madrasaClass.aggregate({ where: { madrasaId }, _max: { regNoEnd: true } }),
     tx.student.aggregate({ where: { madrasaId }, _max: { registrationNo: true } }),
-    getReservedPersonnelNumbers(tx, madrasaId, "student-registration"),
   ]);
   let cursor = reserved.reduce((max, n) => Math.max(max, n), Math.max(blocks._max.regNoEnd ?? 0, used._max.registrationNo ?? 0));
 

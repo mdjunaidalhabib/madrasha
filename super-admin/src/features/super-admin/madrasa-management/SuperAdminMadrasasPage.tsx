@@ -745,13 +745,12 @@ function EditMadrasaModal({
     [allDivisionItems, institutionType],
   );
 
-  // Changing the type drops selected divisions (and, via the effects below,
-  // their classes/books) that belong to another type's catalogue.
+  // Changing the institution type is metadata only. Keep the existing
+  // academic selection in this form; the backend must not replace it with an
+  // empty selection just because those templates belong to another type.
   const handleTypeChange = (type: InstitutionType) => {
     setInstitutionType(type);
     setDefaultLanguage((prev) => normalizeDefaultLanguage(type, prev));
-    const allowed = new Set(allDivisionItems.filter((d) => d.institutionType === type).map((d) => d.key));
-    setDivisions((prev) => prev.filter((id) => allowed.has(id)));
   };
 
   // Classes are hidden from the UI (same as Create) — auto-select ALL
@@ -970,10 +969,17 @@ function EditMadrasaModal({
                 default_language: defaultLanguage || null,
                 plan_id: form.plan_id && form.plan_id !== String(madrasa.plan_id ?? "") ? Number(form.plan_id) : undefined,
                 start_date: form.plan_id ? form.start_date : undefined,
-                divisions: divisions.map(Number),
-                modules: modules.map(Number),
-                classes: classes.map(Number),
-                books: books.map(Number),
+                // Type conversion must not silently deactivate the current
+                // division/class/book snapshot. Academic setup can be changed
+                // separately after the type is saved.
+                ...(institutionType === (madrasa.institution_type ?? "MADRASA")
+                  ? {
+                      divisions: divisions.map(Number),
+                      modules: modules.map(Number),
+                      classes: classes.map(Number),
+                      books: books.map(Number),
+                    }
+                  : {}),
               } as any)
             }
             disabled={busy || loadingSetup || setupError || domainBusy || refundBusy}

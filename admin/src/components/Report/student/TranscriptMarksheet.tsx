@@ -1,5 +1,4 @@
 import { useMemo, type CSSProperties, type ReactNode } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
 import { useBrandingStore } from "../../../store/brandingStore";
@@ -81,7 +80,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
   const address = String(branding?.address || "").trim();
   const logo = branding?.report_logo || "";
 
-  const border = useMemo(() => transcriptBorderUri(STAGE_W, STAGE_H, instituteName), [instituteName]);
+  const border = useMemo(() => transcriptBorderUri(STAGE_W, STAGE_H), []);
 
   const gradeScale = useMemo(() => {
     const source = isMadrasa && madrasaGrades.length ? madrasaGrades : generalGrades.length ? generalGrades : madrasaGrades;
@@ -96,7 +95,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
 
   // বিষয় বেশি হলে সারির উচ্চতা কমে - পুরো টেবিল সবসময় একটি পাতায় থাকে।
   const rowCount = subjects.length + 3;
-  const rowH = Math.max(24, Math.min(40, Math.floor(470 / Math.max(rowCount, 1))));
+  const rowH = Math.max(22, Math.min(36, Math.floor(390 / Math.max(rowCount, 1))));
   const cellFont = rowH < 30 ? 15 : 17;
 
   const identity: { label: string; value: string }[] = [
@@ -110,10 +109,6 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     { label: t.classTerm, value: printCell(row, "class_name") },
     ...infoFields.filter((f) => !identityKeys.has(f.key)).map(({ label, value }) => ({ label, value })),
   ];
-
-  const qrValue = [instituteName, row?.student_name, `${t.col.rollNo}: ${row?.roll ?? ""}`, row?.exam_name, row?.exam_year]
-    .filter((part) => part !== undefined && part !== null && String(part).trim() !== "")
-    .join(" | ");
 
   const cell = (extra?: CSSProperties): CSSProperties => ({
     border: `1px solid ${LINE}`,
@@ -189,7 +184,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
         </div>
 
         {/* পরিচয় + গ্রেড স্কেল */}
-        <div style={{ display: "flex", gap: 20, marginTop: 20, alignItems: "flex-start" }}>
+        <div style={{ display: "flex", gap: 16, marginTop: 14, alignItems: "flex-start" }}>
           <div style={{ flex: 1, minWidth: 0 }}>
             {identity.map((item) => (
               <IdentityRow key={item.label} label={item.label} value={item.value} />
@@ -240,7 +235,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
             }}
           >
             {gridFields.map((field) => (
-              <div key={field.label} style={{ display: "grid", gridTemplateColumns: "150px 14px 1fr", alignItems: "baseline", minHeight: 30 }}>
+              <div key={field.label} style={{ display: "grid", gridTemplateColumns: "150px 14px 1fr", alignItems: "baseline", minHeight: 26 }}>
                 <span style={labelStyle}>{field.label}</span>
                 <span style={{ ...labelStyle, textAlign: "center" }}>:</span>
                 <span style={valueStyle}>{field.value}</span>
@@ -251,7 +246,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
 
         {/* বিষয়ভিত্তিক ফলাফল */}
         {subjects.length > 0 && (
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 16, background: "rgba(255,255,255,.55)" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10, background: "rgba(255,255,255,.55)" }}>
             <thead>
               <tr style={{ background: BLUE_SOFT }}>
                 <th style={cell({ width: 56, textAlign: "center", fontWeight: 700 })}>{t.col.serialShort}</th>
@@ -308,21 +303,15 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           </table>
         )}
 
-        {/* নিচের অংশ: QR + স্বাক্ষর */}
-        <div style={{ marginTop: "auto", display: "flex", alignItems: "flex-end", gap: 24 }}>
-          <div style={{ flex: "none", width: 92 }}>
-            <div style={{ border: `2px solid ${LINE}`, padding: 4, background: "#fff", width: 92, height: 92, boxSizing: "border-box" }}>
-              <QRCodeSVG value={qrValue || "marksheet"} size={80} level="M" style={{ width: "100%", height: "100%" }} />
-            </div>
-          </div>
-          <div
+        {/* নিচের অংশ: স্বাক্ষর */}
+        <div
             style={{
-              flex: 1,
+              marginTop: "auto",
               display: "grid",
               gridTemplateColumns: "1fr 1fr 1fr",
               columnGap: 12,
               alignItems: "end",
-              minHeight: 92,
+              minHeight: 64,
             }}
           >
             {signatures.map((signature) => (
@@ -340,7 +329,6 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                 </div>
               </div>
             ))}
-          </div>
         </div>
       </div>
     </div>

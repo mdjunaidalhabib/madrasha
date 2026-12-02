@@ -1,7 +1,7 @@
 import { settingsService } from "../settings/settings.service";
 import { subscriptionsService } from "./subscriptions.service";
 import { invalidateSubscriptionCache } from "../../shared/subscription/subscription-state";
-import { Prisma, WebsiteStatus } from "@prisma/client";
+import { InstitutionType, Prisma, WebsiteStatus } from "@prisma/client";
 import { buildDemoClassRoutines } from "./demo-class-routine";
 import { provisionWebsiteOnTx } from "../public-website/website-template.service";
 import { hashPassword } from "../../shared/utils/hash.util";
@@ -521,6 +521,41 @@ export class SuperAdminService {
     await this.repository.activateMadrasaModulesOnTx(tx, madrasaId, moduleIds);
 
     return academic;
+  }
+
+  /** Restore the institution-type catalogue structure after a section clean. */
+  async reseedDefaultAcademicStructureOnTx(
+    tx: TransactionClient,
+    madrasaId: number,
+    institutionType: InstitutionType,
+  ) {
+    const divisions = await tx.division.findMany({
+      where: { ownerMadrasaId: null, institutionType },
+      select: { id: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    const divisionIds = divisions.map((row) => row.id);
+    const classes = await tx.class.findMany({
+      where: {
+        ownerMadrasaId: null,
+        isActive: true,
+        divisionId: { in: divisionIds },
+      },
+      select: { id: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    const classIds = classes.map((row) => row.id);
+    const books = await tx.book.findMany({
+      where: { ownerMadrasaId: null, classId: { in: classIds } },
+      select: { id: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    await snapshotTenantAcademicOnTx(tx, madrasaId, {
+      divisionIds,
+      classIds,
+      bookIds: books.map((row) => row.id),
+    }, { replace: true, institutionType });
+    await assignMissingRegistrationBlocksOnTx(tx, madrasaId, undefined, { fillFreeRangesFromOne: true });
   }
 
   async updateMadrasa(id: number, dto: UpdateMadrasaRequestDto) {

@@ -122,7 +122,7 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
   const visibleSignatures = getSignatureSettings(marksheetFields).filter((signature) => signature.visible);
 
   // রেডিমেড "একাডেমিক ট্রান্সক্রিপ্ট" ডিজাইন - বিষয়-সংখ্যা বদলায় বলে স্থির লেয়ার নয়, নিজস্ব কম্পোনেন্ট।
-  if (templateId === TRANSCRIPT_MARKSHEET_ID) {
+  if (templateId == null || templateId === TRANSCRIPT_MARKSHEET_ID) {
     return (
       <TranscriptMarksheet
         row={row}

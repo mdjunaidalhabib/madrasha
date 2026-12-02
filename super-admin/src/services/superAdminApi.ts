@@ -383,7 +383,7 @@ export type MadrasaCleanStats = {
 };
 
 export const MADRASA_CLEAN_SECTIONS = [
-  "students", "fees", "accounts", "exams", "attendance", "personnel", "library", "routines", "logs",
+  "students", "fees", "accounts", "exams", "attendance", "personnel", "library", "routines", "structure", "logs",
 ] as const;
 export type MadrasaCleanSection = typeof MADRASA_CLEAN_SECTIONS[number];
 export type MadrasaCleanPayload = {

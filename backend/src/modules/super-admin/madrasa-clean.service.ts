@@ -84,6 +84,13 @@ export class MadrasaCleanService {
         await assignMissingRegistrationBlocksOnTx(tx, id);
       } else {
         await this.repository.wipeOperationalDataOnTx(tx, id, sections);
+        if (sections.includes("structure")) {
+          await this.provisioner.reseedDefaultAcademicStructureOnTx(
+            tx,
+            id,
+            parseInstitutionType(madrasa.institutionType) ?? "MADRASA",
+          );
+        }
         if (sections.includes("exams") || sections.includes("fees")) {
           await this.reseedDefaultsOnTx(tx, id, madrasa.institutionType, sections);
         }

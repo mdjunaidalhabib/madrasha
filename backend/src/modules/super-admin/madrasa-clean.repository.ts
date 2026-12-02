@@ -94,6 +94,25 @@ export class MadrasaCleanRepository {
       }
       if (selected.has("routines")) await tx.classRoutine.deleteMany({ where: { madrasaId: id } });
 
+      // Remove this tenant's division/class/book selections while preserving
+      // the shared catalogue rows and every student, exam, result and library
+      // record that may still reference those catalogue IDs.
+      if (selected.has("structure")) {
+        const divisions = await tx.madrasaDivision.findMany({
+          where: { madrasaId: id },
+          select: { divisionId: true },
+        });
+        const divisionIds = divisions.map((row) => row.divisionId);
+        if (divisionIds.length) {
+          await tx.generalGrade.deleteMany({ where: { madrasaId: id, divisionId: { in: divisionIds } } });
+          await tx.madrasaGrade.deleteMany({ where: { madrasaId: id, divisionId: { in: divisionIds } } });
+        }
+        await tx.madrasaBook.deleteMany({ where: { madrasaId: id } });
+        await tx.madrasaClass.deleteMany({ where: { madrasaId: id } });
+        await tx.madrasaDivision.deleteMany({ where: { madrasaId: id } });
+        await tx.academicSequence.deleteMany({ where: { madrasaId: id } });
+      }
+
       // Library issues (the book/category catalog itself is left as-is)
       if (selected.has("library")) {
         await tx.libraryBorrowRecord.deleteMany({ where: { madrasaId: id } });

@@ -645,7 +645,8 @@ const PaginatedReportPreview = ({
   // চার পাশেই সমান জায়গা থাকে, তাই ব্যবহারকারীর মার্জিন এখানে প্রযোজ্য নয়।
   // "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট: নকশা-করা বর্ডার কাগজের কিনারা পর্যন্ত যায় - মার্জিন ০, ব্র্যান্ড হেডার/ব্যাকগ্রাউন্ড বন্ধ।
   const selectedDesignId = useSelectedTemplateOverrideStore((s) => s.templateId);
-  const fullBleedMarksheet = report.printable === "marksheet" && selectedDesignId === TRANSCRIPT_MARKSHEET_ID;
+  const fullBleedMarksheet =
+    report.printable === "marksheet" && (selectedDesignId == null || selectedDesignId === TRANSCRIPT_MARKSHEET_ID);
   const margins = useMemo(
     () =>
       fullBleedMarksheet
