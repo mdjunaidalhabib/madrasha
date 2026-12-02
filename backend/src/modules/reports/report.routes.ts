@@ -29,6 +29,8 @@ import {
   getSubjectPerformanceReport,
 } from "./controllers/academic-report.controller";
 import {
+  getBlankAdmissionFormReport,
+  getStudentAdmissionFormsReport,
   getStudentAdmitCardsReport,
   getStudentCertificatesReport,
   getStudentIdCardsReport,
@@ -90,6 +92,8 @@ router.get("/student/id-cards", studentAccess, getStudentIdCardsReport);
 router.get("/student/admit-cards", studentAccess, getStudentAdmitCardsReport);
 router.get("/student/sanads", studentAccess, getStudentSanadsReport);
 router.get("/student/certificates", studentAccess, getStudentCertificatesReport);
+router.get("/student/admission-form-blank", studentAccess, getBlankAdmissionFormReport);
+router.get("/student/admission-forms", studentAccess, getStudentAdmissionFormsReport);
 router.get("/student/transfer-letters", studentAccess, getStudentTransferLettersReport);
 
 router.get("/teacher/list", teacherAccess, getTeacherListReport);

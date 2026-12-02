@@ -119,6 +119,12 @@ export const getPrintableConfig = (report: ReportMenuItem): PrintableConfig => {
     return { kind: "single", hasHeading: false, hasFooter: false, getGroupKey: noGrouping };
   }
 
+  if (printable === "admission-form-blank") {
+    // A blank, photocopy-ready form: always exactly one page no matter
+    // which rows the endpoint returned (same trick as admit-card-with-rules).
+    return { kind: "single", hasHeading: false, hasFooter: false, getGroupKey: noGrouping };
+  }
+
   if (printable === "notice-board") {
     // Same idea as admit-card-with-rules: exactly one page, ignoring
     // whatever rows the endpoint happened to return - NoticeBoardReportView
@@ -130,7 +136,8 @@ export const getPrintableConfig = (report: ReportMenuItem): PrintableConfig => {
     printable === "marksheet" ||
     printable === "certificate" ||
     printable === "testimonial" ||
-    printable === "transfer-letter"
+    printable === "transfer-letter" ||
+    printable === "admission-form"
   ) {
     return { kind: "blocks", hasHeading: true, hasFooter: true, getGroupKey: noGrouping };
   }

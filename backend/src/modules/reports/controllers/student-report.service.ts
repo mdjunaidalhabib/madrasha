@@ -23,6 +23,10 @@ export class StudentReportService {
     return this.repository.findStudentSanads(madrasaId, filters);
   }
 
+  getAdmissionForms(madrasaId: number, filters: RosterFilters = {}) {
+    return this.repository.findStudentAdmissionForms(madrasaId, filters);
+  }
+
   getTransferLetters(madrasaId: number, filters: RosterFilters = {}) {
     return this.repository.findStudentTransferLetters(madrasaId, filters);
   }

@@ -81,3 +81,23 @@ export const getStudentTransferLettersReport = async (req: Request, res: Respons
     return fail(res, error);
   }
 };
+
+export const getStudentAdmissionFormsReport = async (req: Request, res: Response) => {
+  const madrasaId = requireTenant(req, res);
+  if (!madrasaId) return;
+
+  try {
+    const rows = await studentReportService.getAdmissionForms(madrasaId, getDivisionClassFilters(req));
+    return ok(res, Array.isArray(rows) ? rows : []);
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
+/** ফাঁকা ভর্তি ফরম - কোনো শিক্ষার্থীর ডাটা লাগে না; রিপোর্ট পেজের প্যাজিনেশন যাতে
+ * একটি পাতা রেন্ডার করে (খালি রো হলে কিছুই আঁকা হয় না) তাই একটি খালি রো ফেরত যায়। */
+export const getBlankAdmissionFormReport = async (req: Request, res: Response) => {
+  const madrasaId = requireTenant(req, res);
+  if (!madrasaId) return;
+  return ok(res, [{ id: 0 }]);
+};

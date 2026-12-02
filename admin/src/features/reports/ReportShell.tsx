@@ -695,6 +695,9 @@ const ReportShell = ({
   const filteredRows = searchedRows.filter((row) => {
     const rowDivisionId = String(getRowDivisionId(row));
     const rowClassId = String(getRowClassId(row));
+    // The blank admission form is one static page - never narrowed by a
+    // division/class/student picked earlier for another document.
+    if (activeReport.printable === "admission-form-blank") return true;
     return (
       (!studentFilter || String(row.student_id ?? row.id) === studentFilter) &&
       (!selectedDivision || selectedDivision === "all" || rowDivisionId === String(selectedDivision)) &&

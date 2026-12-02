@@ -1,6 +1,6 @@
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { admissionText } from "./admission.text";
-import AdmissionFormDocument from "../Report/documents/AdmissionFormDocument";
+import AdmissionFormProfilePrint from "../Report/documents/AdmissionFormProfilePrint";
 import type { ReactNode } from "react";
 
 type Props = {
@@ -38,7 +38,9 @@ const AdmissionFormPrintButton = ({ row, madrasaName, className, icon, disabled,
     </button>
 
     <div className="hidden print:block print-area">
-      <AdmissionFormDocument row={row} madrasaName={madrasaName} />
+      {/* পুরো A4, মার্জিন ছাড়া - রিপোর্ট পেজ খোলা থাকলে তার আগের @page সাইজ/মার্জিনও এটা ওভাররাইড করে। */}
+      <style>{"@media print { @page { size: A4 portrait; margin: 0; } }"}</style>
+      <AdmissionFormProfilePrint row={row} madrasaName={madrasaName} />
     </div>
   </>
   );

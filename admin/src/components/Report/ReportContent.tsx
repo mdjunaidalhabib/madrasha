@@ -8,6 +8,7 @@ import DailyAttendancePrint from "./academic/DailyAttendancePrint";
 import DigitalAttendancePrint from "./academic/DigitalAttendancePrint";
 import ResidentialAttendancePrint from "./academic/ResidentialAttendancePrint";
 import ResultNoticeList from "./academic/ResultNoticeList";
+import AdmissionFormList from "./documents/AdmissionFormList";
 import AdmitCardGrid from "./documents/AdmitCardGrid";
 import AdmitCardRulesPage from "./documents/AdmitCardRulesPage";
 import NoticeBoardReportView from "./documents/NoticeBoardReportView";
@@ -137,6 +138,8 @@ const ReportBody = ({
   if (report.printable === "admit-card") {
     return <AdmitCardGrid rows={rows} templateId={templateId} cardsPerSheet={cardsPerSheet} />;
   }
+  if (report.printable === "admission-form") return <AdmissionFormList rows={rows} />;
+  if (report.printable === "admission-form-blank") return <AdmissionFormList rows={rows} blank />;
   if (report.printable === "admit-card-with-rules") return <AdmitCardRulesPage rows={rows} />;
   if (report.printable === "notice-board") return <NoticeBoardReportView rows={rows} />;
   if (report.printable === "book-label") {

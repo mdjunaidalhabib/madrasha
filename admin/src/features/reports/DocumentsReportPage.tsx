@@ -151,6 +151,35 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     ],
   },
   {
+    key: "student-admission-forms",
+    ...t.r["student-admission-forms"],
+    endpoint: "/reports/student/admission-forms",
+    printable: "admission-form",
+    requiresDivision: true,
+    columns: [
+      { header: col.rollNo, key: "roll" },
+      { header: col.regNoFull, key: "registration_no" },
+      { header: col.studentName, key: "student_name" },
+      { header: col.father, key: "father_name" },
+      { header: col.class, key: "class_name" },
+      { header: col.division, key: "division_name" },
+      { header: col.mobile, key: "guardian_phone" },
+    ],
+  },
+  {
+    // No division/exam requirement: always one static blank form page (see
+    // printableConfig's "single" kind). The endpoint returns one empty row so
+    // the preview paginates even in a madrasa with no students yet.
+    key: "blank-admission-form",
+    ...t.r["blank-admission-form"],
+    endpoint: "/reports/student/admission-form-blank",
+    printable: "admission-form-blank",
+    columns: [
+      { header: col.rollNo, key: "roll" },
+      { header: col.studentName, key: "student_name" },
+    ],
+  },
+  {
     key: "student-sanads",
     // "সনদ" শব্দ শুধু মাদরাসার জন্য; অন্য প্রতিষ্ঠানে সার্টিফিকেট।
     ...(isMadrasa ? t.r["student-sanads"] : t.r["student-certificates"]),

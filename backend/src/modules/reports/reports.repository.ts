@@ -2016,6 +2016,62 @@ export class ReportsRepository {
     );
   }
 
+  /** One row per student with every field the printed admission form
+   * (ভর্তি ফরম) shows - the form is a per-student document like the
+   * transfer letter, so it shares the same roster filters. */
+  findStudentAdmissionForms(madrasaId: number, filters: RosterFilters = {}) {
+    const { conditions, params } = buildRosterFilterSql(madrasaId, filters);
+    return this.runQuery(
+      `
+      SELECT
+        s.id,
+        s.registration_no,
+        s.roll,
+        s.division_id,
+        s.class_id,
+        s.name_bn AS student_name,
+        s.arabic_name,
+        s.age,
+        s.dob AS date_of_birth,
+        s.nid,
+        s.gender,
+        s.blood_group,
+        s.is_orphan,
+        s.residency_type,
+        s.admission_type,
+        s.admission_date,
+        s.father_name,
+        s.father_occupation,
+        s.mother_name,
+        s.mother_occupation,
+        s.guardian_phone,
+        s.alt_guardian_name,
+        s.alt_guardian_relation,
+        s.alt_guardian_phone,
+        s.alt_guardian_address,
+        s.previous_institution,
+        s.previous_result,
+        s.village,
+        s.thana,
+        s.district,
+        s.division AS admin_division,
+        s.academic_year,
+        s.image,
+        ${classNameSql("c")} AS class_name,
+        ${divisionNameSql("d")} AS division_name
+      FROM students s
+      LEFT JOIN classes c ON c.id = s.class_id
+      LEFT JOIN divisions d ON d.id = s.division_id
+      WHERE s.madrasa_id = $1
+        AND s.deleted_at IS NULL
+        AND s.is_active = 1
+        ${conditions}
+      ORDER BY s.roll ASC NULLS LAST, s.id DESC
+      `,
+      params,
+    );
+  }
+
   /* ================= TEACHER ================= */
 
   findTeacherList(madrasaId: number, divisionId?: number) {

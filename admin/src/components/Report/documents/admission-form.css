@@ -1,0 +1,27 @@
+/* ভর্তি ফরম - পাতা ভরে বসার নিয়ম (এক জায়গায়, AdmissionFormSheet.tsx থেকে import)। */
+
+/* রিপোর্টের পাতায় (section[data-report=admission-form*]) পাতার প্যাডিং (= মার্জিন, ডিফল্ট ০)
+   বাদে পুরো জায়গা জুড়ে ফরম। মার্জিন বদলালে ফরমও সেই অনুযায়ী ছোট-বড় হয়। */
+section[data-report^="admission-form"] > .report-content-body,
+section[data-report^="admission-form"] > .report-content-body > div {
+  height: 100%;
+}
+
+.admission-sheet--fill {
+  height: 100%;
+  width: 100%;
+}
+
+/* শিক্ষার্থী প্রোফাইল থেকে সরাসরি প্রিন্ট: পুরো A4, কোনো মার্জিন নয়। */
+.admission-sheet--a4 {
+  width: 210mm;
+  height: 296.5mm;
+}
+
+@media print {
+  .admission-sheet {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    break-inside: avoid;
+  }
+}

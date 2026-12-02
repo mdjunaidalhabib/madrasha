@@ -61,6 +61,8 @@ export type ReportMenuItem = {
     | "certificate"
     | "testimonial"
     | "transfer-letter"
+    | "admission-form"
+    | "admission-form-blank"
     | "attendance-register"
     | "daily-attendance-register"
     | "digital-attendance"
