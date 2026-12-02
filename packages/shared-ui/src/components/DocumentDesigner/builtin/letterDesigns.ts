@@ -2,11 +2,12 @@ import { createKit } from "./kit";
 import { BODY_PLACEHOLDER, type BuiltinDesign } from "./types";
 import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, sealMark, star, titleRibbon } from "./heritage";
 import type { BackendDocumentType } from "../documentTypeMap";
+import { CERTIFICATE_EXTRA_DESIGNS, CERT_H, CERT_W } from "./certificateDesigns";
 
 /**
  * লেটার-ধাঁচের ডকুমেন্ট (সনদ / প্রত্যয়ন পত্র / ছাড়পত্র) - A4-এর ১০ মিমি
  * মার্জিনের কনটেন্ট-বক্সের মাপে বানানো, তাই ডিফল্ট মার্জিনে ১০০% মাপে ঠিকঠাক বসে:
- *   - ল্যান্ডস্কেপ (সনদ):   277 × 190 mm = 1047 × 718 px
+ *   - ল্যান্ডস্কেপ (সনদ):   297 × 210 mm = 1123 × 794 px (পূর্ণ A4, মার্জিন ০ - ভর্তি ফরমের মতো)
  *   - পোর্ট্রেট (প্রত্যয়ন/ছাড়পত্র): 190 × 277 mm = 718 × 1047 px
  * মূল লেখা BODY_PLACEHOLDER লেয়ারে বসে - অ্যাডমিনের সেট করা wording টেমপ্লেট থেকে।
  */
@@ -25,7 +26,7 @@ type LetterConfig = {
 };
 
 const size = (landscape: boolean) =>
-  landscape ? { w: 1047, h: 718 } : { w: 718, h: 1047 };
+  landscape ? { w: CERT_W, h: CERT_H } : { w: 718, h: 1047 };
 
 /** শিরোনাম-পরবর্তী মূল লেখার (body) বক্স ও স্বাক্ষর-সারির y। */
 const flow = (landscape: boolean, h: number, showRef: boolean) => {
@@ -225,7 +226,7 @@ const heritage = (c: LetterConfig): BuiltinDesign => {
 
 const build = (c: LetterConfig) => [heritage(c), gold(c), green(c), blue(c)];
 
-export const CERTIFICATE_DESIGNS = build({
+export const CERTIFICATE_DESIGNS = [...build({
   type: "CERTIFICATE",
   baseId: 300,
   keyPrefix: "cert",
@@ -234,7 +235,7 @@ export const CERTIFICATE_DESIGNS = build({
   signLabel: "প্রধান শিক্ষকের স্বাক্ষর",
   showRef: false,
   names: ["ঐতিহ্যবাহী সনদ", "স্বর্ণালী সনদ", "সবুজ ইসলামিক সনদ", "রয়্যাল ব্লু সনদ"],
-});
+}), ...CERTIFICATE_EXTRA_DESIGNS];
 
 export const TESTIMONIAL_DESIGNS = build({
   type: "TESTIMONIAL",

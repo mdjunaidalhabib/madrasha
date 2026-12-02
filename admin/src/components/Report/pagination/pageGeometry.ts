@@ -28,7 +28,8 @@ export const getDefaultPageMargins = (paperSize: PaperSize): PageMargins => {
 // Per-report default margins (what ReportShell starts with and "ডিফল্ট সেট" resets to).
 export const getReportDefaultMargins = (paperSize: PaperSize, printable?: string): PageMargins => {
   // ভর্তি ফরমের নিজস্ব ডিজাইন পুরো পাতা জুড়ে (হেডার ব্যান্ডসহ) - তাই ডিফল্ট মার্জিন ০।
-  if (printable?.startsWith("admission-form")) return { top: 0, right: 0, bottom: 0, left: 0 };
+  // সনদ (certificate) - একই কারণে পূর্ণ-পাতা ডিজাইন, মার্জিন ০।
+  if (printable?.startsWith("admission-form") || printable === "certificate") return { top: 0, right: 0, bottom: 0, left: 0 };
   const margins = getDefaultPageMargins(paperSize);
   return margins;
 };

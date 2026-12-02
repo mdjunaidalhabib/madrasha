@@ -186,6 +186,9 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     endpoint: "/reports/student/sanads",
     printable: "certificate",
     documentType: "CERTIFICATE",
+    // সনদ ডিফল্টে A4 ল্যান্ডস্কেপ, পূর্ণ পাতা (মার্জিন ০ - দেখুন pageGeometry.ts)।
+    defaultPaperSize: "a4",
+    defaultOrientation: "landscape",
     requiresDivision: true,
     columns: [
       { header: col.rollNo, key: "roll" },

@@ -13,6 +13,9 @@ import { useDocumentTemplateDetailStore } from "../../../../store/documentTempla
 import { useBrandingStore } from "../../../../store/brandingStore";
 import { DEFAULT_ADMIT_CARD_FIELDS } from "../../../../services/brandingApi";
 
+/** সনদের ডিফল্ট (কোনো ডিজাইন বাছা না থাকলে) = পূর্ণ-পাতা ল্যান্ডস্কেপ "ঐতিহ্যবাহী সনদ" - মার্জিন ছাড়া, প্রফেশনাল। */
+const DEFAULT_CERTIFICATE_DESIGN_ID = -304;
+
 export type ResolvedDocumentLayout = {
   layout: DocumentLayout | null;
   /** false = নির্বাচিত DB টেমপ্লেট এখনো আসছে - এই পাসে কিছু রেন্ডার না করাই ভালো। */
@@ -59,7 +62,9 @@ export const useDocumentLayout = (
         ? buildAdmitCardDesign(templateId, admitCardFields || DEFAULT_ADMIT_CARD_FIELDS)
         : templateId
           ? null
-          : getDefaultBuiltinDesign(type));
+          : type === "CERTIFICATE"
+            ? getBuiltinDesign(DEFAULT_CERTIFICATE_DESIGN_ID)
+            : getDefaultBuiltinDesign(type));
 
     if (design) {
       return {

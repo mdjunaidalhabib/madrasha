@@ -144,10 +144,14 @@ export const createKit = () => {
   const signature = (field: string, x: number, y: number, w: number, h: number) =>
     base("signature", x, y, w, h, { field, fit: "contain", alt: "" });
 
+  /** পুরো ক্যানভাস/বর্ডারের জন্য সরাসরি ছবি (data URI বা URL), টানা-মাপে (fill)। */
+  const image = (src: string, x: number, y: number, w: number, h: number, style?: CSSProperties) =>
+    base("image", x, y, w, h, { src, fit: "fill", alt: "" }, style);
+
   const qr = (field: string, x: number, y: number, size: number, style?: CSSProperties) =>
     base("qrcode", x, y, size, size, { field }, style);
 
-  return { text, rect, circle, line, vline, diamond, photo, logo, signature, qr };
+  return { text, rect, circle, line, vline, diamond, photo, logo, signature, qr, image };
 };
 
 export type Kit = ReturnType<typeof createKit>;
