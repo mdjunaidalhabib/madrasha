@@ -248,7 +248,101 @@ const heritage = (): BuiltinDesign => {
   };
 };
 
-export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), heritage(), emerald(), royal(), maroon(), modern()];
+/**
+ * ডিপ ব্লু ক্লাসিক - নীল কোনাকুনি হেডার, সাদা বর্ডারে গোলকোণা ছবি, "পরিচয় পত্র" ব্যাজ,
+ * লেবেল : মান ধাঁচের তথ্য-তালিকা ও নিচে নীল ফুটার (ছাপা-কার্ডের প্রচলিত ধাঁচ)।
+ */
+const deepBlue = (): BuiltinDesign => {
+  const k = createKit();
+  const rows: [string, string][] = [
+    ["পিতার নাম", "{{father_name}}"],
+    ["বিভাগ", "{{division_name}}"],
+    ["শ্রেণি", "{{class_name}}"],
+    ["রোল নং", "{{roll}}"],
+    ["রেজি. নং", "{{registration_no}}"],
+  ];
+  return {
+    id: -107,
+    key: "id-deepblue",
+    type: "ID_CARD",
+    name: "ডিপ ব্লু ক্লাসিক",
+    description: "নীল কোনাকুনি হেডার, গোলকোণা ছবি ও পরিচয় পত্র ব্যাজ",
+    width: W,
+    height: H,
+    background: { color: "#ffffff" },
+    layers: [
+      k.rect(0, 0, W, 128, "#f4b400", {
+        style: { clipPath: "polygon(0 0, 100% 0, 100% 84%, 0 104%)" },
+      }),
+      k.rect(0, 0, W, 124, "linear-gradient(135deg,#0b4a7a 0%,#0f7ea6 100%)", {
+        style: { clipPath: "polygon(0 0, 100% 0, 100% 80%, 0 100%)" },
+      }),
+      k.circle(8, 8, 36, "#ffffff", { stroke: "#f4b400", strokeWidth: 1.5 }),
+      k.logo(11, 11, 30),
+      k.text("{{madrasa_name}}", 48, 8, 148, 36, { size: 11.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
+      k.photo("image", 56, 52, 92, 104, { borderRadius: 14, border: "4px solid #ffffff", boxShadow: "0 3px 10px rgba(11,74,122,0.35)" }),
+      k.text("{{student_name}}", 8, 160, W - 16, 26, { size: 13.5, bold: true, color: "#0b4a7a", wrap: true, lineHeight: 1.1 }),
+      k.rect(62, 190, 80, 16, "#0b4a7a", { radius: 4 }),
+      k.text("পরিচয় পত্র", 62, 190, 80, 16, { size: 9.5, bold: true, color: "#ffffff", spacing: 0.5 }),
+      ...rows.flatMap(([label, token], i) => [
+        k.text(label, 14, 214 + i * 14, 56, 13, { size: 8, color: "#475569", align: "left" }),
+        k.text(`: ${token}`, 68, 214 + i * 14, 128, 13, { size: 9, bold: true, color: "#0f172a", align: "left" }),
+      ]),
+      k.rect(0, 296, W, 2, "#f4b400"),
+      k.rect(0, 298, W, 26, "linear-gradient(135deg,#0b4a7a 0%,#0f7ea6 100%)"),
+      k.text("শিক্ষাবর্ষ {{academic_year}}  |  মোবাইল {{guardian_phone}}", 0, 298, W, 26, { size: 8, color: "#ffffff" }),
+    ],
+  };
+};
+
+/**
+ * মেরুন প্লাম - মেরুন-বেগুনি হেডার, গোল ছবি-ফ্রেম, "আইডি নং" ক্যাপসুল, নিচে বাঁকা ফুটার।
+ */
+const plum = (): BuiltinDesign => {
+  const k = createKit();
+  const rows: [string, string][] = [
+    ["শ্রেণি", "{{class_name}}"],
+    ["বিভাগ", "{{division_name}}"],
+    ["রোল নং", "{{roll}}"],
+    ["পিতার নাম", "{{father_name}}"],
+    ["মোবাইল", "{{guardian_phone}}"],
+  ];
+  return {
+    id: -108,
+    key: "id-plum",
+    type: "ID_CARD",
+    name: "মেরুন প্লাম",
+    description: "মেরুন-বেগুনি হেডার, গোল ছবি ও আইডি নং ক্যাপসুল",
+    width: W,
+    height: H,
+    background: { color: "#fffafb" },
+    layers: [
+      k.rect(0, 0, W, 108, "linear-gradient(135deg,#7a1536 0%,#4b1a6b 100%)", {
+        style: { borderRadius: "0 0 50% 50% / 0 0 22px 22px" },
+      }),
+      k.circle(8, 8, 36, "#ffffff", { stroke: "#e0b252", strokeWidth: 1.5 }),
+      k.logo(11, 11, 30),
+      k.text("{{madrasa_name}}", 48, 8, 148, 36, { size: 11.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
+      k.text("পরিচয় পত্র", 48, 48, 148, 14, { size: 8.5, bold: true, color: "#f6d98a", align: "left", spacing: 0.5 }),
+      k.circle(53, 66, 98, "#e0b252"),
+      k.circle(56, 69, 92, "#ffffff"),
+      k.photo("image", 59, 72, 86, 86, { borderRadius: "50%" }),
+      k.text("{{student_name}}", 8, 164, W - 16, 28, { size: 14, bold: true, color: "#7a1536", wrap: true, lineHeight: 1.1 }),
+      k.rect(46, 194, 112, 17, "#7a1536", { radius: 9 }),
+      k.text("আইডি নং: {{registration_no}}", 46, 194, 112, 17, { size: 9.5, bold: true, color: "#ffffff" }),
+      ...rows.flatMap(([label, token], i) => [
+        k.text(label, 14, 218 + i * 14, 56, 13, { size: 8, color: "#6b5b6b", align: "left" }),
+        k.text(`: ${token}`, 68, 218 + i * 14, 128, 13, { size: 9, bold: true, color: "#2b1a2b", align: "left" }),
+      ]),
+      k.rect(0, 296, W, 28, "linear-gradient(135deg,#4b1a6b 0%,#7a1536 100%)", {
+        style: { borderRadius: "50% 50% 0 0 / 14px 14px 0 0" },
+      }),
+      k.text("শিক্ষাবর্ষ {{academic_year}}", 0, 304, W, 18, { size: 8.5, color: "#f6d98a" }),
+    ],
+  };
+};
+
+export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), heritage(), emerald(), royal(), maroon(), modern(), deepBlue(), plum()];
 
 /** পিছনের পাতা কিছু না বাছলে (ডিফল্ট) এই ডিজাইনটাই ব্যবহৃত হয়। */
 export const DEFAULT_ID_CARD_BACK_ID = -111;
@@ -331,6 +425,63 @@ const backDesign = (t: BackTheme): BuiltinDesign => {
     side: "back",
     background: { color: t.bg },
     layers,
+  };
+};
+
+type NoticeBackTheme = {
+  id: number;
+  key: string;
+  name: string;
+  description: string;
+  bg: string;
+  ink: string;
+  muted: string;
+  accent: string;
+  title: string;
+  bar: string;
+  chip: string;
+};
+
+/**
+ * নোটিশ-ধাঁচের পিছনের পাতা - উপরে "কার্ড পেলে মাদরাসায় পৌঁছে দিন" নোটিশ, মাঝে লোগো ও মাদরাসার
+ * নাম, "যোগাযোগ" (ফেরতের ঠিকানা/ফোন), ইস্যু-মেয়াদ চিপ ও অধ্যক্ষের স্বাক্ষর। সামনের "ডিপ ব্লু ক্লাসিক"
+ * ও "মেরুন প্লাম" ডিজাইনের সাথে মেলে।
+ */
+const noticeBack = (t: NoticeBackTheme): BuiltinDesign => {
+  const k = createKit();
+  return {
+    id: t.id,
+    key: t.key,
+    type: "ID_CARD",
+    name: t.name,
+    description: t.description,
+    width: W,
+    height: H,
+    side: "back",
+    background: { color: t.bg },
+    layers: [
+      k.rect(0, 0, W, 8, t.bar),
+      k.text("এই কার্ডটি ব্যবহারকারী ব্যতীত অন্য কেউ পেলে মাদরাসায় পৌঁছে দিবেন।", 14, 16, W - 28, 40, { size: 9, bold: true, color: t.ink, wrap: true, lineHeight: 1.45 }),
+      k.circle(W / 2 - 24, 62, 48, "#ffffff", { stroke: t.accent, strokeWidth: 1.5 }),
+      k.logo(W / 2 - 19, 67, 38),
+      k.text("{{madrasa_name}}", 10, 114, W - 20, 28, { size: 11.5, bold: true, color: t.title, wrap: true, lineHeight: 1.15 }),
+      k.line(32, 148, W - 64, t.accent, 1.5),
+      k.text("যোগাযোগ:", 14, 154, W - 28, 14, { size: 9, bold: true, color: t.title }),
+      k.text("{{id_lost_return}}", 14, 169, W - 28, 44, { size: 8.5, color: t.ink, valign: "top", wrap: true, lineHeight: 1.45 }),
+      k.rect(12, 218, 88, 30, t.chip, { radius: 6 }),
+      k.text("ইস্যু তারিখ", 18, 220, 76, 10, { size: 7, color: t.muted, align: "left" }),
+      k.text("{{id_issue_date}}", 18, 231, 76, 15, { size: 10, bold: true, color: t.ink, align: "left" }),
+      k.rect(104, 218, 88, 30, t.chip, { radius: 6 }),
+      k.text("মেয়াদ শেষ", 110, 220, 76, 10, { size: 7, color: t.muted, align: "left" }),
+      k.text("{{id_expiry_date}}", 110, 231, 76, 15, { size: 10, bold: true, color: t.ink, align: "left" }),
+      k.text("{{student_name}}\nরেজি. নং: {{registration_no}}", 14, 256, 84, 40, { size: 7.5, color: t.muted, align: "left", valign: "bottom", wrap: true, lineHeight: 1.35 }),
+      k.signature("principal_signature", 108, 252, 80, 30),
+      k.line(104, 284, 88, t.muted, 1),
+      k.text("{{principal_title}}", 104, 286, 88, 14, { size: 8.5, bold: true, color: t.ink }),
+      k.rect(0, 306, W, 2, t.accent),
+      k.rect(0, 308, W, 16, t.bar),
+      k.text("শিক্ষাবর্ষ {{academic_year}}", 0, 308, W, 16, { size: 8, color: "#ffffff" }),
+    ],
   };
 };
 
@@ -429,5 +580,31 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     strip: T.green,
     stripText: "#fdf4d8",
     frames: (k) => [k.rect(5, 5, W - 10, H - 10, "transparent", { stroke: T.gold, strokeWidth: 1 })],
+  }),
+  noticeBack({
+    id: -117,
+    key: "id-back-deepblue",
+    name: "ডিপ ব্লু ক্লাসিক (পিছন)",
+    description: "নোটিশ, যোগাযোগ ও নীল ফুটার",
+    bg: "#ffffff",
+    ink: "#0f172a",
+    muted: "#475569",
+    accent: "#f4b400",
+    title: "#0b4a7a",
+    bar: "linear-gradient(135deg,#0b4a7a 0%,#0f7ea6 100%)",
+    chip: "#e8f2f8",
+  }),
+  noticeBack({
+    id: -118,
+    key: "id-back-plum",
+    name: "মেরুন প্লাম (পিছন)",
+    description: "নোটিশ, যোগাযোগ ও মেরুন-বেগুনি ফুটার",
+    bg: "#fffafb",
+    ink: "#2b1a2b",
+    muted: "#6b5b6b",
+    accent: "#e0b252",
+    title: "#7a1536",
+    bar: "linear-gradient(135deg,#7a1536 0%,#4b1a6b 100%)",
+    chip: "#f6e8ee",
   }),
 ];

@@ -58,23 +58,6 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     ],
   },
   {
-    key: "student-id-card-backs",
-    ...t.r["student-id-card-backs"],
-    endpoint: "/reports/student/id-cards",
-    printable: "id-card",
-    documentType: "ID_CARD",
-    backOnly: true,
-    requiresDivision: true,
-    columns: [
-      { header: col.rollNo, key: "roll" },
-      { header: col.regNoFull, key: "registration_no" },
-      { header: col.studentName, key: "student_name" },
-      { header: col.class, key: "class_name" },
-      { header: col.division, key: "division_name" },
-      { header: col.mobile, key: "guardian_phone" },
-    ],
-  },
-  {
     key: "student-admit-cards",
     ...t.r["student-admit-cards"],
     endpoint: "/reports/student/admit-cards",

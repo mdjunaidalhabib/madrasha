@@ -25,6 +25,7 @@ import { useSelectedTemplateOverrideStore, type CardsPerPage } from "../../store
 import {
   DEFAULT_ID_CARD_BACK_ID,
   getBuiltinDesign,
+  getMatchingBackDesignId,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportsText } from "./reports.text";
@@ -166,9 +167,15 @@ const ReportShell = ({
   const backChosenByUser = useRef(false);
   const pairChosenByUser = useRef(false);
 
-  const activeReport = useMemo(
+  const baseReport = useMemo(
     () => reports.find((item) => item.key === activeKey) || reports[0],
     [activeKey, reports],
+  );
+  // আইডি কার্ড: "শুধু পিছনের পাশ" বাছলে রিপোর্টটা পিছনের পাতা ছাপার মোডে (backOnly) চলে।
+  const [idCardBackOnly, setIdCardBackOnly] = useState(false);
+  const activeReport = useMemo(
+    () => (baseReport.printable === "id-card" && idCardBackOnly ? { ...baseReport, backOnly: true } : baseReport),
+    [baseReport, idCardBackOnly],
   );
 
   // Reports that offer a "কলাম" menu (ReportMenuItem.columnOptions) get the
@@ -460,6 +467,7 @@ const ReportShell = ({
     setIdCardBackWithFront(true);
     backChosenByUser.current = false;
     setIdCardBackId(tenantBackDefault);
+    setIdCardBackOnly(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeKey, activeReport.defaultOrientation, activeReport.defaultPaperSize]);
 
@@ -478,11 +486,32 @@ const ReportShell = ({
     setIdCardBackId(id);
   };
 
+  const handleIdCardSideChange = (side: "both" | "front" | "back") => {
+    if (side === "back") {
+      // শুধু পিছন: সামনের বাছা ডিজাইনের সাথে মেলানো পিছনের ডিজাইন বসে (না থাকলে ডিফল্ট)।
+      setIdCardBackWithFront(false);
+      backChosenByUser.current = true;
+      setIdCardBackId(getMatchingBackDesignId(selectedTemplateId) ?? tenantBackDefault);
+      setIdCardBackOnly(true);
+      return;
+    }
+    setIdCardBackOnly(false);
+    pairChosenByUser.current = true;
+    setIdCardPairBackId(
+      side === "both" ? (getMatchingBackDesignId(selectedTemplateId) ?? tenantBackDefault) : null,
+    );
+  };
+
   // ডিজাইন বদলালে কাগজের দিকও সেটার সাথে মিলিয়ে নেয় (ল্যান্ডস্কেপ সনদ → ল্যান্ডস্কেপ পাতা),
   // যাতে ডিজাইন ছোট হয়ে আঁটার বদলে পুরো পাতা জুড়ে বসে। DB টেমপ্লেটের মাপ তালিকায় নেই,
   // তাই শুধু বিল্ট-ইন ডিজাইনে প্রযোজ্য।
   const handleTemplateChange = (id: number | null) => {
     setSelectedTemplateId(id);
+    // আইডি কার্ড: দুই পাশ বাছা থাকলে সামনের ডিজাইনের সাথে মেলানো পিছনের ডিজাইন বসে (পরে আলাদা করে বদলানো যায়)।
+    if (activeReport.printable === "id-card" && !activeReport.backOnly && idCardPairBackId !== null) {
+      pairChosenByUser.current = true;
+      setIdCardPairBackId(getMatchingBackDesignId(id) ?? tenantBackDefault);
+    }
     const design = getBuiltinDesign(id);
     // প্রবেশপত্র সবসময় শিটে (২টি উপর-নিচ) বসে - ডিজাইনের ল্যান্ডস্কেপ মাপে কাগজ ঘোরানো হয় না।
     if (activeReport.printable === "admit-card" || activeReport.printable === "book-label") return;
@@ -554,6 +583,7 @@ const ReportShell = ({
       setCardsPerPage(cardsPerPageParam as CardsPerPage);
     }
 
+    if (searchParams.get("id_side") === "back") setIdCardBackOnly(true);
     if (searchParams.get("id_with_front") === "0") setIdCardBackWithFront(false);
 
     const idPairParam = searchParams.get("id_pair");
@@ -819,6 +849,7 @@ const ReportShell = ({
       subject: selectedSubject || undefined,
       template_id: selectedTemplateId ? String(selectedTemplateId) : undefined,
       cards_per_page: cardsPerPage !== "auto" ? cardsPerPage : undefined,
+      id_side: activeReport.backOnly ? "back" : undefined,
       id_with_front: activeReport.backOnly && !idCardBackWithFront ? "0" : undefined,
       id_pair:
         activeReport.printable === "id-card" && !activeReport.backOnly && idCardPairBackId !== tenantBackDefault
@@ -982,11 +1013,11 @@ const ReportShell = ({
               idCardBackId={idCardBackId}
               onIdCardBackChange={handleIdCardBackChange}
               idCardPairBackId={idCardPairBackId}
-              idCardBackWithFront={idCardBackWithFront}
-              onIdCardBackWithFrontChange={setIdCardBackWithFront}
-              onIdCardPairChange={(both) => {
+              idCardSide={idCardBackOnly ? "back" : idCardPairBackId === null || cardsPerPage !== "1" ? "front" : "both"}
+              onIdCardSideChange={handleIdCardSideChange}
+              onIdCardPairBackChange={(id) => {
                 pairChosenByUser.current = true;
-                setIdCardPairBackId(both ? tenantBackDefault : null);
+                setIdCardPairBackId(id);
               }}
               marksheetPanelOpen={marksheetPanelOpen}
               onMarksheetPanelToggle={() => setMarksheetPanelOpen((prev) => !prev)}

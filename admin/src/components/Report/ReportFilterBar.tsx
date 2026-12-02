@@ -76,10 +76,11 @@ type ReportFilterBarProps = {
   onIdCardBackChange: (id: number | null) => void;
   /** আইডি কার্ড ("একক শিক্ষার্থী" মোড): সামনের সাথে একই পাতায় ছাপার পিছনের ডিজাইন (null = শুধু সামনে) */
   idCardPairBackId: number | null;
-  onIdCardPairChange: (both: boolean) => void;
-  /** "আইডি কার্ড ব্যাক" রিপোর্ট ("একক শিক্ষার্থী" মোড): পিছনের সাথে সামনেও ছাপা হবে কি না। */
-  idCardBackWithFront: boolean;
-  onIdCardBackWithFrontChange: (value: boolean) => void;
+  /** আইডি কার্ড: কোন পাশ ছাপা হবে। */
+  idCardSide: "both" | "front" | "back";
+  onIdCardSideChange: (side: "both" | "front" | "back") => void;
+  /** আইডি কার্ড "একক শিক্ষার্থী" মোডে দুই পাশ বাছা থাকলে পিছনের ডিজাইন বদল। */
+  onIdCardPairBackChange: (id: number) => void;
   /** Marksheet report only: whether the docked settings panel is open, and how to toggle it. */
   marksheetPanelOpen?: boolean;
   onMarksheetPanelToggle?: () => void;
@@ -145,9 +146,9 @@ const ReportFilterBar = ({
   idCardBackId,
   onIdCardBackChange,
   idCardPairBackId,
-  onIdCardPairChange,
-  idCardBackWithFront,
-  onIdCardBackWithFrontChange,
+  idCardSide,
+  onIdCardSideChange,
+  onIdCardPairBackChange,
   marksheetPanelOpen = false,
   onMarksheetPanelToggle,
   admitCardPanelOpen = false,
@@ -265,7 +266,7 @@ const ReportFilterBar = ({
         )}
 
         {/* সামনের ডিজাইন: আইডি কার্ড রিপোর্টে সবসময়; ব্যাক রিপোর্টে শুধু "দুই পাশ" বাছা থাকলে (একক শিক্ষার্থী মোড)। */}
-        {activeReport.documentType && (!activeReport.backOnly || (idCardBackWithFront && cardsPerPage === "1")) && (
+        {activeReport.documentType && !activeReport.backOnly && (
           <FilterSelect
             value={selectedTemplateId ?? ""}
             onChange={(value) => onTemplateChange(value ? Number(value) : null)}
@@ -340,31 +341,19 @@ const ReportFilterBar = ({
           </FilterSelect>
         )}
 
-        {/* একক শিক্ষার্থী মোডে: কোন পাশ ছাপব - ডিফল্ট দুই পাশ (উপরে সামনে, নিচে পিছনে); পিছনের ডিজাইন
-            Talimat-এ সেট করা ডিফল্ট। */}
-        {activeReport.printable === "id-card" && activeReport.backOnly && cardsPerPage === "1" && (
+        {/* আইডি কার্ড: কোন পাশ ছাপব - "দুই পাশ" শুধু একক শিক্ষার্থী মোডে (উপরে সামনে, নিচে পিছনে);
+            "শুধু পিছন" সব মোডেই (একসাথে অনেকের পিছনের পাতা)। */}
+        {activeReport.printable === "id-card" && (
           <FilterSelect
-            value={idCardBackWithFront ? "both" : "back"}
-            onChange={(value) => onIdCardBackWithFrontChange(value === "both")}
+            value={idCardSide}
+            onChange={(value) => onIdCardSideChange(value as "both" | "front" | "back")}
             wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
             selectClassName={selectFieldClass}
             iconClassName={selectIconClass}
           >
-            <option value="both">{ui.bothSides}</option>
-            <option value="back">{ui.backOnly}</option>
-          </FilterSelect>
-        )}
-
-        {activeReport.printable === "id-card" && !activeReport.backOnly && cardsPerPage === "1" && (
-          <FilterSelect
-            value={idCardPairBackId === null ? "front" : "both"}
-            onChange={(value) => onIdCardPairChange(value === "both")}
-            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
-            selectClassName={selectFieldClass}
-            iconClassName={selectIconClass}
-          >
-            <option value="both">{ui.bothSides}</option>
+            {cardsPerPage === "1" && <option value="both">{ui.bothSides}</option>}
             <option value="front">{ui.frontOnly}</option>
+            <option value="back">{ui.backOnly}</option>
           </FilterSelect>
         )}
 

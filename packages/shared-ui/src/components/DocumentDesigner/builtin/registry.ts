@@ -47,6 +47,14 @@ export const listBuiltinBackDesigns = (): BuiltinDesign[] =>
 export const getDefaultBuiltinBackDesign = (): BuiltinDesign =>
   ID_CARD_BACK_DESIGNS.find((design) => design.id === DEFAULT_ID_CARD_BACK_ID)!;
 
+/** সামনের বিল্ট-ইন ডিজাইনের সাথে মেলানো পিছনের ডিজাইনের id ("id-foo" → "id-back-foo"); না থাকলে null। */
+export const getMatchingBackDesignId = (frontId: number | null | undefined): number | null => {
+  const front = getBuiltinDesign(frontId);
+  if (!front || front.type !== "ID_CARD") return null;
+  const back = ID_CARD_BACK_DESIGNS.find((design) => design.key === front.key.replace(/^id-/, "id-back-"));
+  return back?.id ?? null;
+};
+
 /** পিছনের পাতার ডিজাইন খোঁজে; অজানা id হলে ডিফল্ট পিছনের ডিজাইন। */
 export const getBuiltinBackDesign = (id: number | null | undefined): BuiltinDesign =>
   ID_CARD_BACK_DESIGNS.find((design) => design.id === id) ??
