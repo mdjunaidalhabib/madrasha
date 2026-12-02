@@ -22,7 +22,10 @@ import { useSelectedTemplateOverrideStore } from "../../store/selectedTemplateOv
 import { PageGeometryContext } from "./pagination/PageGeometryContext";
 import { PX_TO_MM, computeContentGrid, resolveCardsPerSheet } from "./documents/engine/cardSheetLayout";
 import { useBackLayout, useDocumentLayout } from "./documents/engine/useDocumentLayout";
-import { DEFAULT_ID_CARD_BACK_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
+import {
+  DEFAULT_ID_CARD_BACK_ID,
+  TRANSCRIPT_MARKSHEET_ID,
+} from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
 import { useNoticeBoardReportStore } from "../../store/noticeBoardReportStore";
 
@@ -640,9 +643,17 @@ const PaginatedReportPreview = ({
   const typeOrientation: Orientation = twoColA4Type ? "portrait" : orientation;
   // ২-আপ মোডে প্রতিটি অর্ধেকের চার পাশে A5-এর সমান মার্জিন (৭মিমি) - মাঝখানে কাটলে দুই টুকরোর
   // চার পাশেই সমান জায়গা থাকে, তাই ব্যবহারকারীর মার্জিন এখানে প্রযোজ্য নয়।
+  // "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট: নকশা-করা বর্ডার কাগজের কিনারা পর্যন্ত যায় - মার্জিন ০, ব্র্যান্ড হেডার/ব্যাকগ্রাউন্ড বন্ধ।
+  const selectedDesignId = useSelectedTemplateOverrideStore((s) => s.templateId);
+  const fullBleedMarksheet = report.printable === "marksheet" && selectedDesignId === TRANSCRIPT_MARKSHEET_ID;
   const margins = useMemo(
-    () => (marksheetTwoUp ? getDefaultPageMargins("a5") : marginsProp ?? getDefaultPageMargins(paperSize)),
-    [marksheetTwoUp, marginsProp, paperSize],
+    () =>
+      fullBleedMarksheet
+        ? { top: 0, right: 0, bottom: 0, left: 0 }
+        : marksheetTwoUp
+          ? getDefaultPageMargins("a5")
+          : marginsProp ?? getDefaultPageMargins(paperSize),
+    [fullBleedMarksheet, marksheetTwoUp, marginsProp, paperSize],
   );
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -769,6 +780,7 @@ const PaginatedReportPreview = ({
   const usesNoticePad = report.printable === "notice-board" && noticePadDesign !== "plain";
   const showBrandAtAll =
     !usesNoticePad &&
+    !fullBleedMarksheet &&
     (report.printable === "marksheet" || report.printable === "notice-board" || !hideBrandHeader) &&
     report.printable !== "id-card";
   // Each marksheet is a standalone per-student document, so every one carries
@@ -913,7 +925,7 @@ const PaginatedReportPreview = ({
       // spacer, or the default text footer (see ReportBrandFooter /
       // getFooterBandReserveMm) - never for the "enabled but nothing set
       // yet" case, which correctly stays a real zero-height blank.
-      const footerBandReservedPx = getFooterBandReserveMm(branding) * MM_TO_CSS_PX;
+      const footerBandReservedPx = fullBleedMarksheet ? 0 : getFooterBandReserveMm(branding) * MM_TO_CSS_PX;
       const availableHeightPx =
         getPaperHeightPx(paperSize, orientation) - verticalPaddingPx - footerBandReservedPx;
 
@@ -1176,7 +1188,10 @@ const PaginatedReportPreview = ({
   }, [sheetPaperSize, sheetOrientation]);
 
   const scaleStyle = { "--report-preview-scale": previewScale } as CSSProperties;
-  const pageGeometry = useMemo(() => ({ paperSize, orientation, margins }), [paperSize, orientation, margins]);
+  const pageGeometry = useMemo(
+    () => ({ paperSize, orientation, margins, fullBleed: fullBleedMarksheet }),
+    [paperSize, orientation, margins, fullBleedMarksheet],
+  );
 
   const statusPage: ResolvedPage = {
     key: `${report.key}-status`,
@@ -1249,13 +1264,13 @@ const PaginatedReportPreview = ({
         data-density={page.density}
         style={{ padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm` }}
       >
-        {!isLetterhead && !usesNoticePad && (
+        {!isLetterhead && !usesNoticePad && !fullBleedMarksheet && (
           <>
             <ReportBackground />
             <ReportWatermark />
           </>
         )}
-        {!usesNoticePad && <ReportBrandFooter />}
+        {!usesNoticePad && !fullBleedMarksheet && <ReportBrandFooter />}
         {showsBrandHeader && <ReportBrandHeader />}
         <div className="report-content-body">
           <ReportContent

@@ -8,6 +8,8 @@ export type PageGeometry = {
   paperSize: PaperSize;
   orientation: Orientation;
   margins: PageMargins;
+  /** পূর্ণ-পাতা ডিজাইন (যেমন মার্কশিট ট্রান্সক্রিপ্ট): ব্র্যান্ড ফুটার আঁকা হয় না, তাই তার জায়গা রাখা হয় না। */
+  fullBleed?: boolean;
 };
 
 /**
@@ -25,7 +27,7 @@ export const usePageContentBoxMm = (): ContentBoxMm | null => {
   const branding = useBrandingStore((s) => s.branding);
   if (!geometry) return null;
 
-  const { paperSize, orientation, margins } = geometry;
+  const { paperSize, orientation, margins, fullBleed } = geometry;
   return {
     width: getPaperWidthMm(paperSize, orientation) - margins.left - margins.right,
     // 0.5mm সেফটি: পূর্ণ উচ্চতার বক্স কখনো পাতা ছাপিয়ে বাড়তি ফাঁকা পাতা না বানায়।
@@ -33,7 +35,7 @@ export const usePageContentBoxMm = (): ContentBoxMm | null => {
       getPaperHeightMm(paperSize, orientation) -
       margins.top -
       margins.bottom -
-      getFooterBandReserveMm(branding) -
+      (fullBleed ? 0 : getFooterBandReserveMm(branding)) -
       0.5,
   };
 };

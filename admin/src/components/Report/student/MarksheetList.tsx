@@ -9,6 +9,8 @@ import { printCell, printMeritRank, printValue } from "../printFormat";
 import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
 import { reportText, type ReportText } from "../report.text";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
+import { TRANSCRIPT_MARKSHEET_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
+import TranscriptMarksheet from "./TranscriptMarksheet";
 
 type SubjectMark = {
   book_id?: number | string;
@@ -85,7 +87,7 @@ const getInfoFields = (
 ) =>
   fieldSettings
     .filter((field) => field.visible && INFO_FIELD_DEFS[field.key] && (isMadrasa || field.key !== "madrasa_grade"))
-    .map((field) => ({ label: t.col[INFO_FIELD_DEFS[field.key].label], value: INFO_FIELD_DEFS[field.key].value(row) }));
+    .map((field) => ({ key: field.key, label: t.col[INFO_FIELD_DEFS[field.key].label], value: INFO_FIELD_DEFS[field.key].value(row) }));
 
 const SIGNATURE_CELL_CLASS = {
   left: "col-start-1 row-start-1 justify-self-start",
@@ -118,6 +120,24 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
   const marksheetFields = useBrandingStore((s) => s.branding?.marksheet_fields) || DEFAULT_MARKSHEET_FIELDS;
   // Signature toggles + sides share the marksheet_fields list; missing = shown at the default side.
   const visibleSignatures = getSignatureSettings(marksheetFields).filter((signature) => signature.visible);
+
+  // রেডিমেড "একাডেমিক ট্রান্সক্রিপ্ট" ডিজাইন - বিষয়-সংখ্যা বদলায় বলে স্থির লেয়ার নয়, নিজস্ব কম্পোনেন্ট।
+  if (templateId === TRANSCRIPT_MARKSHEET_ID) {
+    return (
+      <TranscriptMarksheet
+        row={row}
+        subjects={subjects}
+        infoFields={getInfoFields(row, marksheetFields, t, isMadrasa)}
+        signatures={visibleSignatures.map((signature) => ({
+          key: signature.key,
+          label: signatureLabel(t, signature.key),
+          position: signature.position,
+        }))}
+        t={t}
+        isMadrasa={isMadrasa}
+      />
+    );
+  }
 
   if (layout) return <FittedCanvas layout={layout} row={brandedRow} />;
 

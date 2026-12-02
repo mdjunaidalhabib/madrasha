@@ -3,13 +3,14 @@ import type { BackendDocumentType } from "../documentTypeMap";
 import { DEFAULT_ID_CARD_BACK_ID, ID_CARD_BACK_DESIGNS, ID_CARD_DESIGNS } from "./idCardDesigns";
 import { ADMIT_CARD_DESIGNS } from "./admitCardDesigns";
 import { BOOK_LABEL_DESIGNS } from "./bookLabelDesigns";
+import { MARKSHEET_DESIGNS, TRANSCRIPT_MARKSHEET_ID } from "./marksheetDesigns";
 import { CERTIFICATE_DESIGNS, TESTIMONIAL_DESIGNS, TRANSFER_LETTER_DESIGNS } from "./letterDesigns";
 import { BODY_PLACEHOLDER, type BuiltinDesign } from "./types";
 
 export { BODY_PLACEHOLDER };
 export type { BuiltinDesign };
 
-export { DEFAULT_ID_CARD_BACK_ID };
+export { DEFAULT_ID_CARD_BACK_ID, TRANSCRIPT_MARKSHEET_ID };
 
 const ALL_DESIGNS: BuiltinDesign[] = [
   ...ID_CARD_DESIGNS,
@@ -19,6 +20,7 @@ const ALL_DESIGNS: BuiltinDesign[] = [
   ...TESTIMONIAL_DESIGNS,
   ...TRANSFER_LETTER_DESIGNS,
   ...BOOK_LABEL_DESIGNS,
+  ...MARKSHEET_DESIGNS,
 ];
 
 const BY_ID = new Map(ALL_DESIGNS.map((design) => [design.id, design]));
