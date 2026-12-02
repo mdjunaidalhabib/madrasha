@@ -24,6 +24,7 @@ import { PX_TO_MM, computeContentGrid, resolveCardsPerSheet } from "./documents/
 import { useBackLayout, useDocumentLayout } from "./documents/engine/useDocumentLayout";
 import { DEFAULT_ID_CARD_BACK_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
+import { useNoticeBoardReportStore } from "../../store/noticeBoardReportStore";
 
 type PaginatedReportPreviewProps = {
   loading: boolean;
@@ -762,7 +763,12 @@ const PaginatedReportPreview = ({
   // notice-board joins marksheet here for the same reason a wall notice
   // needs the letterhead (madrasa name/address/logo) to always show, even
   // though this whole report page otherwise hides it via hideBrandHeader.
+  // নোটিশ বোর্ডে মাদরাসা প্যাড (NoticePadFrame) বাছা থাকলে প্যাডই হেডার/ফুটার/ওয়াটারমার্ক আঁকে -
+  // তাই সাধারণ ব্র্যান্ড হেডার, ফুটার, ব্যাকগ্রাউন্ড ও ওয়াটারমার্ক বন্ধ (নাহলে দুই হেডার একসাথে ছাপা হতো)।
+  const noticePadDesign = useNoticeBoardReportStore((s) => s.padDesign);
+  const usesNoticePad = report.printable === "notice-board" && noticePadDesign !== "plain";
   const showBrandAtAll =
+    !usesNoticePad &&
     (report.printable === "marksheet" || report.printable === "notice-board" || !hideBrandHeader) &&
     report.printable !== "id-card";
   // Each marksheet is a standalone per-student document, so every one carries
@@ -1243,13 +1249,13 @@ const PaginatedReportPreview = ({
         data-density={page.density}
         style={{ padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm` }}
       >
-        {!isLetterhead && (
+        {!isLetterhead && !usesNoticePad && (
           <>
             <ReportBackground />
             <ReportWatermark />
           </>
         )}
-        <ReportBrandFooter />
+        {!usesNoticePad && <ReportBrandFooter />}
         {showsBrandHeader && <ReportBrandHeader />}
         <div className="report-content-body">
           <ReportContent

@@ -73,6 +73,10 @@ export const reportUiText = defineText({
     noNoticeYet: "এখনো কোনো নোটিশ তৈরি করা হয়নি।",
     writeFirstNotice: "এখান থেকে প্রথম নোটিশটি লিখুন",
     sentenceEnd: "।",
+    padPlain: "সাধারণ (প্যাড ছাড়া)",
+    padReadyDesigns: "মাদরাসা প্যাড ডিজাইন",
+    padClassic: "প্যাড ১ - সাদা হেডার ও নীল ফুটার",
+    padBanner: "প্যাড ২ - সবুজ ব্যানার",
   },
   en: {
     reportsHeading: "Reports",
@@ -136,5 +140,9 @@ export const reportUiText = defineText({
     noNoticeYet: "No notice has been created yet.",
     writeFirstNotice: "Write the first notice here",
     sentenceEnd: ".",
+    padPlain: "Plain (no pad)",
+    padReadyDesigns: "Madrasa pad designs",
+    padClassic: "Pad 1 - White header, blue footer",
+    padBanner: "Pad 2 - Green banner",
   },
 });

@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Settings2 } from "lucide-react";
 import FilterSelect from "../../common/FilterSelect";
-import { useNoticeBoardReportStore } from "../../../store/noticeBoardReportStore";
+import { useNoticeBoardReportStore, type NoticePadDesign } from "../../../store/noticeBoardReportStore";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { reportUiText } from "../reportUi.text";
 
@@ -17,6 +17,8 @@ const NoticeBoardPicker = ({ selectClassName, iconClassName }: NoticeBoardPicker
   const selectedId = useNoticeBoardReportStore((s) => s.selectedId);
   const setSelectedId = useNoticeBoardReportStore((s) => s.setSelectedId);
   const load = useNoticeBoardReportStore((s) => s.load);
+  const padDesign = useNoticeBoardReportStore((s) => s.padDesign);
+  const setPadDesign = useNoticeBoardReportStore((s) => s.setPadDesign);
   const ui = useText(reportUiText);
 
   useEffect(() => {
@@ -40,6 +42,20 @@ const NoticeBoardPicker = ({ selectClassName, iconClassName }: NoticeBoardPicker
             {n.title}
           </option>
         ))}
+      </FilterSelect>
+      {/* প্যাড ডিজাইন: সাধারণ নোটিশ, বা দুইটা মাদরাসা প্যাডের একটি (NoticePadFrame) */}
+      <FilterSelect
+        value={padDesign}
+        onChange={(value) => setPadDesign(value as NoticePadDesign)}
+        wrapperClassName="min-w-[180px] flex-1 sm:w-auto sm:flex-none"
+        selectClassName={selectClassName}
+        iconClassName={iconClassName}
+      >
+        <option value="plain">{ui.padPlain}</option>
+        <optgroup label={ui.padReadyDesigns}>
+          <option value="pad-classic">{ui.padClassic}</option>
+          <option value="pad-banner">{ui.padBanner}</option>
+        </optgroup>
       </FilterSelect>
       <Link
         to="/talimat/settings/notices"

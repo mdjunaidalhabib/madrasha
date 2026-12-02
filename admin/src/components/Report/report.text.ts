@@ -129,6 +129,7 @@ export const reportText = defineText({
     pageLabel: "পৃষ্ঠা:",
     yearSuffix: " ইং",
     dateLabel: "তারিখ:",
+    refLabel: "স্মারক নং:",
     phoneLabel: "ফোন:",
 
     // ---- titles ----
@@ -281,6 +282,7 @@ export const reportText = defineText({
     pageLabel: "Page:",
     yearSuffix: "",
     dateLabel: "Date:",
+    refLabel: "Ref No.:",
     phoneLabel: "Phone:",
     title: {
       resultSummary: "Result Summary",
