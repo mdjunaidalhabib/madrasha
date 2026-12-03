@@ -11,6 +11,11 @@ const escapeHtml = (value) =>
       })[char],
   );
 
+/** Embeds the server's domain lookup result (null = platform host). */
+export function adminDomainMeta(institution) {
+  return `<meta name="ems-admin-domain" content="${escapeHtml(JSON.stringify(institution ?? null))}" />`;
+}
+
 export function institutionHtml(html, institution, apiBase) {
   const name = escapeHtml(institution.name);
   const icon = institution.logo

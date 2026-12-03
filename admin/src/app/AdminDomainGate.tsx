@@ -13,9 +13,24 @@ const text = {
   en: { loading: "Loading…", failed: "Could not connect. Please try again.", retry: "Try again" },
 };
 let bootstrap: Promise<void> | null = null;
+const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
+/** A momentary network/DNS blip should not land the user on the error
+ * screen: retry a few times with backoff before giving up. */
+async function resolveWithRetry() {
+  const delays = [800, 2000, 4000];
+  for (let i = 0; ; i++) {
+    try {
+      return await resolveAdminDomain();
+    } catch (error) {
+      if (i >= delays.length) throw error;
+      console.warn("[admin] domain lookup failed, retrying…", error);
+      await wait(delays[i]);
+    }
+  }
+}
 function initialize() {
   if (!bootstrap)
-    bootstrap = resolveAdminDomain()
+    bootstrap = resolveWithRetry()
       .then((institution) => {
         const auth = useAuthStore.getState();
         if (institution && auth.token && auth.madrasaSlug !== institution.slug) auth.logout();

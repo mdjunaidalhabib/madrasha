@@ -4,7 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
-import { institutionHtml } from "./branding.mjs";
+import { institutionHtml, adminDomainMeta } from "./branding.mjs";
 
 const root = fileURLToPath(new URL("../dist/", import.meta.url));
 const html = await readFile(resolve(root, "index.html"), "utf8");
@@ -103,6 +103,7 @@ createServer(async (req, res) => {
       // Branding lookup is best-effort: if the API is unreachable, serve the
       // platform shell instead of blocking the whole admin with a 503.
       let data = null;
+      let resolved = false;
       try {
         const response = await fetch(`${api}/website/resolve-admin-domain`, {
           headers: { Origin: `https://${host}` },
@@ -110,10 +111,16 @@ createServer(async (req, res) => {
         });
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         ({ data } = await response.json());
+        resolved = true;
       } catch (err) {
         console.error(`[admin] domain lookup via ${api} failed for ${host}:`, err?.cause?.code || err?.message || err);
       }
-      body = Buffer.from(data ? institutionHtml(html, data, publicApi) : html);
+      let page = data ? institutionHtml(html, data, publicApi) : html;
+      // Hand the answer to the client so it needn't ask again: "null" = our
+      // platform host (EMS login), an object = an institution's own domain.
+      // On lookup failure nothing is embedded and the client asks itself.
+      if (resolved) page = page.replace("</head>", `${adminDomainMeta(data)}</head>`);
+      body = Buffer.from(page);
       type = types[".html"];
     }
     res.setHeader("Content-Type", type);
