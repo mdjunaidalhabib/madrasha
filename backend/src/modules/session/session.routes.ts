@@ -7,6 +7,7 @@ import {
   createSession,
   updateSession,
   setCurrentSession,
+  setSessionAdmission,
   deleteSession,
   deleteUnusedFeeStructures,
 } from "./session.controller";
@@ -24,6 +25,7 @@ router.get("/", rbacMiddleware("students.session_read"), getSessions);
 router.post("/", rbacMiddleware("students.session_manage"), createSession);
 router.put("/:id", rbacMiddleware("students.session_manage"), updateSession);
 router.patch("/:id/set-current", rbacMiddleware("students.session_manage"), setCurrentSession);
+router.patch("/:id/admission", rbacMiddleware("students.session_manage"), setSessionAdmission);
 router.delete("/:id", rbacMiddleware("students.session_manage"), deleteSession);
 router.delete(
   "/:id/unused-fee-structures",

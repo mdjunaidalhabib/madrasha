@@ -20,6 +20,7 @@ import {
   SocialLinkItem,
   MyPlanData,
   SectionTogglesData,
+  DisplaySettingsData,
 } from "./settings.types";
 import {
   UpdateBrandingRequestDto,
@@ -31,6 +32,7 @@ import {
   UpdateBookLabelDesignRequestDto,
   UpdateIdCardBackRequestDto,
   UpdateSectionToggleRequestDto,
+  UpdateDisplaySettingsRequestDto,
 } from "./settings.dto";
 import {
   TEMPLATE_TOKENS,
@@ -61,6 +63,7 @@ import {
 } from "./settings.constants";
 import { linkName } from "../../shared/utils/tenant-name.util";
 import { t } from "../../shared/i18n";
+import { buildInstitutionInfo, parseLanguage, parseUiTheme } from "../../shared/utils/institution.util";
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
@@ -1158,6 +1161,54 @@ export class SettingsService {
     current[key] = toBoolInt(enabled) === 1;
     await this.repository.updateSectionToggles(madrasaId, current);
     return current;
+  }
+
+  async getDisplaySettings(madrasaId: number): Promise<DisplaySettingsData> {
+    const madrasa = await this.repository.findDisplaySettings(madrasaId);
+    if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
+    const info = buildInstitutionInfo(madrasa);
+    return {
+      ui_language: info.ui_language ?? null,
+      ui_theme: info.ui_theme ?? null,
+      default_language: info.default_language,
+      languages: info.languages,
+    };
+  }
+
+  async updateDisplaySettings(madrasaId: number, userId: number, body: UpdateDisplaySettingsRequestDto) {
+    const before = await this.getDisplaySettings(madrasaId);
+    const data: { uiLanguage?: string | null; uiTheme?: string | null } = {};
+
+    if (body.ui_language !== undefined) {
+      const lang = parseLanguage(body.ui_language);
+      if (lang === undefined || (lang !== null && !before.languages.includes(lang))) {
+        throw new BadRequestError(t({ bn: "ভাষা সঠিক নয়", en: "Invalid language" }));
+      }
+      data.uiLanguage = lang;
+    }
+    if (body.ui_theme !== undefined) {
+      const theme = parseUiTheme(body.ui_theme);
+      if (theme === undefined) throw new BadRequestError(t({ bn: "থিম সঠিক নয়", en: "Invalid theme" }));
+      data.uiTheme = theme;
+    }
+
+    if (Object.keys(data).length) await this.repository.updateDisplaySettings(madrasaId, data);
+    const after = await this.getDisplaySettings(madrasaId);
+
+    const langLabel = (v: string | null) => (v === "bn" ? "বাংলা" : v === "en" ? "English" : "প্রিন্টের ভাষা অনুযায়ী");
+    const themeLabel = (v: string | null) => (v === "dark" ? "ডার্ক" : v === "light" ? "লাইট" : "ডিভাইস অনুযায়ী");
+    const changes: string[] = [];
+    if (before.ui_language !== after.ui_language) changes.push(`ডিফল্ট ভাষা: ${langLabel(before.ui_language)} → ${langLabel(after.ui_language)}`);
+    if (before.ui_theme !== after.ui_theme) changes.push(`ডিফল্ট থিম: ${themeLabel(before.ui_theme)} → ${themeLabel(after.ui_theme)}`);
+
+    await logActivity({
+      madrasa_id: madrasaId,
+      user_id: userId,
+      action: "UPDATE",
+      entity: "settings/display",
+      details: `প্রদর্শন ও ভাষা সেটিংস আপডেট করা হয়েছে${changes.length ? `\n${changes.join("\n")}` : " — কোনো পরিবর্তন নেই"}`,
+    });
+    return after;
   }
 }
 

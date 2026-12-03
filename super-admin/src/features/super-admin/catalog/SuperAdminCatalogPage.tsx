@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Check, GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader from "../../../components/ui/SaPageHeader";
 import ConfirmModal from "@madrasha/shared-ui/src/components/ui/ConfirmModal";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";

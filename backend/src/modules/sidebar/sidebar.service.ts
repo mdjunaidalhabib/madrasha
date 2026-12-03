@@ -1,5 +1,9 @@
 import { implicitPermissionKeysForRole, normalizeAppRole } from "../../shared/permissions";
+import { Prisma } from "@prisma/client";
 import { feeService } from "../fee/fee.service";
+import { logActivity } from "../../shared/utils/activity.util";
+import { publishSidebarChange } from "./sidebar.events";
+import { MenuLabels, sanitizeMenuLabels } from "./sidebar.labels";
 import { sidebarRepository, SidebarRepository } from "./sidebar.repository";
 import { SidebarChildItem, SidebarModuleItem } from "./sidebar.types";
 import {
@@ -33,7 +37,64 @@ export class SidebarService {
     return rows.map((r) => r.permission.keyName).filter((k): k is string => Boolean(k));
   }
 
+  /**
+   * The sidebar tree with each item's tenant-defined custom name attached
+   * (`custom_label`, see sidebar.labels.ts). The built-in label is left as-is
+   * so the frontend can still show/restore the default.
+   */
   async getSidebarTree(madrasaId: number, roleId?: number): Promise<SidebarModuleItem[]> {
+    const [tree, labels] = await Promise.all([
+      this.buildSidebarTree(madrasaId, roleId),
+      this.getMenuLabels(madrasaId),
+    ]);
+    if (!Object.keys(labels).length) return tree;
+    return tree.map((mod) => ({
+      ...mod,
+      ...(mod.key && labels[mod.key] ? { custom_label: labels[mod.key] } : {}),
+      children: mod.children.map((child) => {
+        const custom = mod.key && child.key ? labels[`${mod.key}/${child.key}`] : undefined;
+        return custom ? { ...child, custom_label: custom } : child;
+      }),
+    }));
+  }
+
+  async getMenuLabels(madrasaId: number): Promise<MenuLabels> {
+    return sanitizeMenuLabels(await this.repository.findMenuLabels(madrasaId));
+  }
+
+  /** Replaces the whole custom-name map; `{}` resets every menu to default. */
+  async updateMenuLabels(madrasaId: number, userId: number | null, input: unknown): Promise<MenuLabels> {
+    const before = await this.getMenuLabels(madrasaId);
+    const labels = sanitizeMenuLabels(input);
+    await this.repository.updateMenuLabels(
+      madrasaId,
+      Object.keys(labels).length ? (labels as Prisma.InputJsonValue) : Prisma.DbNull,
+    );
+
+    const changes: string[] = [];
+    for (const key of new Set([...Object.keys(before), ...Object.keys(labels)])) {
+      const a = before[key] || {};
+      const b = labels[key] || {};
+      for (const lang of ["bn", "en"] as const) {
+        if ((a[lang] || "") === (b[lang] || "")) continue;
+        changes.push(`${key} (${lang}): ${a[lang] || "ডিফল্ট"} → ${b[lang] || "ডিফল্ট"}`);
+      }
+    }
+    if (changes.length) {
+      await logActivity({
+        madrasa_id: madrasaId,
+        user_id: userId,
+        action: "UPDATE",
+        entity: "settings/menu-labels",
+        details: `মেনুর নাম আপডেট করা হয়েছে\n${changes.join("\n")}`,
+      });
+    }
+
+    publishSidebarChange(madrasaId);
+    return labels;
+  }
+
+  private async buildSidebarTree(madrasaId: number, roleId?: number): Promise<SidebarModuleItem[]> {
     // None of these four depend on each other's results, so they're resolved
     // as one round trip instead of three sequential ones (role/perm, then
     // madrasaModules, then admissionFeeTypes one after another) - each extra

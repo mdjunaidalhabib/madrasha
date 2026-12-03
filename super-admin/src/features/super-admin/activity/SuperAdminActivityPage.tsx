@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader from "../../../components/ui/SaPageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Card from "@madrasha/shared-ui/src/components/ui/Card";
 import adminApi from "../../../services/adminApi";

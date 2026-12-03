@@ -2,7 +2,7 @@ import LazyResource from "@madrasha/shared-ui/src/components/ui/LazyResource";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Star, Pencil, Trash2, Plus, CheckCircle2 } from "lucide-react";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader from "../../../components/ui/SaPageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { SkeletonCard } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import DocumentPreview from "@madrasha/shared-ui/src/components/DocumentDesigner/DocumentPreview";

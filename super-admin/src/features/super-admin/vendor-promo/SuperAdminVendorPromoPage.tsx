@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowDown, ArrowUp, Pencil, Trash2 } from "lucide-react";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader from "../../../components/ui/SaPageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import ConfirmModal from "@madrasha/shared-ui/src/components/ui/ConfirmModal";

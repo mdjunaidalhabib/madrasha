@@ -14,9 +14,9 @@ import {
   Type,
 } from "lucide-react";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
-import { SkeletonCard } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import SectionCard from "../../../components/settings/SectionCard";
+import SettingsPageSkeleton from "../../../components/settings/SettingsPageSkeleton";
 import InlineTextField from "../../../components/settings/InlineTextField";
 import InlineListField from "../../../components/settings/InlineListField";
 import InlineImageField from "../../../components/settings/InlineImageField";
@@ -345,11 +345,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-6xl space-y-6">
-        <PageHeader title={pageTitle} />
-        <SkeletonCard lines={2} />
-        <SkeletonCard lines={2} />
-      </div>
+      <SettingsPageSkeleton variant={isReport ? "report-design" : "branding"} title={pageTitle} subtitle={pageSubtitle} />
     );
   }
 

@@ -15,6 +15,8 @@ import {
   createFeeCategory,
   updateFeeCategory,
   deleteFeeCategory,
+  getFeeBillingRules,
+  updateFeeBillingRules,
   getInvoices,
   getOverdueFees,
   getPendingInvoices,
@@ -30,6 +32,13 @@ import {
   updatePaymentMethodSetting,
   deletePaymentMethodSetting,
 } from "./fee.controller";
+import {
+  getStudentDues,
+  carryStudentDues,
+  carrySessionDues,
+  payPreviousDues,
+  waivePreviousDues,
+} from "./carry-forward.controller";
 
 const router = Router();
 
@@ -59,12 +68,21 @@ router.get("/fee-categories", rbacMiddleware("fee.read"), getFeeCategories);
 router.post("/fee-categories", rbacMiddleware("fee.manage"), createFeeCategory);
 router.patch("/fee-categories/:id", rbacMiddleware("fee.manage"), updateFeeCategory);
 router.delete("/fee-categories/:id", rbacMiddleware("fee.manage"), deleteFeeCategory);
+router.get("/fee-billing-rules", rbacMiddleware("fee.read"), getFeeBillingRules);
+router.put("/fee-billing-rules", rbacMiddleware("fee.manage"), updateFeeBillingRules);
 
 /* ================= INVOICES ================= */
 // Runs auto-billing for every currently-enrolled student in a class/session -
 // for backfilling students admitted before auto-billing-at-admission
 // existed, and called automatically right after a fee structure is created.
 router.post("/invoices/backfill", rbacMiddleware("fee.manage"), backfillInvoices);
+
+// আগের সেশনের বকেয়া স্থানান্তর (carry forward) - see CarryForwardService.
+router.get("/fee-carry-forward/students/:studentId", rbacMiddleware("fee.read"), getStudentDues);
+router.post("/fee-carry-forward/students/:studentId", rbacMiddleware("fee.manage"), carryStudentDues);
+router.post("/fee-carry-forward/students/:studentId/pay", rbacMiddleware("fee.collect_payment"), payPreviousDues);
+router.post("/fee-carry-forward/students/:studentId/waive", rbacMiddleware("invoice.waive"), waivePreviousDues);
+router.post("/fee-carry-forward/sessions/:sessionId", rbacMiddleware("fee.manage"), carrySessionDues);
 router.get("/invoices", rbacMiddleware("fee.read"), getInvoices);
 // পরীক্ষার ফি একসাথে গ্রহণ (one exam × class) - literal paths, registered
 // before every /invoices/:id route so "exam-fee" is never read as an id.

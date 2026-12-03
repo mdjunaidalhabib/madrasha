@@ -20,6 +20,9 @@ import { isMuhtamimRole } from "../../shared/permissions";
 import { assignMissingRegistrationBlocksOnTx } from "../students/registration-block.provisioner";
 import { parseInstitutionType } from "../../shared/utils/institution.util";
 import { remapFeeTemplates } from "./tenant-academic.service";
+import { queueTenantImageCleanup } from "../../shared/storage/image-cleanup";
+import { tenantPrefix } from "../../shared/storage/r2.service";
+import { logger } from "../../shared/logger/logger";
 
 export class MadrasaCleanService {
   constructor(
@@ -68,16 +71,24 @@ export class MadrasaCleanService {
 
     // Wipe + re-seed in ONE transaction: a failure part-way rolls everything
     // back instead of leaving the tenant half-empty.
+    const institutionType = parseInstitutionType(madrasa.institutionType) ?? "MADRASA";
     await this.repository.runTransaction(async (tx) => {
       if (dto.mode === "full") {
         // Factory reset = "as if just created": read what this institution
         // was set up with BEFORE wiping it, wipe, then rebuild it with the
-        // very same provisioning code createMadrasa uses.
-        const snapshot = await this.snapshotProvisioningInputOnTx(tx, id);
+        // very same provisioning code createMadrasa uses - from the current
+        // catalogue, so renamed/self-added classes and books don't survive.
+        const { templateDivisionIds, ...snapshot } = await this.snapshotProvisioningInputOnTx(tx, id);
         await this.repository.wipeFullDataOnTx(tx, id);
+        const academic = await this.provisioner.catalogAcademicSelectionOnTx(
+          tx,
+          institutionType,
+          templateDivisionIds,
+        );
         await this.provisioner.provisionTenantOnTx(tx, id, {
-          institutionType: parseInstitutionType(madrasa.institutionType) ?? "MADRASA",
+          institutionType,
           ...snapshot,
+          ...academic,
         });
         // Plan/subscription survived the wipe; lay the registration-number
         // blocks out again from it, exactly like creation does.
@@ -85,11 +96,7 @@ export class MadrasaCleanService {
       } else {
         await this.repository.wipeOperationalDataOnTx(tx, id, sections);
         if (sections.includes("structure")) {
-          await this.provisioner.reseedDefaultAcademicStructureOnTx(
-            tx,
-            id,
-            parseInstitutionType(madrasa.institutionType) ?? "MADRASA",
-          );
+          await this.provisioner.reseedDefaultAcademicStructureOnTx(tx, id, institutionType);
         }
         if (sections.includes("exams") || sections.includes("fees")) {
           await this.reseedDefaultsOnTx(tx, id, madrasa.institutionType, sections);
@@ -104,6 +111,15 @@ export class MadrasaCleanService {
         details: JSON.stringify({ mode: dto.mode, sections, superAdminId: actingSuperAdminId }),
       });
     });
+
+    // Only after the wipe committed: the institution's uploaded images
+    // (photos, logo, gallery...) are no longer referenced - delete them now
+    // rather than after the storage sweep's 24h grace. Background, best effort.
+    if (dto.mode === "full" && madrasa.slug) {
+      void queueTenantImageCleanup(tenantPrefix(madrasa.slug)).catch((error) =>
+        logger.error("[STORAGE:cleanup] tenant image cleanup deferred to sweep", error),
+      );
+    }
   }
   /** What the institution was provisioned with, read before a factory reset
    * so the rebuild gives back the same divisions/classes/books/modules and a
@@ -115,11 +131,12 @@ export class MadrasaCleanService {
    * the same credentials, like right after creation. Other staff logins and
    * custom roles were tenant data and are not restored. */
   private async snapshotProvisioningInputOnTx(tx: TransactionClient, madrasaId: number) {
-    const [divisions, modules, classes, books, users] = await Promise.all([
-      tx.madrasaDivision.findMany({ where: { madrasaId, isActive: 1 }, select: { divisionId: true } }),
+    const [divisions, modules, users] = await Promise.all([
+      tx.madrasaDivision.findMany({
+        where: { madrasaId, isActive: 1, deletedAt: null },
+        select: { divisionId: true, division: { select: { sourceTemplateId: true, ownerMadrasaId: true } } },
+      }),
       tx.madrasaModule.findMany({ where: { madrasaId, isActive: 1 }, select: { moduleId: true } }),
-      tx.madrasaClass.findMany({ where: { madrasaId, isActive: 1, deletedAt: null }, select: { classId: true } }),
-      tx.madrasaBook.findMany({ where: { madrasaId, isActive: 1, deletedAt: null }, select: { bookId: true } }),
       tx.user.findMany({
         where: { madrasaId },
         select: { name: true, email: true, passwordHash: true, isActive: true, role: { select: { keyName: true } } },
@@ -127,10 +144,14 @@ export class MadrasaCleanService {
       }),
     ]);
     return {
-      divisionIds: divisions.map((d) => d.divisionId),
+      // Which catalogue divisions the institution runs (a private copy maps
+      // back to its catalogue row; a self-made division has none). Classes
+      // and books are rebuilt from the catalogue under these divisions.
+      templateDivisionIds: [...new Set(divisions.flatMap((d) => {
+        const templateId = d.division.sourceTemplateId ?? (d.division.ownerMadrasaId === null ? d.divisionId : null);
+        return templateId == null ? [] : [templateId];
+      }))],
       moduleIds: modules.map((m) => m.moduleId),
-      classIds: classes.map((c) => c.classId),
-      bookIds: books.map((b) => b.bookId),
       users: users
         .filter((u) => u.role?.keyName && isMuhtamimRole(u.role.keyName))
         .map((u) => ({ role: u.role!.keyName!, name: u.name, email: u.email, passwordHash: u.passwordHash })),

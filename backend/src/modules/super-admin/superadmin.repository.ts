@@ -649,6 +649,7 @@ export class SuperAdminRepository {
         name: true,
         slug: true,
         websiteStatus: true,
+        institutionType: true,
         subscriptions: { where: { isActive: 1 }, take: 1, select: { planId: true, plan: { select: { name: true } } } },
       },
     });

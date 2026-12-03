@@ -67,6 +67,22 @@ model Madrasa {
   /// super admin. NULL = the institution type's default (MADRASA -> bn,
   /// everything else -> en). Each user can still switch their own UI language.
   defaultLanguage String?     @map("default_language") @db.VarChar(5)
+  /// Admin-panel UI defaults the tenant admin picks in সাধারণ সেটিংস ->
+  /// প্রদর্শন ও ভাষা (settings.manage). uiLanguage only changes which language
+  /// the admin panel opens in (NULL = defaultLanguage above); print/report
+  /// language stays defaultLanguage. uiTheme: "light" | "dark" | NULL (= follow
+  /// the device's OS setting). A user's own topbar pick on a device still wins.
+  uiLanguage    String?       @map("ui_language") @db.VarChar(5)
+  uiTheme       String?       @map("ui_theme") @db.VarChar(10)
+  /// সেটিংস -> মেনুর নাম: per-tenant custom names for sidebar modules/menus.
+  /// JSON object keyed by module key ("students") or "<module>/<child>"
+  /// ("students/list") -> { bn?: string, en?: string }. A missing key/language
+  /// = the built-in default name, so "ডিফল্টে ফেরানো" just deletes the key.
+  menuLabels    Json?         @map("menu_labels")
+  /// ফি ধরণ সেটিংস -> বিলিং নিয়ম: { sessionCharge?: boolean,
+  /// promotionAdmissionFee?: boolean }. Missing key = default (সেশন চার্জ ON,
+  /// admission fee on promotion OFF) - see FeeService.getBillingRules.
+  feeBillingRules Json?       @map("fee_billing_rules")
   isActive      Int?          @default(1) @map("is_active")
   deletedAt     DateTime?     @map("deleted_at")
   createdAt     DateTime      @default(now()) @map("created_at")
@@ -206,6 +222,7 @@ model Madrasa {
   feeStructures                FeeStructure[]
   feeCategories                FeeCategory[]
   invoices                     Invoice[]
+  feeCarryForwards             FeeCarryForward[]
   studentFeeDiscounts          StudentFeeDiscount[]
   examCandidates               ExamCandidate[]
   examRooms                    ExamRoom[]

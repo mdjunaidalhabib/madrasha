@@ -47,6 +47,21 @@ export function queueImageCleanup(keys: string[]) {
   pendingTimer.unref();
 }
 
+/** After a tenant's data is wiped (super-admin full clean): queue every
+ * managed image under its prefix right away instead of waiting out the
+ * sweep's 24h grace. Each key is still re-checked for references before it
+ * is deleted, and anything missed is picked up by the sweep. */
+export async function queueTenantImageCleanup(prefix: string) {
+  const credentials = r2CredentialsFromEnv();
+  if (!credentials || !prefix.startsWith("madrasas/")) return;
+  let token: string | undefined;
+  do {
+    const page = await r2Service.listImages(credentials, prefix, token);
+    queueImageCleanup(page.objects.flatMap((object) => (object.Key ? [object.Key] : [])));
+    token = page.nextToken;
+  } while (token);
+}
+
 /** R2 itself is the durable retry inventory: failed deletes remain for the next sweep.
  * Newly uploaded drafts have 24 hours to be saved. Shared files, trashed rows and
  * historic template versions remain protected until their last reference is gone.

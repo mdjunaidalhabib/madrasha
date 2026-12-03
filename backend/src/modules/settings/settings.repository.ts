@@ -196,6 +196,17 @@ export class SettingsRepository {
       data: { settingsSectionToggles: toggles },
     });
   }
+
+  findDisplaySettings(madrasaId: number) {
+    return prisma.madrasa.findUnique({
+      where: { id: madrasaId },
+      select: { institutionType: true, defaultLanguage: true, uiLanguage: true, uiTheme: true },
+    });
+  }
+
+  updateDisplaySettings(madrasaId: number, data: { uiLanguage?: string | null; uiTheme?: string | null }) {
+    return prisma.madrasa.update({ where: { id: madrasaId }, data });
+  }
 }
 
 export const settingsRepository = new SettingsRepository();

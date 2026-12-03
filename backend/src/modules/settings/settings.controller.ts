@@ -217,3 +217,21 @@ export const updateSectionToggle = async (req: Request, res: Response) => {
     respondError(res, error);
   }
 };
+
+export const getDisplaySettings = async (req: Request, res: Response) => {
+  try {
+    const data = await settingsService.getDisplaySettings(req.tenant!.madrasa_id);
+    res.json({ data });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const updateDisplaySettings = async (req: Request, res: Response) => {
+  try {
+    const data = await settingsService.updateDisplaySettings(req.tenant!.madrasa_id, req.user!.id, req.body ?? {});
+    res.json({ data, message: t({ bn: "প্রদর্শন ও ভাষা সেটিংস সংরক্ষণ হয়েছে", en: "Display settings saved" }) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};

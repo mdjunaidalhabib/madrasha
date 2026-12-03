@@ -7,10 +7,14 @@ vi.mock("../../students/registration-block.provisioner", () => ({
   assignMissingRegistrationBlocksOnTx: vi.fn(),
 }));
 vi.mock("../tenant-academic.service", () => ({ remapFeeTemplates: (rows: unknown[]) => rows }));
+vi.mock("../../../shared/storage/image-cleanup", () => ({
+  queueTenantImageCleanup: vi.fn(async () => undefined),
+}));
 
 import { comparePassword } from "../../../shared/utils/hash.util";
 import { EXAM_FEE_CATEGORY_NAME } from "../../fee/fee.constants";
 import { assignMissingRegistrationBlocksOnTx } from "../../students/registration-block.provisioner";
+import { queueTenantImageCleanup } from "../../../shared/storage/image-cleanup";
 import { MadrasaCleanRepository } from "../madrasa-clean.repository";
 import { MadrasaCleanService } from "../madrasa-clean.service";
 import {
@@ -343,6 +347,10 @@ describe("section-specific institution cleaning", () => {
     expect(tx.personnelNumberReservation.deleteMany).toHaveBeenCalledWith({
       where: { madrasaId: 7 },
     });
+    // Private academic rows go too, so the rebuild copies the catalogue afresh.
+    for (const model of ["book", "class", "division"]) {
+      expect(tx[model].deleteMany).toHaveBeenCalledWith({ where: { ownerMadrasaId: 7 } });
+    }
     expect(tx.madrasa.deleteMany).not.toHaveBeenCalled();
     expect(tx.madrasaSubscription.deleteMany).not.toHaveBeenCalled();
   });
@@ -364,6 +372,7 @@ function serviceSetup() {
     findMadrasaForClean: vi.fn(async () => ({
       id: 7,
       name: "Jamia",
+      slug: "jamia",
       deletedAt: null,
       institutionType: "MADRASA",
     })),
@@ -383,7 +392,15 @@ function serviceSetup() {
     createDefaultFeeStructuresOnTx: vi.fn(async (_tx: any, _id: number, _rows: any[]) => undefined),
   };
   const accountRepo = { findById: vi.fn(async () => ({ passwordHash: "hash" })) };
-  const provisioner = { provisionTenantOnTx: vi.fn() };
+  const provisioner = {
+    provisionTenantOnTx: vi.fn(),
+    reseedDefaultAcademicStructureOnTx: vi.fn(),
+    catalogAcademicSelectionOnTx: vi.fn(async () => ({
+      divisionIds: [1],
+      classIds: [10, 11],
+      bookIds: [100],
+    })),
+  };
   return {
     tx,
     repository,
@@ -425,6 +442,8 @@ describe("clean request validation and default restoration", () => {
     expect(repository.wipeOperationalDataOnTx).toHaveBeenCalledTimes(1);
     expect(repository.wipeOperationalDataOnTx).toHaveBeenCalledWith(tx, 7, ["library"]);
     expect(superAdminRepo.findDefaultExamsOnTx).not.toHaveBeenCalled();
+    // Users still work in the institution: their unsaved uploads must survive.
+    expect(queueTenantImageCleanup).not.toHaveBeenCalled();
     expect(superAdminRepo.createActivityLogOnTx.mock.calls[0][0]).toBe(tx);
     expect(JSON.parse(superAdminRepo.createActivityLogOnTx.mock.calls[0][1].details)).toMatchObject(
       {
@@ -475,17 +494,30 @@ describe("clean request validation and default restoration", () => {
         role: { keyName: "TEACHER" },
       },
     ]);
+    // A catalogue link, a private copy of catalogue division 2, and a
+    // self-made division (no catalogue source) that must not come back.
+    tx.madrasaDivision.findMany.mockResolvedValue([
+      { divisionId: 1, division: { sourceTemplateId: null, ownerMadrasaId: null } },
+      { divisionId: 50, division: { sourceTemplateId: 2, ownerMadrasaId: 7 } },
+      { divisionId: 51, division: { sourceTemplateId: null, ownerMadrasaId: 7 } },
+    ]);
     await service.cleanMadrasaData(7, 99, { ...payload, mode: "full", sections: ["library"] });
     expect(repository.wipeFullDataOnTx).toHaveBeenCalledTimes(1);
     expect(repository.wipeFullDataOnTx).toHaveBeenCalledWith(tx, 7);
     expect(repository.wipeOperationalDataOnTx).not.toHaveBeenCalled();
+    expect(provisioner.catalogAcademicSelectionOnTx).toHaveBeenCalledWith(tx, "MADRASA", [1, 2]);
     expect(provisioner.provisionTenantOnTx).toHaveBeenCalledWith(
       tx,
       7,
       expect.objectContaining({
+        institutionType: "MADRASA",
+        divisionIds: [1],
+        classIds: [10, 11],
+        bookIds: [100],
         users: [{ role: "MUHTAMIM", name: "Admin", email: "admin@test", passwordHash: "hash" }],
       }),
     );
+    expect(queueTenantImageCleanup).toHaveBeenCalledWith("madrasas/jamia/");
     expect(assignMissingRegistrationBlocksOnTx).toHaveBeenCalledWith(tx, 7);
     expect(
       JSON.parse(superAdminRepo.createActivityLogOnTx.mock.calls[0][1].details).sections,

@@ -5,6 +5,7 @@ import { getBillingReport, type BillingChannel, type BillingReport } from "../..
 import { StatCard, fmtMoney, fmtInt } from "./billingHelpers";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import SaPageHeader, { SaTabs } from "../../../components/ui/SaPageHeader";
 
 export default function SuperAdminBillingReportsPage() {
   const { show } = useToastStore();
@@ -34,38 +35,22 @@ export default function SuperAdminBillingReportsPage() {
   const creditUnit = channel === "SMS" ? t.unitSms : t.unitEmails;
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold dark:text-slate-100">{t.reportsTitle}</h1>
-          <p className="text-sm text-gray-600 dark:text-slate-400">{t.reportsSubtitle}</p>
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            onClick={() => setChannel("SMS")}
-            className={[
-              "flex-1 rounded-xl px-4 py-2 text-sm font-medium sm:flex-none",
-              channel === "SMS"
-                ? "bg-black text-white"
-                : "border bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-            ].join(" ")}
-          >
-            SMS
-          </button>
-          <button
-            onClick={() => setChannel("EMAIL")}
-            className={[
-              "flex-1 rounded-xl px-4 py-2 text-sm font-medium sm:flex-none",
-              channel === "EMAIL"
-                ? "bg-black text-white"
-                : "border bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-            ].join(" ")}
-          >
-            Email
-          </button>
-        </div>
-      </div>
+    <div>
+      <SaPageHeader
+        className="!mb-1"
+        title={t.reportsTitle}
+        subtitle={t.reportsSubtitle}
+        actions={
+          <SaTabs
+            value={channel}
+            onChange={setChannel}
+            items={[
+              { value: "SMS" as BillingChannel, label: "SMS" },
+              { value: "EMAIL" as BillingChannel, label: "Email" },
+            ]}
+          />
+        }
+      />
 
       {loading && (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">

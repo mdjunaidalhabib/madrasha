@@ -1139,7 +1139,20 @@ export class StudentService {
                 ? ("WAIVED" as const)
                 : ("PAID" as const);
 
-        return { ...toStudentApiDto(row), fee_due: feeDue, fee_status: feeStatus };
+        const session = row.sessionRef;
+        return {
+          ...toStudentApiDto(row),
+          fee_due: feeDue,
+          fee_status: feeStatus,
+          session_name: session?.name ?? row.academicYear ?? null,
+          // CURRENT = running session, ADMISSION = upcoming session opened
+          // for next-year admission, OTHER = any other (past) session.
+          session_status: session?.isActive
+            ? ("CURRENT" as const)
+            : session?.isAdmissionOpen
+              ? ("ADMISSION" as const)
+              : ("OTHER" as const),
+        };
       }),
     );
   }
@@ -1267,6 +1280,9 @@ export class StudentService {
     // anymore (see admitStudent). Non-fatal: approval must not fail just
     // because billing hiccuped.
     try {
+      // Admitted into the upcoming (আগামী ভর্তি) session whose fees were never
+      // set up? Carry the current session's fees over first, or nothing bills.
+      await feeService.ensureSessionFeeStructures(madrasaId, existing.sessionId);
       await feeService.autoGenerateInvoicesForStudent(
         madrasaId,
         id,
@@ -1538,13 +1554,26 @@ export class StudentService {
         transferredById: transferredById ?? null,
       });
 
-      return { classId: existing.classId, newRoll };
+      return { classId: existing.classId, newRoll, fromSessionId: existing.sessionId };
     });
 
     try {
+      // New session without fees yet? Start it with the previous session's fees.
+      await feeService.ensureSessionFeeStructures(madrasaId, targetSessionId);
       await feeService.autoGenerateInvoicesForStudent(madrasaId, id, result.classId, targetSessionId, new Date());
     } catch (err) {
       logger.error("AUTO-GENERATE INVOICES ON SESSION TRANSFER ERROR:", err);
+    }
+    try {
+      // আগের সেশনের বকেয়া follows the student (pointer only, never copied).
+      const { carryForwardService } = await import("../fee/carry-forward.service");
+      await carryForwardService.carryForStudent(madrasaId, id, {
+        source: "SESSION_TRANSFER",
+        userId: transferredById ?? null,
+        fallbackFromSessionId: result.fromSessionId,
+      });
+    } catch (err) {
+      logger.error("CARRY FORWARD DUES ON SESSION TRANSFER ERROR:", err);
     }
 
     return { roll: result.newRoll };

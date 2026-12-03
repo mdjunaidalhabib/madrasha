@@ -19,6 +19,7 @@ export const createMadrasaText = defineBilingualText({
     defaultLanguage: "ডিফল্ট ভাষা",
     typeDefault: (lang: string) => `ধরন অনুযায়ী ডিফল্ট (${lang})`,
     typeHint: "ধরন অনুযায়ী শুধু সেই ধরনের বিভাগ/শ্রেণি/কিতাব ক্যাটালগ দেখানো হবে।",
+    typeLockedHint: "প্রতিষ্ঠান তৈরির পর ধরন পরিবর্তন করা যায় না।",
     languageHint: "প্রিন্ট/রিপোর্ট এই ভাষায় হবে; ইউজাররা চাইলে নিজের ভাষা বদলাতে পারবেন।",
     noDivisionsForType: "এই ধরনের জন্য ক্যাটালগে কোনো বিভাগ নেই — ক্যাটালগ পেজ থেকে যোগ করুন।",
 
@@ -102,6 +103,7 @@ export const createMadrasaText = defineBilingualText({
     defaultLanguage: "Default language",
     typeDefault: (lang) => `Type default (${lang})`,
     typeHint: "Only the division/class/book catalogue of this type is offered.",
+    typeLockedHint: "The institution type cannot be changed after creation.",
     languageHint: "Prints/reports use this language; users can still switch their own UI language.",
     noDivisionsForType: "No catalogue divisions exist for this type yet — add them on the Catalog page.",
 

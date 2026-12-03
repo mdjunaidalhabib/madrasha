@@ -523,24 +523,26 @@ export class SuperAdminService {
     return academic;
   }
 
-  /** Restore the institution-type catalogue structure after a section clean. */
-  async reseedDefaultAcademicStructureOnTx(
+  /** The catalogue selection a brand-new institution of this type gets, the
+   * way the create form builds it: the given catalogue divisions (all of the
+   * type when none is given or none of them is still in the catalogue), with
+   * every active class and every book under them. */
+  async catalogAcademicSelectionOnTx(
     tx: TransactionClient,
-    madrasaId: number,
     institutionType: InstitutionType,
+    templateDivisionIds: number[] = [],
   ) {
-    const divisions = await tx.division.findMany({
-      where: { ownerMadrasaId: null, institutionType },
-      select: { id: true },
-      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
-    });
+    const findDivisions = (ids?: number[]) =>
+      tx.division.findMany({
+        where: { ownerMadrasaId: null, institutionType, ...(ids ? { id: { in: ids } } : {}) },
+        select: { id: true },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      });
+    let divisions = templateDivisionIds.length ? await findDivisions(templateDivisionIds) : [];
+    if (!divisions.length) divisions = await findDivisions();
     const divisionIds = divisions.map((row) => row.id);
     const classes = await tx.class.findMany({
-      where: {
-        ownerMadrasaId: null,
-        isActive: true,
-        divisionId: { in: divisionIds },
-      },
+      where: { ownerMadrasaId: null, isActive: true, divisionId: { in: divisionIds } },
       select: { id: true },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
@@ -550,11 +552,17 @@ export class SuperAdminService {
       select: { id: true },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
-    await snapshotTenantAcademicOnTx(tx, madrasaId, {
-      divisionIds,
-      classIds,
-      bookIds: books.map((row) => row.id),
-    }, { replace: true, institutionType });
+    return { divisionIds, classIds, bookIds: books.map((row) => row.id) };
+  }
+
+  /** Restore the institution-type catalogue structure after a section clean. */
+  async reseedDefaultAcademicStructureOnTx(
+    tx: TransactionClient,
+    madrasaId: number,
+    institutionType: InstitutionType,
+  ) {
+    const selection = await this.catalogAcademicSelectionOnTx(tx, institutionType);
+    await snapshotTenantAcademicOnTx(tx, madrasaId, selection, { replace: true, institutionType });
     await assignMissingRegistrationBlocksOnTx(tx, madrasaId, undefined, { fillFreeRangesFromOne: true });
   }
 
@@ -609,6 +617,18 @@ export class SuperAdminService {
     // Current values, so the log can show "old → new" for what changed.
     const before = await this.repository.findMadrasaNameSlug(id);
     const beforePlan = before?.subscriptions[0];
+
+    // The institution type is fixed after creation: grading (GPA vs madrasa
+    // grades), print language, session month and the academic catalogue all
+    // hang off it, so a later switch would silently corrupt existing data.
+    // Re-sending the unchanged type is fine.
+    const requestedType = parseInstitutionType(dto.institution_type);
+    if (before && requestedType && requestedType !== before.institutionType) {
+      throw new BadRequestError(t({
+        bn: "প্রতিষ্ঠান তৈরির পর ধরন পরিবর্তন করা যায় না।",
+        en: "The institution type cannot be changed after creation.",
+      }));
+    }
     let newPlanId: number | null = null;
     let newPlanName: string | null = null;
 
@@ -624,9 +644,6 @@ export class SuperAdminService {
         ...(dto.website_status ? { websiteStatus: dto.website_status as WebsiteStatus } : {}),
         ...(normalizedCustomDomain === undefined ? {} : { customDomain: normalizedCustomDomain }),
         ...(normalizedAdminDomain === undefined ? {} : { adminDomain: normalizedAdminDomain }),
-        ...(parseInstitutionType(dto.institution_type)
-          ? { institutionType: parseInstitutionType(dto.institution_type) }
-          : {}),
         ...(parseLanguage(dto.default_language) === undefined
           ? {}
           : { defaultLanguage: parseLanguage(dto.default_language) }),

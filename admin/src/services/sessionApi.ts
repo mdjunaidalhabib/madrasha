@@ -6,15 +6,18 @@ export interface Session {
   startDate: string;
   endDate: string;
   isActive: boolean;
+  /** Upcoming session that new admissions go into while the current one runs. */
+  isAdmissionOpen?: boolean;
   divisionId: number | null;
   division?: { id: number; name: string | null; nameBn: string | null } | null;
 }
 
 export const sessionApi = {
-  list: (params?: { activeOnly?: boolean; divisionId?: number | null }) =>
+  list: (params?: { activeOnly?: boolean; forAdmission?: boolean; divisionId?: number | null }) =>
     api.get("/sessions", {
       params: {
         ...(params?.activeOnly ? { active_only: "true" } : {}),
+        ...(params?.forAdmission ? { for_admission: "true" } : {}),
         ...(params?.divisionId != null ? { division_id: params.divisionId } : {}),
       },
     }),
@@ -22,6 +25,7 @@ export const sessionApi = {
     api.post("/sessions", payload),
   update: (id: number, payload: Record<string, unknown>) => api.put(`/sessions/${id}`, payload),
   setCurrent: (id: number) => api.patch(`/sessions/${id}/set-current`, {}),
+  setAdmission: (id: number, open: boolean) => api.patch(`/sessions/${id}/admission`, { open }),
   remove: (id: number) => api.delete(`/sessions/${id}`),
   removeUnusedFeeStructures: (id: number) => api.delete(`/sessions/${id}/unused-fee-structures`),
 };

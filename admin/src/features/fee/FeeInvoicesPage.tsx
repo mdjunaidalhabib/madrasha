@@ -22,6 +22,8 @@ import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverl
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { feeInvoicesText } from "./FeeInvoicesPage.text";
 import { invoicePrintText, invoiceStatusText } from "./fee.text";
+import PreviousSessionDuesCard from "./PreviousSessionDuesCard";
+import { previousDuesText } from "./PreviousSessionDues.text";
 
 type StudentOption = {
   id: number;
@@ -42,6 +44,10 @@ type InvoiceRow = {
   status: InvoiceStatus;
   month?: string | null;
   student?: { nameBn?: string; roll?: number } | null;
+  /** Session the invoice belongs to + carry-forward target (backend listInvoices). */
+  sessionId?: number | null;
+  sessionName?: string | null;
+  carriedToSessionId?: number | null;
 };
 
 const remainingDue = (inv: { amount: string | number; paidAmount: string | number; waivedAmount?: string | number }) =>
@@ -91,6 +97,7 @@ type PayLine = { selected: boolean; amount: string };
 
 const FeeInvoicesPage = () => {
   const t = useText(feeInvoicesText);
+  const pd = useText(previousDuesText);
   const progressTask = useProgressTask();
   const c = useText(commonText);
   const st = useText(invoiceStatusText);
@@ -120,6 +127,7 @@ const FeeInvoicesPage = () => {
     thana?: string | null;
     district?: string | null;
     current_class?: string | null;
+    session_id?: number | null;
   };
   const [studentDetail, setStudentDetail] = useState<StudentDetail | null>(null);
 
@@ -172,6 +180,8 @@ const FeeInvoicesPage = () => {
   const authUser = useAuthStore((s) => s.user);
   const authPermissions = useAuthStore((s) => s.permissions);
   const canCollect = hasPermission(authUser, authPermissions, "fee.collect_payment");
+  const canWaive = hasPermission(authUser, authPermissions, "invoice.waive");
+  const canManageFees = hasPermission(authUser, authPermissions, "fee.manage");
   const [bulkExamFeeOpen, setBulkExamFeeOpen] = useState(false);
 
   const loadConfiguredMethods = useCallback(async () => {
@@ -195,14 +205,19 @@ const FeeInvoicesPage = () => {
   useEffect(() => {
     (async () => {
       try {
-        const sessionsRes = await cachedGet("/sessions?active_only=true");
+        // Every division's current session plus any upcoming admission-open
+        // one - so a student already admitted into next year (e.g. 2027
+        // while 2026 runs) can still be found here to collect their fees.
+        const sessionsRes = await cachedGet("/sessions?for_admission=true");
         const sessions = normalizeArray(sessionsRes) as unknown as Session[];
-        const currentSessionId = sessions.find((s) => s.isActive)?.id;
+        const sessionIds = sessions.filter((s) => s.isActive || s.isAdmissionOpen).map((s) => s.id);
 
-        const res = await cachedGet(
-          currentSessionId ? `/students?session_id=${currentSessionId}` : "/students",
-        );
-        setAllStudents(normalizeArray(res));
+        if (!sessionIds.length) {
+          setAllStudents(normalizeArray(await cachedGet("/students")));
+          return;
+        }
+        const lists = await Promise.all(sessionIds.map((id) => cachedGet(`/students?session_id=${id}`)));
+        setAllStudents(lists.flatMap((res) => normalizeArray(res)));
       } catch (err) {
         logger.error("LOAD STUDENTS ERROR:", err);
         setAllStudents([]);
@@ -448,15 +463,43 @@ const FeeInvoicesPage = () => {
     [invoices],
   );
 
-  const invoiceSummary = useMemo(() => {
-    let totalDue = 0;
-    let totalCollected = 0;
-    for (const inv of invoices) {
-      totalCollected += Number(inv.paidAmount);
-      if (inv.status !== "PAID" && inv.status !== "WAIVED") totalDue += remainingDue(inv);
+  // আগের সেশনের বকেয়া: the student's own session's invoices drive the ledger;
+  // dues carried forward into it, and older open dues not carried yet, are
+  // shown apart (PreviousSessionDuesCard) - so two years' months never mix in
+  // one ledger. Settled invoices of older sessions stay out of the ledger
+  // (their history is untouched, see the student account statement).
+  const studentSessionId = studentDetail?.session_id ?? null;
+  const { currentInvoices, carriedInvoices, uncarriedInvoices } = useMemo(() => {
+    if (studentSessionId == null) {
+      return { currentInvoices: invoices, carriedInvoices: [] as InvoiceRow[], uncarriedInvoices: [] as InvoiceRow[] };
     }
-    return { totalDue, totalCollected };
-  }, [invoices]);
+    const current: InvoiceRow[] = [];
+    const carried: InvoiceRow[] = [];
+    const uncarried: InvoiceRow[] = [];
+    for (const inv of invoices) {
+      const open = inv.status !== "PAID" && inv.status !== "WAIVED" && remainingDue(inv) > 0;
+      if (inv.carriedToSessionId === studentSessionId) {
+        if (open) carried.push(inv);
+      } else if (inv.sessionId == null || inv.sessionId === studentSessionId) {
+        current.push(inv);
+      } else if (open) {
+        uncarried.push(inv);
+      }
+    }
+    return { currentInvoices: current, carriedInvoices: carried, uncarriedInvoices: uncarried };
+  }, [invoices, studentSessionId]);
+
+  const invoiceSummary = useMemo(() => {
+    let currentDue = 0;
+    let previousDue = 0;
+    let totalCollected = 0;
+    for (const inv of invoices) totalCollected += Number(inv.paidAmount);
+    for (const inv of currentInvoices) {
+      if (inv.status !== "PAID" && inv.status !== "WAIVED") currentDue += remainingDue(inv);
+    }
+    for (const inv of [...carriedInvoices, ...uncarriedInvoices]) previousDue += remainingDue(inv);
+    return { currentDue, previousDue, totalDue: currentDue + previousDue, totalCollected };
+  }, [invoices, currentInvoices, carriedInvoices, uncarriedInvoices]);
 
   const checkedInvoices = useMemo(
     () => unpaidInvoices.filter((inv) => checkedInvoiceIds.has(inv.id)),
@@ -473,7 +516,7 @@ const FeeInvoicesPage = () => {
   // month) keep the plain list layout below the grid.
   const monthlyGroups = useMemo(() => {
     const map = new Map<string, InvoiceRow[]>();
-    for (const inv of invoices) {
+    for (const inv of currentInvoices) {
       if (!inv.month) continue;
       if (!map.has(inv.title)) map.set(inv.title, []);
       map.get(inv.title)!.push(inv);
@@ -482,9 +525,9 @@ const FeeInvoicesPage = () => {
       list.sort((a, b) => (a.month! < b.month! ? -1 : a.month! > b.month! ? 1 : 0));
     }
     return Array.from(map.entries()).map(([title, items]) => ({ title, items }));
-  }, [invoices]);
+  }, [currentInvoices]);
 
-  const otherInvoices = useMemo(() => invoices.filter((inv) => !inv.month), [invoices]);
+  const otherInvoices = useMemo(() => currentInvoices.filter((inv) => !inv.month), [currentInvoices]);
 
   // Every month that appears anywhere across the fee rows, oldest-first —
   // the single shared column set for the consolidated ledger table below.
@@ -639,10 +682,22 @@ const FeeInvoicesPage = () => {
         </div>
 
         {/* Summary stats — always visible, ৳০ until a student is picked */}
-        <div className="mb-4 grid grid-cols-2 gap-2 sm:gap-3">
+        <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4 sm:gap-3">
           <div className="rounded-xl bg-white p-3 text-center shadow-sm dark:bg-slate-900 sm:p-4">
-            <div className="text-xs text-gray-500 dark:text-slate-400 sm:text-sm">{t.totalDue}</div>
+            <div className="text-xs text-gray-500 dark:text-slate-400 sm:text-sm">{pd.currentDue}</div>
             <div className="mt-0.5 text-xl font-extrabold text-rose-600 dark:text-rose-400 sm:text-2xl">
+              ৳{money(invoiceSummary.currentDue)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white p-3 text-center shadow-sm dark:bg-slate-900 sm:p-4">
+            <div className="text-xs text-gray-500 dark:text-slate-400 sm:text-sm">{pd.previousDue}</div>
+            <div className="mt-0.5 text-xl font-extrabold text-amber-600 dark:text-amber-400 sm:text-2xl">
+              ৳{money(invoiceSummary.previousDue)}
+            </div>
+          </div>
+          <div className="rounded-xl bg-white p-3 text-center shadow-sm ring-1 ring-rose-100 dark:bg-slate-900 dark:ring-rose-900/40 sm:p-4">
+            <div className="text-xs font-medium text-gray-600 dark:text-slate-300 sm:text-sm">{pd.totalOutstanding}</div>
+            <div className="mt-0.5 text-xl font-extrabold text-rose-700 dark:text-rose-300 sm:text-2xl">
               ৳{money(invoiceSummary.totalDue)}
             </div>
           </div>
@@ -660,6 +715,19 @@ const FeeInvoicesPage = () => {
             the row's own header checkbox is ticked, so a month is only ever
             collected on a deliberate two-step action. "পরিমাণ" reflects only
             what's currently ticked (1 month × rate, 2 months × rate, ...). */}
+        <PreviousSessionDuesCard
+          studentId={selectedStudent?.id ?? null}
+          carried={carriedInvoices}
+          uncarried={uncarriedInvoices}
+          checkedIds={checkedInvoiceIds}
+          onToggle={toggleCheckedInvoice}
+          canCollect={canCollect}
+          canWaive={canWaive}
+          canManage={canManageFees}
+          onChanged={loadInvoices}
+          monthLabel={monthLabel}
+        />
+
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           <h4 className="mb-2 text-center text-sm font-semibold text-gray-700 dark:text-slate-300">
             {t.ledgerTitle(localizeDigits(ledgerYear, lang))}

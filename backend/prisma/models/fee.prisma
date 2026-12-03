@@ -74,6 +74,9 @@ model FeeCategory {
   madrasaId       Int      @map("madrasa_id")
   name            String   @db.VarChar(120)
   isAdmissionType Boolean  @default(false) @map("is_admission_type")
+  /// সেশন চার্জ: billed to every student (new and continuing) once per
+  /// session - only while ফি সেটিংস -> বিলিং নিয়ম -> সেশন চার্জ is ON.
+  isSessionCharge Boolean  @default(false) @map("is_session_charge")
   sortOrder       Int      @default(0) @map("sort_order")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at")
@@ -112,18 +115,61 @@ model Invoice {
   /// untouched and still fully collectible from ছাত্র ফি গ্রহণ (see
   /// FeeRepository.findPendingInvoices).
   queueClearedAt DateTime?     @map("queue_cleared_at")
+  /// আগের সেশনের বকেয়া: set when this (still unpaid) invoice was carried
+  /// forward into the student's newer session - see FeeCarryForward. Only a
+  /// pointer: amount/paid/waived/payments are never copied or changed, so
+  /// the due is counted exactly once and the old session's history and
+  /// accounting stay untouched. Re-pointed (never duplicated) if the student
+  /// moves on again with the due still open.
+  carryForwardId Int?          @map("carry_forward_id")
   createdAt      DateTime      @default(now()) @map("created_at")
   updatedAt      DateTime      @default(now()) @updatedAt @map("updated_at")
 
-  madrasa      Madrasa       @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  student      Student       @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  feeStructure FeeStructure? @relation(fields: [feeStructureId], references: [id], onDelete: SetNull)
+  madrasa      Madrasa          @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  student      Student          @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  feeStructure FeeStructure?    @relation(fields: [feeStructureId], references: [id], onDelete: SetNull)
+  carryForward FeeCarryForward? @relation(fields: [carryForwardId], references: [id], onDelete: SetNull)
   payments     Payment[]
 
   @@unique([studentId, feeStructureId, month], map: "uniq_invoice_student_fee_month")
   @@index([madrasaId, studentId], map: "idx_invoice_madrasa_student")
   @@index([madrasaId, status], map: "idx_invoice_madrasa_status")
+  @@index([carryForwardId], map: "idx_invoice_carry_forward")
   @@map("invoices")
+}
+
+/// আগের সেশনের বকেয়া স্থানান্তর (carry forward) - one row per student per
+/// (from session -> to session) move, written on promotion, সেশন ট্রান্সফার,
+/// session change or by hand from ফি গ্রহণ. It is an audit/grouping record,
+/// NOT a new charge: no Invoice/Payment/Account row is created, so it is
+/// never counted as income. The live outstanding is always computed from the
+/// original invoices pointing at it (Invoice.carryForwardId); `amount` is
+/// only the snapshot of what was carried. The unique key + the single
+/// pointer on each invoice keep a due from ever being carried twice.
+model FeeCarryForward {
+  id            Int      @id @default(autoincrement())
+  madrasaId     Int      @map("madrasa_id")
+  studentId     Int      @map("student_id")
+  fromSessionId Int      @map("from_session_id")
+  toSessionId   Int      @map("to_session_id")
+  /// Remaining due carried at the time (sum over the invoices moved).
+  amount        Decimal  @db.Decimal(10, 2)
+  invoiceCount  Int      @map("invoice_count")
+  /// PROMOTION | SESSION_TRANSFER | SESSION_CHANGE | MANUAL
+  source        String   @db.VarChar(20)
+  createdById   Int?     @map("created_by")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa     Madrasa   @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fromSession Session   @relation("FeeCarryForwardFrom", fields: [fromSessionId], references: [id], onDelete: Restrict)
+  toSession   Session   @relation("FeeCarryForwardTo", fields: [toSessionId], references: [id], onDelete: Restrict)
+  invoices    Invoice[]
+
+  @@unique([studentId, fromSessionId, toSessionId], map: "uniq_fee_carry_forward_student_sessions")
+  @@index([madrasaId, toSessionId], map: "idx_fee_carry_forward_madrasa_to_session")
+  @@map("fee_carry_forwards")
 }
 
 /// A single payment applied against an invoice. Multiple partial payments

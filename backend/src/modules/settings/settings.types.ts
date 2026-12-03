@@ -147,3 +147,14 @@ export interface IdCardBackData {
   /** ডিফল্ট পিছনের ডিজাইনের id (বিল্ট-ইন, ঋণাত্মক) - null = "সাধারণ পিছন"। রিপোর্টের "পিছনের পাতা" ড্রপডাউন এটা দিয়েই শুরু হয়। */
   default_design_id: number | null;
 }
+
+/** সাধারণ সেটিংস -> প্রদর্শন ও ভাষা: admin-panel UI defaults for the whole
+ * tenant. null = no override (language -> print default_language, theme ->
+ * the device's OS setting). */
+export type DisplaySettingsData = {
+  ui_language: "bn" | "en" | null;
+  ui_theme: "light" | "dark" | null;
+  /** Read-only context for the form: the super-admin controlled print/default language. */
+  default_language: "bn" | "en";
+  languages: ("bn" | "en")[];
+};

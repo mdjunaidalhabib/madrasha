@@ -16,6 +16,9 @@ import {
 import { Badge, TypeBadge, IconButton, fmtMoney, fmtInt, sanitizeDecimalText } from "./billingHelpers";
 import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import SaPageHeader from "../../../components/ui/SaPageHeader";
+import Button from "@madrasha/shared-ui/src/components/ui/Button";
+import { Plus } from "lucide-react";
 
 type PackageForm = {
   name: string;
@@ -186,25 +189,18 @@ export default function BillingPackagesPanel({ channel }: { channel: BillingChan
   }
 
   return (
-    <div className="p-4 md:p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold dark:text-slate-100">{t.packagesTitle(channel)}</h1>
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            {t.packagesSubtitle(channel === "SMS" ? "SMS" : "Email")}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={openCreate}
-            className="flex-1 rounded-xl bg-black px-4 py-2 text-sm font-medium text-white hover:bg-black/90 sm:flex-none"
-          >
+    <div>
+      <SaPageHeader
+        className="!mb-1"
+        title={t.packagesTitle(channel)}
+        subtitle={t.packagesSubtitle(channel === "SMS" ? "SMS" : "Email")}
+        actions={
+          <Button onClick={openCreate} className="flex-1 sm:flex-none">
+            <Plus size={16} aria-hidden="true" />
             {t.newPackage}
-          </button>
-        </div>
-      </div>
+          </Button>
+        }
+      />
 
       {/* Filters */}
       <div className="mt-5 grid gap-3 md:grid-cols-12">
@@ -392,7 +388,7 @@ export default function BillingPackagesPanel({ channel }: { channel: BillingChan
                 className={[
                   "flex-1 rounded-xl border px-3 py-2 text-sm font-medium",
                   form.type === "PACKAGE"
-                    ? "border-black bg-black text-white"
+                    ? "border-teal-600 bg-teal-600 text-white"
                     : "bg-white text-gray-700 hover:bg-gray-50",
                 ].join(" ")}
               >
@@ -404,7 +400,7 @@ export default function BillingPackagesPanel({ channel }: { channel: BillingChan
                 className={[
                   "flex-1 rounded-xl border px-3 py-2 text-sm font-medium",
                   form.type === "RECHARGE"
-                    ? "border-black bg-black text-white"
+                    ? "border-teal-600 bg-teal-600 text-white"
                     : "bg-white text-gray-700 hover:bg-gray-50",
                 ].join(" ")}
               >
@@ -480,7 +476,7 @@ export default function BillingPackagesPanel({ channel }: { channel: BillingChan
             <button
               type="submit"
               disabled={saving}
-              className="rounded-xl bg-black px-4 py-2 text-sm font-medium text-white hover:bg-black/90 disabled:opacity-60"
+              className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-sm shadow-indigo-600/20 hover:bg-indigo-700 disabled:opacity-60"
             >
               {saving ? c.saving : editing ? c.update : c.create}
             </button>

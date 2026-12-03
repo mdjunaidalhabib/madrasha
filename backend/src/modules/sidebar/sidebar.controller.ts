@@ -35,3 +35,27 @@ export const getSidebar = async (req: Request, res: Response) => {
     res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: (err as Error)?.message });
   }
 };
+
+export const getMenuLabels = async (req: Request, res: Response) => {
+  try {
+    const data = await sidebarService.getMenuLabels(req.tenant!.madrasa_id);
+    res.json({ data });
+  } catch (err) {
+    logger.error("Menu labels error:", err);
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: (err as Error)?.message });
+  }
+};
+
+export const updateMenuLabels = async (req: Request, res: Response) => {
+  try {
+    const data = await sidebarService.updateMenuLabels(
+      req.tenant!.madrasa_id,
+      req.user?.id ?? null,
+      req.body?.labels ?? {},
+    );
+    res.json({ data });
+  } catch (err) {
+    logger.error("Menu labels update error:", err);
+    res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: (err as Error)?.message });
+  }
+};

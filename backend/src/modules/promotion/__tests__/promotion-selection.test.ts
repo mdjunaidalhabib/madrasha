@@ -1,6 +1,22 @@
 import { describe, expect, it, vi } from "vitest";
 import { PromotionService } from "../promotion.service";
 import { PromotionExecuteRequestDto } from "../promotion.dto";
+import { feeService } from "../../fee/fee.service";
+import { carryForwardService } from "../../fee/carry-forward.service";
+
+// After a promotion the destination session's fees are ensured and the moved
+// students billed (see PromotionService.billPromotedStudents) - mocked so
+// no DB is touched.
+vi.mock("../../fee/fee.service", () => ({
+  feeService: {
+    ensureSessionFeeStructures: vi.fn().mockResolvedValue({ copied: 0, invoicesCreated: 0 }),
+    backfillInvoicesForAllStudents: vi.fn().mockResolvedValue({ totalStudents: 0, studentsProcessed: 0, invoicesCreated: 0, failed: 0 }),
+  },
+}));
+// আগের সেশনের বকেয়া carry forward after promotion - mocked, no DB.
+vi.mock("../../fee/carry-forward.service", () => ({
+  carryForwardService: { carryForStudent: vi.fn().mockResolvedValue({ invoices: 0, amount: 0, carryForwards: 0 }) },
+}));
 
 function setup() {
   const students = [1, 2, 3].map((id) => ({
@@ -117,6 +133,9 @@ describe("selected student promotion and destination preview", () => {
       },
     });
     expect(repository.createRecordOnTx).toHaveBeenCalledTimes(1);
+    expect(feeService.ensureSessionFeeStructures).toHaveBeenCalledWith(1, 201);
+    expect(feeService.backfillInvoicesForAllStudents).toHaveBeenCalledWith(1, 20, 201);
+    expect(carryForwardService.carryForStudent).toHaveBeenCalledWith(1, 2, { source: "PROMOTION", userId: 9 });
   });
 
   it("handles several mixed decisions, retaining in the source division and leaving transfers unchanged", async () => {

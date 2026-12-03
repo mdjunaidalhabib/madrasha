@@ -120,7 +120,12 @@ export class StudentRepository {
   async findPendingForTenant(madrasaId: number) {
     const rows = await prisma.student.findMany({
       where: { madrasaId, admissionStatus: "PENDING", deletedAt: null },
-      include: { classRef: { select: tenantClassNameSelect(madrasaId) } },
+      include: {
+        classRef: { select: tenantClassNameSelect(madrasaId) },
+        // Which session the applicant is being admitted into - the review
+        // queue shows it (current vs. upcoming admission session).
+        sessionRef: { select: { id: true, name: true, isActive: true, isAdmissionOpen: true } },
+      },
       // Oldest application (lowest serial) first - first come, first served.
       orderBy: { id: "asc" },
     });

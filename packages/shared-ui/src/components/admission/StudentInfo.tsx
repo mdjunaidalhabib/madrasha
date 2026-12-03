@@ -16,6 +16,11 @@ export interface StudentInfoProps {
   /** true once the NID lookup has matched an existing student - see AdmissionPage's
    * previousStudent state. Purely a read-only indicator, never manually set. */
   isReturning?: boolean;
+  /** Staff-side forms may pick between the current session and an upcoming
+   * admission-open one (e.g. a late admission into 2026 while 2027
+   * admissions are open). The public website never offers the choice -
+   * applicants always go into the admission session. */
+  allowSessionChoice?: boolean;
 }
 
 interface Division {
@@ -32,10 +37,19 @@ interface SessionItem {
   id: number;
   name: string;
   isActive: boolean;
+  isAdmissionOpen?: boolean;
   divisionId: number | null;
 }
 
-const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors, setErrors, isReturning, loadData }) => {
+const StudentInfo: React.FC<StudentInfoProps> = ({
+  formData,
+  setFormData,
+  errors,
+  setErrors,
+  isReturning,
+  loadData,
+  allowSessionChoice = false,
+}) => {
   const t = useText(admissionText);
   const c = useText(commonText);
   const lang = useLang();
@@ -142,7 +156,7 @@ const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors
   useEffect(() => {
     const fetchSessions = async () => {
       try {
-        const res = await loadData("/sessions?active_only=true");
+        const res = await loadData("/sessions?for_admission=true");
         const data = extractData(res);
         const list: SessionItem[] = Array.isArray(data) ? data : [];
         setSessions(list);
@@ -189,14 +203,21 @@ const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors
   }, [formData.academicDivision, loadData]);
 
   const selectedDivisionId = formData.academicDivision ? Number(formData.academicDivision) : null;
-  // Defense-in-depth: the fetch already asks the API for active_only=true,
-  // but never trust a stale/inactive session into the picker either way.
-  const activeSessions = sessions.filter((s) => s.isActive);
+  // বিভাগের নিজস্ব সেশন আগে, না থাকলে সাধারণ (divisionId:null) সেশন —
+  // চলতি আর ভর্তি-চালু সেশন দুটোর জন্যই একই fallback নিয়ম।
+  const pickForDivision = (match: (s: SessionItem) => boolean) =>
+    sessions.find((s) => match(s) && s.divisionId === selectedDivisionId) ||
+    sessions.find((s) => match(s) && s.divisionId === null);
+  const currentSession = selectedDivisionId ? pickForDivision((s) => s.isActive) : undefined;
+  const admissionSession = selectedDivisionId
+    ? pickForDivision((s) => Boolean(s.isAdmissionOpen) && !s.isActive)
+    : undefined;
+  const sessionChoices =
+    allowSessionChoice && currentSession && admissionSession ? [admissionSession, currentSession] : [];
 
-  // শিক্ষাবর্ষ is fully automatic (see the read-only field below) - it is
-  // always derived from the selected বিভাগের নিজস্ব সক্রিয় সেশন (falling
-  // back to a সাধারণ/divisionId:null current session), never a manual
-  // choice, so this just keeps it in sync whenever বিভাগ or sessions change.
+  // শিক্ষাবর্ষ স্বয়ংক্রিয়: আগামী সেশনে ভর্তি চালু থাকলে সেটা, নাহলে চলতি
+  // সেশন। বিভাগ বা সেশন তালিকা বদলালে আবার ডিফল্টে ফেরে; অ্যাডমিন চাইলে
+  // নিচের টগল দিয়ে চলতি সেশন বেছে নিতে পারেন।
   useEffect(() => {
     if (!selectedDivisionId) {
       if (formData.academicYear) setFormData((prev) => ({ ...prev, academicYear: "" }));
@@ -204,10 +225,8 @@ const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors
     }
     if (!sessions.length) return;
 
-    const current =
-      activeSessions.find((s) => s.divisionId === selectedDivisionId) ||
-      activeSessions.find((s) => s.divisionId === null);
-    const nextValue = current ? current.name : "";
+    const target = admissionSession || currentSession;
+    const nextValue = target ? target.name : "";
     if (formData.academicYear !== nextValue) {
       setFormData((prev) => ({ ...prev, academicYear: nextValue }));
     }
@@ -390,7 +409,7 @@ const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors
           />
         </div>
 
-        {/* শিক্ষাবর্ষ - বিভাগের চলমান সেশন অনুযায়ী সম্পূর্ণ স্বয়ংক্রিয়, ম্যানুয়ালি বদলানো যায় না */}
+        {/* শিক্ষাবর্ষ — চলতি বা ভর্তি-চালু সেশন থেকে স্বয়ংক্রিয়; দুটোই থাকলে স্টাফ টগলে বাছতে পারেন */}
         <div className="flex flex-col">
           <div className="mb-1 flex items-center justify-between gap-2">
             <label className="text-sm font-medium text-gray-600 dark:text-slate-400">{t.session}</label>
@@ -398,14 +417,60 @@ const StudentInfo: React.FC<StudentInfoProps> = ({ formData, setFormData, errors
               {t.auto}
             </span>
           </div>
-          <input
-            type="text"
-            value={formData.academicYear || ""}
-            placeholder={selectedDivisionId ? t.noActiveSession : t.selectDivisionFirst}
-            readOnly
-            aria-readonly="true"
-            className={`${inputClass("academicYear")} cursor-not-allowed bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-slate-300`}
-          />
+          {sessionChoices.length ? (
+            <div
+              role="radiogroup"
+              aria-label={t.session}
+              className={`grid grid-cols-2 gap-1 rounded-lg border p-1 ${
+                errors.academicYear ? "border-red-500" : "border-gray-300 dark:border-slate-700"
+              } bg-gray-50 dark:bg-slate-800/60`}
+            >
+              {sessionChoices.map((session) => {
+                const selected = formData.academicYear === session.name;
+                const upcoming = !session.isActive;
+                return (
+                  <button
+                    key={session.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => {
+                      if (selected) return;
+                      setFormData((prev) => ({ ...prev, academicYear: session.name, roll: "" }));
+                      clearError("academicYear");
+                    }}
+                    className={`flex flex-col items-center justify-center rounded-md px-2 py-1 leading-tight transition ${
+                      selected
+                        ? upcoming
+                          ? "bg-violet-600 text-white shadow-sm"
+                          : "bg-emerald-600 text-white shadow-sm"
+                        : "text-gray-600 hover:bg-white dark:text-slate-300 dark:hover:bg-slate-900"
+                    }`}
+                  >
+                    <span className="text-sm font-semibold">{session.name}</span>
+                    <span className={`text-[10px] ${selected ? "text-white/85" : "text-gray-400 dark:text-slate-500"}`}>
+                      {upcoming ? t.upcomingSession : t.currentSessionShort}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <input
+              type="text"
+              value={formData.academicYear || ""}
+              placeholder={selectedDivisionId ? t.noActiveSession : t.selectDivisionFirst}
+              readOnly
+              aria-readonly="true"
+              className={`${inputClass("academicYear")} cursor-not-allowed bg-gray-100 text-gray-700 dark:bg-slate-800 dark:text-slate-300`}
+            />
+          )}
+          {admissionSession && formData.academicYear === admissionSession.name && (
+            <p className="mt-1 flex items-center gap-1 text-[11px] font-medium text-violet-700 dark:text-violet-300">
+              <span className="h-1.5 w-1.5 rounded-full bg-violet-500" />
+              {t.admissionSessionHint(admissionSession.name)}
+            </p>
+          )}
           <ErrorText field="academicYear" />
         </div>
 

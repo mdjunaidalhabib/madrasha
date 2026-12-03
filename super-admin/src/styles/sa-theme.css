@@ -1,0 +1,60 @@
+/* Super-admin shell polish. Kept to the shell and the page header so the
+   document designer / website previews inside pages are never restyled. */
+
+.sa-app ::selection { background: rgb(20 184 166 / 0.25); }
+
+.sa-main {
+  background:
+    radial-gradient(60rem 24rem at 100% -10%, rgb(20 184 166 / 0.06), transparent 70%),
+    radial-gradient(50rem 20rem at -10% 0%, rgb(99 102 241 / 0.05), transparent 70%);
+  scrollbar-gutter: stable;
+}
+.dark .sa-main {
+  background:
+    radial-gradient(60rem 24rem at 100% -10%, rgb(20 184 166 / 0.08), transparent 70%),
+    radial-gradient(50rem 20rem at -10% 0%, rgb(99 102 241 / 0.06), transparent 70%);
+}
+
+/* Route content fades in instead of popping. */
+.sa-main > div > * { animation: sa-page-in 260ms cubic-bezier(.2,.7,.2,1) both; }
+@keyframes sa-page-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Mobile drawer */
+.sa-drawer { animation: sa-drawer-in 220ms cubic-bezier(.2,.7,.2,1) both; }
+.sa-drawer-backdrop { animation: sa-fade-in 200ms ease-out both; }
+@keyframes sa-drawer-in { from { transform: translateX(-100%); } to { transform: none; } }
+[dir="rtl"] .sa-drawer { animation-name: sa-drawer-in-rtl; }
+@keyframes sa-drawer-in-rtl { from { transform: translateX(100%); } to { transform: none; } }
+@keyframes sa-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+/* Page header (SaPageHeader) */
+.sa-page-header {
+  background:
+    radial-gradient(40rem 12rem at 100% 0%, var(--sa-hdr-glow, rgb(20 184 166 / 0.10)), transparent 70%),
+    linear-gradient(180deg, #ffffff, #fbfdfd);
+}
+.dark .sa-page-header {
+  background:
+    radial-gradient(40rem 12rem at 100% 0%, var(--sa-hdr-glow, rgb(20 184 166 / 0.14)), transparent 70%),
+    linear-gradient(180deg, #0f172a, #0c1424);
+}
+.sa-page-header[data-tone="indigo"] { --sa-hdr-glow: rgb(99 102 241 / 0.12); }
+.sa-page-header[data-tone="amber"] { --sa-hdr-glow: rgb(245 158 11 / 0.12); }
+.sa-page-header[data-tone="violet"] { --sa-hdr-glow: rgb(139 92 246 / 0.12); }
+.sa-page-header[data-tone="sky"] { --sa-hdr-glow: rgb(14 165 233 / 0.12); }
+.sa-page-header[data-tone="slate"] { --sa-hdr-glow: rgb(100 116 139 / 0.12); }
+
+/* Dashboard service tiles */
+.sa-service-card { transition: transform 180ms ease, box-shadow 180ms ease, border-color 180ms ease; }
+.sa-service-card:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -18px rgb(15 23 42 / 0.35); }
+.sa-service-card .sa-service-arrow { transition: transform 180ms ease, opacity 180ms ease; opacity: 0; }
+.sa-service-card:hover .sa-service-arrow { opacity: 1; transform: translateX(2px); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sa-main > div > *, .sa-drawer, .sa-drawer-backdrop { animation: none; }
+  .sa-service-card, .sa-service-card .sa-service-arrow { transition: none; }
+  .sa-service-card:hover { transform: none; }
+}

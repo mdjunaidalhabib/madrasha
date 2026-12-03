@@ -9,6 +9,7 @@ import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
+import SaPageHeader from "../../../components/ui/SaPageHeader";
 
 type DeleteStats = { students: number; users: number; accounts: number };
 
@@ -198,9 +199,14 @@ export default function SuperAdminMadrasasTrashPage() {
   };
 
   return (
-    <div className="bg-white p-4 rounded shadow dark:bg-slate-900">
+    <div>
+    <SaPageHeader
+      title={t.trashTitle}
+      subtitle={lang === "bn" ? "মুছে ফেলা প্রতিষ্ঠান এখান থেকে পুনরুদ্ধার বা স্থায়ীভাবে ডিলিট করুন।" : "Restore or permanently delete removed institutions."}
+    />
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-lg font-bold dark:text-slate-100">{t.trashTitle}</h2>
+        <h2 className="text-base font-semibold text-slate-700 dark:text-slate-200">{lang === "bn" ? "মুছে ফেলা প্রতিষ্ঠান" : "Deleted institutions"}</h2>
 
         {selectionMode && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/40">
@@ -301,6 +307,7 @@ export default function SuperAdminMadrasasTrashPage() {
         />
       )}
       <ProgressOverlay {...progressTask.overlayProps} />
+    </div>
     </div>
   );
 }

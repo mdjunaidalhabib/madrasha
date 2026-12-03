@@ -52,7 +52,8 @@ import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
-import { Building2, CheckCircle2, CirclePause, Layers, Hash, Trash2, X, Globe2, Settings2, CreditCard, Save } from "lucide-react";
+import { Building2, CheckCircle2, CirclePause, Layers, Hash, Trash2, X, Globe2, Settings2, CreditCard, Save, Plus } from "lucide-react";
+import SaPageHeader from "../../../components/ui/SaPageHeader";
 import "./institutions.css";
 
 export type Madrasa = {
@@ -418,26 +419,26 @@ export default function SuperAdminMadrasasPage() {
   return (
     <div className="institutions-page space-y-5">
       {/* Header */}
-      <div className="institutions-header flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
-        <div className="min-w-0">
-          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-teal-700 dark:text-teal-300"><Building2 size={18} aria-hidden="true" />{t.directory}</p>
-          <h1 className="text-xl font-bold dark:text-slate-100 sm:text-2xl">{t.title}</h1>
-          <p className="mt-2 text-sm text-gray-600 dark:text-slate-400">{t.subtitle}</p>
-        </div>
-
-        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-          <Link to="/madrasas/trash" className="flex-1 sm:flex-none">
-            <Button variant="secondary" className="flex w-full items-center justify-center gap-2 sm:w-auto">
-              <Trash2 size={16} aria-hidden="true" />
-              {t.trash}
+      <SaPageHeader
+        className="!mb-0"
+        eyebrow={t.directory}
+        title={t.title}
+        subtitle={t.subtitle}
+        actions={
+          <>
+            <Link to="/madrasas/trash" className="flex-1 sm:flex-none">
+              <Button variant="secondary" className="flex w-full items-center justify-center gap-2 sm:w-auto">
+                <Trash2 size={16} aria-hidden="true" />
+                {t.trash}
+              </Button>
+            </Link>
+            <Button className="flex-1 sm:flex-none" onClick={() => setOpenCreate(true)}>
+              <Plus size={16} aria-hidden="true" />
+              {t.createInstitution}
             </Button>
-          </Link>
-
-          <Button className="flex-1 sm:flex-none" onClick={() => setOpenCreate(true)}>
-            {t.createInstitution}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
         {[
@@ -745,13 +746,9 @@ function EditMadrasaModal({
     [allDivisionItems, institutionType],
   );
 
-  // Changing the institution type is metadata only. Keep the existing
-  // academic selection in this form; the backend must not replace it with an
-  // empty selection just because those templates belong to another type.
-  const handleTypeChange = (type: InstitutionType) => {
-    setInstitutionType(type);
-    setDefaultLanguage((prev) => normalizeDefaultLanguage(type, prev));
-  };
+  // The institution type is fixed after creation (read-only here; the
+  // backend rejects a change too) - grading, language, session and the
+  // academic catalogue all depend on it.
 
   // Classes are hidden from the UI (same as Create) — auto-select ALL
   // classes under the selected divisions.
@@ -831,7 +828,6 @@ function EditMadrasaModal({
             <InstitutionSection
               institutionType={institutionType}
               defaultLanguage={defaultLanguage}
-              onTypeChange={handleTypeChange}
               onLanguageChange={setDefaultLanguage}
               labelClassName="mb-1 block text-sm font-semibold dark:text-slate-200"
               selectClassName="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
@@ -965,21 +961,13 @@ function EditMadrasaModal({
             onClick={() =>
               onSubmit({
                 ...form,
-                institution_type: institutionType,
                 default_language: defaultLanguage || null,
                 plan_id: form.plan_id && form.plan_id !== String(madrasa.plan_id ?? "") ? Number(form.plan_id) : undefined,
                 start_date: form.plan_id ? form.start_date : undefined,
-                // Type conversion must not silently deactivate the current
-                // division/class/book snapshot. Academic setup can be changed
-                // separately after the type is saved.
-                ...(institutionType === (madrasa.institution_type ?? "MADRASA")
-                  ? {
-                      divisions: divisions.map(Number),
-                      modules: modules.map(Number),
-                      classes: classes.map(Number),
-                      books: books.map(Number),
-                    }
-                  : {}),
+                divisions: divisions.map(Number),
+                modules: modules.map(Number),
+                classes: classes.map(Number),
+                books: books.map(Number),
               } as any)
             }
             disabled={busy || loadingSetup || setupError || domainBusy || refundBusy}

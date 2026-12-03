@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Cloud, MessageSquare, Mail, RefreshCw, ShieldCheck, Eye, EyeOff, ImageIcon } from "lucide-react";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader from "../../../components/ui/SaPageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import {
   getPlatformStorageConfig,
@@ -1122,7 +1122,7 @@ function SuperAdminAccountsCard() {
 export default function SuperAdminSettingsPage() {
   return (
     <div className="space-y-6">
-      <PageHeader title="Settings" subtitle="প্ল্যাটফর্ম-ওয়াইড কনফিগারেশন — নির্দিষ্ট কোনো মাদ্রাসার জন্য নয়" />
+      <PageHeader title="প্ল্যাটফর্ম সেটিংস" subtitle="প্ল্যাটফর্ম-ওয়াইড কনফিগারেশন — নির্দিষ্ট কোনো মাদ্রাসার জন্য নয়" />
       <AdminLogoSettingsCard />
       <StorageSettingsCard />
       <SmsSettingsCard />

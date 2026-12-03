@@ -45,16 +45,37 @@ export type InstitutionInfo = {
   type: InstitutionType;
   default_language: AppLanguage;
   languages: AppLanguage[];
+  /** Admin-panel UI defaults (tenant admin's প্রদর্শন ও ভাষা setting). Only
+   * present on admin bootstrap responses (login, /auth/me) - the public
+   * website payload never selects these columns. null = no override. */
+  ui_language?: AppLanguage | null;
+  ui_theme?: UiTheme | null;
 };
+
+export type UiTheme = "light" | "dark";
+
+/** "" / null clears (follow OS), unknown -> undefined (reject). */
+export function parseUiTheme(value: unknown): UiTheme | null | undefined {
+  if (value === null || value === "" || value === "system") return null;
+  return value === "light" || value === "dark" ? value : undefined;
+}
 
 export function buildInstitutionInfo(madrasa?: {
   institutionType?: InstitutionType | null;
   defaultLanguage?: string | null;
+  uiLanguage?: string | null;
+  uiTheme?: string | null;
 } | null): InstitutionInfo {
   const type = madrasa?.institutionType ?? "MADRASA";
-  return {
+  const info: InstitutionInfo = {
     type,
     default_language: resolveDefaultLanguage(type, madrasa?.defaultLanguage),
     languages: languagesForInstitution(type),
   };
+  if (madrasa && "uiLanguage" in madrasa) {
+    const ui = madrasa.uiLanguage;
+    info.ui_language = ui && (info.languages as string[]).includes(ui) ? (ui as AppLanguage) : null;
+  }
+  if (madrasa && "uiTheme" in madrasa) info.ui_theme = parseUiTheme(madrasa.uiTheme) ?? null;
+  return info;
 }

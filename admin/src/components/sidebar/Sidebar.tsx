@@ -10,9 +10,10 @@ import AdminSidebarShell from "@madrasha/shared-ui/src/components/shell/AdminSid
 import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import ThemeToggle from "@madrasha/shared-ui/src/components/ui/ThemeToggle";
 import { LanguageSwitcher, commonText, useText, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
-import { sidebarText, sidebarModuleLabel, sidebarChildLabel } from "./sidebar.text";
+import { sidebarText, sidebarModuleLabel, sidebarChildLabel, pickCustomLabel } from "./sidebar.text";
 import { modulePath, childPath, matchSidebarPath } from "./sidebarPaths";
 import PlanBadge from "../topbar/PlanBadge";
+import SessionSwitcher from "../topbar/SessionSwitcher";
 import LockButton from "../lock/LockButton";
 
 import {
@@ -181,6 +182,9 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
   // ছাড়াই, ক্লিক করলেই সরাসরি লগআউট হয়ে যায়)
   const footer = closeSidebar && (
     <div className="space-y-2 border-t border-slate-100 px-2 py-2.5 dark:border-slate-800 md:hidden">
+      <div className="flex justify-center">
+        <SessionSwitcher compact />
+      </div>
       <div className="flex flex-wrap items-center justify-center gap-2">
         <PlanBadge />
         <LanguageSwitcher dropUp />
@@ -233,7 +237,7 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
                 className={({ isActive }) => navItemClass(isActive)}
               >
                 <Icon size={18} />
-                {!collapsed && <span>{sidebarModuleLabel(t, module.key, module.label)}</span>}
+                {!collapsed && <span>{sidebarModuleLabel(t, module.key, module.label, pickCustomLabel(module.custom_label, lang))}</span>}
               </NavLink>
             );
           }
@@ -249,11 +253,11 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
                 type="button"
                 onClick={() => toggleModule(module.key)}
                 aria-expanded={isOpen}
-                title={collapsed ? sidebarModuleLabel(t, module.key, module.label) : undefined}
+                title={collapsed ? sidebarModuleLabel(t, module.key, module.label, pickCustomLabel(module.custom_label, lang)) : undefined}
                 className={moduleHeaderClass(isActiveModule)}
               >
                 <Icon size={18} />
-                {!collapsed && <span className="flex-1 text-start">{sidebarModuleLabel(t, module.key, module.label)}</span>}
+                {!collapsed && <span className="flex-1 text-start">{sidebarModuleLabel(t, module.key, module.label, pickCustomLabel(module.custom_label, lang))}</span>}
                 {!collapsed && (
                   <ChevronDown
                     size={16}
@@ -277,7 +281,7 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
                       onFocus={() => prefetchAdminRoute(childPath(module.key, child.key))}
                       className={() => childItemClass(isActiveModule && activeChildKey === child.key)}
                     >
-                      <span className="min-w-0 flex-1 truncate whitespace-nowrap" title={sidebarChildLabel(t, module.key, child.key, child.label)}>{sidebarChildLabel(t, module.key, child.key, child.label)}</span>
+                      <span className="min-w-0 flex-1 truncate whitespace-nowrap" title={sidebarChildLabel(t, module.key, child.key, child.label, pickCustomLabel(child.custom_label, lang))}>{sidebarChildLabel(t, module.key, child.key, child.label, pickCustomLabel(child.custom_label, lang))}</span>
                       {Boolean(child.count) && (
                         <span aria-live="polite" aria-atomic="true" className="inline-flex h-5 min-w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 px-1.5 text-sm font-normal leading-none text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:ring-amber-800">
                           {localizeDigits(child.count!, lang)}

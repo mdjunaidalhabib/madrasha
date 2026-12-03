@@ -20,9 +20,10 @@ export const EXAM_FEE_CATEGORY_NAME = "পরীক্ষার ফি";
  * DEFAULT_INCOME_FUNDS/DEFAULT_EXPENSE_GROUPS. `isAdmissionType` replaces
  * the old hardcoded FeeType.ADMISSION enum value - see FeeCategory in
  * fee.prisma. */
-export const FEE_CATEGORY_DEFAULTS: Array<{ name: string; isAdmissionType: boolean }> = [
+export const FEE_CATEGORY_DEFAULTS: Array<{ name: string; isAdmissionType: boolean; isSessionCharge?: boolean }> = [
   { name: "ভর্তি ফরম", isAdmissionType: true },
   { name: "ভর্তি ফি", isAdmissionType: true },
+  { name: "সেশন চার্জ", isAdmissionType: false, isSessionCharge: true },
   { name: "মাসিক বেতন", isAdmissionType: false },
   { name: "বোর্ডিং ফি", isAdmissionType: false },
   { name: EXAM_FEE_CATEGORY_NAME, isAdmissionType: false },

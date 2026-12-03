@@ -150,9 +150,21 @@ export interface FeeCategoryItem {
   id: number;
   name: string;
   isAdmissionType: boolean;
+  isSessionCharge?: boolean;
   sortOrder: number;
   isActive: boolean;
 }
+
+/** ফি ধরণ সেটিংস -> বিলিং নিয়ম. */
+export interface FeeBillingRules {
+  session_charge: boolean;
+  promotion_admission_fee: boolean;
+}
+
+export const feeBillingRulesApi = {
+  get: () => api.get("/fee-billing-rules"),
+  update: (payload: Partial<FeeBillingRules>) => api.put("/fee-billing-rules", payload),
+};
 
 export const feeCategoryApi = {
   list: () => api.get("/fee-categories"),
@@ -160,9 +172,49 @@ export const feeCategoryApi = {
     api.post("/fee-categories", payload),
   update: (
     id: number,
-    payload: { name?: string; is_admission_type?: boolean; sort_order?: number; is_active?: boolean },
+    payload: {
+      name?: string;
+      is_admission_type?: boolean;
+      is_session_charge?: boolean;
+      sort_order?: number;
+      is_active?: boolean;
+    },
   ) => api.patch(`/fee-categories/${id}`, payload),
   remove: (id: number) => api.delete(`/fee-categories/${id}`),
+};
+
+/** আগের সেশনের বকেয়া স্থানান্তর (carry forward) - backend CarryForwardService. */
+export interface StudentDuesSummary {
+  student_id: number;
+  session: { id: number; name: string } | null;
+  current_due: number;
+  previous_due: number;
+  uncarried_previous_due: number;
+  total_outstanding: number;
+  carry_forwards: Array<{
+    id: number;
+    from_session_id: number;
+    from_session_name: string | null;
+    carried_amount: number;
+    invoice_count: number;
+    outstanding: number;
+    source: string;
+    created_at: string;
+  }>;
+  uncarried_sessions: Array<{ session_id: number; session_name: string | null; due: number }>;
+}
+
+export const carryForwardApi = {
+  dues: (studentId: number) => api.get(`/fee-carry-forward/students/${studentId}`),
+  carry: (studentId: number) => api.post(`/fee-carry-forward/students/${studentId}`),
+  carrySession: (sessionId: number, payload?: { class_id?: number }) =>
+    api.post(`/fee-carry-forward/sessions/${sessionId}`, payload ?? {}),
+  pay: (
+    studentId: number,
+    payload: { amount: number; method: string; note?: string; paid_at?: string; notify_guardian?: boolean },
+  ) => api.post(`/fee-carry-forward/students/${studentId}/pay`, payload),
+  waive: (studentId: number, payload: { amount: number; reason: string }) =>
+    api.post(`/fee-carry-forward/students/${studentId}/waive`, payload),
 };
 
 export const invoiceApi = {

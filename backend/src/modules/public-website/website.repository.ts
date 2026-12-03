@@ -18,8 +18,10 @@ import {
 export class WebsiteRepository {
   findPublicAdmissionSessions(madrasaId: number) {
     return prisma.session.findMany({
-      where: { madrasaId, isActive: true },
-      select: { id: true, name: true, divisionId: true, isActive: true },
+      // Current sessions plus any upcoming session with admissions open -
+      // the shared admission form prefers the latter when both exist.
+      where: { madrasaId, OR: [{ isActive: true }, { isAdmissionOpen: true }] },
+      select: { id: true, name: true, divisionId: true, isActive: true, isAdmissionOpen: true },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
     });
   }

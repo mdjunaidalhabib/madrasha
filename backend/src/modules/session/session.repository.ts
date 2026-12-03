@@ -3,11 +3,18 @@ import { TransactionClient } from "../../shared/database/transaction";
 import { tenantDivisionNameSelect, withTenantDivisionName } from "../../shared/utils/tenant-name.util";
 
 export class SessionRepository {
-  async findSessions(madrasaId: number, activeOnly = false, divisionId?: number | null) {
+  /** activeOnly -> only current sessions; forAdmission -> current sessions
+   *  plus any session with admissions open (the set the admission form and
+   *  fee-structure pickers offer). forAdmission wins when both are passed. */
+  async findSessions(madrasaId: number, activeOnly = false, divisionId?: number | null, forAdmission = false) {
     const rows = await prisma.session.findMany({
       where: {
         madrasaId,
-        ...(activeOnly ? { isActive: true } : {}),
+        ...(forAdmission
+          ? { OR: [{ isActive: true }, { isAdmissionOpen: true }] }
+          : activeOnly
+            ? { isActive: true }
+            : {}),
         ...(divisionId !== undefined ? { divisionId } : {}),
       },
       include: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } },
@@ -99,8 +106,21 @@ export class SessionRepository {
     return tx.session.updateMany({ where: { madrasaId, divisionId, isActive: true }, data: { isActive: false } });
   }
 
+  /** A session that becomes current stops being the "upcoming admission"
+   *  session - admissions into it simply continue as current-session ones. */
   setCurrentOnTx(tx: TransactionClient, id: number) {
-    return tx.session.update({ where: { id }, data: { isActive: true } });
+    return tx.session.update({ where: { id }, data: { isActive: true, isAdmissionOpen: false } });
+  }
+
+  closeAdmissionOnTx(tx: TransactionClient, madrasaId: number, divisionId: number | null) {
+    return tx.session.updateMany({
+      where: { madrasaId, divisionId, isAdmissionOpen: true },
+      data: { isAdmissionOpen: false },
+    });
+  }
+
+  setAdmissionOpenOnTx(tx: TransactionClient, id: number, open: boolean) {
+    return tx.session.update({ where: { id }, data: { isAdmissionOpen: open } });
   }
 }
 

@@ -22,7 +22,8 @@ export function normalizeDefaultLanguage(type: InstitutionType, value: DefaultLa
 type Props = {
   institutionType: InstitutionType;
   defaultLanguage: DefaultLanguageValue;
-  onTypeChange: (type: InstitutionType) => void;
+  /** Omit (edit form) to show the type read-only: it is fixed after creation. */
+  onTypeChange?: (type: InstitutionType) => void;
   onLanguageChange: (lang: DefaultLanguageValue) => void;
   /** Label/select styling of the surrounding form. */
   labelClassName?: string;
@@ -48,9 +49,10 @@ export default function InstitutionSection({
       <div>
         <label className={labelClassName}>{t.institutionType}</label>
         <select
-          className={selectClassName}
+          className={`${selectClassName} disabled:cursor-not-allowed disabled:opacity-70`}
           value={institutionType}
-          onChange={(e) => onTypeChange(e.target.value as InstitutionType)}
+          disabled={!onTypeChange}
+          onChange={(e) => onTypeChange?.(e.target.value as InstitutionType)}
         >
           {INSTITUTION_TYPES.map((type) => (
             <option key={type} value={type}>
@@ -58,7 +60,9 @@ export default function InstitutionSection({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">{t.typeHint}</p>
+        <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
+          {onTypeChange ? t.typeHint : t.typeLockedHint}
+        </p>
       </div>
 
       <div>

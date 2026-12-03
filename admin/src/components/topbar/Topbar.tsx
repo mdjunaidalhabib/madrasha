@@ -7,6 +7,7 @@ import { LanguageSwitcher, useText } from "@madrasha/shared-ui/src/i18n";
 import { shellText } from "./shell.text";
 import PlanBadge from "./PlanBadge";
 import ProfileMenu from "./ProfileMenu";
+import SessionSwitcher from "./SessionSwitcher";
 import { Calendar, Clock, Menu } from "lucide-react";
 import GlobalBackButton from "@madrasha/shared-ui/src/navigation/GlobalBackButton";
 import GlobalRefreshButton from "@madrasha/shared-ui/src/navigation/GlobalRefreshButton";
@@ -68,9 +69,9 @@ export default function Topbar({ openSidebar }: TopbarProps) {
           </button>
         </div>
 
-        {/* প্ল্যান/থিম/লক আইকন এখন মোবাইল ড্রয়ারে (Sidebar.tsx) - এখানে শুধু
+        {/* সেশন/প্ল্যান/থিম/লক এখন মোবাইল ড্রয়ারে (Sidebar.tsx) - এখানে শুধু
             তারিখ-সময় */}
-        <div className="flex min-h-10 items-center justify-center bg-slate-50 px-3 py-1.5 dark:bg-slate-800/40">
+        <div className="flex min-h-10 flex-wrap items-center justify-center gap-2 bg-slate-50 px-3 py-1.5 dark:bg-slate-800/40">
           <div className="flex min-w-0 flex-wrap items-center justify-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[0.75rem] font-semibold text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400">
             <Calendar size={12} className="shrink-0" />
             <span className="truncate">{today}</span>
@@ -98,6 +99,7 @@ export default function Topbar({ openSidebar }: TopbarProps) {
         </div>
 
         <div className="flex w-full shrink-0 items-center justify-end gap-2 xl:w-auto">
+          <SessionSwitcher />
           <PlanBadge />
           <LanguageSwitcher />
           <ThemeToggle className={actionBorderClass} />

@@ -16,6 +16,7 @@ import {
   IMAGE_UPLOAD_GRACE_MS,
   isManagedImageKey,
   queueImageCleanup,
+  queueTenantImageCleanup,
 } from "../image-cleanup";
 
 const key = (folder: string, id: number) =>
@@ -91,6 +92,31 @@ describe("durable image cleanup", () => {
     expect(mocks.deleteObject).toHaveBeenCalledTimes(1);
     expect(mocks.deleteObject).toHaveBeenCalledWith(mocks.credentials, removed);
     vi.useRealTimers();
+  });
+
+  it("after a tenant wipe, deletes its fresh unreferenced images across pages without the grace period", async () => {
+    vi.useFakeTimers();
+    const photo = key("students", 6),
+      logo = key("branding", 7),
+      stillUsed = key("gallery", 8);
+    mocks.listImages
+      .mockResolvedValueOnce({ objects: [object(photo, 1000)], nextToken: "page2" })
+      .mockResolvedValueOnce({ objects: [object(logo, 1000), object(stillUsed, 1000)] });
+    mocks.references.mockImplementation(async (keys: string[]) =>
+      new Set(keys.filter((k) => k === stillUsed)),
+    );
+    await queueTenantImageCleanup("madrasas/demo/");
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(mocks.listImages).toHaveBeenCalledWith(mocks.credentials, "madrasas/demo/", undefined);
+    expect(mocks.listImages).toHaveBeenCalledWith(mocks.credentials, "madrasas/demo/", "page2");
+    expect(mocks.deleteObject.mock.calls.map((call) => call[1]).sort()).toEqual([photo, logo].sort());
+    vi.useRealTimers();
+  });
+
+  it("never lists outside a tenant prefix", async () => {
+    await queueTenantImageCleanup("platform/");
+    await queueTenantImageCleanup("");
+    expect(mocks.listImages).not.toHaveBeenCalled();
   });
 
   it("only manages generated image keys", () => {

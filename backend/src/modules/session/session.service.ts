@@ -21,9 +21,9 @@ const parseDate = (value: unknown, label: string): Date => {
 export class SessionService {
   constructor(private readonly repository: SessionRepository = sessionRepository) {}
 
-  async list(madrasaId: number, activeOnly = false, divisionId?: number | null) {
+  async list(madrasaId: number, activeOnly = false, divisionId?: number | null, forAdmission = false) {
     try {
-      return await this.repository.findSessions(madrasaId, activeOnly, divisionId);
+      return await this.repository.findSessions(madrasaId, activeOnly, divisionId, forAdmission);
     } catch (err) {
       return friendlyFailure("listSessions error:", err, t({ bn: "সেশন লোড করা যায়নি", en: "Failed to load sessions" }));
     }
@@ -43,7 +43,7 @@ export class SessionService {
         : Number(dto.division_id);
 
     try {
-      return await this.repository.runTransaction(async (tx) => {
+      const created = await this.repository.runTransaction(async (tx) => {
         const session = await tx.session.create({
           data: {
             madrasaId,
@@ -59,11 +59,27 @@ export class SessionService {
         }
         return session;
       });
+      // Created straight as the current session: start it with the previous
+      // session's fees (an upcoming one gets them when admission opens / it
+      // is made current instead).
+      if (dto.is_active) await this.carryFeesInto(madrasaId, created.id, "create");
+      return created;
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
         throw new ConflictError(t({ bn: "এই নামে একটি সেশন ইতিমধ্যে আছে", en: "A session with this name already exists" }));
       }
       return friendlyFailure("createSession error:", err, t({ bn: "সেশন তৈরি করা যায়নি", en: "Failed to create session" }));
+    }
+  }
+
+  /** নতুন সেশন ডিফল্টভাবে আগের সেশনের ফি নিয়ে শুরু হয় (see
+   * FeeService.ensureSessionFeeStructures) - never blocks the session action. */
+  private async carryFeesInto(madrasaId: number, sessionId: number, tag: string) {
+    try {
+      const { feeService } = await import("../fee/fee.service");
+      await feeService.ensureSessionFeeStructures(madrasaId, sessionId);
+    } catch (err) {
+      logger.error(`CARRY SESSION FEES (${tag}) ERROR:`, err);
     }
   }
 
@@ -99,6 +115,10 @@ export class SessionService {
     const session = await this.repository.findSessionForTenant(id, madrasaId);
     if (!session) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
 
+    // Before switching, while the outgoing session is still current: a new
+    // session without fees starts with the current session's fees.
+    if (!session.isActive) await this.carryFeesInto(madrasaId, id, "set-current");
+
     try {
       await this.repository.runTransaction(async (tx) => {
         await this.repository.unsetCurrentOnTx(tx, madrasaId, session.divisionId);
@@ -107,6 +127,57 @@ export class SessionService {
     } catch (err) {
       return friendlyFailure("setCurrentSession error:", err, t({ bn: "চলতি সেশন নির্ধারণ করা যায়নি", en: "Failed to set current session" }));
     }
+
+    // সেশন পরিবর্তন (with or without promotion): students already in the new
+    // current session get their open earlier-session dues shown as আগের
+    // সেশনের বকেয়া. Idempotent, pointer-only; runs in the background so a
+    // large session never slows the switch, and never fails it.
+    if (!session.isActive) void this.carryDuesInto(madrasaId, id);
+  }
+
+  private async carryDuesInto(madrasaId: number, sessionId: number) {
+    try {
+      const { carryForwardService } = await import("../fee/carry-forward.service");
+      await carryForwardService.carryForSession(madrasaId, sessionId, { source: "SESSION_CHANGE" });
+    } catch (err) {
+      logger.error("CARRY FORWARD DUES (set-current) ERROR:", err);
+    }
+  }
+
+  /** Opens (or closes) admissions for an upcoming session while the
+   * current session keeps running. Opening is transactional and exclusive
+   * per division bucket - any other admission-open session there is closed
+   * first - and is refused for the current session itself, since admissions
+   * into the current session never need a switch. */
+  async setAdmissionOpen(id: number, madrasaId: number, open: boolean) {
+    const session = await this.repository.findSessionForTenant(id, madrasaId);
+    if (!session) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
+    if (open && session.isActive) {
+      throw new BadRequestError(
+        t({
+          bn: "চলতি সেশনে ভর্তি সবসময়ই চালু থাকে — আগামী সেশনের জন্য ভর্তি চালু করুন",
+          en: "Admissions are always open for the current session — open them for an upcoming session instead",
+        }),
+      );
+    }
+
+    try {
+      await this.repository.runTransaction(async (tx) => {
+        if (open) await this.repository.closeAdmissionOnTx(tx, madrasaId, session.divisionId);
+        await this.repository.setAdmissionOpenOnTx(tx, id, open);
+      });
+    } catch (err) {
+      return friendlyFailure(
+        "setAdmissionOpen error:",
+        err,
+        t({ bn: "ভর্তির অবস্থা পরিবর্তন করা যায়নি", en: "Failed to change admission status" }),
+      );
+    }
+
+    // Opening admission for a session with no fees set up yet: carry the
+    // current session's fees over so approved applicants get billed (see
+    // FeeService.ensureSessionFeeStructures). Never blocks the toggle.
+    if (open) await this.carryFeesInto(madrasaId, id, "admission open");
   }
 
   async delete(id: number, madrasaId: number) {

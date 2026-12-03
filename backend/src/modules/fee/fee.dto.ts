@@ -85,11 +85,13 @@ export interface BulkExamFeePaymentRequestDto {
 export interface CreateFeeCategoryRequestDto {
   name: string;
   is_admission_type?: boolean;
+  is_session_charge?: boolean;
 }
 
 export interface UpdateFeeCategoryRequestDto {
   name?: string;
   is_admission_type?: boolean;
+  is_session_charge?: boolean;
   sort_order?: number;
   is_active?: boolean;
 }

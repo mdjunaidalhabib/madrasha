@@ -15,7 +15,12 @@ import { refreshSidebarCounts } from "../../services/sidebarApi";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
-import { useText, getText } from "@madrasha/shared-ui/src/i18n";
+import { useText, getText, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
+import { useNavigate } from "react-router-dom";
+import { Check, Clock, Info, Plus, UserRound } from "lucide-react";
+import { studentPath } from "./studentRoute";
+import { useAuthStore } from "../../store/authStore";
+import { hasPermission } from "../../utils/permissions";
 import { admissionPageText } from "./AdmissionPage.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
@@ -91,6 +96,36 @@ interface AdmissionSuccessInfo {
   roll: string;
   previousAcademicYear: string;
   academicYear: string;
+  studentId: number | null;
+  /** "PENDING" until the Muhtamim approves; reg/roll are only assigned then. */
+  status: string;
+  name: string;
+  fatherName: string;
+  photo: string;
+  divisionName: string;
+  className: string;
+  phone: string;
+}
+
+/** Visible text of the chosen option in one of the form's selects (class/division
+ * are stored as ids in the form state). Read before any await - the event's
+ * form reference is gone afterwards. */
+const selectedOptionText = (form: HTMLFormElement | null, name: string) => {
+  const el = form?.elements.namedItem(name);
+  if (!(el instanceof HTMLSelectElement) || !el.value) return "";
+  return el.selectedOptions[0]?.text.trim() || "";
+};
+
+function SuccessInfoItem({ label, value }: { label: string; value?: string | null }) {
+  if (!value) return null;
+  return (
+    <div className="min-w-0">
+      <dt className="text-xs text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="mt-0.5 truncate font-medium text-slate-800 dark:text-slate-100" title={value}>
+        {value}
+      </dd>
+    </div>
+  );
 }
 
 const initialState = createAdmissionFormData();
@@ -108,6 +143,11 @@ const requiredColumns = ["name_bn", "academic_division", "current_class", "acade
 
 const AdmissionPage = () => {
   const t = useText(admissionPageText);
+  const lang = useLang();
+  const navigate = useNavigate();
+  const authUser = useAuthStore((s) => s.user);
+  const authPermissions = useAuthStore((s) => s.permissions);
+  const canReviewAdmissions = hasPermission(authUser, authPermissions, "students.approve_admission");
   const progressTask = useProgressTask();
   const [formData, setFormData] = useState<AdmissionFormData>(initialState);
   const [errors, setErrors] = useState<AdmissionFormErrors>({});
@@ -626,6 +666,9 @@ const AdmissionPage = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const formEl = e.currentTarget instanceof HTMLFormElement ? e.currentTarget : null;
+    const chosenDivisionName = selectedOptionText(formEl, "academicDivision");
+    const chosenClassName = selectedOptionText(formEl, "currentClass");
 
     if (admissionMode === "existing" && !previousStudent) {
       useToastStore.getState().show(t.selectExistingFirst, "error");
@@ -668,6 +711,14 @@ const AdmissionPage = () => {
         roll: res.data?.roll ? String(res.data.roll) : "-",
         previousAcademicYear: res.data?.previousAcademicYear || "-",
         academicYear: formData.academicYear,
+        studentId: res.data?.studentId ? Number(res.data.studentId) : null,
+        status: String(res.data?.admissionStatus || "PENDING"),
+        name: formData.name,
+        fatherName: formData.fatherName,
+        photo: formData.image,
+        divisionName: chosenDivisionName,
+        className: chosenClassName,
+        phone: formData.parentPhone,
       });
       void refreshSidebarCounts();
     } catch (err: any) {
@@ -751,6 +802,7 @@ const AdmissionPage = () => {
           loadData={cachedGet}
           uploadPhoto={uploadAdmissionPhoto}
           isReturning={Boolean(previousStudent)}
+          allowSessionChoice
           loading={loading || nidLookupLoading}
           disabled={admissionMode === "existing" && !previousStudent}
         />
@@ -779,42 +831,127 @@ const AdmissionPage = () => {
         onClose={handleStartNewAdmission}
         maxWidthClassName="max-w-md"
       >
-        {successInfo && (
-          <div className="space-y-4">
-            {successInfo.isReAdmission && (
-              <p className="text-sm text-gray-600 dark:text-slate-400">
-                {t.previousSession} <span className="font-semibold">{successInfo.previousAcademicYear}</span> → {t.newSession}{" "}
-                <span className="font-semibold">{successInfo.academicYear}</span>
-              </p>
-            )}
-
-            <div className="grid grid-cols-2 gap-3">
-              <div className="rounded-lg bg-gray-50 p-3 text-center dark:bg-slate-800">
-                <div className="text-xs text-gray-500 dark:text-slate-400">{t.registrationNo}</div>
-                <div className="text-lg font-bold text-gray-800 dark:text-slate-100">
-                  {successInfo.registrationNo}
+        {successInfo && (() => {
+          const pending = successInfo.status === "PENDING";
+          const hasNumbers = successInfo.registrationNo !== "-" || successInfo.roll !== "-";
+          const secondaryTarget = pending
+            ? canReviewAdmissions
+              ? "/students/admissions/pending"
+              : null
+            : successInfo.studentId
+              ? studentPath({
+                  id: successInfo.studentId,
+                  registration_no: successInfo.registrationNo !== "-" ? successInfo.registrationNo : null,
+                })
+              : null;
+          return (
+            <div className="space-y-4">
+              {/* পরিচয়: ছবি + নাম + পিতা + অবস্থা */}
+              <div className="flex items-center gap-3.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+                <div className="relative shrink-0">
+                  {successInfo.photo ? (
+                    <img
+                      src={successInfo.photo}
+                      alt=""
+                      className="h-16 w-16 rounded-full border-2 border-white object-cover shadow-sm dark:border-slate-700"
+                    />
+                  ) : (
+                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-blue-100 text-2xl font-bold text-blue-700 dark:bg-blue-950/60 dark:text-blue-300">
+                      <UserRound size={30} strokeWidth={1.75} aria-hidden="true" />
+                    </span>
+                  )}
+                  <span className="absolute -bottom-0.5 -end-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-500 text-white dark:border-slate-900">
+                    <Check size={13} strokeWidth={3} aria-hidden="true" />
+                  </span>
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-lg font-bold leading-snug text-slate-900 dark:text-slate-50" title={successInfo.name}>
+                    {successInfo.name}
+                  </p>
+                  {successInfo.fatherName && (
+                    <p className="truncate text-sm text-slate-500 dark:text-slate-400">
+                      {t.successFather} {successInfo.fatherName}
+                    </p>
+                  )}
+                  <span
+                    className={`mt-1.5 inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset ${
+                      pending
+                        ? "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800"
+                        : "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800"
+                    }`}
+                  >
+                    {pending ? <Clock size={12} aria-hidden="true" /> : <Check size={12} aria-hidden="true" />}
+                    {pending ? t.awaitingApproval : t.statusApproved}
+                  </span>
                 </div>
               </div>
-              <div className="rounded-lg bg-gray-50 p-3 text-center dark:bg-slate-800">
-                <div className="text-xs text-gray-500 dark:text-slate-400">{t.rollNo}</div>
-                <div className="text-lg font-bold text-gray-800 dark:text-slate-100">{successInfo.roll}</div>
+
+              {/* ভর্তির তথ্য */}
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 px-1 text-sm">
+                <SuccessInfoItem label={t.successDivision} value={successInfo.divisionName} />
+                <SuccessInfoItem label={t.successClass} value={successInfo.className} />
+                <SuccessInfoItem label={t.successSession} value={successInfo.academicYear ? localizeDigits(successInfo.academicYear, lang) : ""} />
+                <SuccessInfoItem label={t.successType} value={successInfo.isReAdmission ? t.typeRe : t.typeNew} />
+                <SuccessInfoItem label={t.successPhone} value={successInfo.phone ? localizeDigits(successInfo.phone, lang) : ""} />
+              </dl>
+
+              {successInfo.isReAdmission && (
+                <p className="rounded-lg bg-blue-50 px-3 py-2 text-sm text-blue-800 dark:bg-blue-950/40 dark:text-blue-200">
+                  {t.previousSession} <span className="font-semibold">{localizeDigits(successInfo.previousAcademicYear, lang)}</span> → {t.newSession}{" "}
+                  <span className="font-semibold">{localizeDigits(successInfo.academicYear, lang)}</span>
+                </p>
+              )}
+
+              {/* রেজি./রোল: থাকলে দেখাও, পেন্ডিং হলে ড্যাশের বদলে পরিষ্কার বার্তা */}
+              {hasNumbers ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {[
+                    { label: t.registrationNo, value: successInfo.registrationNo },
+                    { label: t.rollNo, value: successInfo.roll },
+                  ].map((item) => (
+                    <div key={item.label} className="rounded-xl border border-slate-200 p-3 text-center dark:border-slate-700">
+                      <div className="text-xs text-slate-500 dark:text-slate-400">{item.label}</div>
+                      <div className="mt-0.5 text-xl font-bold tabular-nums text-slate-900 dark:text-slate-50">
+                        {localizeDigits(item.value, lang)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                pending && (
+                  <p className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-2.5 text-sm text-amber-800 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-200">
+                    <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                    {t.numbersAfterApproval}
+                  </p>
+                )
+              )}
+
+              <div className={`grid gap-2 ${secondaryTarget ? "grid-cols-2" : "grid-cols-1"}`}>
+                {secondaryTarget && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleStartNewAdmission();
+                      navigate(secondaryTarget);
+                    }}
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2.5 font-medium text-slate-700 transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-slate-300 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    {pending ? t.viewPending : t.viewProfile}
+                  </button>
+                )}
+                <button
+                  ref={newFormButtonRef}
+                  type="button"
+                  onClick={handleStartNewAdmission}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                >
+                  <Plus size={17} aria-hidden="true" />
+                  {t.newAdmissionForm}
+                </button>
               </div>
             </div>
-
-            <p className="text-sm text-amber-600 dark:text-amber-400">
-              {t.awaitingApproval}
-            </p>
-
-            <button
-              ref={newFormButtonRef}
-              type="button"
-              onClick={handleStartNewAdmission}
-              className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-semibold text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-400"
-            >
-              {t.newAdmissionForm}
-            </button>
-          </div>
-        )}
+          );
+        })()}
       </Modal>
     </div>
   );

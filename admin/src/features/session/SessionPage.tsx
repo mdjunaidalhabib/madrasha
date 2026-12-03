@@ -1,13 +1,23 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Pencil, Star, Trash2 } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarClock,
+  CalendarPlus,
+  DoorClosed,
+  DoorOpen,
+  GraduationCap,
+  Pencil,
+  Star,
+  Trash2,
+} from "lucide-react";
 import { sessionApi, type Session } from "../../services/sessionApi";
 import { cachedGet } from "../../services/api";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
-import { commonText, formatDate as formatLocalDate, getText, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
+import { commonText, formatDate as formatLocalDate, getText, LOCALE_MAP, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { sessionText } from "./session.text";
@@ -184,14 +194,45 @@ const SessionPage = () => {
     }
   };
 
-  const handleSetCurrent = async (session: Session) => {
+  // চলতি সেশন বদলানো বড় সিদ্ধান্ত (ফি/হাজিরা/পরীক্ষা/ড্যাশবোর্ড সব নতুন
+  // সেশনে চলে যায়), তাই আগে নিশ্চিত করা হয় — একই বিভাগ-বাকেটের বর্তমান
+  // চলতি সেশনের নাম বার্তায় দেখানো হয় যাতে কী বদলাচ্ছে তা স্পষ্ট থাকে।
+  const handleSetCurrent = (session: Session) => {
+    const prev = sessions.find(
+      (s) => s.isActive && (s.divisionId ?? null) === (session.divisionId ?? null) && s.id !== session.id,
+    );
+    useConfirmStore.getState().show({
+      title: t.setCurrentConfirmTitle(session.name),
+      message: t.setCurrentConfirmMessage(session.name, prev?.name || ""),
+      confirmText: t.makeCurrent,
+      onConfirm: async () => {
+        try {
+          await sessionApi.setCurrent(session.id);
+          useToastStore.getState().show(getText(sessionText).nowActive(session.name), "success");
+          loadSessions();
+        } catch (err: any) {
+          const msg = err?.response?.data?.message || getText(sessionText).setActiveFailed;
+          useToastStore.getState().show(msg, "error");
+        }
+      },
+    });
+  };
+
+  const [admissionBusyId, setAdmissionBusyId] = useState<number | null>(null);
+
+  const handleToggleAdmission = async (session: Session) => {
+    const open = !session.isAdmissionOpen;
     try {
-      await sessionApi.setCurrent(session.id);
-      useToastStore.getState().show(getText(sessionText).nowActive(session.name), "success");
-      loadSessions();
+      setAdmissionBusyId(session.id);
+      await sessionApi.setAdmission(session.id, open);
+      const text = getText(sessionText);
+      useToastStore.getState().show(open ? text.admissionOpened(session.name) : text.admissionClosed(session.name), "success");
+      await loadSessions();
     } catch (err: any) {
-      const msg = err?.response?.data?.message || getText(sessionText).setActiveFailed;
+      const msg = err?.response?.data?.message || getText(sessionText).admissionFailed;
       useToastStore.getState().show(msg, "error");
+    } finally {
+      setAdmissionBusyId(null);
     }
   };
 
@@ -315,67 +356,162 @@ const SessionPage = () => {
           </div>
         </div>
 
+        {/* আগামী বছরের ভর্তির ৩-ধাপ গাইড — চলতি সেশন না বদলেই ভর্তি নেওয়ার পথটা
+            প্রথম দেখাতেই বোঝা যায়। */}
+        <div className="mb-4 overflow-hidden rounded-xl border border-violet-100 bg-gradient-to-br from-violet-50 via-white to-emerald-50 p-3 shadow-sm dark:border-violet-900/40 dark:from-violet-950/30 dark:via-slate-900 dark:to-emerald-950/20 sm:p-4">
+          <div className="mb-3 flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-violet-600 text-white shadow-sm shadow-violet-600/30">
+              <CalendarClock size={15} />
+            </span>
+            <h2 className="text-sm font-semibold text-gray-800 dark:text-slate-100">{t.guideTitle}</h2>
+          </div>
+          <ol className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {[
+              { icon: CalendarPlus, title: t.guideStep1Title, body: t.guideStep1Body, tone: "bg-blue-600" },
+              { icon: DoorOpen, title: t.guideStep2Title, body: t.guideStep2Body, tone: "bg-violet-600" },
+              { icon: Star, title: t.guideStep3Title, body: t.guideStep3Body, tone: "bg-emerald-600" },
+            ].map((step, index) => (
+              <li
+                key={step.title}
+                className="relative rounded-lg border border-white/70 bg-white/80 p-3 backdrop-blur dark:border-slate-800 dark:bg-slate-900/70"
+              >
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold text-white ${step.tone}`}>
+                    {(index + 1).toLocaleString(LOCALE_MAP[lang])}
+                  </span>
+                  <step.icon size={14} className="text-gray-400 dark:text-slate-500" />
+                  <span className="text-[13px] font-semibold text-gray-800 dark:text-slate-100">{step.title}</span>
+                </div>
+                <p className="text-xs leading-relaxed text-gray-600 dark:text-slate-400">{step.body}</p>
+                {index < 2 && (
+                  <ArrowRight
+                    size={16}
+                    className="absolute -right-3 top-1/2 z-10 hidden -translate-y-1/2 rounded-full bg-white text-violet-400 dark:bg-slate-900 sm:block"
+                  />
+                )}
+              </li>
+            ))}
+          </ol>
+        </div>
+
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {sessions.length === 0 ? (
             <div className="py-10 text-center text-sm text-gray-500 dark:text-slate-400">{t.noSessions}</div>
           ) : (
-            <div className="flex flex-col gap-5">
-              {groupedSessions.map((group) => (
-                <div key={group.key}>
-                  <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-slate-300">{group.label}</h3>
-                  <div className="flex flex-col gap-2">
-                    {group.items.map((session) => (
-                      <div
-                        key={session.id}
-                        className="flex items-center gap-2 rounded-lg border border-gray-100 px-3 py-2.5 text-sm transition hover:border-blue-200 dark:border-slate-800 dark:hover:border-blue-800"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-medium text-gray-800 dark:text-slate-200">{session.name}</span>
-                            {session.isActive && (
-                              <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
-                                {c.active}
-                              </span>
-                            )}
-                          </div>
-                          <div className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
-                            {formatDate(session.startDate, lang)} – {formatDate(session.endDate, lang)}
-                          </div>
-                        </div>
-                        <div className="flex shrink-0 gap-0.5">
-                          {!session.isActive && (
-                            <button
-                              type="button"
-                              title={t.setActiveTitle}
-                              onClick={() => handleSetCurrent(session)}
-                              className="flex shrink-0 items-center gap-1 rounded-md border border-amber-200 px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-900 dark:text-amber-400 dark:hover:bg-amber-950/40"
-                            >
-                              <Star size={12} />
-                              {t.makeActive}
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            title={c.edit}
-                            onClick={() => openEditModal(session)}
-                            className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
-                          >
-                            <Pencil size={14} />
-                          </button>
-                          <button
-                            type="button"
-                            title={c.delete}
-                            onClick={() => handleDelete(session)}
-                            className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
+            <div className="flex flex-col gap-6">
+              {groupedSessions.map((group) => {
+                const current = group.items.find((s) => s.isActive);
+                const admission = group.items.find((s) => s.isAdmissionOpen);
+                return (
+                  <section key={group.key}>
+                    {/* বিভাগ-হেডার: এক নজরে চলতি সেশন আর কোন সেশনে ভর্তি যাচ্ছে */}
+                    <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 pb-2 dark:border-slate-800">
+                      <h3 className="text-sm font-semibold text-gray-800 dark:text-slate-200">{group.label}</h3>
+                      <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900">
+                          <Star size={10} className="fill-current" />
+                          {t.summaryCurrent}: <b className="font-semibold">{current?.name || t.summaryNone}</b>
+                        </span>
+                        <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700 ring-1 ring-inset ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900">
+                          <GraduationCap size={11} />
+                          {t.summaryAdmission}:{" "}
+                          <b className="font-semibold">{admission?.name || (current ? t.summaryAdmissionSame : t.summaryNone)}</b>
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      {group.items.map((session) => {
+                        const accent = session.isActive
+                          ? "before:bg-emerald-500"
+                          : session.isAdmissionOpen
+                            ? "before:bg-violet-500"
+                            : "before:bg-gray-200 dark:before:bg-slate-700";
+                        const surface = session.isActive
+                          ? "border-emerald-100 bg-emerald-50/40 dark:border-emerald-900/50 dark:bg-emerald-950/10"
+                          : session.isAdmissionOpen
+                            ? "border-violet-200 bg-violet-50/50 dark:border-violet-900/60 dark:bg-violet-950/20"
+                            : "border-gray-100 hover:border-blue-200 dark:border-slate-800 dark:hover:border-blue-800";
+                        const busy = admissionBusyId === session.id;
+                        return (
+                          <div
+                            key={session.id}
+                            className={`relative flex flex-col gap-2 overflow-hidden rounded-lg border py-2.5 pl-4 pr-3 text-sm transition before:absolute before:inset-y-0 before:left-0 before:w-1 sm:flex-row sm:items-center ${accent} ${surface}`}
+                          >
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="text-[15px] font-semibold text-gray-800 dark:text-slate-100">{session.name}</span>
+                                {session.isActive && (
+                                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                    <Star size={9} className="fill-current" />
+                                    {t.currentBadge}
+                                  </span>
+                                )}
+                                {session.isAdmissionOpen && (
+                                  <span className="inline-flex items-center gap-1.5 rounded-full bg-violet-600 px-2 py-0.5 text-[10px] font-semibold text-white">
+                                    <span className="relative flex h-1.5 w-1.5">
+                                      <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-75" />
+                                      <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-white" />
+                                    </span>
+                                    {t.admissionBadge}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+                                {formatDate(session.startDate, lang)} – {formatDate(session.endDate, lang)}
+                              </div>
+                            </div>
+                            <div className="flex shrink-0 flex-wrap items-center gap-1">
+                              {!session.isActive && (
+                                <button
+                                  type="button"
+                                  title={t.openAdmissionTitle}
+                                  disabled={busy}
+                                  onClick={() => handleToggleAdmission(session)}
+                                  className={
+                                    session.isAdmissionOpen
+                                      ? "flex items-center gap-1 rounded-md border border-violet-300 bg-white px-2 py-1 text-xs font-medium text-violet-700 hover:bg-violet-50 disabled:opacity-60 dark:border-violet-800 dark:bg-slate-900 dark:text-violet-300 dark:hover:bg-violet-950/40"
+                                      : "flex items-center gap-1 rounded-md bg-violet-600 px-2 py-1 text-xs font-medium text-white shadow-sm hover:bg-violet-700 disabled:opacity-60"
+                                  }
+                                >
+                                  {session.isAdmissionOpen ? <DoorClosed size={12} /> : <DoorOpen size={12} />}
+                                  {session.isAdmissionOpen ? t.closeAdmission : t.openAdmission}
+                                </button>
+                              )}
+                              {!session.isActive && (
+                                <button
+                                  type="button"
+                                  title={t.setActiveTitle}
+                                  onClick={() => handleSetCurrent(session)}
+                                  className="flex items-center gap-1 rounded-md border border-amber-200 px-2 py-1 text-xs font-medium text-amber-700 hover:bg-amber-50 dark:border-amber-900 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                                >
+                                  <Star size={12} />
+                                  {t.makeCurrent}
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                title={c.edit}
+                                onClick={() => openEditModal(session)}
+                                className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
+                              >
+                                <Pencil size={14} />
+                              </button>
+                              <button
+                                type="button"
+                                title={c.delete}
+                                onClick={() => handleDelete(session)}
+                                className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </section>
+                );
+              })}
             </div>
           )}
         </div>

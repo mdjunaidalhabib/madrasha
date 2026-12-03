@@ -14,6 +14,7 @@ function setup({ permissions = ["website.manage"], website = true } = {}) {
       ...(website ? [{ module: { id: 2, keyName: "website", nameBn: "Website", groupName: "core", sortOrder: 19 } }] : []),
     ]),
     findFeaturesByModuleIds: vi.fn().mockResolvedValue([]),
+    findMenuLabels: vi.fn().mockResolvedValue(null),
     countPendingAdmissions: vi.fn().mockResolvedValue(0), countRejectedAdmissions: vi.fn().mockResolvedValue(0),
     countPendingFeeStudents: vi.fn().mockResolvedValue(0), countOverdueFeeStudents: vi.fn().mockResolvedValue(0),
   };

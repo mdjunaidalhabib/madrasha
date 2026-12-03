@@ -32,6 +32,14 @@ model Session {
   /// a past/other one kept for record-keeping.
   isActive Boolean @default(false) @map("is_active")
 
+  /// The upcoming session that new admissions go into while the current
+  /// (isActive) session is still running - e.g. 2026 is current but
+  /// admissions for 2027 are open. At most one per madrasa+division bucket
+  /// (enforced in SessionService.setAdmissionOpen, like isActive), never
+  /// the current session itself, and cleared automatically when the
+  /// session is made current.
+  isAdmissionOpen Boolean @default(false) @map("is_admission_open")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
@@ -42,6 +50,8 @@ model Session {
   historyFrom    StudentSessionHistory[] @relation("SessionHistoryFrom")
   historyTo      StudentSessionHistory[] @relation("SessionHistoryTo")
   examCandidates ExamCandidate[]
+  feeCarryForwardsFrom FeeCarryForward[] @relation("FeeCarryForwardFrom")
+  feeCarryForwardsTo   FeeCarryForward[] @relation("FeeCarryForwardTo")
 
   @@unique([madrasaId, divisionId, name], map: "uniq_session_madrasa_division_name")
   @@index([madrasaId, divisionId, isActive], map: "idx_session_madrasa_division_current")

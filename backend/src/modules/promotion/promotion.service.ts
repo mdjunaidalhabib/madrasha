@@ -245,7 +245,9 @@ export class PromotionService {
     if (!Array.isArray(dto.decisions) || !dto.decisions.length) {
       throw new BadRequestError(t({ bn: "শিক্ষার্থী নির্বাচন করুন", en: "Select students" }));
     }
-    return this.repository.runTransaction(async (tx) => {
+    const billingScopes = new Map<string, { classId: number; sessionId: number }>();
+    const movedStudentIds: number[] = [];
+    const result = await this.repository.runTransaction(async (tx) => {
       const ids = [...new Set((dto.decisions || []).map((d) => Number(d.student_id)))].sort(
         (a, b) => a - b,
       );
@@ -279,6 +281,8 @@ export class PromotionService {
       const summary = { promoted: 0, retained: 0, transferred: 0 };
       for (const plan of plans) {
         if (plan.status !== "TRANSFERRED") {
+          billingScopes.set(`${plan.class_id}:${plan.session_id}`, { classId: plan.class_id, sessionId: plan.session_id });
+          movedStudentIds.push(plan.student_id);
           await tx.student.update({
             where: { id: plan.student_id },
             data: {
@@ -310,6 +314,49 @@ export class PromotionService {
       await registrations.flush();
       return { batchId: batch.id, ...summary };
     });
+
+    // After commit: the destination session starts with the previous
+    // session's fees if it has none yet, then the moved students are billed
+    // for it (idempotent - never double-bills). Billing must never undo a
+    // completed promotion, so failures are only logged.
+    await this.billPromotedStudents(madrasaId, [...billingScopes.values()]);
+    await this.carryForwardDues(madrasaId, movedStudentIds, promotedById);
+    return result;
+  }
+
+  /** আগের সেশনের বকেয়া: each moved student's open dues from earlier
+   * sessions now show in the new session as Previous Session Due (pointer
+   * only - nothing copied, never counted twice; see CarryForwardService).
+   * Like billing, a failure here never undoes the completed promotion. */
+  private async carryForwardDues(madrasaId: number, studentIds: number[], userId: number | undefined) {
+    if (!studentIds.length) return;
+    try {
+      const { carryForwardService } = await import("../fee/carry-forward.service");
+      for (const studentId of studentIds) {
+        try {
+          await carryForwardService.carryForStudent(madrasaId, studentId, { source: "PROMOTION", userId: userId ?? null });
+        } catch (err) {
+          logger.error("PROMOTION CARRY FORWARD ERROR:", err);
+        }
+      }
+    } catch (err) {
+      logger.error("PROMOTION CARRY FORWARD ERROR:", err);
+    }
+  }
+
+  private async billPromotedStudents(madrasaId: number, scopes: { classId: number; sessionId: number }[]) {
+    if (!scopes.length) return;
+    try {
+      const { feeService } = await import("../fee/fee.service");
+      for (const sessionId of new Set(scopes.map((s) => s.sessionId))) {
+        await feeService.ensureSessionFeeStructures(madrasaId, sessionId);
+      }
+      for (const scope of scopes) {
+        await feeService.backfillInvoicesForAllStudents(madrasaId, scope.classId, scope.sessionId);
+      }
+    } catch (err) {
+      logger.error("PROMOTION FEE BILLING ERROR:", err);
+    }
   }
 }
 

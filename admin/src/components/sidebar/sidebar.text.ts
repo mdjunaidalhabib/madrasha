@@ -121,6 +121,8 @@ export const sidebarText = defineText({
     accountMenu: "অ্যাকাউন্ট মেনু",
     profileSettings: "প্রোফাইল সেটিংস",
     appInstaller: "অ্যাপ ইনস্টলার",
+    displayLanguage: "প্রদর্শন ও ভাষা",
+    menuNames: "মেনুর নাম",
     expandMenu: "মেনু বড় করুন",
     collapseMenu: "মেনু ছোট করুন",
     closeMenu: "মেনু বন্ধ করুন",
@@ -237,6 +239,8 @@ export const sidebarText = defineText({
     accountMenu: "Account menu",
     profileSettings: "Profile Settings",
     appInstaller: "App Installer",
+    displayLanguage: "Display & Language",
+    menuNames: "Menu Names",
     expandMenu: "Expand menu",
     collapseMenu: "Collapse menu",
     closeMenu: "Close menu",
@@ -246,10 +250,14 @@ export const sidebarText = defineText({
 
 type SidebarText = typeof sidebarText.bn;
 
-/** Translated module label, or the DB label for unknown keys. */
-export const sidebarModuleLabel = (t: SidebarText, key: string, dbLabel: string) =>
-  t.modules[key] || dbLabel;
+/** The tenant's custom name (সেটিংস -> মেনুর নাম) for this language, or "". */
+export const pickCustomLabel = (custom: { bn?: string; en?: string } | undefined, lang: string) =>
+  (custom?.[lang as "bn" | "en"] || "").trim();
 
-/** Translated child label, or the DB label for unknown keys. */
-export const sidebarChildLabel = (t: SidebarText, moduleKey: string, childKey: string, dbLabel: string) =>
-  t.children[`${moduleKey}/${childKey}`] || t.childFallback[childKey] || dbLabel;
+/** Custom name, else translated module label, else the DB label for unknown keys. */
+export const sidebarModuleLabel = (t: SidebarText, key: string, dbLabel: string, custom = "") =>
+  custom || t.modules[key] || dbLabel;
+
+/** Custom name, else translated child label, else the DB label for unknown keys. */
+export const sidebarChildLabel = (t: SidebarText, moduleKey: string, childKey: string, dbLabel: string, custom = "") =>
+  custom || t.children[`${moduleKey}/${childKey}`] || t.childFallback[childKey] || dbLabel;

@@ -14,7 +14,7 @@ import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import EmptyState from "@madrasha/shared-ui/src/components/ui/EmptyState";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
+import PageHeader, { SaTabs } from "../../../components/ui/SaPageHeader";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
@@ -158,40 +158,29 @@ export default function SuperAdminMadrasaStaffPage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6">
-      <div className="flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => navigate("/madrasas")}
-          className="flex h-9 w-9 items-center justify-center rounded-lg border text-slate-500 transition hover:bg-slate-100 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-          title="মাদ্রাসা লিস্টে ফিরে যান"
-        >
-          <ArrowLeft size={18} />
-        </button>
-        <PageHeader
-          title="স্টাফ, রোল ও পারমিশন"
-          subtitle={madrasaName ? `মাদ্রাসা: ${madrasaName}` : undefined}
-        />
-      </div>
-
-      <div className="flex gap-2 border-b border-slate-200 dark:border-slate-800">
-        {[
-          { key: "staff", label: "স্টাফ" },
-          { key: "roles", label: "রোল ও পারমিশন" },
-        ].map((t) => (
+      <PageHeader
+        title="স্টাফ, রোল ও পারমিশন"
+        subtitle={madrasaName ? `প্রতিষ্ঠান: ${madrasaName}` : undefined}
+        actions={
           <button
-            key={t.key}
             type="button"
-            onClick={() => setTab(t.key as "staff" | "roles")}
-            className={`border-b-2 px-4 py-2.5 text-sm font-semibold transition ${
-              tab === t.key
-                ? "border-indigo-500 text-indigo-600 dark:border-indigo-400 dark:text-indigo-400"
-                : "border-transparent text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
-            }`}
+            onClick={() => navigate("/madrasas")}
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
-            {t.label}
+            <ArrowLeft size={16} aria-hidden="true" />
+            প্রতিষ্ঠান লিস্ট
           </button>
-        ))}
-      </div>
+        }
+      >
+        <SaTabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "staff" as const, label: "স্টাফ" },
+            { value: "roles" as const, label: "রোল ও পারমিশন" },
+          ]}
+        />
+      </PageHeader>
 
       {tab === "staff" ? (
         <StaffTab madrasaId={madrasaId} toast={toast} />

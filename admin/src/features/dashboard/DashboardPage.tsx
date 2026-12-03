@@ -11,6 +11,7 @@ import {
 } from "@madrasha/shared-ui/src/i18n";
 import { dashboardText } from "./dashboard.text";
 import { Link } from "react-router-dom";
+import { useSessionScopeStore, sessionDisplayName } from "../../store/sessionScopeStore";
 
 import {
   AlertTriangle,
@@ -19,7 +20,6 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
-  ChevronDown,
   ExternalLink,
   GraduationCap,
   Hourglass,
@@ -108,7 +108,9 @@ export default function DashboardPage() {
   const [data, setData] = useState<any>(null);
   const [trends, setTrends] = useState<DashboardTrends | null>(null);
   const [trendsLoading, setTrendsLoading] = useState(true);
-  const [selection, setSelection] = useState("active");
+  // কোন সেশনের হিসাব - টপবারের সেশন সুইচার থেকে বাছাই হয় (sessionScopeStore),
+  // এই ট্যাবে মনে থাকে; এখানে শুধু পড়া ও দেখানো হয়।
+  const selection = useSessionScopeStore((s) => s.selection);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -161,10 +163,7 @@ export default function DashboardPage() {
       selection === "all" ||
       (selection === "active" ? session.isActive : String(session.id) === selection),
   );
-  const sessionName = (session: Session) => {
-    const division = session.division?.nameBn || session.division?.name;
-    return division ? `${session.name} · ${division}` : session.name;
-  };
+  const sessionName = sessionDisplayName;
   const activeSessions = sessions.filter((session) => session.isActive);
   const singleActiveSession = activeSessions.length === 1 ? activeSessions[0] : null;
   const activeSessionNames = activeSessions
@@ -176,12 +175,15 @@ export default function DashboardPage() {
   const activeOptionLabel = singleActiveSession
     ? `${localizeDigits(sessionName(singleActiveSession), lang)} (${t.activeBadge})`
     : t.activeSessions;
-  const sessionOptions = sessions.filter((session) => session.id !== singleActiveSession?.id);
-  const selectValue = singleActiveSession && selection === String(singleActiveSession.id)
-    ? "active"
-    : selection;
-  const hasActiveSelection =
-    selection !== "all" && selectedSessions.some((session) => session.isActive);
+  // Read-only label of what the topbar switcher picked.
+  const selectionLabel =
+    selection === "all"
+      ? t.allSessions
+      : selection === "active"
+        ? activeOptionLabel
+        : selectedSessions[0]
+          ? `${localizeDigits(sessionName(selectedSessions[0]), lang)}${selectedSessions[0].isActive ? ` (${t.activeBadge})` : ""}`
+          : activeOptionLabel;
 
   const upcomingExams = useMemo(() => {
     const today = new Date();
@@ -392,39 +394,15 @@ export default function DashboardPage() {
                   {...group}
                   action={
                     group.id === "academic-overview" ? (
-                      <div className="flex min-w-0 max-w-[60%] items-center gap-1.5">
-                        <label htmlFor="dashboard-session" className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
-                          {t.sessionPrefix}
-                        </label>
-                        <div className="relative min-w-0">
-                        {hasActiveSelection && (
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute start-2.5 top-1/2 h-2 w-2 -translate-y-1/2 rounded-full bg-emerald-500 dark:bg-emerald-400"
-                          />
-                        )}
-                        <select
-                          id="dashboard-session"
-                          aria-label={t.sessionLabel}
-                          value={selectValue}
-                          title={selection === "active" ? activeSessionLabel : undefined}
-                          onChange={(event) => setSelection(event.target.value)}
-                          className={`h-8 max-w-full appearance-none rounded-lg border border-slate-200 bg-white py-1 pe-7 text-xs font-medium text-slate-600 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 ${hasActiveSelection ? "ps-6" : "ps-2.5"}`}
-                        >
-                          <option value="active">{activeOptionLabel}</option>
-                          <option value="all">{t.allSessions}</option>
-                          {sessionOptions.map((session) => (
-                            <option key={session.id} value={session.id}>
-                              {localizeDigits(sessionName(session), lang)}
-                              {session.isActive ? ` (${t.activeBadge})` : ""}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown
-                          size={14}
-                          className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-slate-400"
-                        />
-                        </div>
+                      // শুধু দেখায় কোন সেশনের হিসাব - বদলানো হয় টপবারের সেশন সুইচার থেকে।
+                      <div
+                        className="flex min-w-0 max-w-[60%] items-center gap-1.5"
+                        title={selection === "active" ? activeSessionLabel : undefined}
+                      >
+                        <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{t.sessionPrefix}</span>
+                        <span className="min-w-0 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
+                          {selectionLabel}
+                        </span>
                       </div>
                     ) : undefined
                   }

@@ -67,7 +67,7 @@ export class AuthRepository {
   findMadrasaName(madrasaId: number) {
     return prisma.madrasa.findUnique({
       where: { id: madrasaId },
-      select: { name: true, institutionType: true, defaultLanguage: true },
+      select: { name: true, institutionType: true, defaultLanguage: true, uiLanguage: true, uiTheme: true },
     });
   }
 

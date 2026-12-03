@@ -3,6 +3,7 @@ import { CheckCircle2, Download, Share, Smartphone } from "lucide-react";
 import { defineText, useText } from "@madrasha/shared-ui/src/i18n";
 import { isIos, isStandalone, promptInstall, usePwaInstall } from "@madrasha/shared-ui/src/pwa/pwa";
 import SectionCard from "../../../components/settings/SectionCard";
+import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 
 const text = defineText({
   bn: {
@@ -54,58 +55,61 @@ export default function AppInstallPage() {
   };
 
   return (
-    <SectionCard title={t.title} hint={t.hint}>
-      <div className="flex items-center gap-4">
-        {iconUrl ? (
-          <img src={iconUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-contain" />
-        ) : (
-          <Smartphone size={48} className="shrink-0 text-emerald-600" />
-        )}
-        <div className="min-w-0">
-          <h2 className="break-words text-lg font-semibold">{appName || "EMS Admin"}</h2>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.description}</p>
-        </div>
-      </div>
-      {alreadyInstalled ? (
-        <div
-          role="status"
-          className="mt-6 rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
-          <p className="flex items-center gap-2 font-semibold">
-            <CheckCircle2 size={20} />
-            {t.installed}
-          </p>
-          <p className="mt-2 text-sm">{t.installedHint}</p>
-        </div>
-      ) : (
-        <div className="mt-6 space-y-4">
-          {installEnabled && deferredPrompt && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={install}
-              className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
-            >
-              <Download size={18} />
-              {busy ? t.busy : t.install}
-            </button>
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title={t.title} subtitle={t.hint} />
+      <SectionCard title={t.install}>
+        <div className="flex items-center gap-4">
+          {iconUrl ? (
+            <img src={iconUrl} alt="" className="h-16 w-16 shrink-0 rounded-xl object-contain" />
+          ) : (
+            <Smartphone size={48} className="shrink-0 text-emerald-600" />
           )}
-          {message && (
-            <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
-              {t.retry}
-            </p>
-          )}
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
-            <h3 className="flex items-center gap-2 font-semibold">
-              <Share size={18} />
-              {t.manual}
-            </h3>
-            <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-400">
-              {isIos() ? t.ios : t.browser}
-            </p>
+          <div className="min-w-0">
+            <h2 className="break-words text-lg font-semibold">{appName || "EMS Admin"}</h2>
+            <p className="mt-1 text-sm text-slate-600 dark:text-slate-400">{t.description}</p>
           </div>
         </div>
-      )}
-    </SectionCard>
+        {alreadyInstalled ? (
+          <div
+            role="status"
+            className="mt-6 rounded-xl bg-emerald-50 p-4 text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300"
+          >
+            <p className="flex items-center gap-2 font-semibold">
+              <CheckCircle2 size={20} />
+              {t.installed}
+            </p>
+            <p className="mt-2 text-sm">{t.installedHint}</p>
+          </div>
+        ) : (
+          <div className="mt-6 space-y-4">
+            {installEnabled && deferredPrompt && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={install}
+                className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-5 py-3 text-sm font-semibold text-white hover:bg-emerald-700 disabled:opacity-60"
+              >
+                <Download size={18} />
+                {busy ? t.busy : t.install}
+              </button>
+            )}
+            {message && (
+              <p role="status" className="text-sm text-amber-700 dark:text-amber-300">
+                {t.retry}
+              </p>
+            )}
+            <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+              <h3 className="flex items-center gap-2 font-semibold">
+                <Share size={18} />
+                {t.manual}
+              </h3>
+              <p className="mt-2 text-sm leading-7 text-slate-600 dark:text-slate-400">
+                {isIos() ? t.ios : t.browser}
+              </p>
+            </div>
+          </div>
+        )}
+      </SectionCard>
+    </div>
   );
 }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, ChevronRight, FolderOpen, GraduationCap, PenLine, RefreshCw } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import api, { cachedGet } from "../../services/api";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
@@ -533,45 +534,89 @@ export default function ResultPreviewPage() {
 
   const selectedClassName = classes.find((c) => String(c.class_id) === classId)?.class_name_bn;
   const selectedExamName = exams.find((e) => String(e.id) === examId)?.name;
+  const selectedDivisionName = divisions.find((d) => d.division_id === selectedDivisionId)?.division_name_bn;
+  const inDetail = Boolean(examId && classId);
 
   return (
-    <div className="p-3 sm:p-6 space-y-6 bg-gray-50 dark:bg-slate-950 min-h-screen">
-      <div className="flex flex-wrap gap-3 justify-between items-center bg-white dark:bg-slate-900 p-3 sm:p-4 rounded-xl shadow">
-        <h1 className="text-lg sm:text-2xl font-bold text-gray-900 dark:text-slate-100">🎓 Result Preview</h1>
-
-        <div className="flex w-full sm:w-auto flex-wrap gap-2">
-          {canRecalculate && (
-            <button
-              onClick={() => setRecalcTarget({ masterId: null })}
-              title={t.recalcTitle}
-              className="flex-1 sm:flex-none bg-teal-600 text-white px-5 py-2 rounded hover:bg-teal-700"
-            >
-              {`🔄 ${t.recalcAll}`}
-            </button>
-          )}
-          <button
-            onClick={goToEntry}
-            className="flex-1 sm:flex-none bg-blue-600 text-white px-5 py-2 rounded"
-          >
-            {`➕ ${t.marksEntry}`}
-          </button>
-        </div>
-      </div>
-
-      {examId && classId ? (
-        <>
-          <div className="flex flex-wrap gap-2 items-center justify-between bg-white dark:bg-slate-900 p-3 rounded-xl shadow">
-            <p className="text-sm text-gray-600 dark:text-slate-400 break-words">
-              📌 {selectedExamName} — {selectedClassName}
-            </p>
-            <button
-              onClick={handleClearSelection}
-              className="text-sm text-blue-600 dark:text-blue-400 hover:underline shrink-0"
-            >
-              {`← ${t.viewAll}`}
-            </button>
+    <div className="min-h-screen space-y-5 bg-slate-50 p-3 sm:p-6 dark:bg-slate-950">
+      <header className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -end-16 -top-20 h-56 w-56 rounded-full bg-indigo-500/10 blur-3xl"
+        />
+        <div className="relative flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {inDetail ? (
+              <button
+                type="button"
+                onClick={handleClearSelection}
+                aria-label={t.back}
+                title={t.back}
+                className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/40"
+              >
+                <ArrowLeft size={20} className="rtl:rotate-180" />
+              </button>
+            ) : (
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-500/25">
+                <GraduationCap size={24} />
+              </span>
+            )}
+            <div className="min-w-0">
+              {inDetail ? (
+                <>
+                  <nav className="flex flex-wrap items-center gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+                    <button type="button" onClick={handleClearSelection} className="hover:text-indigo-600 hover:underline dark:hover:text-indigo-400">
+                      {t.previewTitle}
+                    </button>
+                    <ChevronRight size={13} className="rtl:rotate-180" />
+                    <span>{selectedExamName}</span>
+                  </nav>
+                  <h1 className="mt-0.5 flex flex-wrap items-center gap-2 text-lg font-bold text-slate-900 sm:text-2xl dark:text-slate-100">
+                    {selectedClassName}
+                    {selectedDivisionName && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <FolderOpen size={12} />
+                        {selectedDivisionName}
+                      </span>
+                    )}
+                  </h1>
+                  <p className="mt-0.5 text-xs text-slate-500 sm:text-sm dark:text-slate-400">{t.detailSubtitle}</p>
+                </>
+              ) : (
+                <>
+                  <h1 className="text-lg font-bold text-slate-900 sm:text-2xl dark:text-slate-100">{t.previewTitle}</h1>
+                  <p className="mt-0.5 max-w-2xl text-xs text-slate-500 sm:text-sm dark:text-slate-400">{t.previewSubtitle}</p>
+                </>
+              )}
+            </div>
           </div>
 
+          <div className="flex w-full flex-wrap gap-2 sm:w-auto">
+            {canRecalculate && (
+              <button
+                type="button"
+                onClick={() => setRecalcTarget({ masterId: null })}
+                title={t.recalcTitle}
+                className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-teal-300 hover:bg-teal-50 hover:text-teal-700 sm:flex-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-teal-800 dark:hover:bg-teal-950/40 dark:hover:text-teal-400"
+              >
+                <RefreshCw size={16} />
+                {t.recalcAll}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={goToEntry}
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm shadow-indigo-600/30 transition hover:bg-indigo-700 sm:flex-none"
+            >
+              <PenLine size={16} />
+              {t.marksEntry}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {inDetail ? (
+        <>
           {summary.length > 0 && (
             <ResultStatsCards
               statuses={summary.map((s) => s.status)}

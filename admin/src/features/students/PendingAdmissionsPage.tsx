@@ -73,7 +73,32 @@ type PendingStudent = {
   admission_source?: "WEBSITE" | "ADMIN" | null;
   fee_due?: number;
   fee_status?: FeeStatus;
+  session_id?: number | null;
+  session_name?: string | null;
+  /** CURRENT = running session, ADMISSION = upcoming next-year admission session. */
+  session_status?: "CURRENT" | "ADMISSION" | "OTHER";
 };
+
+/** Session name + a small "চলতি" / "আগামী ভর্তি" tag. */
+function SessionBadge({ student, compact = false }: { student: PendingStudent; compact?: boolean }) {
+  const t = useText(admissionReviewText);
+  const lang = useLang();
+  if (!student.session_name) return <>{t.none}</>;
+  const tag =
+    student.session_status === "ADMISSION"
+      ? { label: t.sessionUpcoming, cls: "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-800" }
+      : student.session_status === "CURRENT"
+        ? { label: t.sessionCurrent, cls: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800" }
+        : null;
+  return (
+    <span className={`inline-flex items-center gap-1.5 ${compact ? "" : "whitespace-nowrap"}`}>
+      <span>{localizeDigits(student.session_name, lang)}</span>
+      {tag && (
+        <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ring-1 ring-inset ${tag.cls}`}>{tag.label}</span>
+      )}
+    </span>
+  );
+}
 
 const residencyLabel = (value?: number | null) => {
   const t = getText(admissionReviewText);
@@ -102,7 +127,25 @@ const PendingAdmissionsPage = () => {
 
   const [rows, setRows] = useState<PendingStudent[]>([]);
   const [sourceFilter, setSourceFilter] = useState<"ALL" | "ADMIN" | "WEBSITE">("ALL");
-  const visibleRows = useMemo(() => rows.filter((row) => sourceFilter === "ALL" || row.admission_source === sourceFilter), [rows, sourceFilter]);
+  const [sessionFilter, setSessionFilter] = useState<"ALL" | number>("ALL");
+  // Distinct sessions among the applications (e.g. চলতি 2026 + আগামী 2027) -
+  // the session chips only appear when there's more than one to choose from.
+  const sessionOptions = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; status: PendingStudent["session_status"]; count: number }>();
+    for (const row of rows) {
+      if (row.session_id == null) continue;
+      const entry = map.get(row.session_id);
+      if (entry) entry.count += 1;
+      else map.set(row.session_id, { id: row.session_id, name: row.session_name || String(row.session_id), status: row.session_status, count: 1 });
+    }
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [rows]);
+  // A filtered-to session that no longer has applications falls back to "সব".
+  useEffect(() => {
+    if (sessionFilter !== "ALL" && !sessionOptions.some((s) => s.id === sessionFilter)) setSessionFilter("ALL");
+  }, [sessionOptions, sessionFilter]);
+  const sessionRows = useMemo(() => rows.filter((row) => sessionFilter === "ALL" || row.session_id === sessionFilter), [rows, sessionFilter]);
+  const visibleRows = useMemo(() => sessionRows.filter((row) => sourceFilter === "ALL" || row.admission_source === sourceFilter), [sessionRows, sourceFilter]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -468,6 +511,29 @@ const PendingAdmissionsPage = () => {
           </div>
         </div>
 
+        {sessionOptions.length > 1 && (
+          <div role="group" aria-label={t.colSession} className="mb-2 flex flex-wrap gap-1.5">
+            {[{ id: "ALL" as const, name: t.sessionAll, status: undefined, count: rows.length }, ...sessionOptions].map((option) => {
+              const active = sessionFilter === option.id;
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={active}
+                  disabled={bulkBusy}
+                  onClick={() => { setSessionFilter(option.id); setSelectedIds(new Set()); }}
+                  className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-medium leading-5 transition disabled:opacity-60 sm:flex-none ${active ? "border-teal-600 bg-teal-600 text-white dark:border-teal-500 dark:bg-teal-600" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+                >
+                  <span>{option.id === "ALL" ? option.name : localizeDigits(option.name, lang)}</span>
+                  {option.status === "ADMISSION" && <span className={`text-xs ${active ? "text-white/80" : "text-amber-600 dark:text-amber-400"}`}>({t.sessionUpcoming})</span>}
+                  {option.status === "CURRENT" && <span className={`text-xs ${active ? "text-white/80" : "text-emerald-600 dark:text-emerald-400"}`}>({t.sessionCurrent})</span>}
+                  <span className={`rounded-full px-1.5 text-xs leading-5 ${active ? "bg-white/20" : "bg-gray-100 dark:bg-slate-800"}`}>{countText(option.count)}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
+
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div role="group" aria-label={t.colSource} className="flex flex-wrap gap-1.5">
             {(["ALL", "ADMIN", "WEBSITE"] as const).map((source) => (
@@ -480,7 +546,7 @@ const PendingAdmissionsPage = () => {
                 className={`flex min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md border px-2.5 py-1 text-sm font-medium leading-5 transition disabled:opacity-60 sm:flex-none ${sourceFilter === source ? "border-blue-600 bg-blue-600 text-white dark:border-blue-500 dark:bg-blue-600" : "border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"}`}
               >
                 <span>{source === "ALL" ? t.sourceAll : source === "ADMIN" ? t.sourceAdmin : t.sourceWebsite}</span>
-                <span className={`rounded-full px-1.5 text-xs leading-5 ${sourceFilter === source ? "bg-white/20" : "bg-gray-100 dark:bg-slate-800"}`}>{countText(source === "ALL" ? rows.length : rows.filter((row) => row.admission_source === source).length)}</span>
+                <span className={`rounded-full px-1.5 text-xs leading-5 ${sourceFilter === source ? "bg-white/20" : "bg-gray-100 dark:bg-slate-800"}`}>{countText(source === "ALL" ? sessionRows.length : sessionRows.filter((row) => row.admission_source === source).length)}</span>
               </button>
             ))}
           </div>
@@ -521,7 +587,7 @@ const PendingAdmissionsPage = () => {
             <div className="py-10 text-center text-sm text-red-600 dark:text-red-400">{error}</div>
           ) : visibleRows.length === 0 ? (
             <div className="py-10 text-center text-sm text-gray-500 dark:text-slate-400">
-              {rows.length === 0 ? t.noPending : t.noSourceApplications}
+              {rows.length === 0 ? t.noPending : sessionRows.length === 0 ? t.noSessionApplications : t.noSourceApplications}
             </div>
           ) : (
             <>
@@ -550,7 +616,7 @@ const PendingAdmissionsPage = () => {
                       {student.guardian_phone || t.none}
                     </div>
                     <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {t.classLabel} {student.current_class || t.none}
+                      {t.classLabel} {student.current_class || t.none} | {t.sessionLabel} <SessionBadge student={student} compact />
                     </div>
                     <div className="mt-2 flex flex-wrap justify-center gap-1.5">
                       <AdmissionSourceBadge source={student.admission_source} />
@@ -609,6 +675,7 @@ const PendingAdmissionsPage = () => {
                       <th className="px-3 py-2">{t.colFatherName}</th>
                       <th className="px-3 py-2">{t.colPhone}</th>
                       <th className="px-3 py-2">{t.colClass}</th>
+                      <th className="px-3 py-2">{t.colSession}</th>
                       <th className="px-3 py-2">{t.colAdmissionType}</th>
                       <th className="px-3 py-2">{t.colSource}</th>
                       <th className="px-3 py-2">{t.colActions}</th>
@@ -631,6 +698,7 @@ const PendingAdmissionsPage = () => {
                         <td className="px-3 py-2">{student.father_name || t.none}</td>
                         <td className="px-3 py-2">{student.guardian_phone || t.none}</td>
                         <td className="px-3 py-2">{student.current_class || t.none}</td>
+                        <td className="px-3 py-2"><SessionBadge student={student} /></td>
                         <td className="px-3 py-2">{admissionTypeLabel(student.admission_type)}</td>
                         <td className="px-3 py-2"><AdmissionSourceBadge source={student.admission_source} /></td>
                         <td className="px-3 py-2">
@@ -735,6 +803,21 @@ const PendingAdmissionsPage = () => {
               <DetailRow label={t.bloodGroup} value={detailTarget.blood_group} />
               <DetailRow label={t.residency} value={residencyLabel(detailTarget.residency_type)} />
               <DetailRow label={t.orphan} value={detailTarget.is_orphan === 1 ? c.yes : c.no} />
+              <DetailRow label={t.colClass} value={detailTarget.current_class} />
+              <DetailRow
+                label={t.colSession}
+                value={
+                  detailTarget.session_name
+                    ? `${localizeDigits(detailTarget.session_name, lang)}${
+                        detailTarget.session_status === "ADMISSION"
+                          ? ` (${t.sessionUpcoming})`
+                          : detailTarget.session_status === "CURRENT"
+                            ? ` (${t.sessionCurrent})`
+                            : ""
+                      }`
+                    : null
+                }
+              />
               <DetailRow label={t.colAdmissionType} value={admissionTypeLabel(detailTarget.admission_type)} />
               <DetailRow label={t.colSource} value={sourceLabel(detailTarget.admission_source)} />
               <DetailRow label={t.previousInstitution} value={detailTarget.previous_institution} />

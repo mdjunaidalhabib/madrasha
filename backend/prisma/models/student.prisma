@@ -141,6 +141,7 @@ model Student {
   marks                Mark[]
   promotionRecords     PromotionRecord[]
   invoices             Invoice[]
+  feeCarryForwards     FeeCarryForward[]
   studentFeeDiscounts  StudentFeeDiscount[]
   guardianLinks        GuardianStudent[]
   sessionHistories     StudentSessionHistory[]

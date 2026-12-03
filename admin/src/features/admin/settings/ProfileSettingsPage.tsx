@@ -5,6 +5,7 @@ import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import { SkeletonCard } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import SectionCard from "../../../components/settings/SectionCard";
+import SettingsPageSkeleton from "../../../components/settings/SettingsPageSkeleton";
 import InlineTextField from "../../../components/settings/InlineTextField";
 import InlineImageField from "../../../components/settings/InlineImageField";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
@@ -268,13 +269,7 @@ export default function ProfileSettingsPage() {
   };
 
   if (loading || !profile) {
-    return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        <PageHeader title={t.title} />
-        <SkeletonCard lines={2} />
-        <SkeletonCard lines={2} />
-      </div>
-    );
+    return <SettingsPageSkeleton variant="profile" title={t.title} subtitle={t.subtitle} />;
   }
 
   return (

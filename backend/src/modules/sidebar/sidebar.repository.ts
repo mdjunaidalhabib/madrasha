@@ -1,3 +1,4 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
 
@@ -26,6 +27,15 @@ export class SidebarRepository {
       },
       orderBy: [{ module: { sortOrder: "asc" } }, { module: { id: "asc" } }],
     });
+  }
+
+  async findMenuLabels(madrasaId: number) {
+    const row = await prisma.madrasa.findUnique({ where: { id: madrasaId }, select: { menuLabels: true } });
+    return row?.menuLabels ?? null;
+  }
+
+  updateMenuLabels(madrasaId: number, labels: Prisma.InputJsonValue | typeof Prisma.DbNull) {
+    return prisma.madrasa.update({ where: { id: madrasaId }, data: { menuLabels: labels }, select: { id: true } });
   }
 
   findFeaturesByModuleIds(moduleIds: number[]) {

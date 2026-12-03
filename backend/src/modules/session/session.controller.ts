@@ -19,8 +19,20 @@ export const getSessions = asyncHandler(async (req: Request, res: Response) => {
       : req.query.division_id === "" || req.query.division_id === "null"
         ? null
         : Number(req.query.division_id);
-  const data = await sessionService.list(getMadrasaId(req), activeOnly, divisionId);
+  const forAdmission = req.query.for_admission === "true";
+  const data = await sessionService.list(getMadrasaId(req), activeOnly, divisionId, forAdmission);
   res.json({ success: true, data });
+});
+
+export const setSessionAdmission = asyncHandler(async (req: Request, res: Response) => {
+  const open = req.body?.open === true || req.body?.open === "true";
+  await sessionService.setAdmissionOpen(Number(req.params.id), getMadrasaId(req), open);
+  return ApiResponse.message(
+    res,
+    open
+      ? t({ bn: "এই সেশনে ভর্তি চালু হয়েছে", en: "Admissions opened for this session" })
+      : t({ bn: "এই সেশনে ভর্তি বন্ধ হয়েছে", en: "Admissions closed for this session" }),
+  );
 });
 
 export const createSession = asyncHandler(async (req: Request, res: Response) => {

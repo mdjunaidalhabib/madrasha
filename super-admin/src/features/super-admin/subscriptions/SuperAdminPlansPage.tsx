@@ -49,6 +49,7 @@ import {
   useText,
 } from "@madrasha/shared-ui/src/i18n";
 import { plansText } from "./plans.text";
+import SaPageHeader, { SaTabs } from "../../../components/ui/SaPageHeader";
 
 type Plan = Partial<PlanDisplayFields> & {
   id: number;
@@ -414,53 +415,32 @@ export default function SuperAdminPlansPage() {
         : t.confirmPermanentMessage(target?.name ?? "");
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] p-4 md:p-6">
-      {/* Header */}
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold dark:text-slate-100">
-            {t.title}
-          </h1>
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            {t.catalogHint}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          <button
-            onClick={() => setTab("plans")}
-            className={[
-              "flex-1 rounded-xl px-4 py-2 text-sm font-medium sm:flex-none",
-              tab === "plans"
-                ? "bg-emerald-600 text-white"
-                : "border bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-            ].join(" ")}
-          >
-            {t.tabPlans}
-          </button>
-
-          <button
-            onClick={() => setTab("trash")}
-            className={[
-              "flex-1 rounded-xl px-4 py-2 text-sm font-medium sm:flex-none",
-              tab === "trash"
-                ? "bg-emerald-600 text-white"
-                : "border bg-white text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800",
-            ].join(" ")}
-          >
-            {t.tabTrash}
-          </button>
-
-          {tab === "plans" && (
+    <div className="w-full">
+      <SaPageHeader
+        className="!mb-1"
+        title={t.title}
+        subtitle={t.catalogHint}
+        actions={
+          tab === "plans" ? (
             <button
+              type="button"
               onClick={openCreate}
-              className="flex-1 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-700 sm:flex-none"
+              className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-medium text-white shadow-sm shadow-emerald-600/20 hover:bg-emerald-700 sm:flex-none"
             >
               {t.newPlan}
             </button>
-          )}
-        </div>
-      </div>
+          ) : undefined
+        }
+      >
+        <SaTabs
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "plans" as typeof tab, label: t.tabPlans },
+            { value: "trash" as typeof tab, label: t.tabTrash },
+          ]}
+        />
+      </SaPageHeader>
 
       {/* Filters (Plans tab only) */}
       {tab === "plans" && (

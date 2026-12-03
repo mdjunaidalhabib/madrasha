@@ -3,7 +3,6 @@
   --result-muted: #f8fafc;
   --result-border: #e2e8f0;
   --result-text: #334155;
-  margin-top: 1.25rem;
   overflow: hidden;
   border: 1px solid var(--result-border);
   border-radius: 16px;

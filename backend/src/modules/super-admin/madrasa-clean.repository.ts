@@ -14,7 +14,7 @@ export class MadrasaCleanRepository {
   findMadrasaForClean(id: number) {
     return prisma.madrasa.findUnique({
       where: { id },
-      select: { id: true, name: true, deletedAt: true, institutionType: true },
+      select: { id: true, name: true, slug: true, deletedAt: true, institutionType: true },
     });
   }
 
@@ -324,6 +324,15 @@ export class MadrasaCleanRepository {
       await tx.madrasaGrade.deleteMany({ where: { madrasaId: id } });
       await tx.markComponentConfig.deleteMany({ where: { madrasaId: id } });
       await tx.academicSequence.deleteMany({ where: { madrasaId: id } });
+
+      // This institution's private division/class/book rows (catalogue
+      // snapshots, renamed or self-added ones). Nothing of the tenant that
+      // references them is left, so the rebuild copies the catalogue afresh -
+      // names and order exactly as for a new institution. Same cleanup as a
+      // permanent delete; plan reg-block sizes key on catalogue divisions.
+      await tx.book.deleteMany({ where: { ownerMadrasaId: id } });
+      await tx.class.deleteMany({ where: { ownerMadrasaId: id } });
+      await tx.division.deleteMany({ where: { ownerMadrasaId: id } });
 
       // Document templates & public website/branding content
       await tx.tenantDocumentDefault.deleteMany({ where: { madrasaId: id } });

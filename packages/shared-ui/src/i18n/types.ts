@@ -11,6 +11,11 @@ export type InstitutionInfo = {
   default_language: Lang;
   /** Languages this tenant's users may switch between. */
   languages: Lang[];
+  /** Admin-panel UI defaults the tenant admin set in সাধারণ সেটিংস -> প্রদর্শন ও ভাষা.
+   * Only on admin bootstrap payloads; null/absent = no override (UI language
+   * -> default_language, theme -> the device's OS setting). */
+  ui_language?: Lang | null;
+  ui_theme?: "light" | "dark" | null;
 };
 
 export const LANGUAGE_LABELS: Record<Lang, string> = {

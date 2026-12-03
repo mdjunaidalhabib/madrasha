@@ -15,6 +15,7 @@ import {
 } from "../../../services/superAdminCatalogApi";
 import { INSTITUTION_TYPE_LABELS, commonText, formatCurrency, formatNumber, getText, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { feeTemplatesText } from "./feeTemplates.text";
+import SaPageHeader from "../../../components/ui/SaPageHeader";
 
 const FREQUENCIES: DefaultFeeFrequency[] = ["ONE_TIME", "MONTHLY", "YEARLY"];
 
@@ -207,14 +208,9 @@ export default function SuperAdminDefaultFeeStructuresPage() {
   }, [items, t]);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
+    <div>
       <div className="mx-auto max-w-5xl">
-        <div className="mb-4">
-          <h1 className="text-xl font-bold text-gray-800 dark:text-slate-100 sm:text-2xl">{t.title}</h1>
-          <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-            {t.subtitle}
-          </p>
-        </div>
+        <SaPageHeader className="!mb-4" title={t.title} subtitle={t.subtitle} />
 
         {/* Division/Class picker */}
         <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">

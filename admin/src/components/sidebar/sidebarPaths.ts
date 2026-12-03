@@ -66,6 +66,14 @@ export const MODULE_CHILD_PATHS: Record<string, string> = {
 // the "শিক্ষার্থী সমূহ" entry via prefix matching.
 const EXACT_MATCH_CHILD_PATHS = new Set(["students"]);
 
+// Older routes that open the same page as a sidebar entry living at another
+// path (dashboard cards, the admission success modal etc. still link to
+// these) - matched as that entry so its menu item/breadcrumb stays active.
+const ROUTE_ALIASES: Record<string, string> = {
+  "students/admissions/pending": "ihtemam/pending",
+  "students/admissions/rejected": "ihtemam/rejected",
+};
+
 export function modulePath(key: string) {
   return MODULE_PATHS[key] || key;
 }
@@ -98,6 +106,7 @@ export function matchSidebarPath(
   modules: SidebarItem[],
   subpath: string,
 ): { module: SidebarItem; child: SidebarChildItem | null } | null {
+  subpath = ROUTE_ALIASES[subpath] ?? subpath;
   let best: { module: SidebarItem; child: SidebarChildItem | null } | null = null;
   let bestLen = -1;
 

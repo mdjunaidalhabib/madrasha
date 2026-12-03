@@ -49,29 +49,37 @@ export default function ResultStatsCards({
       label: t.totalStudents,
       value: num(total),
       sub: null,
+      pct: 100,
       icon: Users,
-      className: "border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-900/50 dark:bg-blue-950/40 dark:text-blue-400",
+      iconBox: "bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400",
+      bar: "bg-indigo-500",
     },
     {
       label: t.pass,
       value: num(pass),
       sub: `${formatPercent(pass, total, lang)}%`,
+      pct: (pass / total) * 100,
       icon: CheckCircle2,
-      className: "border-green-200 bg-green-50 text-green-700 dark:border-green-900/50 dark:bg-green-950/40 dark:text-green-400",
+      iconBox: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400",
+      bar: "bg-emerald-500",
     },
     {
       label: t.fail,
       value: num(fail),
       sub: `${formatPercent(fail, total, lang)}%`,
+      pct: (fail / total) * 100,
       icon: XCircle,
-      className: "border-red-200 bg-red-50 text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400",
+      iconBox: "bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400",
+      bar: "bg-rose-500",
     },
     {
       label: t.absent,
       value: num(absent),
       sub: `${formatPercent(absent, total, lang)}%`,
+      pct: (absent / total) * 100,
       icon: UserX,
-      className: "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-400",
+      iconBox: "bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400",
+      bar: "bg-amber-400",
     },
   ];
 
@@ -82,25 +90,32 @@ export default function ResultStatsCards({
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {cards.map(({ label, value, sub, icon: Icon, className }) => (
+        {cards.map(({ label, value, sub, pct, icon: Icon, iconBox, bar }) => (
           <div
             key={label}
-            className={`flex items-center gap-3 rounded-xl border p-3 shadow-sm ${className}`}
+            className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900"
           >
-            <Icon size={22} className="shrink-0" />
-            <div className="min-w-0">
-              <p className="text-xs font-medium opacity-80">{label}</p>
-              <p className="text-lg font-bold leading-tight">
-                {value}
-                {sub && <span className="ms-1 text-xs font-semibold opacity-80">({sub})</span>}
-              </p>
+            <div className="flex items-center gap-3">
+              <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl ${iconBox}`}>
+                <Icon size={20} />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+                <p className="flex items-baseline gap-1.5 text-2xl font-bold leading-tight text-slate-800 dark:text-slate-100">
+                  {value}
+                  {sub && <span className="text-xs font-semibold text-slate-400">{sub}</span>}
+                </p>
+              </div>
+            </div>
+            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div className={`h-full rounded-full ${bar}`} style={{ width: `${Math.min(100, pct)}%` }} />
             </div>
           </div>
         ))}
       </div>
 
       {(sortedGeneral.length > 0 || sortedMadrasa.length > 0) && (
-        <div className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <div className="mb-2 flex items-center gap-2 text-slate-700 dark:text-slate-300">
             <Award size={16} />
             <p className="text-xs font-semibold">{t.gradeScale}</p>

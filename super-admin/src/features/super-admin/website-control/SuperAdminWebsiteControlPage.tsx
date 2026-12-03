@@ -18,6 +18,7 @@ import {
 import { websiteControlText } from "./websiteControl.text";
 import { Globe2, LayoutTemplate, RotateCcw } from "lucide-react";
 import WebsiteTemplateEditor from "./WebsiteTemplateEditor";
+import SaPageHeader, { SaTabs } from "../../../components/ui/SaPageHeader";
 import DonationAccessControl from "./DonationAccessControl";
 import InstitutionWebsiteLink from "../../../components/super-admin/InstitutionWebsiteLink";
 
@@ -142,34 +143,30 @@ export default function SuperAdminWebsiteControlPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex w-fit gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-slate-800 dark:bg-slate-900">
-        <button
-          type="button"
-          onClick={() => setView("template")}
-          aria-pressed={view === "template"}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${view === "template" ? "bg-slate-900 text-white dark:bg-teal-700" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
-        >
-          <LayoutTemplate size={16} />
-          {lang === "bn" ? "ডেমো টেমপ্লেট" : "Demo template"}
-        </button>
-        <button
-          type="button"
-          onClick={() => setView("status")}
-          aria-pressed={view === "status"}
-          className={`flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition ${view === "status" ? "bg-slate-900 text-white dark:bg-teal-700" : "text-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"}`}
-        >
-          <Globe2 size={16} />
-          {lang === "bn" ? "প্রতিষ্ঠানের থিম ও স্ট্যাটাস" : "Institution theme & status"}
-        </button>
-      </div>
+      <SaPageHeader
+        className="!mb-0"
+        title={view === "template" ? (lang === "bn" ? "ডেমো ওয়েবসাইট সেটিংস" : "Demo website settings") : t.title}
+        subtitle={
+          view === "template"
+            ? lang === "bn"
+              ? "মূল ডেমোর ডিজাইন ও কনটেন্ট সাজান। নতুন প্রতিষ্ঠান এবং ওয়েবসাইট রিসেটে এই ডেমো ব্যবহার হবে।"
+              : "Manage the main demo design and content used for new institutions and website resets."
+            : t.subtitle
+        }
+      >
+        <SaTabs
+          value={view}
+          onChange={setView}
+          items={[
+            { value: "template" as const, label: lang === "bn" ? "ডেমো টেমপ্লেট" : "Demo template", icon: <LayoutTemplate size={16} aria-hidden="true" /> },
+            { value: "status" as const, label: lang === "bn" ? "প্রতিষ্ঠানের থিম ও স্ট্যাটাস" : "Institution theme & status", icon: <Globe2 size={16} aria-hidden="true" /> },
+          ]}
+        />
+      </SaPageHeader>
       <div className={view === "template" ? "" : "hidden"}>
         <WebsiteTemplateEditor />
       </div>
       <div className={view === "status" ? "space-y-6" : "hidden"}>
-        <div className="rounded-3xl bg-gradient-to-r from-slate-900 to-blue-900 p-6 text-white shadow">
-          <h1 className="text-2xl font-bold">{t.title}</h1>
-          <p className="mt-1 text-sm text-blue-100">{t.subtitle}</p>
-        </div>
 
         <form
           onSubmit={submit}

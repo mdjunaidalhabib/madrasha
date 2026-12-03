@@ -135,7 +135,7 @@ const FeeStructurePage = () => {
   useEffect(() => {
     const loadSessions = async () => {
       try {
-        const res = await cachedGet("/sessions?active_only=true");
+        const res = await cachedGet("/sessions?for_admission=true");
         const list = normalizeArray(res) as unknown as Session[];
         setSessions(list);
       } catch (err) {
@@ -649,7 +649,7 @@ const FeeStructurePage = () => {
                         {sessions.map((s) => (
                           <option key={s.id} value={s.id}>
                             {s.name}
-                            {s.isActive ? t.activeSuffix : ""}
+                            {s.isActive ? t.activeSuffix : s.isAdmissionOpen ? t.admissionSuffix : ""}
                           </option>
                         ))}
                       </select>
@@ -942,7 +942,7 @@ const FeeStructurePage = () => {
               {sessions.map((s) => (
                 <option key={s.id} value={s.id}>
                   {s.name}
-                  {s.isActive ? t.activeSuffix : ""}
+                  {s.isActive ? t.activeSuffix : s.isAdmissionOpen ? t.admissionSuffix : ""}
                 </option>
               ))}
             </select>

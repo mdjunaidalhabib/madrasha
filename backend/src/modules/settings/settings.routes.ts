@@ -25,6 +25,8 @@ import {
   getMyPlan,
   getSectionToggles,
   updateSectionToggle,
+  getDisplaySettings,
+  updateDisplaySettings,
 } from "./settings.controller";
 
 const router = Router();
@@ -118,6 +120,17 @@ router.put(
   authMiddleware,
   rbacMiddleware("settings.manage"),
   updateSectionToggle,
+  getDisplaySettings,
+  updateDisplaySettings,
+);
+
+router.get("/display", tenantMiddleware, authMiddleware, getDisplaySettings);
+router.put(
+  "/display",
+  tenantMiddleware,
+  authMiddleware,
+  rbacMiddleware("settings.manage"),
+  updateDisplaySettings,
 );
 
 export default router;

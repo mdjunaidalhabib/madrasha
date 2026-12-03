@@ -35,7 +35,6 @@ import {
   Video,
 } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
-import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import { useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { websiteTemplateMenuText } from "./websiteTemplateMenu.text";
 import { resolveWebsiteDemoImage } from "../../../services/publicWebsiteUrl";
@@ -889,13 +888,6 @@ export default function WebsiteTemplateEditor() {
   return (
     <TemplateFieldEditingContext.Provider value={editingChanged}>
     <div className="space-y-6">
-      <PageHeader
-        title={tx("ডেমো ওয়েবসাইট সেটিংস", "Demo website settings")}
-        subtitle={tx(
-          "মূল ডেমোর ডিজাইন ও কনটেন্ট সাজান। নতুন প্রতিষ্ঠান এবং ওয়েবসাইট রিসেটে এই ডেমো ব্যবহার হবে।",
-          "Manage the main demo design and content used for new institutions and website resets.",
-        )}
-      />
 
       <form
         onSubmit={(e) => {

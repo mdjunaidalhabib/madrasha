@@ -84,3 +84,8 @@ export interface UpdateIdCardBackRequestDto {
   lost_return_text?: string | null;
   default_design_id?: number | null;
 }
+
+export interface UpdateDisplaySettingsRequestDto {
+  ui_language?: unknown;
+  ui_theme?: unknown;
+}

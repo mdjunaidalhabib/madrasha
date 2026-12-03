@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
-const { staff } = vi.hoisted(() => ({
+const { staff, executeRaw } = vi.hoisted(() => ({
   staff: { findMany: vi.fn(), updateMany: vi.fn(), deleteMany: vi.fn() },
+  executeRaw: vi.fn().mockResolvedValue(1),
 }));
-vi.mock("../../../shared/database/prisma", () => ({ prisma: { staff } }));
+vi.mock("../../../shared/database/prisma", () => {
+  const prisma: any = { staff, $executeRaw: executeRaw };
+  // permanentDeleteStaff runs inside a transaction (it also frees the
+  // reserved registration number) - run the callback against the same mock.
+  prisma.$transaction = vi.fn((fn: (tx: unknown) => unknown) => fn(prisma));
+  return { prisma };
+});
 vi.mock("../../ResultPanel/result-panel.repository", () => ({ resultPanelRepository: {} }));
 import { TrashRepository } from "../trash.repository";
 import { TrashService } from "../trash.service";
@@ -27,6 +34,7 @@ describe("staff trash lifecycle", () => {
     expect(staff.deleteMany).toHaveBeenCalledWith({
       where: { id: 10, madrasaId: 7, deletedAt: { not: null } },
     });
+    expect(executeRaw).toHaveBeenCalledTimes(1);
   });
   it("keeps the registration number in trash and rejects missing or foreign records", async () => {
     const repo = {

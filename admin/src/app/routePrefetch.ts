@@ -60,6 +60,8 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "settings/report-design": () => import("../features/admin/settings/BrandingSettingsPage"),
   "settings/plan": () => import("../features/admin/settings/PlanSettingsPage"),
   "settings/app-install": () => import("../features/admin/settings/AppInstallPage"),
+  "settings/display": () => import("../features/admin/settings/DisplaySettingsPage"),
+  "settings/menu-names": () => import("../features/admin/settings/MenuLabelsPage"),
   "settings/website": () => import("../features/admin/website-builder/AdminWebsiteSettingsPage"),
   donations: () => import("../features/admin/website-builder/AdminWebsiteSettingsPage"),
   "settings/payment-methods": () => import("../features/fee/PaymentMethodSettingsPage"),

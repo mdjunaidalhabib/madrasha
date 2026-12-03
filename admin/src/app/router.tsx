@@ -7,6 +7,7 @@ import ModuleGuard from "../components/guards/ModuleGuard";
 import PermissionGuard from "../components/guards/PermissionGuard";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
 import WebsiteSettingsSkeleton from "../features/admin/website-builder/WebsiteSettingsSkeleton";
+import { SettingsLayoutSkeleton, SettingsRouteSkeleton } from "../components/settings/SettingsPageSkeleton";
 import StudentProfileSkeleton from "../components/studentProfile/StudentProfileSkeleton";
 import LoginPage from "../features/auth/LoginPage";
 const ForgotPasswordPage = lazy(() => import("../features/auth/ForgotPasswordPage"));
@@ -120,6 +121,8 @@ const ProfileSettingsPage = lazy(() => import("../features/admin/settings/Profil
 const PlanSettingsPage = lazy(() => import("../features/admin/settings/PlanSettingsPage"));
 const SettingsLayout = lazy(() => import("../features/admin/settings/SettingsLayout"));
 const AppInstallPage = lazy(() => import("../features/admin/settings/AppInstallPage"));
+const DisplaySettingsPage = lazy(() => import("../features/admin/settings/DisplaySettingsPage"));
+const MenuLabelsPage = lazy(() => import("../features/admin/settings/MenuLabelsPage"));
 const TrashPage = lazy(() => import("../features/admin/TrashPage"));
 
 const NotFoundPage = lazy(() => import("../features/common/NotFoundPage"));
@@ -128,6 +131,11 @@ const UnauthorizedPage = lazy(() => import("../features/common/UnauthorizedPage"
 // Wraps a lazy-loaded page element in its own <Suspense> boundary so each
 // route shows the lightweight PageLoader while its chunk downloads, without
 // blocking or being blocked by any other route's chunk.
+// সেটিংস সাব-পেজ: স্পিনারের বদলে সেই পেজের আকৃতির skeleton (SettingsPageSkeleton.tsx)।
+const withSettingsSuspense = (element: JSX.Element) => (
+  <Suspense fallback={<SettingsRouteSkeleton />}>{element}</Suspense>
+);
+
 const withSuspense = (element: JSX.Element) => (
   <Suspense fallback={<PageLoader />}>{element}</Suspense>
 );
@@ -611,20 +619,29 @@ const madrasaAdminChildren = [
     // main content field-এ নিজস্ব মেনু (ট্যাব) দেখায় (দেখুন SettingsLayout.tsx,
     // তালিমাত সেটিং লেআউটের একই প্যাটার্ন অনুসরণ করে)।
     path: "settings",
-    element: withSuspense(<SettingsLayout />),
+    element: <Suspense fallback={<SettingsLayoutSkeleton />}><SettingsLayout /></Suspense>,
     children: [
       { index: true, element: <Navigate to="profile" replace /> },
-      { path: "profile", element: withSuspense(<ProfileSettingsPage />) },
-      { path: "app-install", element: withSuspense(<AppInstallPage />) },
-      { path: "plan", element: withSuspense(<PlanSettingsPage />) },
+      { path: "profile", element: withSettingsSuspense(<ProfileSettingsPage />) },
+      { path: "display", element: withSettingsSuspense(<DisplaySettingsPage />) },
+      { path: "app-install", element: withSettingsSuspense(<AppInstallPage />) },
+      { path: "plan", element: withSettingsSuspense(<PlanSettingsPage />) },
       // Not module/permission-gated — every tenant admin can see who
       // built/maintains their system.
-      { path: "about", element: withSuspense(<HikmahItPage />) },
+      { path: "about", element: withSettingsSuspense(<HikmahItPage />) },
       {
         path: "branding",
         element: (
           <ModuleGuard module="settings">
-            <PermissionGuard permission="settings.manage">{withSuspense(<BrandingSettingsPage />)}</PermissionGuard>
+            <PermissionGuard permission="settings.manage">{withSettingsSuspense(<BrandingSettingsPage />)}</PermissionGuard>
+          </ModuleGuard>
+        ),
+      },
+      {
+        path: "menu-names",
+        element: (
+          <ModuleGuard module="settings">
+            <PermissionGuard permission="settings.manage">{withSettingsSuspense(<MenuLabelsPage />)}</PermissionGuard>
           </ModuleGuard>
         ),
       },
@@ -633,7 +650,7 @@ const madrasaAdminChildren = [
         element: (
           <ModuleGuard module="settings">
             <PermissionGuard permission="settings.manage">
-              {withSuspense(<BrandingSettingsPage section="report" />)}
+              {withSettingsSuspense(<BrandingSettingsPage section="report" />)}
             </PermissionGuard>
           </ModuleGuard>
         ),
@@ -641,14 +658,14 @@ const madrasaAdminChildren = [
       {
         path: "payment-methods",
         element: (
-          <ModuleGuard module="settings">{withSuspense(<PaymentMethodSettingsPage />)}</ModuleGuard>
+          <ModuleGuard module="settings">{withSettingsSuspense(<PaymentMethodSettingsPage />)}</ModuleGuard>
         ),
       },
       {
         path: "roles",
         element: (
           <ModuleGuard module="settings">
-            <PermissionGuard permission="roles.manage">{withSuspense(<RolesPermissionsPage />)}</PermissionGuard>
+            <PermissionGuard permission="roles.manage">{withSettingsSuspense(<RolesPermissionsPage />)}</PermissionGuard>
           </ModuleGuard>
         ),
       },
@@ -656,13 +673,13 @@ const madrasaAdminChildren = [
         path: "users",
         element: (
           <ModuleGuard module="settings">
-            <PermissionGuard permission="users.read">{withSuspense(<UsersPage />)}</PermissionGuard>
+            <PermissionGuard permission="users.read">{withSettingsSuspense(<UsersPage />)}</PermissionGuard>
           </ModuleGuard>
         ),
       },
       {
         path: "trash",
-        element: <ModuleGuard module="settings">{withSuspense(<TrashPage />)}</ModuleGuard>,
+        element: <ModuleGuard module="settings">{withSettingsSuspense(<TrashPage />)}</ModuleGuard>,
       },
     ],
   },

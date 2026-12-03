@@ -12,6 +12,7 @@ import {
 import { StatusBadge, IconButton, fmtMoney } from "./billingHelpers";
 import { commonText, formatDate, formatDateTime, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import SaPageHeader from "../../../components/ui/SaPageHeader";
 
 type StatusFilter = PurchaseRequestStatus | "all";
 
@@ -82,15 +83,8 @@ export default function SuperAdminBillingRequestsPage() {
   }
 
   return (
-    <div className="p-4 md:p-6">
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold dark:text-slate-100">{t.requestsTitle}</h1>
-          <p className="text-sm text-gray-600 dark:text-slate-400">
-            {t.requestsSubtitle}
-          </p>
-        </div>
-      </div>
+    <div>
+      <SaPageHeader className="!mb-1" title={t.requestsTitle} subtitle={t.requestsSubtitle} />
 
       <div className="mt-5 grid gap-3 md:grid-cols-12">
         <div className="md:col-span-3">
@@ -285,7 +279,7 @@ export default function SuperAdminBillingRequestsPage() {
               disabled={reviewLoading}
               className={[
                 "rounded-xl px-4 py-2 text-sm font-medium text-white disabled:opacity-60",
-                reviewMode === "reject" ? "bg-red-600 hover:bg-red-700" : "bg-black hover:bg-black/90",
+                reviewMode === "reject" ? "bg-red-600 hover:bg-red-700" : "bg-emerald-600 hover:bg-emerald-700",
               ].join(" ")}
             >
               {reviewLoading ? t.pleaseWait : reviewMode === "approve" ? t.approve : t.reject}

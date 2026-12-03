@@ -67,6 +67,18 @@ export const deleteFeeCategory = asyncHandler(async (req: Request, res: Response
   return ApiResponse.message(res, t({ bn: "ফি ধরণ মুছে ফেলা হয়েছে", en: "Fee type deleted" }));
 });
 
+/* ================= BILLING RULES (ফি ধরণ সেটিংস -> বিলিং নিয়ম) ================= */
+
+export const getFeeBillingRules = asyncHandler(async (req: Request, res: Response) => {
+  const data = await feeService.getBillingRules(getMadrasaId(req));
+  res.json({ success: true, data });
+});
+
+export const updateFeeBillingRules = asyncHandler(async (req: Request, res: Response) => {
+  const data = await feeService.updateBillingRules(getMadrasaId(req), req.body);
+  res.json({ success: true, data, message: t({ bn: "বিলিং নিয়ম সংরক্ষণ করা হয়েছে", en: "Billing rules saved" }) });
+});
+
 /* ================= INVOICES ================= */
 
 export const getInvoices = asyncHandler(async (req: Request, res: Response) => {

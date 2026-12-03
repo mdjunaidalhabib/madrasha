@@ -14,7 +14,8 @@ import SectionCard from "../../components/settings/SectionCard";
 import { ToggleSwitch } from "../../components/settings/ToggleSwitch";
 import { commonText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { rolesText } from "./roles.text";
-import { sidebarText, sidebarModuleLabel } from "../../components/sidebar/sidebar.text";
+import { sidebarText, sidebarModuleLabel, pickCustomLabel } from "../../components/sidebar/sidebar.text";
+import { useSidebarStore } from "../../store/sidebarStore";
 
 /** Group key for catalog permissions that match no known module. */
 const OTHER_GROUP = "__other";
@@ -88,11 +89,17 @@ const RolesPermissionsPage = () => {
   const t = useText(rolesText);
   const c = useText(commonText);
   const st = useText(sidebarText);
+  const sidebarItems = useSidebarStore((s) => s.items);
   const lang = useLang();
   const groupLabel = (key: string) =>
     key === OTHER_GROUP
       ? t.other
-      : sidebarModuleLabel(st, key, MODULE_GROUPS.find((m) => m.key === key)?.label || key);
+      : sidebarModuleLabel(
+          st,
+          key,
+          MODULE_GROUPS.find((m) => m.key === key)?.label || key,
+          pickCustomLabel(sidebarItems.find((m) => m.key === key)?.custom_label, lang),
+        );
   const [roles, setRoles] = useState<RoleItem[]>([]);
   const [permissions, setPermissions] = useState<PermissionCatalogItem[]>([]);
   const [loading, setLoading] = useState(false);

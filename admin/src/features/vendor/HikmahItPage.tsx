@@ -7,8 +7,9 @@ import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import Card, { CardHeader } from "@madrasha/shared-ui/src/components/ui/Card";
 import { getVendorPromo, VendorPromoPayload } from "../../services/vendorPromoApi";
 import { VendorIcon } from "./vendorIcons";
+import SettingsPageSkeleton from "../../components/settings/SettingsPageSkeleton";
 import { FounderRow } from "./VendorPromoCard";
-import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
+import { useText } from "@madrasha/shared-ui/src/i18n";
 import { vendorText } from "./vendor.text";
 
 // ড্যাশবোর্ডের VendorPromoCard-এর রো-স্টাইলের সাথে মিলিয়ে
@@ -27,7 +28,6 @@ export default function HikmahItPage() {
 function VendorDetails() {
   const [promo, setPromo] = useState<VendorPromoPayload | null>(null);
   const t = useText(vendorText);
-  const c = useText(commonText);
 
   useEffect(() => {
     getVendorPromo()
@@ -36,14 +36,7 @@ function VendorDetails() {
   }, []);
 
   if (!promo) {
-    return (
-      <div className="space-y-6">
-        <PageHeader title="Hikmah IT"/>
-        <Card>
-          <p className="py-10 text-center text-sm text-slate-400 dark:text-slate-500">{c.loading}</p>
-        </Card>
-      </div>
-    );
+    return <SettingsPageSkeleton variant="about" title="Hikmah IT" />;
   }
 
   if (!promo.enabled) {

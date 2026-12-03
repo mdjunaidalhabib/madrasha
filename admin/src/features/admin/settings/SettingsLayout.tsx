@@ -13,6 +13,8 @@ import {
   Trash2,
   Info,
   Download,
+  ListTree,
+  Languages,
 } from "lucide-react";
 import { prefetchAdminRoute } from "../../../app/routePrefetch";
 import { useAuthStore } from "../../../store/authStore";
@@ -26,20 +28,26 @@ import { sidebarText } from "../../../components/sidebar/sidebar.text";
 // reach, via its own `disabled` flag from sidebar.service.ts).
 const SETTINGS_NAV_ITEMS: {
   key: string;
-  label: "profileSettings" | "branding" | "reportDesign" | "paymentMethods" | "staffManagement" | "rolesPermissions" | "plan" | "trash" | "about" | "appInstaller";
+  label: "profileSettings" | "branding" | "reportDesign" | "paymentMethods" | "staffManagement" | "rolesPermissions" | "plan" | "trash" | "about" | "appInstaller" | "menuNames" | "displayLanguage";
   icon: typeof Settings2;
   module?: string;
   permission?: string;
   // Absolute override for entries that don't live under /settings/*.
   path?: string;
 }[] = [
+  // "profile" must stay first: /settings and the sidebar's "সাধারণ সেটিংস"
+  // both land here, so the active tab should be the first one in the menu.
+  { key: "profile", label: "profileSettings", icon: UserCog },
   { key: "branding", label: "branding", icon: Paintbrush, module: "settings", permission: "settings.manage" },
   { key: "app-install", label: "appInstaller", icon: Download },
   { key: "report-design", label: "reportDesign", icon: FileText, module: "settings", permission: "settings.manage" },
-  { key: "profile", label: "profileSettings", icon: UserCog },
   { key: "payment-methods", label: "paymentMethods", icon: CreditCard, module: "settings" },
   { key: "users", label: "staffManagement", icon: Users, module: "settings", permission: "users.read" },
   { key: "roles", label: "rolesPermissions", icon: ShieldCheck, module: "settings", permission: "roles.manage" },
+  { key: "menu-names", label: "menuNames", icon: ListTree, module: "settings", permission: "settings.manage" },
+  // Everyone sees it (own-device choice); the institution-default half is
+  // read-only without settings.manage (see DisplaySettingsPage).
+  { key: "display", label: "displayLanguage", icon: Languages },
   { key: "plan", label: "plan", icon: Package },
   { key: "trash", label: "trash", icon: Trash2, module: "settings" },
   { key: "about", label: "about", icon: Info },

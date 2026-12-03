@@ -3,8 +3,8 @@ import { useLocation } from "react-router-dom";
 import { useSidebarStore } from "../../store/sidebarStore";
 import { matchSidebarPath } from "./sidebarPaths";
 import type { BreadcrumbItem } from "@madrasha/shared-ui/src/components/ui/Breadcrumbs";
-import { useText } from "@madrasha/shared-ui/src/i18n";
-import { sidebarText, sidebarModuleLabel, sidebarChildLabel } from "./sidebar.text";
+import { useText, useLang } from "@madrasha/shared-ui/src/i18n";
+import { sidebarText, sidebarModuleLabel, sidebarChildLabel, pickCustomLabel } from "./sidebar.text";
 
 type CrumbKey = Exclude<keyof typeof sidebarText.bn, "modules" | "children" | "childFallback">;
 
@@ -33,6 +33,8 @@ const FALLBACK_LABELS: { test: RegExp; labels: CrumbKey[] }[] = [
   { test: /^settings\/roles$/, labels: ["settings", "rolesPermissions"] },
   { test: /^settings\/plan$/, labels: ["settings", "plan"] },
   { test: /^settings\/app-install$/, labels: ["settings", "appInstaller"] },
+  { test: /^settings\/menu-names$/, labels: ["settings", "menuNames"] },
+  { test: /^settings\/display$/, labels: ["settings", "displayLanguage"] },
   { test: /^settings\/trash$/, labels: ["settings", "trash"] },
   { test: /^settings\/about$/, labels: ["settings", "about"] },
 ];
@@ -47,6 +49,7 @@ export function useAdminBreadcrumbs(): BreadcrumbItem[] {
   const items = useSidebarStore((s) => s.items);
   const location = useLocation();
   const t = useText(sidebarText);
+  const lang = useLang();
 
   return useMemo(() => {
     const prefix = "/";
@@ -61,10 +64,10 @@ export function useAdminBreadcrumbs(): BreadcrumbItem[] {
       return match.child
         ? [
             home,
-            { label: sidebarModuleLabel(t, match.module.key, match.module.label) },
-            { label: sidebarChildLabel(t, match.module.key, match.child.key, match.child.label) },
+            { label: sidebarModuleLabel(t, match.module.key, match.module.label, pickCustomLabel(match.module.custom_label, lang)) },
+            { label: sidebarChildLabel(t, match.module.key, match.child.key, match.child.label, pickCustomLabel(match.child.custom_label, lang)) },
           ]
-        : [home, { label: sidebarModuleLabel(t, match.module.key, match.module.label) }];
+        : [home, { label: sidebarModuleLabel(t, match.module.key, match.module.label, pickCustomLabel(match.module.custom_label, lang)) }];
     }
 
     for (const rule of FALLBACK_LABELS) {
@@ -72,5 +75,5 @@ export function useAdminBreadcrumbs(): BreadcrumbItem[] {
     }
 
     return [home];
-  }, [items, location.pathname, t]);
+  }, [items, location.pathname, t, lang]);
 }

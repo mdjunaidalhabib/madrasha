@@ -62,6 +62,56 @@ export class FeeRepository {
     return prisma.session.findFirst({ where: { id, madrasaId } });
   }
 
+  /** The running (isActive) session for a বিভাগ bucket, falling back to the
+   * shared (divisionId null) one - same lookup order as everywhere else. */
+  async findCurrentSessionForBucket(madrasaId: number, divisionId: number | null) {
+    if (divisionId != null) {
+      const own = await prisma.session.findFirst({ where: { madrasaId, divisionId, isActive: true } });
+      if (own) return own;
+    }
+    return prisma.session.findFirst({ where: { madrasaId, divisionId: null, isActive: true } });
+  }
+
+  /** Latest session before `before` in the same বিভাগ bucket that has fees to
+   * carry over - the source for a session that is already current. */
+  findPreviousSessionWithFees(madrasaId: number, divisionId: number | null, excludeId: number, before: Date) {
+    return prisma.session.findFirst({
+      where: {
+        madrasaId,
+        divisionId,
+        id: { not: excludeId },
+        startDate: { lt: before },
+        feeStructures: { some: { isActive: true, examId: null } },
+      },
+      orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    });
+  }
+
+  /** Serializes "copy fee structures into this session" per tenant+session
+   * (transaction-scoped advisory lock), so two approvals at once never
+   * copy the same fees twice. */
+  lockSessionStructureCopyOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {
+    return tx.$executeRaw`SELECT pg_advisory_xact_lock(${madrasaId}::int, ${sessionId}::int)`;
+  }
+
+  countStructuresForSessionOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {
+    return tx.feeStructure.count({ where: { madrasaId, sessionId } });
+  }
+
+  /** Active, non-exam-linked structures of a session - the ones that carry
+   * over to the next session (an exam-linked fee belongs to that year's exam). */
+  findCopyableStructuresOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {
+    return tx.feeStructure.findMany({
+      where: { madrasaId, sessionId, isActive: true, examId: null },
+      select: { classId: true, name: true, amount: true, frequency: true, feeType: true },
+      orderBy: { id: "asc" },
+    });
+  }
+
+  createStructuresOnTx(tx: TransactionClient, rows: Prisma.FeeStructureCreateManyInput[]) {
+    return tx.feeStructure.createMany({ data: rows });
+  }
+
   findSessionByNameForTenant(madrasaId: number, name: string, divisionId?: number | null) {
     return prisma.session.findFirst({
       where: { madrasaId, name, ...(divisionId !== undefined ? { divisionId } : {}) },
@@ -250,7 +300,13 @@ export class FeeRepository {
     return prisma.$transaction(
       FEE_CATEGORY_DEFAULTS.map((c, i) =>
         prisma.feeCategory.create({
-          data: { madrasaId, name: c.name, isAdmissionType: c.isAdmissionType, sortOrder: i },
+          data: {
+            madrasaId,
+            name: c.name,
+            isAdmissionType: c.isAdmissionType,
+            isSessionCharge: Boolean(c.isSessionCharge),
+            sortOrder: i,
+          },
         }),
       ),
     );
@@ -261,6 +317,36 @@ export class FeeRepository {
    * FeeCategory in fee.prisma). Callers should go through
    * FeeService.getAdmissionCategoryNames, which lazily seeds the starter
    * picklist first so this is never empty for a real tenant. */
+  /** True when the student reached this session through প্রমোশন (promoted
+   * or retained) rather than being admitted into it - such students are not
+   * billed admission-type fees again (see autoGenerateInvoicesForStudent).
+   * PromotionBatch.toYear holds the destination session name, the same
+   * string mirrored on Student.academicYear. */
+  async wasCarriedIntoSession(madrasaId: number, studentId: number, sessionName: string) {
+    const count = await prisma.promotionRecord.count({
+      where: { studentId, status: { in: ["PROMOTED", "RETAINED"] }, batch: { madrasaId, toYear: sessionName } },
+    });
+    return count > 0;
+  }
+
+  async findBillingRules(madrasaId: number) {
+    const row = await prisma.madrasa.findUnique({ where: { id: madrasaId }, select: { feeBillingRules: true } });
+    return row?.feeBillingRules ?? null;
+  }
+
+  updateBillingRules(madrasaId: number, rules: { sessionCharge: boolean; promotionAdmissionFee: boolean }) {
+    return prisma.madrasa.update({ where: { id: madrasaId }, data: { feeBillingRules: rules }, select: { id: true } });
+  }
+
+  /** Active ফি ধরণ names marked সেশন চার্জ (FeeCategory.isSessionCharge). */
+  async findSessionChargeCategoryNames(madrasaId: number) {
+    const rows = await prisma.feeCategory.findMany({
+      where: { madrasaId, isSessionCharge: true, isActive: true },
+      select: { name: true },
+    });
+    return rows.map((r) => r.name);
+  }
+
   async findAdmissionCategoryNames(madrasaId: number) {
     const rows = await prisma.feeCategory.findMany({
       where: { madrasaId, isAdmissionType: true, isActive: true },
@@ -397,6 +483,8 @@ export class FeeRepository {
       include: {
         student: { select: { nameBn: true, roll: true } },
         payments: true,
+        feeStructure: { select: { sessionId: true } },
+        carryForward: { select: { fromSessionId: true, toSessionId: true } },
       },
     });
   }
@@ -454,7 +542,11 @@ export class FeeRepository {
     });
   }
 
-  findInvoiceForTenantOnTx(tx: TransactionClient, id: number, madrasaId: number) {
+  /** Row-locks the invoice (FOR UPDATE) before reading it, so two payments/
+   * waivers on the same invoice at once (e.g. a carry-forward allocation and
+   * a hand payment) serialize instead of both passing the "remaining" check. */
+  async findInvoiceForTenantOnTx(tx: TransactionClient, id: number, madrasaId: number) {
+    await tx.$queryRaw`SELECT id FROM invoices WHERE id = ${id} AND madrasa_id = ${madrasaId} FOR UPDATE`;
     return tx.invoice.findFirst({ where: { id, madrasaId } });
   }
 
@@ -545,6 +637,13 @@ export class FeeRepository {
       where: { madrasaId, studentId },
       orderBy: { dueDate: "desc" },
       include: { payments: { orderBy: { paidAt: "desc" } } },
+    });
+  }
+
+  findSessionsLite(madrasaId: number) {
+    return prisma.session.findMany({
+      where: { madrasaId },
+      select: { id: true, name: true, startDate: true, endDate: true },
     });
   }
 
