@@ -1,7 +1,18 @@
 import { create } from "zustand";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 
-export type AdminDomain = { slug: string; name: string; logo: string | null };
+/** Set only when the admin panel is opened on an institution's OWN admin
+ * domain (super admin -> institution -> admin domain). null = the platform's
+ * shared admin host, which always shows EMS branding. */
+export type AdminDomain = {
+  slug: string;
+  name: string;
+  logo: string | null;
+  address?: string | null;
+  institution_type?: string | null;
+  /** The institution's public website (its custom domain), if any. */
+  website?: string | null;
+};
 export const useAdminDomainStore = create<{ institution: AdminDomain | null }>(() => ({
   institution: null,
 }));

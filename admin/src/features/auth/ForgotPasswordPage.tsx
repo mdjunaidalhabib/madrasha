@@ -1,12 +1,12 @@
 import { useAdminDomainStore } from "../../store/adminDomainStore";
-import AdminDomainBrand from "../../components/AdminDomainBrand";
+import AuthShell from "./AuthShell";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import api from "../../services/api";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
-import { LanguageSwitcher, useText } from "@madrasha/shared-ui/src/i18n";
+import { useText } from "@madrasha/shared-ui/src/i18n";
 import { authText } from "./auth.text";
 
 export default function ForgotPasswordPage() {
@@ -52,16 +52,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <div className="relative flex h-screen items-center justify-center bg-gray-100 p-4 dark:bg-slate-950">
-      <div className="absolute end-4 top-4">
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm space-y-4 rounded bg-white p-6 shadow dark:bg-slate-900">
-        <AdminDomainBrand />
-        <h2 className="text-xl font-bold dark:text-slate-100">{t.forgotPassword}</h2>
-        <p className="text-xs text-gray-500 dark:text-slate-400">
-          {t.forgotHint}
-        </p>
+    <AuthShell title={t.forgotPassword} subtitle={t.forgotHint}>
 
         {submitted ? (
           <div className="space-y-3">
@@ -120,7 +111,6 @@ export default function ForgotPasswordPage() {
             </button>
           </>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }

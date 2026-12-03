@@ -349,7 +349,7 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
   const header = k.rect(0, 0, W, 140, TEAL, { style: { clipPath: `polygon(${pts.join(",")})` } });
 
   const visible = fields.filter((f) => f.visible && FIELD_ROW_DEFS[f.key]).map((f) => f.key);
-  const wide = visible.filter((key) => key === "student_name" || key === "father_name");
+  const wide: string[] = visible.filter((key) => key === "student_name" || key === "father_name");
   const narrow = visible.filter((key) => !wide.includes(key));
   const areaX = 40;
   const areaW = W - 100;

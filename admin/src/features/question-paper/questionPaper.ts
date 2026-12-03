@@ -229,13 +229,12 @@ export function printPaper(
     frame.remove();
     throw new Error("Print unavailable");
   }
-  let timer: ReturnType<typeof setTimeout>;
   const clean = () => {
     clearTimeout(timer);
     frame.remove();
   };
+  const timer = setTimeout(clean, 300_000);
   win.addEventListener("afterprint", clean, { once: true });
-  timer = setTimeout(clean, 300_000);
   void doc.fonts.ready.then(() => {
     win.focus();
     win.print();

@@ -1,5 +1,5 @@
 import { useAdminDomainStore } from "../../store/adminDomainStore";
-import AdminDomainBrand from "../../components/AdminDomainBrand";
+import AuthShell from "./AuthShell";
 import { useEffect, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
@@ -14,7 +14,7 @@ import TenantBlockedScreen, {
 } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 import { getSavedAccounts, upsertSavedAccount, type SavedAccount } from "../../services/savedAccounts";
 import SavedAccountsList, { AccountAvatar } from "./SavedAccountsList";
-import { LanguageSwitcher, useText } from "@madrasha/shared-ui/src/i18n";
+import { useText } from "@madrasha/shared-ui/src/i18n";
 import { authText } from "./auth.text";
 
 function readTenantBlockFromResponse(err: any): TenantBlockInfo | null {
@@ -177,13 +177,10 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative flex h-screen items-center justify-center bg-gray-100 p-4">
-      <div className="absolute end-4 top-4">
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm rounded bg-white p-6 shadow space-y-4">
-        <AdminDomainBrand />
-        {!tenantBlock && <h2 className="text-xl font-bold">{t.loginTitle}</h2>}
+    <AuthShell
+      title={institution ? t.institutionLoginTitle : t.welcomeBack}
+      subtitle={tenantBlock ? undefined : institution ? t.institutionLoginHint : t.platformLoginHint}
+    >
 
         {tenantBlock && (
           <TenantBlockedScreen
@@ -208,7 +205,7 @@ export default function LoginPage() {
               onClick={openManualForm}
               className="w-full text-center text-xs text-blue-600 hover:underline"
             >
-              {t.loginWithOther}
+              {institution ? t.otherAccount : t.loginWithOther}
             </button>
           </div>
         )}
@@ -336,7 +333,6 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }

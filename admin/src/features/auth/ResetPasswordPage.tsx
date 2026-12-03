@@ -1,5 +1,5 @@
 import { useAdminDomainStore } from "../../store/adminDomainStore";
-import AdminDomainBrand from "../../components/AdminDomainBrand";
+import AuthShell from "./AuthShell";
 import { useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { Eye, EyeOff } from "lucide-react";
@@ -7,7 +7,7 @@ import api from "../../services/api";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
-import { LanguageSwitcher, commonText, useText } from "@madrasha/shared-ui/src/i18n";
+import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
 import { authText } from "./auth.text";
 
 export default function ResetPasswordPage() {
@@ -58,13 +58,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <div className="relative flex h-screen items-center justify-center bg-gray-100 p-4 dark:bg-slate-950">
-      <div className="absolute end-4 top-4">
-        <LanguageSwitcher />
-      </div>
-      <div className="w-full max-w-sm space-y-4 rounded bg-white p-6 shadow dark:bg-slate-900">
-        <AdminDomainBrand />
-        <h2 className="text-xl font-bold dark:text-slate-100">{t.setNewPassword}</h2>
+    <AuthShell title={t.setNewPassword}>
 
         {!token ? (
           <p className="text-sm text-red-600 dark:text-red-400">
@@ -114,7 +108,6 @@ export default function ResetPasswordPage() {
             </Button>
           </>
         )}
-      </div>
-    </div>
+    </AuthShell>
   );
 }
