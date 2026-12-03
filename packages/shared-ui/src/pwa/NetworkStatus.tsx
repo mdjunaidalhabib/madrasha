@@ -38,6 +38,22 @@ export function useSuppressNetworkBanner() {
   }, []);
 }
 
+/** One real round trip to our own server. /sw.js is never cached (by the
+ * worker or the server), so a reply proves the connection works. */
+export async function probeConnection() {
+  try {
+    const response = await fetch(`/sw.js?probe=${Date.now()}`, {
+      method: "HEAD",
+      cache: "no-store",
+      credentials: "omit",
+      signal: AbortSignal.timeout(8_000),
+    });
+    return response.status > 0;
+  } catch {
+    return false;
+  }
+}
+
 export default function NetworkStatus() {
   const [online, setOnline] = useState(
     navigator.onLine && !window.__EMS_OFFLINE_SHELL__,
@@ -53,6 +69,32 @@ export default function NetworkStatus() {
       window.removeEventListener("offline", update);
     };
   }, []);
+  /* The offline shell is served after ONE failed page load. The browser
+     often still reports onLine=true, so no "online" event ever arrives and
+     the banner stayed up forever even after the connection came back.
+     Check the connection ourselves until it answers. */
+  useEffect(() => {
+    if (online || !navigator.onLine) return;
+    let stopped = false;
+    let timer: number | undefined;
+    let delay = 2_000;
+    const check = async () => {
+      if (stopped) return;
+      if (await probeConnection()) {
+        if (stopped) return;
+        window.__EMS_OFFLINE_SHELL__ = false;
+        setOnline(true);
+        return;
+      }
+      delay = Math.min(delay * 2, 30_000);
+      timer = window.setTimeout(check, delay);
+    };
+    void check();
+    return () => {
+      stopped = true;
+      window.clearTimeout(timer);
+    };
+  }, [online]);
   return online || suppressed ? null : (
     <div
       role="status"

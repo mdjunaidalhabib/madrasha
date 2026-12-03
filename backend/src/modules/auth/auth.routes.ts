@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import { Router } from "express";
 import rateLimit from "express-rate-limit";
 import {
@@ -42,6 +43,10 @@ const router = Router();
 const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 20,
+  // Only failed attempts count. A whole madrasa office shares one public IP
+  // (and custom admin domains reach us through one proxy), so counting
+  // successful logins locked everyone out after ~20 normal sign-ins.
+  skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
   // A function so the text follows the request language (Accept-Language).
@@ -83,6 +88,16 @@ router.post(
 const refreshLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   max: 30,
+  // Per session (refresh token), not per IP: every signed-in user refreshes
+  // every ~15 minutes, so a shared office IP used to exhaust 30/15min and
+  // the failed refresh logged people out. Guessing a 256-bit token is not a
+  // brute-force risk, so keying by it loses nothing.
+  keyGenerator: (req) => {
+    const raw = req.cookies?.refresh_token || req.body?.refreshToken;
+    return typeof raw === "string" && raw
+      ? `rt:${crypto.createHash("sha256").update(raw).digest("hex")}`
+      : req.ip || "unknown";
+  },
   standardHeaders: true,
   legacyHeaders: false,
   message: () => ({ message: t({ bn: "অনেকবার চেষ্টা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।", en: "Too many attempts. Please try again later." }) }),

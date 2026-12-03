@@ -138,6 +138,77 @@ function settleRefreshWaiters(token: string | null) {
   refreshWaiters = [];
 }
 
+const AUTH_STORAGE_KEY = "auth-storage";
+
+/** The access token another tab (or the installed PWA window) may have just
+ * written. Read straight from storage: this tab's in-memory store is stale. */
+function readStoredSession(): { token: string | null; madrasaSlug: string | null; userId: number | null } {
+  try {
+    const state = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null")?.state;
+    return {
+      token: state?.token ?? null,
+      madrasaSlug: state?.madrasaSlug ?? null,
+      userId: state?.user?.id ?? null,
+    };
+  } catch {
+    return { token: null, madrasaSlug: null, userId: null };
+  }
+}
+
+/** Persist the new token synchronously, before the cross-tab lock is released,
+ * so a tab waiting on the lock sees it immediately. */
+function writeStoredToken(token: string) {
+  try {
+    const saved = JSON.parse(window.localStorage.getItem(AUTH_STORAGE_KEY) || "null");
+    if (saved?.state) {
+      saved.state.token = token;
+      window.localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(saved));
+    }
+  } catch {
+    // the zustand persist write still lands a moment later
+  }
+}
+
+/**
+ * Refresh tokens rotate on every use and the old one stops working at once.
+ * Tabs share one refresh cookie, so two tabs refreshing together made the
+ * slower one fail, log out, and wipe the session for every tab ("logged in
+ * once, then thrown out"). A Web Lock serialises refreshes across all tabs
+ * of this origin; a tab that waited reuses the token the winner stored.
+ */
+async function refreshAccessToken(failedToken: string | null): Promise<string> {
+  const run = async () => {
+    const current = useAuthStore.getState();
+    const stored = readStoredSession();
+    if (
+      stored.token &&
+      stored.token !== failedToken &&
+      stored.madrasaSlug === current.madrasaSlug &&
+      stored.userId === (current.user?.id ?? null)
+    ) {
+      if (stored.token !== current.token) current.setToken(stored.token);
+      return stored.token;
+    }
+    const tenantSlug = current.madrasaSlug;
+    const refreshRes = await axios.post(
+      `${useAdminDomainStore.getState().institution ? "/api" : baseURL}/auth/refresh`,
+      {},
+      {
+        withCredentials: true,
+        timeout: 20_000,
+        headers: tenantSlug ? { "X-Madrasa-Slug": tenantSlug } : {},
+      },
+    );
+    const newToken = refreshRes.data?.token as string;
+    if (!newToken) throw new Error("Refresh returned no token");
+    useAuthStore.getState().setToken(newToken);
+    writeStoredToken(newToken);
+    return newToken;
+  };
+  const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
+  return locks?.request ? locks.request("ems-admin-auth-refresh", run) : run();
+}
+
 const AUTH_ENDPOINTS_WITHOUT_REFRESH = ["/auth/login", "/auth/refresh", "/auth/logout"];
 
 // sessionStorage key LoginPage reads on mount to show TenantBlockedScreen
@@ -189,23 +260,40 @@ api.interceptors.response.use(
         return api(originalRequest);
       }
 
+      // This request was sent before this tab already refreshed: just retry
+      // it with the current token instead of rotating the cookie again.
+      const sentToken =
+        String(originalRequest.headers?.Authorization || "").replace(/^Bearer\s+/i, "") || null;
+      const liveToken = useAuthStore.getState().token;
+      if (liveToken && sentToken && liveToken !== sentToken) {
+        originalRequest.headers = { ...originalRequest.headers, Authorization: `Bearer ${liveToken}` };
+        return api(originalRequest);
+      }
+
       isRefreshing = true;
       try {
-        const tenantSlug = useAuthStore.getState().madrasaSlug;
-        const refreshRes = await axios.post(
-          `${useAdminDomainStore.getState().institution ? "/api" : baseURL}/auth/refresh`,
-          {},
-          { withCredentials: true, headers: tenantSlug ? { "X-Madrasa-Slug": tenantSlug } : {} },
-        );
-        const newToken = refreshRes.data?.token as string;
-        useAuthStore.getState().setToken(newToken);
+        const newToken = await refreshAccessToken(sentToken);
         settleRefreshWaiters(newToken);
         originalRequest.headers = { ...originalRequest.headers, Authorization: `Bearer ${newToken}` };
         return api(originalRequest);
-      } catch (refreshErr) {
+      } catch (refreshErr: any) {
         settleRefreshWaiters(null);
-        // Falls through to the existing 401 handling below, which clears
-        // the (now-unrefreshable) session and redirects to /login.
+        // A dropped connection, a timeout, a rate limit or a server error
+        // says nothing about the session itself: the refresh cookie is still
+        // valid, so keep the user signed in and let the next request retry.
+        // Logging out here is what threw people back to the login page on a
+        // momentary network blip.
+        const refreshStatus = refreshErr?.response?.status;
+        if (!refreshStatus || refreshStatus === 429 || refreshStatus >= 500) {
+          if (!originalRequest?.silent) {
+            useToastStore
+              .getState()
+              .push("error", refreshErr?.response?.data?.message || getText(servicesText).somethingWentWrong);
+          }
+          return Promise.reject(err);
+        }
+        // Otherwise falls through to the existing 401 handling below, which
+        // clears the (now-unrefreshable) session and redirects to /login.
       } finally {
         isRefreshing = false;
       }

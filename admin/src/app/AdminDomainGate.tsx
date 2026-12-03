@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { resolveAdminDomain, useAdminDomainStore } from "../store/adminDomainStore";
+import { resolveAdminDomain, useAdminDomainStore, type AdminDomain } from "../store/adminDomainStore";
 import { useAuthStore } from "../store/authStore";
 import { setupBrandIcons } from "../utils/brandIcons";
 import { useText } from "@madrasha/shared-ui/src/i18n";
@@ -17,16 +17,43 @@ const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A momentary network/DNS blip should not block the admin: retry briefly,
  * then fall back to the platform login (our own host, the common case)
  * instead of an error screen. */
+/* Last answer for THIS origin (localStorage is per origin). On an
+   institution's own domain, falling back to "platform host" after a failed
+   lookup switched the API to another origin where the refresh cookie does
+   not exist, so the next token refresh failed and logged the user out. */
+const LAST_DOMAIN_KEY = "ems.adminDomain";
+function readLastDomain(): AdminDomain | null | undefined {
+  try {
+    const raw = localStorage.getItem(LAST_DOMAIN_KEY);
+    if (raw == null) return undefined;
+    const data = JSON.parse(raw);
+    return data?.slug && data?.name ? (data as AdminDomain) : null;
+  } catch {
+    return undefined;
+  }
+}
+function writeLastDomain(data: AdminDomain | null) {
+  try {
+    localStorage.setItem(LAST_DOMAIN_KEY, JSON.stringify(data));
+  } catch {
+    /* optional */
+  }
+}
+
 async function resolveWithRetry() {
   const delays = [500, 1500];
   for (let i = 0; ; i++) {
     try {
-      return await resolveAdminDomain();
+      const institution = await resolveAdminDomain();
+      writeLastDomain(institution);
+      return institution;
     } catch (error) {
       if (i >= delays.length) {
-        console.warn("[admin] domain lookup failed; continuing as platform host", error);
-        useAdminDomainStore.setState({ institution: null });
-        return null;
+        const last = readLastDomain();
+        const institution = last === undefined ? null : last;
+        console.warn("[admin] domain lookup failed; using last known answer", error);
+        useAdminDomainStore.setState({ institution });
+        return institution;
       }
       await wait(delays[i]);
     }

@@ -121,3 +121,39 @@ export const useAuthStore = create<AuthState>()(
     },
   ),
 );
+
+/* Keep every open tab (and the installed PWA window) on the same session.
+   Without this a tab kept using a token another tab had already replaced or
+   logged out, and its next refresh failed and signed everyone out. */
+if (typeof window !== "undefined") {
+  window.addEventListener("storage", (event) => {
+    if (event.key !== "auth-storage") return;
+    let next: { token?: string | null; madrasaSlug?: string | null; user?: { id?: number } | null } | undefined;
+    try {
+      next = event.newValue ? JSON.parse(event.newValue)?.state : undefined;
+    } catch {
+      return;
+    }
+    const current = useAuthStore.getState();
+    const nextToken = next?.token ?? null;
+    if (nextToken === current.token) return;
+    if (!nextToken) {
+      if (current.token) current.logout();
+      return;
+    }
+    const sameAccount =
+      next?.madrasaSlug === current.madrasaSlug && (next?.user?.id ?? null) === (current.user?.id ?? null);
+    if (sameAccount) {
+      current.setToken(nextToken);
+      return;
+    }
+    if (!current.token) {
+      // This tab was signed out (e.g. sitting on the login page): just pick up the new session.
+      void useAuthStore.persist.rehydrate();
+      return;
+    }
+    // Another account signed in from a different tab: reload so this tab
+    // never shows one institution's data under another's session.
+    window.location.reload();
+  });
+}

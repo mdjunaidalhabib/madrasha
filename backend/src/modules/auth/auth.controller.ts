@@ -118,7 +118,12 @@ export const refreshAccessToken = async (req: Request, res: Response) => {
     setRefreshTokenCookie(res, result.refreshToken);
     res.json(result);
   } catch (err) {
-    clearRefreshTokenCookie(res);
+    // Do NOT clear the cookie here. When two refreshes race (two tabs, a
+    // retried request), the loser fails because the winner already rotated
+    // the token - clearing the cookie on that failure deleted the winner's
+    // fresh cookie and silently ended a perfectly valid session. A dead
+    // token in the cookie is harmless: it is revoked server-side and the
+    // next login overwrites it.
     if (err instanceof ApiError) {
       res.status(err.statusCode).json({ message: err.message });
       return;

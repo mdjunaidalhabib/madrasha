@@ -12,6 +12,7 @@ import PlanBadge from "../topbar/PlanBadge";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
 import type { MyPlan } from "../../services/planApi";
 import PlanUnavailableScreen from "./PlanUnavailableScreen";
+import { probeConnection } from "@madrasha/shared-ui/src/pwa/NetworkStatus";
 
 /* Last good plan per tenant+user, so a reload while offline opens the app
    (PWA offline shell) instead of a dead "could not load" screen. The server
@@ -35,9 +36,14 @@ function writeCachedPlan(key: string | null, plan: MyPlan) {
     /* storage full / blocked: the cache is optional */
   }
 }
-const isNetworkError = (error: unknown) =>
-  (typeof navigator !== "undefined" && navigator.onLine === false) ||
-  !(error as { response?: unknown } | null)?.response;
+/** "Offline" only when the device really has no connection. A timeout, a
+ * slow server or an unreachable API is not the user's internet: calling it
+ * "no internet" while the net worked was the confusing part. */
+async function isNetworkError(error: unknown) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return true;
+  if ((error as { code?: string } | null)?.code !== "ERR_NETWORK") return false;
+  return !(await probeConnection());
+}
 
 const PlanSettingsPage = lazy(() => import("../../features/admin/settings/PlanSettingsPage"));
 
@@ -86,7 +92,8 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
         }
       } catch (error) {
         if (request === sequence.current && !signal?.aborted) {
-          const offline = isNetworkError(error);
+          const offline = await isNetworkError(error);
+          if (request !== sequence.current || signal?.aborted) return;
           const cached = offline ? readCachedPlan(cacheKey(slug, userId)) : null;
           if (cached && !usePlanStore.getState().plan) usePlanStore.getState().setPlan(cached);
           setNetworkError(offline);
@@ -121,6 +128,19 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
   useEffect(() => {
     if (blocked) void refresh();
   }, [blocked, refresh]);
+  // With nothing to show yet, a 30s wait on the error screen is too long for
+  // a blip: retry quickly a few times first (3s, 8s, 15s).
+  const quickRetries = useRef(0);
+  useEffect(() => {
+    if (plan) quickRetries.current = 0;
+    if (plan || block || !failed || refreshing || quickRetries.current >= 3) return;
+    const delay = [3_000, 8_000, 15_000][quickRetries.current];
+    const timer = window.setTimeout(() => {
+      quickRetries.current += 1;
+      void refresh();
+    }, delay);
+    return () => window.clearTimeout(timer);
+  }, [plan, block, failed, refreshing, refresh]);
   useRegisterRefresher(() => refresh());
 
   const suspended = !!block || (plan !== null && isPlanSuspended(plan));
