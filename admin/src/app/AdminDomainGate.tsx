@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { resolveAdminDomain } from "../store/adminDomainStore";
+import { resolveAdminDomain, useAdminDomainStore } from "../store/adminDomainStore";
 import { useAuthStore } from "../store/authStore";
 import { setupBrandIcons } from "../utils/brandIcons";
 import { useText } from "@madrasha/shared-ui/src/i18n";
@@ -14,16 +14,20 @@ const text = {
 };
 let bootstrap: Promise<void> | null = null;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
-/** A momentary network/DNS blip should not land the user on the error
- * screen: retry a few times with backoff before giving up. */
+/** A momentary network/DNS blip should not block the admin: retry briefly,
+ * then fall back to the platform login (our own host, the common case)
+ * instead of an error screen. */
 async function resolveWithRetry() {
-  const delays = [800, 2000, 4000];
+  const delays = [500, 1500];
   for (let i = 0; ; i++) {
     try {
       return await resolveAdminDomain();
     } catch (error) {
-      if (i >= delays.length) throw error;
-      console.warn("[admin] domain lookup failed, retrying…", error);
+      if (i >= delays.length) {
+        console.warn("[admin] domain lookup failed; continuing as platform host", error);
+        useAdminDomainStore.setState({ institution: null });
+        return null;
+      }
       await wait(delays[i]);
     }
   }

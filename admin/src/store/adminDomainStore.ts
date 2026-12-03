@@ -42,7 +42,7 @@ export async function resolveAdminDomain() {
   }
   const response = await fetch(`${API_BASE_URL}/website/resolve-admin-domain`, {
     cache: "no-store",
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(6_000),
   });
   if (!response.ok) throw new Error("Domain lookup failed");
   const { data } = await response.json();
