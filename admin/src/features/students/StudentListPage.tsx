@@ -55,6 +55,8 @@ type StudentColumnKey =
   | "altGuardianRelation"
   | "altGuardianPhone"
   | "altGuardianAddress"
+  | "referenceName"
+  | "referencePhone"
   | "addressDivision"
   | "district"
   | "thana"
@@ -107,6 +109,8 @@ const STUDENT_COLUMN_KEYS: StudentColumnKey[] = [
   "altGuardianRelation",
   "altGuardianPhone",
   "altGuardianAddress",
+  "referenceName",
+  "referencePhone",
   "addressDivision",
   "district",
   "thana",
@@ -189,6 +193,8 @@ type Student = {
   alt_guardian_relation?: string | null;
   alt_guardian_phone?: string | null;
   alt_guardian_address?: string | null;
+  reference_name?: string | null;
+  reference_phone?: string | null;
   division?: string | null;
   district?: string | null;
   thana?: string | null;
@@ -204,11 +210,16 @@ const StudentListPage = () => {
   const lang = useLang();
   const isMadrasa = useIsMadrasa();
   const toBanglaDigits = (v: string | number) => localizeDigits(v, lang);
+  // School/college/KG call the তালিমী মুরুব্বি columns রেফারেন্স.
+  const columnLabel = (key: StudentColumnKey) =>
+    !isMadrasa && key === "referenceName" ? t.referenceLabel
+      : !isMadrasa && key === "referencePhone" ? t.referencePhoneLabel
+      : t.columns[key];
   const studentColumns = useMemo(
     () =>
       STUDENT_COLUMN_KEYS.filter((key) => isMadrasa || !MADRASA_ONLY_COLUMNS.has(key)).map((key) => ({
         key,
-        label: t.columns[key],
+        label: columnLabel(key),
       })),
     [t, isMadrasa],
   );
@@ -316,25 +327,18 @@ const StudentListPage = () => {
     }
   }, []);
 
-  // শুধু চলমান (isActive) সেশনগুলো ড্রপডাউনে দেখানো হয় — পুরনো/অচল সেশন
-  // এখানে আসবে না। ব্যতিক্রম: URL থেকে ?session=<id> দিয়ে কোনো অচল সেশন
-  // নির্দিষ্টভাবে চাওয়া হলে (যেমন সেশন ডিলিটের আগে ছাত্র ট্রান্সফারের জন্য
-  // ডিপ-লিংক), সেটাকেও তালিকায় একবার যোগ করে দেওয়া হয় যাতে ড্রপডাউনে
-  // নির্বাচিত অবস্থায় দেখানো যায়।
+  // সব সেশন ড্রপডাউনে আসে — চলতি সেশন আগে, এরপর আগাম-ভর্তির (আগামী)
+  // সেশন, তারপর পূর্বের সেশনগুলো (নতুন থেকে পুরনো)। আগে শুধু চলতি সেশন
+  // দেখানো হতো, ফলে আগাম ভর্তি হওয়া বা প্রমোশন-না-পাওয়া ছাত্রদের সেশন
+  // ধরে ফিল্টার করা যেত না।
   useEffect(() => {
     (async () => {
       try {
         const res = await cachedGet("/sessions");
         const allSessions = normalizeArray(res) as unknown as Session[];
-        const activeList = allSessions.filter((s) => s.isActive);
-
-        let list = activeList;
-        if (urlSessionId && !activeList.some((s) => String(s.id) === urlSessionId)) {
-          const urlSession = allSessions.find((s) => String(s.id) === urlSessionId);
-          if (urlSession) {
-            list = [...activeList, urlSession];
-          }
-        }
+        const rank = (s: Session) => (s.isActive ? 0 : s.isAdmissionOpen ? 1 : 2);
+        // Array.sort is stable: the API's startDate-desc order holds within each rank.
+        const list = [...allSessions].sort((a, b) => rank(a) - rank(b));
 
         setSessions(list);
       } catch (err) {
@@ -452,6 +456,8 @@ const StudentListPage = () => {
     altGuardianRelation: (s) => orNone(s.alt_guardian_relation),
     altGuardianPhone: (s) => orNone(s.alt_guardian_phone),
     altGuardianAddress: (s) => orNone(s.alt_guardian_address),
+    referenceName: (s) => orNone(s.reference_name),
+    referencePhone: (s) => orNone(s.reference_phone),
     addressDivision: (s) => orNone(s.division),
     district: (s) => orNone(s.district),
     thana: (s) => orNone(s.thana),
@@ -477,7 +483,7 @@ const StudentListPage = () => {
     const searched = filterPeopleBySearch(students, search, (student) => ({
       text: [student.name_bn, student.name],
       registrationNo: student.registration_no,
-      phones: [student.guardian_phone, student.guardian_phone_2, student.alt_guardian_phone],
+      phones: [student.guardian_phone, student.guardian_phone_2, student.alt_guardian_phone, student.reference_phone],
     }));
 
     return searched.filter((student) => {
@@ -688,6 +694,7 @@ const StudentListPage = () => {
                 {sessions.map((s) => (
                   <option key={s.id} value={s.id}>
                     {s.name}
+                    {s.isActive ? ` (${t.sessionCurrentTag})` : s.isAdmissionOpen ? "" : ` (${t.sessionPastTag})`}
                   </option>
                 ))}
               </FilterSelect>
@@ -900,7 +907,7 @@ const StudentListPage = () => {
                       <th className="border px-2 py-1.5 dark:border-slate-700">{c.name}</th>
                       {orderedVisibleColumns.map((key) => (
                         <th key={key} className={`border px-2 py-1.5 dark:border-slate-700 ${tableColumnWidth(key)}`}>
-                          {t.columns[key]}
+                          {columnLabel(key)}
                         </th>
                       ))}
                       <th className="border px-2 py-1.5 dark:border-slate-700">{c.actions}</th>

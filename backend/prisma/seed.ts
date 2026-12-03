@@ -17,6 +17,8 @@ import {
   NON_MADRASA_DIVISIONS,
   NON_MADRASA_FEE_TIERS,
   NON_MADRASA_REG_BLOCKS,
+  RETIRED_CATALOGUE_BOOKS,
+  RETIRED_CATALOGUE_CLASSES,
 } from "./seed-institutions";
 
 const prisma = new PrismaClient();
@@ -410,6 +412,19 @@ async function main() {
     }
   }
 
+  // Classes dropped from the baseline: switch the catalogue template off
+  // (never delete - tenants' snapshot copies point back at it).
+  for (const key of RETIRED_CATALOGUE_CLASSES) {
+    const [divisionKey, className] = key.split("/");
+    const divisionId = divisionIds[divisionKey];
+    if (!divisionId) continue;
+    const retired = await prisma.class.updateMany({
+      where: { divisionId, name: className, ownerMadrasaId: null, isActive: true },
+      data: { isActive: false },
+    });
+    if (retired.count) logger.info(`Retired catalogue class: ${key}`);
+  }
+
   /* ============== BOOKS ============== */
   const booksByClass: Record<string, { name: string; nameBn: string }[]> = {
     "nurani/Child": [
@@ -605,6 +620,27 @@ async function main() {
       );
       bookIds[`${classKey}/${b.name}`] = row.id;
     }
+  }
+
+  // Books dropped from the baseline: delete the catalogue row only while
+  // nothing points at it (Book deletes cascade into links and marks).
+  for (const key of RETIRED_CATALOGUE_BOOKS) {
+    const [divisionKey, className, bookName] = key.split("/");
+    const classId = classIds[`${divisionKey}/${className}`];
+    if (!classId) continue;
+    const retired = await prisma.book.deleteMany({
+      where: {
+        classId,
+        name: bookName,
+        ownerMadrasaId: null,
+        madrasaBooks: { none: {} },
+        teacherAssignments: { none: {} },
+        marks: { none: {} },
+        markSubmissions: { none: {} },
+        markComponentConfigs: { none: {} },
+      },
+    });
+    if (retired.count) logger.info(`Retired catalogue book: ${key}`);
   }
 
   /* ============== MODULES ============== */

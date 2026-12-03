@@ -33,12 +33,45 @@ export interface ExcelAdmissionRow {
   mother_name_en?: string;
   mother_nid?: string;
   mother_occupation?: string;
+  guardian_phone_2?: string | number;
+  alt_guardian_name?: string;
+  alt_guardian_arabic_name?: string;
+  alt_guardian_name_en?: string;
+  alt_guardian_relation?: string;
+  alt_guardian_phone?: string | number;
+  alt_guardian_address?: string;
+  /** Madrasa: তালিমী মুরুব্বি; others: রেফারেন্স. */
+  reference_name?: string;
+  reference_phone?: string | number;
+  blood_group?: string;
+  /** 1 = আবাসিক, 2 = অনাবাসিক (text also accepted). */
+  residency_type?: string | number;
+  /** 1 = এতিম, 0 = না (হ্যাঁ/না also accepted). */
+  is_orphan?: string | number;
+  previous_institution?: string;
+  previous_result?: string;
+  admission_date?: string;
   division?: string;
   district?: string;
   thana?: string;
   village?: string;
   image?: string;
 }
+
+/** Excel cell → residency_type (1 আবাসিক / 2 অনাবাসিক), or null. */
+export const toResidencyType = (value: unknown): number | null => {
+  const v = String(value ?? "").trim().toLowerCase();
+  if (!v) return null;
+  if (v === "2" || v.includes("অনাবাসিক") || v.startsWith("non")) return 2;
+  if (v === "1" || v.includes("আবাসিক") || v.startsWith("res")) return 1;
+  return null;
+};
+
+/** Excel cell → is_orphan (1/0). */
+export const toOrphanFlag = (value: unknown): number => {
+  const v = String(value ?? "").trim().toLowerCase();
+  return ["1", "yes", "y", "true", "হ্যাঁ", "হ্যা", "এতিম"].includes(v) ? 1 : 0;
+};
 
 interface DivisionItem {
   division_id: number;
@@ -172,6 +205,26 @@ const BulkAdmissionModal = ({
     field("mother_name", c.motherName),
     field("mother_nid", t.motherNid),
     field("mother_occupation", t.motherOccupation),
+    field("guardian_phone_2", t.guardianAltMobile),
+    field("alt_guardian_name", t.colAltGuardianName),
+    field("alt_guardian_relation", t.relation),
+    field("alt_guardian_phone", t.colAltGuardianPhone),
+    field("alt_guardian_address", t.colAltGuardianAddress),
+    field("reference_name", isMadrasa ? t.talimiMurubbi : t.reference),
+    field("reference_phone", isMadrasa ? t.talimiMurubbiPhone : t.referencePhone),
+    field("blood_group", t.bloodGroup),
+    {
+      key: "residency_type",
+      label: t.residency,
+      render: (row) => {
+        const r = toResidencyType(row.residency_type);
+        return r === 1 ? t.residential : r === 2 ? t.nonResidential : "-";
+      },
+    },
+    { key: "is_orphan", label: t.orphan, render: (row) => (toOrphanFlag(row.is_orphan) ? c.yes : c.no) },
+    field("previous_institution", t.previousInstitution),
+    field("previous_result", t.previousResult),
+    field("admission_date", t.admissionDate),
     field("division", t.colDivision),
     field("district", t.colDistrict),
     field("thana", t.colThana),
@@ -223,7 +276,7 @@ const BulkAdmissionModal = ({
       upload={{
         templateLabel: t.stepTemplate,
         uploadLabel: t.stepUpload,
-        hints: [t.requiredFieldsHint, t.genderHint, t.idHint],
+        hints: [t.requiredFieldsHint, t.genderHint, t.residencyOrphanHint, t.idHint],
         downloadLabel: t.downloadTemplate,
         buttonText: t.uploadAdmissionExcel,
         requiredColumns,

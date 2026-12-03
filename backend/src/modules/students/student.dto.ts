@@ -34,6 +34,8 @@ export interface StudentAdmissionRequestDto {
   alt_guardian_relation?: string;
   alt_guardian_address?: string;
   alt_guardian_phone?: string;
+  reference_name?: string;
+  reference_phone?: string;
   division?: string;
   district?: string;
   thana?: string;

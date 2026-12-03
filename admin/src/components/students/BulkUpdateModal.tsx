@@ -5,7 +5,7 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { StudentFullRecord } from "../../types/student";
 import { downloadLockedWorkbook } from "../../utils/excelSheetLock";
-import { useText, getText, commonText } from "@madrasha/shared-ui/src/i18n";
+import { useText, getText, commonText, useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { bulkUpdateProgressText } from "./bulkUpdate.progress.text";
@@ -42,6 +42,8 @@ export interface BulkUpdateExcelRow {
   alt_guardian_relation?: string;
   alt_guardian_address?: string;
   alt_guardian_phone?: string;
+  reference_name?: string;
+  reference_phone?: string;
   division?: string;
   district?: string;
   thana?: string;
@@ -122,6 +124,8 @@ const EDITABLE_FIELDS: { key: BulkUpdateFieldKey }[] = [
   { key: "alt_guardian_relation" },
   { key: "alt_guardian_address" },
   { key: "alt_guardian_phone" },
+  { key: "reference_name" },
+  { key: "reference_phone" },
   { key: "division" },
   { key: "district" },
   { key: "thana" },
@@ -165,6 +169,12 @@ type PreviewRow = {
 
 const BulkUpdateModal = ({ open, students, divisions, classes, onClose, onSuccess }: BulkUpdateModalProps) => {
   const t = useText(bulkUpdateText);
+  const isMadrasa = useIsMadrasa();
+  // School/college/KG call the তালিমী মুরুব্বি columns রেফারেন্স.
+  const fieldLabel = (key: BulkUpdateFieldKey) =>
+    !isMadrasa && key === "reference_name" ? t.referenceLabel
+      : !isMadrasa && key === "reference_phone" ? t.referencePhoneLabel
+      : t.fields[key];
   const pt = useText(bulkUpdateProgressText);
   const progressTask = useProgressTask();
   const c = useText(commonText);
@@ -201,8 +211,9 @@ const BulkUpdateModal = ({ open, students, divisions, classes, onClose, onSucces
         };
       }
 
-      const changes = EDITABLE_FIELDS.map(({ key }) => {
-        const label = t.fields[key];
+      // Columns missing from the sheet (older export) are left untouched by the server.
+      const changes = EDITABLE_FIELDS.filter(({ key }) => Object.prototype.hasOwnProperty.call(row, key)).map(({ key }) => {
+        const label = fieldLabel(key);
         const oldValue = normValue(key, (matched as unknown as Record<string, unknown>)[key]);
         const newValue = normValue(key, row[key]);
         return { label, oldValue, newValue };
@@ -225,7 +236,7 @@ const BulkUpdateModal = ({ open, students, divisions, classes, onClose, onSucces
         willSubmit: changes.length > 0,
       };
     });
-  }, [excelRows, students, t]);
+  }, [excelRows, students, t, isMadrasa]);
 
   const submitCount = previewRows.filter((r) => r.willSubmit).length;
 

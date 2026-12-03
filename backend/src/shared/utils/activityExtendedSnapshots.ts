@@ -24,6 +24,15 @@ function snapshot(
   };
 }
 
+const LEAVE_ATTENDEE: Record<string, string> = { STUDENT: "শিক্ষার্থী", TEACHER: "শিক্ষক", STAFF: "স্টাফ" };
+const LEAVE_TYPE: Record<string, string> = { sick: "অসুস্থতা", family: "পারিবারিক", travel: "ভ্রমণ", other: "অন্যান্য" };
+const LEAVE_STATUS: Record<string, string> = {
+  PENDING: "অপেক্ষমাণ",
+  APPROVED: "অনুমোদিত",
+  REJECTED: "প্রত্যাখ্যাত",
+  CANCELLED: "বাতিল",
+};
+
 /** Explicit selects ensure secrets, photos and large content never enter snapshots. */
 export const extendedSnapshotLoaders: Record<
   string,
@@ -189,35 +198,53 @@ export const extendedSnapshotLoaders: Record<
         isActive: "সক্রিয়",
       },
     ),
-  "attendance-leaves": async (id) =>
-    snapshot(
-      await prisma.leaveRequest.findUnique({
-        where: { id },
-        select: {
-          madrasaId: true,
-          attendeeType: true,
-          attendeeId: true,
-          fromDate: true,
-          toDate: true,
-          leaveType: true,
-          reason: true,
-          status: true,
-          reviewNote: true,
-        },
-      }),
-      "ছুটির আবেদন",
-      "reason",
+  "attendance-leaves": async (id) => {
+    const row = await prisma.leaveRequest.findUnique({
+      where: { id },
+      select: {
+        madrasaId: true,
+        attendeeType: true,
+        attendeeId: true,
+        fromDate: true,
+        toDate: true,
+        leaveType: true,
+        reason: true,
+        status: true,
+        requestedVia: true,
+        reviewNote: true,
+      },
+    });
+    if (!row) return null;
+    const where = { id: row.attendeeId };
+    const select = { nameBn: true };
+    const person =
+      row.attendeeType === "STUDENT"
+        ? await prisma.student.findUnique({ where, select })
+        : row.attendeeType === "TEACHER"
+          ? await prisma.teacher.findUnique({ where, select })
+          : await prisma.staff.findUnique({ where, select });
+    const who = `${LEAVE_ATTENDEE[row.attendeeType] ?? row.attendeeType}: ${person?.nameBn ?? `#${row.attendeeId}`}`;
+    return snapshot(
       {
-        attendeeType: "আবেদনকারীর ধরন",
-        attendeeId: "আবেদনকারীর আইডি",
+        ...row,
+        who,
+        leaveType: LEAVE_TYPE[row.leaveType] ?? row.leaveType,
+        status: LEAVE_STATUS[row.status] ?? row.status,
+        requestedVia: row.requestedVia === "guardian" ? "অভিভাবক পোর্টাল" : "অ্যাডমিন প্যানেল",
+      },
+      "ছুটির আবেদন",
+      "who",
+      {
         fromDate: "শুরুর তারিখ",
         toDate: "শেষ তারিখ",
         leaveType: "ছুটির ধরন",
         reason: "কারণ",
         status: "অবস্থা",
+        requestedVia: "আবেদনের মাধ্যম",
         reviewNote: "পর্যালোচনার মন্তব্য",
       },
-    ),
+    );
+  },
   "attendance-devices/devices": async (id) =>
     snapshot(
       await prisma.attendanceDevice.findUnique({

@@ -20,6 +20,7 @@ export class GuardianRepository {
         guardianPhone: true, guardianPhone2: true,
         altGuardianName: true, altGuardianNameEn: true, altGuardianArabicName: true,
         altGuardianRelation: true, altGuardianAddress: true, altGuardianPhone: true,
+        referenceName: true, referencePhone: true,
         division: true, district: true, thana: true, village: true,
         academicYear: true, admissionDate: true, admissionStatus: true,
         admissionType: true, isActive: true,

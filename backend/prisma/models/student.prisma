@@ -79,6 +79,11 @@ model Student {
   altGuardianAddress    String? @map("alt_guardian_address") @db.VarChar(255)
   altGuardianPhone      String? @map("alt_guardian_phone") @db.VarChar(20)
 
+  /// Madrasa: তালিমী মুরুব্বি (talimi murubbi); school/college/KG: রেফারেন্স.
+  /// One pair of columns - only the UI label changes with institution type.
+  referenceName  String? @map("reference_name") @db.VarChar(200)
+  referencePhone String? @map("reference_phone") @db.VarChar(20)
+
   division String? @db.VarChar(100)
   district String? @db.VarChar(100)
   thana    String? @db.VarChar(100)

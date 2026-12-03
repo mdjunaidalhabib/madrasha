@@ -9,6 +9,8 @@ import PreviousStudentBanner from "../../components/admission/PreviousStudentBan
 import BulkAdmissionModal, {
   BulkAdmissionResultData,
   ExcelAdmissionRow,
+  toOrphanFlag,
+  toResidencyType,
 } from "../../components/admission/BulkAdmissionModal";
 import api, { cachedGet } from "../../services/api";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
@@ -68,6 +70,8 @@ interface PreviousStudentData {
   alt_guardian_relation: string | null;
   alt_guardian_address: string | null;
   alt_guardian_phone: string | null;
+  reference_name?: string | null;
+  reference_phone?: string | null;
   division: string | null;
   district: string | null;
   thana: string | null;
@@ -220,6 +224,8 @@ const AdmissionPage = () => {
       altGuardianRelation: data.alt_guardian_relation || initialState.altGuardianRelation,
       altGuardianAddress: data.alt_guardian_address || initialState.altGuardianAddress,
       altGuardianPhone: data.alt_guardian_phone || initialState.altGuardianPhone,
+      referenceName: data.reference_name || initialState.referenceName,
+      referencePhone: data.reference_phone || initialState.referencePhone,
       division: data.division || initialState.division,
       district: data.district || initialState.district,
       thana: data.thana || initialState.thana,
@@ -474,7 +480,26 @@ const AdmissionPage = () => {
       academic_year: String(student.academic_year).trim(),
       previous_class_id: Number(student.previous_class) || null,
       division_id: Number(student.academic_division),
-      guardian_phone: cleanPhone(student.guardian_phone || student.parent_phone || ""),
+      // Same as the form: with no parent phone, the alternate guardian's is the contact.
+      guardian_phone: cleanPhone(student.guardian_phone || student.parent_phone || student.alt_guardian_phone || ""),
+      guardian_phone_2: cleanPhone(student.guardian_phone_2 || "") || null,
+      alt_guardian_name: student.alt_guardian_name || null,
+      alt_guardian_arabic_name: student.alt_guardian_arabic_name || null,
+      alt_guardian_name_en: student.alt_guardian_name_en || null,
+      alt_guardian_relation: student.alt_guardian_relation || null,
+      alt_guardian_phone: cleanPhone(student.alt_guardian_phone || "") || null,
+      alt_guardian_address: student.alt_guardian_address || null,
+      reference_name: String(student.reference_name ?? "").trim() || null,
+      reference_phone: cleanPhone(student.reference_phone || "") || null,
+      blood_group: String(student.blood_group ?? "").trim().toUpperCase() || null,
+      residency_type: toResidencyType(student.residency_type),
+      is_orphan: toOrphanFlag(student.is_orphan),
+      previous_institution: student.previous_institution || null,
+      previous_result: student.previous_result || null,
+      // Only a YYYY-MM-DD date is trusted; anything else → server default (today).
+      admission_date: /^\d{4}-\d{2}-\d{2}$/.test(String(student.admission_date ?? "").trim())
+        ? String(student.admission_date).trim()
+        : undefined,
       arabic_name: student.arabic_name || null,
       name_en: student.name_en || null,
       nid: student.nid || null,
@@ -510,6 +535,7 @@ const AdmissionPage = () => {
       { key: "previous_class", required: false },
       { key: "current_class", required: true },
       { key: "guardian_phone", required: false },
+      { key: "guardian_phone_2", required: false },
       { key: "father_name", required: false },
       { key: "father_arabic_name", required: false },
       { key: "father_name_en", required: false },
@@ -520,6 +546,20 @@ const AdmissionPage = () => {
       { key: "mother_name_en", required: false },
       { key: "mother_nid", required: false },
       { key: "mother_occupation", required: false },
+      { key: "alt_guardian_name", required: false },
+      { key: "alt_guardian_arabic_name", required: false },
+      { key: "alt_guardian_name_en", required: false },
+      { key: "alt_guardian_relation", required: false },
+      { key: "alt_guardian_phone", required: false },
+      { key: "alt_guardian_address", required: false },
+      { key: "reference_name", required: false },
+      { key: "reference_phone", required: false },
+      { key: "blood_group", required: false },
+      { key: "residency_type", required: false },
+      { key: "is_orphan", required: false },
+      { key: "previous_institution", required: false },
+      { key: "previous_result", required: false },
+      { key: "admission_date", required: false },
       { key: "division", required: false },
       { key: "district", required: false },
       { key: "thana", required: false },
@@ -536,6 +576,8 @@ const AdmissionPage = () => {
       current_class: academicExcelId(classes[0]), guardian_phone: "01700000000",
       father_name: "Abdul Karim", father_name_en: "Abdul Karim", father_occupation: "Business",
       mother_name: "Amina", mother_name_en: "Amina", mother_occupation: "Home maker",
+      reference_name: "Mawlana Abdur Rahim", reference_phone: "01800000000",
+      blood_group: "B+", residency_type: "1", is_orphan: "0",
       division: "Dhaka", district: "Dhaka", thana: "Mirpur", village: "Kazipara",
     };
     const sampleRow = columns.map((column) => sample[column.key] ?? "");

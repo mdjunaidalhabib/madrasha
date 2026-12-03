@@ -36,6 +36,9 @@ export interface AdmissionFormData {
   altGuardianRelation: string;
   altGuardianAddress: string;
   altGuardianPhone: string;
+  /** Madrasa: তালিমী মুরুব্বি; school/college/KG: রেফারেন্স. Same columns. */
+  referenceName: string;
+  referencePhone: string;
   division: string;
   district: string;
   thana: string;

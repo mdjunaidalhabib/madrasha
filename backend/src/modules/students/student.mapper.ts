@@ -58,6 +58,8 @@ export const toStudentApiDto = (row: Record<string, any>): StudentApiDto => {
     alt_guardian_relation: s.altGuardianRelation ?? null,
     alt_guardian_address: s.altGuardianAddress ?? null,
     alt_guardian_phone: s.altGuardianPhone ?? null,
+    reference_name: s.referenceName ?? null,
+    reference_phone: s.referencePhone ?? null,
     division: s.division ?? null,
     district: s.district ?? null,
     thana: s.thana ?? null,

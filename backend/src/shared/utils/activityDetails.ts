@@ -27,7 +27,11 @@ export type ActivitySnapshot = {
   summary?: string[];
 };
 
-type SnapshotLoader = (id: number) => Promise<ActivitySnapshot | null>;
+/** A loader returns every tenant's copy when the route id is a shared
+ * catalogue id (বিভাগ/শ্রেণি/কিতাব) - the middleware keeps only the acting
+ * madrasa's one once the request is tenant-resolved. */
+export type SnapshotResult = ActivitySnapshot | ActivitySnapshot[] | null;
+type SnapshotLoader = (id: number) => Promise<SnapshotResult>;
 
 const EMPTY = "—";
 
@@ -88,6 +92,8 @@ export const STUDENT_FIELD_LABELS: Record<string, string> = {
   altGuardianRelation: "বিকল্প অভিভাবকের সম্পর্ক",
   altGuardianAddress: "বিকল্প অভিভাবকের ঠিকানা",
   altGuardianPhone: "বিকল্প অভিভাবকের মোবাইল",
+  referenceName: "তালিমী মুরুব্বি / রেফারেন্স",
+  referencePhone: "তালিমী মুরুব্বি / রেফারেন্সের মোবাইল",
   division: "ঠিকানা: বিভাগ",
   district: "ঠিকানা: জেলা",
   thana: "ঠিকানা: থানা",
@@ -469,6 +475,291 @@ const loadResultMaster: SnapshotLoader = async (id) => {
   };
 };
 
+/* ================= ACADEMIC STRUCTURE (catalogue ids) ================= */
+// /madrasa-divisions/:id, /madrasa-classes/:id and /madrasa-books/:id take
+// the shared catalogue id, not the per-madrasa link row id - so every
+// madrasa's link row is returned and the middleware keeps its own.
+
+const loadDivisionLinks: SnapshotLoader = async (divisionId) => {
+  const rows = await prisma.madrasaDivision.findMany({
+    where: { divisionId },
+    select: {
+      madrasaId: true,
+      nameBn: true,
+      failMark: true,
+      division: { select: { nameBn: true, name: true } },
+    },
+  });
+  return rows.map((link) => {
+    const name = linkName(link, link.division) ?? EMPTY;
+    return {
+      madrasaId: link.madrasaId,
+      title: `বিভাগ: ${name}`,
+      fields: { নাম: name, "ফেল মার্ক": formatValue(link.failMark) },
+      summary: ["নাম"],
+    };
+  });
+};
+
+const loadClassLinks: SnapshotLoader = async (classId) => {
+  const rows = await prisma.madrasaClass.findMany({
+    where: { classId },
+    select: {
+      madrasaId: true,
+      nameBn: true,
+      regNoStart: true,
+      regNoEnd: true,
+      class: { select: { nameBn: true, name: true } },
+    },
+  });
+  return rows.map((link) => {
+    const name = linkName(link, link.class) ?? EMPTY;
+    const block =
+      link.regNoStart || link.regNoEnd ? `${link.regNoStart ?? EMPTY} – ${link.regNoEnd ?? EMPTY}` : EMPTY;
+    return {
+      madrasaId: link.madrasaId,
+      title: `শ্রেণি: ${name}`,
+      fields: { নাম: name, "রেজিস্ট্রেশন নম্বরের ব্লক": block },
+      summary: ["নাম"],
+    };
+  });
+};
+
+const loadBookLinks: SnapshotLoader = async (bookId) => {
+  const rows = await prisma.madrasaBook.findMany({
+    where: { bookId },
+    select: {
+      madrasaId: true,
+      fullMark: true,
+      passMark: true,
+      isMiyari: true,
+      isOptional: true,
+      book: { select: { nameBn: true, name: true, class: { select: { nameBn: true, name: true } } } },
+    },
+  });
+  return rows.map((link) => {
+    const name = link.book.nameBn || link.book.name || EMPTY;
+    return {
+      madrasaId: link.madrasaId,
+      title: `কিতাব: ${name}`,
+      fields: {
+        নাম: name,
+        শ্রেণি: link.book.class?.nameBn || link.book.class?.name || EMPTY,
+        "পূর্ণ নম্বর": formatValue(link.fullMark),
+        "পাস নম্বর": link.passMark === null ? "সাধারণ ফেল মার্ক" : formatValue(link.passMark),
+        মিয়ারি: link.isMiyari ? "হ্যাঁ" : "না",
+        ঐচ্ছিক: link.isOptional ? "হ্যাঁ" : "না",
+      },
+      summary: ["শ্রেণি", "পূর্ণ নম্বর", "পাস নম্বর"],
+    };
+  });
+};
+
+/* ================= ROUTINES / GRADES / OTHER SETTINGS ================= */
+
+const WEEKDAYS = ["রবিবার", "সোমবার", "মঙ্গলবার", "বুধবার", "বৃহস্পতিবার", "শুক্রবার", "শনিবার"];
+const ROUTINE_STATUS: Record<string, string> = { DRAFT: "খসড়া", PUBLISHED: "প্রকাশিত", CANCELLED: "বাতিল" };
+const timeRange = (start: string | null, end: string | null) =>
+  start || end ? `${start || EMPTY} – ${end || EMPTY}` : EMPTY;
+
+const loadClassRoutine: SnapshotLoader = async (id) => {
+  const row = await prisma.classRoutine.findUnique({
+    where: { id },
+    select: {
+      madrasaId: true,
+      classId: true,
+      dayOfWeek: true,
+      subject: true,
+      startTime: true,
+      endTime: true,
+      isActive: true,
+      teacher: { select: { nameBn: true } },
+    },
+  });
+  if (!row) return null;
+  const names = await loadAcademicNames(row.madrasaId, [row.classId], []);
+  const className = names.classes.get(row.classId) ?? EMPTY;
+  const day = WEEKDAYS[row.dayOfWeek] ?? formatValue(row.dayOfWeek);
+  return {
+    madrasaId: row.madrasaId,
+    title: `ক্লাস রুটিন: ${className}, ${day} — ${row.subject}`,
+    fields: {
+      শ্রেণি: className,
+      দিন: day,
+      বিষয়: formatValue(row.subject),
+      সময়: timeRange(row.startTime, row.endTime),
+      শিক্ষক: formatValue(row.teacher?.nameBn),
+      অবস্থা: onOff(row.isActive),
+    },
+    summary: ["সময়", "শিক্ষক"],
+  };
+};
+
+const loadExamRoutine: SnapshotLoader = async (id) => {
+  const row = await prisma.examRoutine.findUnique({
+    where: { id },
+    select: {
+      madrasaId: true,
+      classId: true,
+      subject: true,
+      examDate: true,
+      startTime: true,
+      endTime: true,
+      roomNo: true,
+      status: true,
+      exam: { select: { name: true, year: true } },
+      room: { select: { name: true } },
+    },
+  });
+  if (!row) return null;
+  const names = await loadAcademicNames(row.madrasaId, [row.classId], []);
+  const className = names.classes.get(row.classId) ?? EMPTY;
+  return {
+    madrasaId: row.madrasaId,
+    title: `পরীক্ষার রুটিন: ${row.exam?.name ?? EMPTY} — ${className}, ${row.subject}`,
+    fields: {
+      পরীক্ষা: formatValue(row.exam?.name),
+      শ্রেণি: className,
+      বিষয়: formatValue(row.subject),
+      তারিখ: formatValue(row.examDate),
+      সময়: timeRange(row.startTime, row.endTime),
+      কক্ষ: formatValue(row.room?.name ?? row.roomNo),
+      অবস্থা: ROUTINE_STATUS[row.status] ?? formatValue(row.status),
+    },
+    summary: ["তারিখ", "সময়", "কক্ষ"],
+  };
+};
+
+const gradeLoader =
+  (model: "generalGrade" | "madrasaGrade", noun: string): SnapshotLoader =>
+  async (id) => {
+    const select = { madrasaId: true, name: true, minMark: true, maxMark: true, point: true, divisionId: true };
+    const row =
+      model === "generalGrade"
+        ? await prisma.generalGrade.findUnique({ where: { id }, select })
+        : await prisma.madrasaGrade.findUnique({ where: { id }, select });
+    if (!row) return null;
+    const names = row.divisionId ? await loadAcademicNames(row.madrasaId, [], [row.divisionId]) : null;
+    return {
+      madrasaId: row.madrasaId,
+      title: `${noun}: ${row.name}`,
+      fields: {
+        নাম: formatValue(row.name),
+        "নম্বরের সীমা": `${row.minMark} – ${row.maxMark}`,
+        পয়েন্ট: formatValue(row.point),
+        প্রযোজ্য: row.divisionId ? `বিভাগ: ${names?.divisions.get(row.divisionId) ?? row.divisionId}` : "সব বিভাগ",
+      },
+    };
+  };
+
+const PAYMENT_METHOD_TYPES: Record<string, string> = {
+  CASH: "নগদ",
+  BKASH: "বিকাশ",
+  NAGAD: "নগদ (মোবাইল)",
+  BANK: "ব্যাংক",
+  OTHER: "অন্যান্য",
+};
+
+const loadPaymentMethod: SnapshotLoader = async (id) => {
+  const row = await prisma.paymentMethodSetting.findUnique({
+    where: { id },
+    select: {
+      madrasaId: true,
+      methodType: true,
+      label: true,
+      accountName: true,
+      accountNumber: true,
+      bankName: true,
+      branch: true,
+      isActive: true,
+    },
+  });
+  if (!row) return null;
+  return {
+    madrasaId: row.madrasaId,
+    title: `পেমেন্ট পদ্ধতি: ${row.label}`,
+    fields: {
+      নাম: formatValue(row.label),
+      ধরন: PAYMENT_METHOD_TYPES[row.methodType] ?? formatValue(row.methodType),
+      "অ্যাকাউন্টের নাম": formatValue(row.accountName),
+      "অ্যাকাউন্ট নম্বর": formatValue(row.accountNumber),
+      ব্যাংক: formatValue(row.bankName),
+      শাখা: formatValue(row.branch),
+      অবস্থা: onOff(row.isActive),
+    },
+    summary: ["ধরন", "অ্যাকাউন্ট নম্বর", "অবস্থা"],
+  };
+};
+
+const loadPrintableNotice: SnapshotLoader = async (id) => {
+  const row = await prisma.printableNotice.findUnique({
+    where: { id },
+    select: { madrasaId: true, title: true, body: true },
+  });
+  if (!row) return null;
+  const body = row.body.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return {
+    madrasaId: row.madrasaId,
+    title: `নোটিশ: ${row.title}`,
+    fields: {
+      শিরোনাম: formatValue(row.title),
+      // A content edit shows as "changed" without dumping the whole notice.
+      বিষয়বস্তু: body ? `${body.slice(0, 80)}${body.length > 80 ? "…" : ""}` : EMPTY,
+    },
+    summary: ["বিষয়বস্তু"],
+  };
+};
+
+const INVIGILATOR_ROLE: Record<string, string> = { CHIEF: "প্রধান পরিদর্শক", ASSISTANT: "সহকারী পরিদর্শক" };
+const INVIGILATOR_STATUS: Record<string, string> = { ASSIGNED: "নির্ধারিত", CONFIRMED: "নিশ্চিত", CANCELLED: "বাতিল" };
+
+const loadInvigilator: SnapshotLoader = async (id) => {
+  const row = await prisma.examInvigilatorAssignment.findUnique({
+    where: { id },
+    select: {
+      madrasaId: true,
+      invigilatorType: true,
+      invigilatorId: true,
+      role: true,
+      status: true,
+      notes: true,
+      examRoutine: { select: { subject: true, examDate: true, exam: { select: { name: true } } } },
+    },
+  });
+  if (!row) return null;
+  const person =
+    row.invigilatorType === "TEACHER"
+      ? await prisma.teacher.findUnique({ where: { id: row.invigilatorId }, select: { nameBn: true } })
+      : await prisma.staff.findUnique({ where: { id: row.invigilatorId }, select: { nameBn: true } });
+  const slot = row.examRoutine
+    ? `${row.examRoutine.exam?.name ?? EMPTY} — ${row.examRoutine.subject} (${formatValue(row.examRoutine.examDate)})`
+    : EMPTY;
+  return {
+    madrasaId: row.madrasaId,
+    title: `পরিদর্শক: ${person?.nameBn ?? row.invigilatorId}`,
+    fields: {
+      "পরীক্ষার স্লট": slot,
+      দায়িত্ব: INVIGILATOR_ROLE[row.role] ?? formatValue(row.role),
+      অবস্থা: INVIGILATOR_STATUS[row.status] ?? formatValue(row.status),
+      মন্তব্য: formatValue(row.notes),
+    },
+    summary: ["পরীক্ষার স্লট", "দায়িত্ব"],
+  };
+};
+
+const loadSessionAdmission: SnapshotLoader = async (id) => {
+  const row = await prisma.session.findUnique({
+    where: { id },
+    select: { madrasaId: true, name: true, isAdmissionOpen: true },
+  });
+  if (!row?.madrasaId) return null;
+  return {
+    madrasaId: row.madrasaId,
+    title: `শিক্ষাবর্ষ: ${row.name}`,
+    fields: { "ভর্তি চালু": row.isAdmissionOpen ? "হ্যাঁ" : "না" },
+  };
+};
+
 /* ================= REGISTRY ================= */
 
 const LOADERS_BY_ENTITY: Record<string, SnapshotLoader> = {
@@ -493,6 +784,18 @@ const LOADERS_BY_ENTITY: Record<string, SnapshotLoader> = {
   "fee-structures/exam-fees": loadExamFee,
   "fee-structures/exam-fees/status": loadExamFee,
   "fee-categories": loadFeeCategory,
+  "madrasa-divisions": loadDivisionLinks,
+  "madrasa-classes": loadClassLinks,
+  "madrasa-classes/registration-block": loadClassLinks,
+  "madrasa-books": loadBookLinks,
+  "class-routine": loadClassRoutine,
+  "exam-routine": loadExamRoutine,
+  "general-grades": gradeLoader("generalGrade", "সাধারণ গ্রেড"),
+  "madrasa-grades": gradeLoader("madrasaGrade", "মাদরাসা গ্রেড"),
+  "payment-methods": loadPaymentMethod,
+  notices: loadPrintableNotice,
+  "exam-invigilators": loadInvigilator,
+  "sessions/admission": loadSessionAdmission,
 };
 
 /** The snapshot loader for an auto-logged entity path, if it has one. Every
@@ -501,7 +804,8 @@ const LOADERS_BY_ENTITY: Record<string, SnapshotLoader> = {
 export const findSnapshotLoader = (entity: string): SnapshotLoader | null => {
   if (LOADERS_BY_ENTITY[entity]) return LOADERS_BY_ENTITY[entity];
   if (entity === "students" || entity.startsWith("students/")) return loadStudent;
-  if (entity.startsWith("attendance-leaves/")) return extendedSnapshotLoaders["attendance-leaves"];
+  if (entity.startsWith("attendance-leaves/") || entity.startsWith("guardian/leaves"))
+    return extendedSnapshotLoaders["attendance-leaves"];
   if (entity === "sessions/set-current") return extendedSnapshotLoaders.sessions;
   if (entity === "payroll/pay") return extendedSnapshotLoaders.payroll;
   if (entity.startsWith("library/borrow-records/")) return extendedSnapshotLoaders["library/borrow-records"];

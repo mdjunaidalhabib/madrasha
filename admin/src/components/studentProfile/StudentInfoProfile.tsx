@@ -474,6 +474,27 @@ const StudentInfoProfile = ({
             </p>
           )}
         </div>
+
+        {/* TALIMI MURUBBI (madrasa) / REFERENCE (others) */}
+        <Field
+          label={isMadrasa ? t.talimiMurubbi : t.reference}
+          name="reference_name"
+          value={student.reference_name}
+          onChange={handleChange}
+          editableField={editableField}
+          setEditableField={setEditableField}
+          isEditMode={isEditMode}
+        />
+        <Field
+          label={isMadrasa ? t.talimiMurubbiPhone : t.referencePhone}
+          name="reference_phone"
+          value={student.reference_phone}
+          onChange={handleChange}
+          editableField={editableField}
+          setEditableField={setEditableField}
+          isEditMode={isEditMode}
+          numeric
+        />
       </div>
     </div>
   );

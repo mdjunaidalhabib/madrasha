@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { commonText, getText, localizeDigits, useIsMadrasa, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { admissionReviewText } from "./admissionReview.text";
+import { admissionText } from "../../components/admission/admission.text";
 import { admissionProgressText } from "./admissionReview.progress.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
@@ -40,6 +41,8 @@ type RejectedStudent = {
   alt_guardian_relation?: string | null;
   alt_guardian_address?: string | null;
   alt_guardian_phone?: string | null;
+  reference_name?: string | null;
+  reference_phone?: string | null;
   previous_institution?: string | null;
   previous_result?: string | null;
   division?: string | null;
@@ -84,6 +87,8 @@ const normalizeFeePreviewArray = (payload: any): FeePreviewRow[] => {
 };
 
 const RejectedAdmissionsPage = () => {
+  const isMadrasa = useIsMadrasa();
+  const at = useText(admissionText);
   const t = useText(admissionReviewText);
   const pt = useText(admissionProgressText);
   const progressTask = useProgressTask();
@@ -640,6 +645,8 @@ const RejectedAdmissionsPage = () => {
               <DetailRow label={t.motherOccupation} value={detailTarget.mother_occupation} />
               <DetailRow label={t.mobile} value={detailTarget.guardian_phone} />
               <DetailRow label={t.altMobile} value={detailTarget.guardian_phone_2} />
+              <DetailRow label={isMadrasa ? at.talimiMurubbi : at.reference} value={detailTarget.reference_name} />
+              <DetailRow label={isMadrasa ? at.talimiMurubbiPhone : at.referencePhone} value={detailTarget.reference_phone} />
             </DetailSection>
 
             {detailTarget.alt_guardian_name && (

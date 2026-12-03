@@ -20,7 +20,31 @@ export class SessionRepository {
       include: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
     });
-    return rows.map((r) => ({ ...r, division: withTenantDivisionName(r.division) }));
+    const pending = await this.countStudentsLeftInEndedSessions(madrasaId, rows);
+    return rows.map((r) => ({
+      ...r,
+      division: withTenantDivisionName(r.division),
+      ...(pending.has(r.id) ? { studentsLeftAfterEnd: pending.get(r.id) } : {}),
+    }));
+  }
+
+  /** Sessions whose end date has passed but still hold enrolled students:
+   *  monthly billing has stopped for those students (it follows the
+   *  session's dates), so the session page warns until they're promoted.
+   *  endDate is a DATE column, so compare against today's UTC midnight. */
+  private async countStudentsLeftInEndedSessions(madrasaId: number, rows: Array<{ id: number; endDate: Date }>) {
+    const now = new Date();
+    const today = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+    const endedIds = rows.filter((r) => r.endDate < today).map((r) => r.id);
+    const counts = new Map<number, number>();
+    if (!endedIds.length) return counts;
+    const groups = await prisma.student.groupBy({
+      by: ["sessionId"],
+      where: { madrasaId, sessionId: { in: endedIds }, isActive: 1, deletedAt: null, admissionStatus: "APPROVED" },
+      _count: { _all: true },
+    });
+    for (const g of groups) if (g.sessionId != null && g._count._all > 0) counts.set(g.sessionId, g._count._all);
+    return counts;
   }
 
   async findSessionForTenant(id: number, madrasaId: number) {

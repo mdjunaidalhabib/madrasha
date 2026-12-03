@@ -121,6 +121,9 @@ const makeStudentData = (body: Record<string, any>, madrasaId: number) => ({
   altGuardianAddress: clean(body.alt_guardian_address),
   altGuardianPhone: clean(body.alt_guardian_phone),
 
+  referenceName: clean(body.reference_name),
+  referencePhone: clean(body.reference_phone),
+
   division: clean(body.division),
   district: clean(body.district),
   thana: clean(body.thana),
@@ -648,6 +651,10 @@ export class StudentService {
       const data: Record<string, any> = {};
       for (const key of Object.keys(STUDENT_BULK_UPDATE_FIELD_MAP)) {
         const field = STUDENT_BULK_UPDATE_FIELD_MAP[key];
+        // A column that isn't in the uploaded sheet at all (older export, or a
+        // field the sheet never carried) leaves the stored value untouched -
+        // only a column that is present but blank means "clear it".
+        if (!Object.prototype.hasOwnProperty.call(row, key)) continue;
         const value = (row as Record<string, unknown>)[key];
 
         if (key === "dob" || key === "admission_date") {

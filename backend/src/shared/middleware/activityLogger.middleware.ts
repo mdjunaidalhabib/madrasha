@@ -1,8 +1,10 @@
 import { Request, Response, NextFunction } from "express";
 import { logActivity } from "../utils/activity.util";
 import { logger } from "../logger/logger";
+import { prisma } from "../database/prisma";
 import {
   ActivitySnapshot,
+  SnapshotResult,
   buildSnapshotDetails,
   findSnapshotLoader,
 } from "../utils/activityDetails";
@@ -23,8 +25,17 @@ const ACTION_BY_METHOD: Record<string, string> = {
   DELETE: "DELETE",
 };
 
-// Background refresh and activity queries do not generate audit events.
-const IGNORED_PATHS = new Set(["auth/refresh", "activity"]);
+// Background refresh, activity queries and read-only POSTs (previews, a
+// password re-check) change nothing, so they would only bury real actions.
+const IGNORED_PATHS = new Set([
+  "auth/refresh",
+  "activity",
+  "auth/verify-password",
+  "promotion/preview",
+  "promotion/target-preview",
+  "billing/sms/preview",
+  "settings/branding/icon-preview",
+]);
 
 function deriveEntity(originalUrl: string): { entity: string; entityId: number | null } {
   const pathOnly = originalUrl.split("?")[0].replace(/^\/api\//, "");
@@ -44,7 +55,16 @@ function deriveEntity(originalUrl: string): { entity: string; entityId: number |
 }
 
 // DELETE on these only soft-deletes (moves to ট্র্যাশ) - see each repository.
-const SOFT_DELETE_ENTITIES = new Set(["students", "teachers", "staff", "exams"]);
+const SOFT_DELETE_ENTITIES = new Set([
+  "students",
+  "teachers",
+  "staff",
+  "exams",
+  "results",
+  "madrasa-divisions",
+  "madrasa-classes",
+  "madrasa-books",
+]);
 
 /** A plain "what was done" line for delete/trash actions, so the details say
  * whether the record went to trash, was wiped for good, or came back -
@@ -62,6 +82,15 @@ function actionNote(method: string, entity: string): string | null {
   return null;
 }
 
+/** "অভিভাবক: নাম (মোবাইল)" - who acted, for guardian-portal rows. */
+async function guardianHeadline(guardianId: number): Promise<string> {
+  const guardian = await prisma.guardian
+    .findUnique({ where: { id: guardianId }, select: { name: true, phone: true } })
+    .catch(() => null);
+  if (!guardian) return `অভিভাবক অ্যাকাউন্ট #${guardianId}`;
+  return `অভিভাবক: ${guardian.name || "নাম নেই"} (${guardian.phone})`;
+}
+
 /** Puts the note right under the headline (first line) of the details. */
 function withActionNote(details: string | null, note: string | null): string | null {
   if (!note) return details;
@@ -77,7 +106,7 @@ function withActionNote(details: string | null, note: string | null): string | n
 async function loadSnapshot(
   entity: string,
   entityId: number | null,
-): Promise<ActivitySnapshot | null> {
+): Promise<SnapshotResult> {
   if (entityId === null) return null;
   const loader = findSnapshotLoader(entity);
   if (!loader) return null;
@@ -143,8 +172,15 @@ export const activityLoggerMiddleware = (req: Request, res: Response, next: Next
       if (res.statusCode < 200 || res.statusCode >= 300) return;
 
       const madrasaId = req.tenant?.madrasa_id;
-      const userId = req.user?.id;
-      if (!madrasaId || !userId) return;
+      const userId = req.user?.id ?? null;
+      // Guardian-portal actions (ছুটির আবেদন, পাসওয়ার্ড) have no admin user but
+      // the institution still needs them in its log.
+      const guardian = req.guardian;
+      const guardianId =
+        !userId && entity.startsWith("guardian/") && guardian && guardian.madrasaId === madrasaId
+          ? guardian.guardianId
+          : null;
+      if (!madrasaId || (!userId && !guardianId)) return;
       // Detailed service events take precedence. New routes still get a fallback.
       if (
         context.logged.some(
@@ -159,7 +195,9 @@ export const activityLoggerMiddleware = (req: Request, res: Response, next: Next
       (async () => {
         const resolvedId =
           entityId ?? (req.method === "POST" ? responseEntityId(responseBody) : null);
-        const own = (s: ActivitySnapshot | null) => (s && s.madrasaId === madrasaId ? s : null);
+        const own = (s: SnapshotResult): ActivitySnapshot | null =>
+          (Array.isArray(s) ? s.find((one) => one.madrasaId === madrasaId) : s?.madrasaId === madrasaId ? s : null) ??
+          null;
         const before = own(await beforePromise);
         // Restore only flips deletedAt, so a before/after diff would read "no
         // change" - log the restored record's summary instead, like a delete.
@@ -167,6 +205,13 @@ export const activityLoggerMiddleware = (req: Request, res: Response, next: Next
           req.method === "DELETE" || entity.endsWith("/restore")
             ? null
             : own(await loadSnapshot(entity, resolvedId));
+        // An edit whose record can no longer be found by the same id (e.g. a
+        // shared কিতাব copied to this madrasa's own row on rename): name the
+        // old record, then what was sent, instead of a bare summary.
+        const editedAway =
+          before && !after && (req.method === "PUT" || req.method === "PATCH")
+            ? [before.title, describeActivityRequest(req.body, responseBody, null)].join("\n")
+            : null;
         const bulkDetails = bulk
           ? await bulk
               .describe({
@@ -180,12 +225,14 @@ export const activityLoggerMiddleware = (req: Request, res: Response, next: Next
                 return null;
               })
           : null;
-        const details = withActionNote(
+        let details = withActionNote(
           bulkDetails ??
+            editedAway ??
             buildSnapshotDetails(before, after) ??
             describeActivityRequest(req.body, responseBody, resolvedId),
           actionNote(req.method, entity),
         );
+        if (guardianId) details = [await guardianHeadline(guardianId), details].filter(Boolean).join("\n");
 
         await logActivity({
           madrasa_id: madrasaId,

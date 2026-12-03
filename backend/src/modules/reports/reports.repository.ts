@@ -2033,6 +2033,7 @@ export class ReportsRepository {
         s.class_id,
         s.name_bn AS student_name,
         s.arabic_name,
+        s.name_en,
         s.age,
         s.dob AS date_of_birth,
         s.nid,
@@ -2043,16 +2044,23 @@ export class ReportsRepository {
         s.admission_type,
         s.admission_date,
         s.father_name,
+        s.father_nid,
         s.father_occupation,
         s.mother_name,
+        s.mother_nid,
         s.mother_occupation,
         s.guardian_phone,
+        s.guardian_phone_2,
         s.alt_guardian_name,
         s.alt_guardian_relation,
         s.alt_guardian_phone,
         s.alt_guardian_address,
+        s.reference_name,
+        s.reference_phone,
         s.previous_institution,
         s.previous_result,
+        s.previous_class_id,
+        CASE WHEN pc.id IS NULL THEN NULL ELSE ${classNameSql("pc")} END AS previous_class_name,
         s.village,
         s.thana,
         s.district,
@@ -2064,6 +2072,7 @@ export class ReportsRepository {
       FROM students s
       LEFT JOIN classes c ON c.id = s.class_id
       LEFT JOIN divisions d ON d.id = s.division_id
+      LEFT JOIN classes pc ON pc.id = s.previous_class_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
         AND s.is_active = 1

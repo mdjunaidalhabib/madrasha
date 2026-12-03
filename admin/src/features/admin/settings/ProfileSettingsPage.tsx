@@ -35,10 +35,24 @@ const DEVICE_ICONS: Record<DeviceKind, LucideIcon> = {
   desktop: Monitor,
 };
 
+/** Browser name from a User-Agent. Each browser (and each private window)
+ * keeps its own cookies, so Chrome and Edge on one PC are two separate
+ * sessions - without the browser name they'd look like a duplicate. Order
+ * matters: Edge/Opera/Samsung UAs also contain "Chrome", Chrome contains "Safari". */
+function describeBrowser(userAgent: string | null): string | null {
+  if (!userAgent) return null;
+  if (/Edg(e|A|iOS)?\//.test(userAgent)) return "Edge";
+  if (/OPR\/|Opera/.test(userAgent)) return "Opera";
+  if (/SamsungBrowser\//.test(userAgent)) return "Samsung Internet";
+  if (/Firefox\/|FxiOS\//.test(userAgent)) return "Firefox";
+  if (/Chrome\/|CriOS\//.test(userAgent)) return "Chrome";
+  if (/Safari\//.test(userAgent)) return "Safari";
+  return null;
+}
+
 /** Turns a raw User-Agent string into a device label - e.g. "Windows
- * computer", "iPhone", "Android phone (SM-A515F)". Only the device is
- * shown (never the browser), which is what users recognise when deciding
- * which session to end. No full UA-parsing dependency needed. */
+ * computer", "iPhone", "Android phone (SM-A515F)". The browser is shown
+ * next to it separately (describeBrowser). No full UA-parsing dependency needed. */
 function describeDevice(userAgent: string | null): { label: string; kind: DeviceKind } {
   const t = getText(profileText);
   if (!userAgent) return { label: t.unknownDevice, kind: "desktop" };
@@ -419,6 +433,7 @@ export default function ProfileSettingsPage() {
             <ul className="space-y-2">
               {sessions.map((session) => {
                 const device = describeDevice(session.device_info);
+                const browser = describeBrowser(session.device_info);
                 const DeviceIcon = DEVICE_ICONS[device.kind];
                 return (
                 <li
@@ -440,7 +455,12 @@ export default function ProfileSettingsPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-gray-900 dark:text-slate-100">
-                      <span className="truncate">{device.label}</span>
+                      <span className="truncate">
+                        {device.label}
+                        {browser && (
+                          <span className="font-normal text-gray-500 dark:text-slate-400"> · {browser}</span>
+                        )}
+                      </span>
                       {session.is_current && (
                         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-normal text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400">
                           {t.thisDevice}

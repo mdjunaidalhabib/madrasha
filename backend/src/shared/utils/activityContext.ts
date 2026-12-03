@@ -18,6 +18,10 @@ export function sameActivityModule(requestEntity: string, loggedEntity: string):
       fund_settings: "accounts",
       category_settings: "accounts",
       documenttemplate: "document-templates",
+      // /sidebar/labels is logged by SidebarService as "settings/menu-labels".
+      sidebar: "settings",
+      // আগের সেশনের বকেয়া pay/waive log as "invoices/pay" / "invoices/waive".
+      "fee-carry-forward": "invoices",
     };
     return aliases[base] ?? base;
   };

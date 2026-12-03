@@ -40,6 +40,8 @@ export interface StudentFullRecord {
   alt_guardian_relation: string | null;
   alt_guardian_address: string | null;
   alt_guardian_phone: string | null;
+  reference_name?: string | null;
+  reference_phone?: string | null;
   division: string | null;
   district: string | null;
   thana: string | null;

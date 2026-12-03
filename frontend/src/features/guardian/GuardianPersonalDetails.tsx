@@ -1,5 +1,5 @@
 import { CheckCircle2, CircleAlert, Clock3, UserRound } from "lucide-react";
-import { defineText, formatDate, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { defineText, formatDate, localizeDigits, useIsMadrasa, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 
 const text = defineText({
   bn: {
@@ -18,6 +18,8 @@ const text = defineText({
       motherName: "মাতার নাম", motherNameEn: "মাতার ইংরেজি নাম", motherArabicName: "মাতার আরবি নাম", motherNid: "মাতার জাতীয় পরিচয়পত্র", motherOccupation: "মাতার পেশা",
       guardianPhone: "অভিভাবকের মোবাইল", guardianPhone2: "বিকল্প মোবাইল", altGuardianName: "অন্য অভিভাবকের নাম", altGuardianNameEn: "ইংরেজি নাম", altGuardianArabicName: "আরবি নাম",
       altGuardianRelation: "সম্পর্ক", altGuardianPhone: "মোবাইল", altGuardianAddress: "অভিভাবকের ঠিকানা",
+      referenceName: "তালিমী মুরুব্বি", referencePhone: "তালিমী মুরুব্বির মোবাইল",
+      referenceNameGeneric: "রেফারেন্স", referencePhoneGeneric: "রেফারেন্সের মোবাইল",
       division: "বিভাগ", district: "জেলা", thana: "থানা / উপজেলা", village: "গ্রাম / মহল্লা",
     } as Record<string, string>,
   },
@@ -37,6 +39,8 @@ const text = defineText({
       motherName: "Mother's name", motherNameEn: "Mother's English name", motherArabicName: "Mother's Arabic name", motherNid: "Mother's national ID", motherOccupation: "Mother's occupation",
       guardianPhone: "Guardian mobile", guardianPhone2: "Alternative mobile", altGuardianName: "Other guardian's name", altGuardianNameEn: "English name", altGuardianArabicName: "Arabic name",
       altGuardianRelation: "Relationship", altGuardianPhone: "Mobile", altGuardianAddress: "Guardian address",
+      referenceName: "Talimi Murubbi", referencePhone: "Talimi Murubbi mobile",
+      referenceNameGeneric: "Reference", referencePhoneGeneric: "Reference mobile",
       division: "Division", district: "District", thana: "Thana / upazila", village: "Village / neighborhood",
     },
   },
@@ -44,12 +48,16 @@ const text = defineText({
 
 export default function GuardianPersonalDetails({ profile }: { profile: Record<string, string | number | null> }) {
   const t = useText(text);
+  const isMadrasa = useIsMadrasa();
+  // School/college/KG call the তালিমী মুরুব্বি fields রেফারেন্স.
+  const label = (key: string) =>
+    !isMadrasa && (key === "referenceName" || key === "referencePhone") ? t.fields[`${key}Generic`] : t.fields[key];
   const lang = useLang();
   const groups = [
     { title: t.personal, fields: ["nameBn", "nameEn", "arabicName", "dob", "age", "gender", "nid", "bloodGroup", "isOrphan"] },
     { title: t.enrollment, fields: ["divisionName", "className", "sessionName", "roll", "registrationNo", "admissionDate", "admissionStatus", "admissionType", "residencyType", "isActive", "previousClassName", "previousInstitution", "previousResult"] },
     { title: t.family, fields: ["fatherName", "fatherNameEn", "fatherArabicName", "fatherNid", "fatherOccupation", "motherName", "motherNameEn", "motherArabicName", "motherNid", "motherOccupation"] },
-    { title: t.guardian, fields: ["guardianPhone", "guardianPhone2", "altGuardianName", "altGuardianNameEn", "altGuardianArabicName", "altGuardianRelation", "altGuardianPhone", "altGuardianAddress"] },
+    { title: t.guardian, fields: ["guardianPhone", "guardianPhone2", "altGuardianName", "altGuardianNameEn", "altGuardianArabicName", "altGuardianRelation", "altGuardianPhone", "altGuardianAddress", "referenceName", "referencePhone"] },
     { title: t.address, fields: ["division", "district", "thana", "village"] },
   ];
   const value = (key: string) => {
@@ -85,7 +93,7 @@ export default function GuardianPersonalDetails({ profile }: { profile: Record<s
             const Icon = positive ? CheckCircle2 : pending ? Clock3 : CircleAlert;
             return (
               <div key={key} className={isStatus ? `guardian-profile-highlight-status is-${tone}` : undefined}>
-                <dt>{t.fields[key]}</dt>
+                <dt>{label(key)}</dt>
                 <dd>{isStatus ? <span className="guardian-profile-status-badge"><Icon size={18} aria-hidden="true" />{value(key)}</span> : value(key)}</dd>
               </div>
             );
@@ -96,7 +104,7 @@ export default function GuardianPersonalDetails({ profile }: { profile: Record<s
         <section className="guardian-profile-section" key={group.title}>
           <h2>{group.title}</h2>
           <dl>{group.fields.map((key) => (
-            <div key={key}><dt>{t.fields[key]}</dt><dd lang={key.toLowerCase().includes("arabic") ? "ar" : undefined}>{value(key)}</dd></div>
+            <div key={key}><dt>{label(key)}</dt><dd lang={key.toLowerCase().includes("arabic") ? "ar" : undefined}>{value(key)}</dd></div>
           ))}</dl>
         </section>
       ))}

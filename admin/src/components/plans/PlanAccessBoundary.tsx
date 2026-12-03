@@ -10,6 +10,34 @@ import { planText } from "../../features/admin/settings/settingsPages.text";
 import { logoutSession } from "../../services/profileApi";
 import PlanBadge from "../topbar/PlanBadge";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
+import type { MyPlan } from "../../services/planApi";
+import PlanUnavailableScreen from "./PlanUnavailableScreen";
+
+/* Last good plan per tenant+user, so a reload while offline opens the app
+   (PWA offline shell) instead of a dead "could not load" screen. The server
+   still enforces the plan on every API call; this is display state only. */
+const cacheKey = (slug: string | null | undefined, userId: unknown) =>
+  slug && userId != null ? `ems.plan.${slug}.${userId}` : null;
+function readCachedPlan(key: string | null): MyPlan | null {
+  if (!key) return null;
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as MyPlan) : null;
+  } catch {
+    return null;
+  }
+}
+function writeCachedPlan(key: string | null, plan: MyPlan) {
+  if (!key) return;
+  try {
+    localStorage.setItem(key, JSON.stringify(plan));
+  } catch {
+    /* storage full / blocked: the cache is optional */
+  }
+}
+const isNetworkError = (error: unknown) =>
+  (typeof navigator !== "undefined" && navigator.onLine === false) ||
+  !(error as { response?: unknown } | null)?.response;
 
 const PlanSettingsPage = lazy(() => import("../../features/admin/settings/PlanSettingsPage"));
 
@@ -25,6 +53,7 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
   const location = useLocation();
   const navigate = useNavigate();
   const [failed, setFailed] = useState(false);
+  const [networkError, setNetworkError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const sequence = useRef(0);
   const blocked = block !== null;
@@ -51,10 +80,18 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
           current.token
         ) {
           usePlanStore.getState().setPlan(result);
+          writeCachedPlan(cacheKey(slug, userId), result);
           setFailed(false);
+          setNetworkError(false);
         }
-      } catch {
-        if (request === sequence.current && !signal?.aborted) setFailed(true);
+      } catch (error) {
+        if (request === sequence.current && !signal?.aborted) {
+          const offline = isNetworkError(error);
+          const cached = offline ? readCachedPlan(cacheKey(slug, userId)) : null;
+          if (cached && !usePlanStore.getState().plan) usePlanStore.getState().setPlan(cached);
+          setNetworkError(offline);
+          setFailed(true);
+        }
       } finally {
         if (request === sequence.current && !signal?.aborted) setRefreshing(false);
       }
@@ -71,11 +108,14 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
     const onVisible = () => {
       if (document.visibilityState === "visible") void refresh(controller.signal);
     };
+    const onOnline = () => void refresh(controller.signal);
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", onOnline);
     return () => {
       controller.abort();
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("online", onOnline);
     };
   }, [refresh, lang]);
   useEffect(() => {
@@ -89,8 +129,23 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
       navigate("/settings/plan", { replace: true });
   }, [suspended, location.pathname, navigate]);
 
+  const logout = async () => {
+    await logoutSession().catch(() => undefined);
+    useAuthStore.getState().logout();
+  };
+
   if (!plan && !block && !failed) return <PageLoader />;
-  if (suspended || (!plan && failed)) {
+  if (!plan && !block && failed) {
+    return (
+      <PlanUnavailableScreen
+        networkError={networkError}
+        refreshing={refreshing}
+        onRetry={() => void refresh()}
+        onLogout={() => void logout()}
+      />
+    );
+  }
+  if (suspended) {
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         <div className="mx-auto mb-6 flex max-w-5xl flex-wrap items-center justify-end gap-3">
@@ -106,10 +161,7 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
           </button>
           <button
             type="button"
-            onClick={async () => {
-              await logoutSession();
-              useAuthStore.getState().logout();
-            }}
+            onClick={() => void logout()}
             className="rounded-lg border px-3 py-2 text-sm dark:border-slate-600"
           >
             {t.logout}

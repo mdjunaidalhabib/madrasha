@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { RefreshCw, RotateCcw, Search } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import TableSkeleton from "@madrasha/shared-ui/src/components/ui/TableSkeleton";
@@ -7,7 +8,9 @@ import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import DateRangePicker from "./DateRangePicker";
 import { formatDateTime, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import {
+  type ActivityKind,
   type ActivityLogText,
+  activityKind,
   activityText,
   formatJsonDetails,
   QUICK_DAY_OPTIONS,
@@ -17,6 +20,7 @@ import {
 
 const RETENTION_DAYS = 90;
 const DEFAULT_DAYS = 3;
+const SEARCH_DEBOUNCE_MS = 400;
 const MODULES = [
   "students",
   "teachers",
@@ -28,6 +32,7 @@ const MODULES = [
   "madrasa-divisions",
   "madrasa-classes",
   "madrasa-books",
+  "grades",
   "sessions",
   "attendance",
   "attendance-sessions",
@@ -53,15 +58,27 @@ const MODULES = [
   "billing",
   "notices",
   "document-templates",
+  "question-papers",
   "reports",
   "settings",
-  "sidebar",
   "uploads",
   "trash",
   "auth",
-  "security",
-  "website",
+  "guardian",
+  "madrasa",
 ];
+
+// Dot + text colour per kind of change, so a page of logs scans at a glance.
+const KIND_STYLE: Record<ActivityKind, { dot: string; text: string }> = {
+  create: { dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
+  update: { dot: "bg-sky-500", text: "text-slate-800 dark:text-slate-100" },
+  delete: { dot: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" },
+  security: { dot: "bg-amber-500", text: "text-amber-800 dark:text-amber-300" },
+  danger: { dot: "bg-rose-600 ring-2 ring-rose-200 dark:ring-rose-900", text: "text-rose-700 dark:text-rose-400" },
+};
+
+const CONTROL =
+  "h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200";
 
 type ActivityRow = {
   id: number;
@@ -163,6 +180,10 @@ function ActivityDetails({ text, t }: { text: string; t: ActivityLogText }) {
   );
 }
 
+function initialOf(name: string) {
+  return Array.from(name.trim())[0] ?? "?";
+}
+
 export default function ActivityPage() {
   const lang = useLang();
   const t = useText(activityText);
@@ -177,16 +198,35 @@ export default function ActivityPage() {
   const [days, setDays] = useState(DEFAULT_DAYS);
   const [appliedFrom, setAppliedFrom] = useState("");
   const [appliedTo, setAppliedTo] = useState("");
-  // "security" = only login/logout/failed-login rows.
-  const [category, setCategory] = useState<"" | "security" | "website">("");
+  // A module key, or a cross-module list ("security" = login/logout rows).
   const [module, setModule] = useState("");
   const [action, setAction] = useState("");
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [error, setError] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const skipDebounce = useRef(false);
+  const searchRef = useRef(search);
+  searchRef.current = search;
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
+  const filtered =
+    !!module || !!action || !!search || mode === "custom" || days !== DEFAULT_DAYS;
+
+  // Search as you type (debounced); Enter applies at once.
+  useEffect(() => {
+    if (skipDebounce.current) {
+      skipDebounce.current = false;
+      return;
+    }
+    const timer = setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === searchRef.current) return;
+      setSearch(next);
+      setPage(1);
+    }, SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -197,7 +237,7 @@ export default function ActivityPage() {
         const common = {
           page,
           limit,
-          entity: module || category || undefined,
+          entity: module || undefined,
           action: action || undefined,
           search: search || undefined,
         };
@@ -225,13 +265,7 @@ export default function ActivityPage() {
     };
     load();
     return () => controller.abort();
-  }, [mode, days, appliedFrom, appliedTo, page, category, module, action, search, refreshKey]);
-
-  const selectDays = (n: number) => {
-    setMode("days");
-    setDays(n);
-    setPage(1);
-  };
+  }, [mode, days, appliedFrom, appliedTo, page, module, action, search, refreshKey]);
 
   const applyCustomRange = (from: string, to: string) => {
     setMode("custom");
@@ -240,14 +274,8 @@ export default function ActivityPage() {
     setPage(1);
   };
 
-  const selectCategory = (value: "" | "security" | "website") => {
-    setCategory(value);
-    setModule("");
-    setPage(1);
-  };
-
   const resetFilters = () => {
-    setCategory("");
+    skipDebounce.current = true;
     setModule("");
     setAction("");
     setSearch("");
@@ -259,146 +287,140 @@ export default function ActivityPage() {
     setPage(1);
   };
 
+  const refresh = () => setRefreshKey((value) => value + 1);
+
   return (
     <div>
-      <PageHeader title={t.title} subtitle={t.subtitle} />
+      <PageHeader
+        title={t.title}
+        actions={
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={loading}
+            onClick={refresh}
+            className="!px-3 !py-2"
+          >
+            <RefreshCw size={16} className={loading ? "animate-spin" : undefined} />
+            {t.refresh}
+          </Button>
+        }
+      />
 
-      <div className="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <form
-          className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_2fr_auto]"
-          onSubmit={(event) => {
-            event.preventDefault();
-            setSearch(searchInput.trim());
+      {/* One compact toolbar: search · module · action · period · dates · reset */}
+      <form
+        className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2.5 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+        onSubmit={(event) => {
+          event.preventDefault();
+          setSearch(searchInput.trim());
+          setPage(1);
+        }}
+      >
+        <label className="relative min-w-[220px] flex-[1_1_260px]">
+          <span className="sr-only">{t.searchLabel}</span>
+          <Search
+            size={16}
+            className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400"
+            aria-hidden
+          />
+          <input
+            type="search"
+            maxLength={200}
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+            placeholder={t.searchPlaceholder}
+            className={`${CONTROL} w-full ps-8`}
+          />
+        </label>
+
+        <select
+          aria-label={t.moduleLabel}
+          value={module}
+          onChange={(event) => {
+            setModule(event.target.value);
             setPage(1);
           }}
+          className={`${CONTROL} max-w-[200px] ${module ? "border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40" : ""}`}
         >
-          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            {t.moduleLabel}
-            <select
-              value={module || category}
-              onChange={(event) => {
-                setModule(event.target.value);
-                setCategory("");
-                setPage(1);
-              }}
-              className="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-800"
-            >
-              <option value="">{t.allModules}</option>
-              {MODULES.map((value) => (
-                <option key={value} value={value}>
-                  {translateEntityName(value, t)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            {t.actionLabel}
-            <select
-              value={action}
-              onChange={(event) => {
-                setAction(event.target.value);
-                setPage(1);
-              }}
-              className="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-800"
-            >
-              <option value="">{t.allActions}</option>
-              <option value="CREATE">{t.actionCreate}</option>
-              <option value="UPDATE">{t.actionUpdate}</option>
-              <option value="DELETE">{t.actionDelete}</option>
-              <option value="LOGIN">{t.special["security|LOGIN"]}</option>
-              <option value="LOGIN_FAILED">{t.special["security|LOGIN_FAILED"]}</option>
-              <option value="LOGOUT">{t.special["security|LOGOUT"]}</option>
-            </select>
-          </label>
-          <label className="text-sm font-medium text-slate-600 dark:text-slate-300">
-            {t.searchLabel}
-            <input
-              type="search"
-              maxLength={200}
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              placeholder={t.searchPlaceholder}
-              className="mt-1 block h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm dark:border-slate-600 dark:bg-slate-800"
-            />
-          </label>
-          <div className="flex items-end gap-2">
-            <Button type="submit">{t.searchButton}</Button>
-            <Button
-              type="button"
-              variant="secondary"
-              disabled={loading}
-              onClick={() => setRefreshKey((value) => value + 1)}
-            >
-              {t.refresh}
-            </Button>
-            <Button type="button" variant="secondary" onClick={resetFilters}>
-              {t.clearLabel}
-            </Button>
-          </div>
-        </form>
-        <div>
-          <div className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t.categoryLabel}
-          </div>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["", t.categoryAll],
-                ["security", t.categorySecurity],
-                ["website", t.categoryWebsite],
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value || "all"}
-                onClick={() => selectCategory(value)}
-                className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-                  !module && category === value
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                }`}
-              >
-                {label}
-              </button>
+          <option value="">{t.allModules}</option>
+          <optgroup label={t.groupSpecial}>
+            <option value="security">{t.categorySecurity}</option>
+            <option value="website">{t.categoryWebsite}</option>
+          </optgroup>
+          <optgroup label={t.groupModules}>
+            {MODULES.map((value) => (
+              <option key={value} value={value}>
+                {translateEntityName(value, t)}
+              </option>
             ))}
-          </div>
-        </div>
+          </optgroup>
+        </select>
 
-        <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
-          <div className="mb-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-            {t.quickRangeLabel}
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {QUICK_DAY_OPTIONS.map((n) => (
-              <button
-                key={n}
-                onClick={() => selectDays(n)}
-                className={`h-9 rounded-full px-3.5 text-sm font-medium transition ${
-                  mode === "days" && days === n
-                    ? "bg-indigo-600 text-white shadow-sm"
-                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
-                }`}
-              >
-                {t.dayOption(formatNumber(n, lang))}
-              </button>
-            ))}
-            <span
-              className="mx-1 hidden h-5 w-px bg-slate-200 sm:block dark:bg-slate-700"
-              aria-hidden
-            />
-            <DateRangePicker
-              from={appliedFrom}
-              to={appliedTo}
-              active={mode === "custom"}
-              retentionDays={RETENTION_DAYS}
-              onApply={applyCustomRange}
-              onClear={resetFilters}
-            />
-          </div>
-          <div className="mt-2 text-xs text-slate-400 dark:text-slate-500">
-            {t.retentionNote(formatNumber(RETENTION_DAYS, lang))}
-          </div>
-        </div>
-      </div>
+        <select
+          aria-label={t.actionLabel}
+          value={action}
+          onChange={(event) => {
+            setAction(event.target.value);
+            setPage(1);
+          }}
+          className={`${CONTROL} max-w-[180px] ${action ? "border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40" : ""}`}
+        >
+          <option value="">{t.allActions}</option>
+          <option value="CREATE">{t.actionCreate}</option>
+          <option value="UPDATE">{t.actionUpdate}</option>
+          <option value="DELETE">{t.actionDelete}</option>
+          <option value="LOGIN">{t.special["security|LOGIN"]}</option>
+          <option value="LOGIN_FAILED">{t.special["security|LOGIN_FAILED"]}</option>
+          <option value="LOGOUT">{t.special["security|LOGOUT"]}</option>
+        </select>
+
+        <select
+          aria-label={t.quickRangeLabel}
+          title={t.retentionNote(formatNumber(RETENTION_DAYS, lang))}
+          value={mode === "custom" ? "custom" : String(days)}
+          onChange={(event) => {
+            if (event.target.value === "custom") return;
+            setMode("days");
+            setDays(Number(event.target.value));
+            setAppliedFrom("");
+            setAppliedTo("");
+            setPage(1);
+          }}
+          className={CONTROL}
+        >
+          {QUICK_DAY_OPTIONS.map((n) => (
+            <option key={n} value={n}>
+              {t.dayOption(formatNumber(n, lang))}
+            </option>
+          ))}
+          {mode === "custom" && (
+            <option value="custom" disabled>
+              {t.customRangeOption}
+            </option>
+          )}
+        </select>
+
+        <DateRangePicker
+          from={appliedFrom}
+          to={appliedTo}
+          active={mode === "custom"}
+          retentionDays={RETENTION_DAYS}
+          onApply={applyCustomRange}
+          onClear={resetFilters}
+        />
+
+        {filtered && (
+          <button
+            type="button"
+            onClick={resetFilters}
+            title={t.resetTitle}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg px-2.5 text-sm font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+          >
+            <RotateCcw size={15} />
+            {t.clearLabel}
+          </button>
+        )}
+      </form>
 
       {loading ? (
         <TableSkeleton rows={10} />
@@ -408,62 +430,90 @@ export default function ActivityPage() {
           className="rounded-xl border border-rose-200 p-6 text-center text-rose-700 dark:border-rose-900 dark:text-rose-300"
         >
           <p className="mb-3">{t.loadError}</p>
-          <Button variant="secondary" onClick={() => setRefreshKey((value) => value + 1)}>
+          <Button variant="secondary" onClick={refresh}>
             {t.retry}
           </Button>
         </div>
       ) : rows.length === 0 ? (
         <EmptyState title={t.empty} />
       ) : (
-        <div className="bg-white rounded shadow overflow-x-auto dark:bg-slate-900">
-          <table className="w-full min-w-[640px]">
-            <thead className="bg-gray-50 dark:bg-slate-800">
-              <tr className="text-start text-sm text-gray-600 dark:text-slate-400">
-                <th className="px-4 py-3">{t.colUser}</th>
-                <th className="px-4 py-3">{t.colAction}</th>
-                <th className="px-4 py-3">{t.colEntity}</th>
-                <th className="px-4 py-3">{t.colDetails}</th>
-                <th className="px-4 py-3">{t.colTime}</th>
-              </tr>
-            </thead>
-            <tbody className="text-sm dark:text-slate-300">
-              {rows.map((r) => (
-                <tr key={r.id} className="border-t dark:border-slate-700">
-                  <td className="px-4 py-3">
-                    <div className="font-medium">
-                      {r.name ||
-                        (isSuperAdminAction(r.action)
-                          ? t.superAdminUser
-                          : r.user_id
-                            ? `${t.formerUser} #${r.user_id}`
-                            : t.systemUser)}
-                    </div>
-                    {r.role_name && (
-                      <div className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {r.role_name}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3">{translateActivityAction(r.entity, r.action, t)}</td>
-                  <td className="px-4 py-3">{translateEntityName(r.entity, t)}</td>
-                  <td className="px-4 py-3">
-                    {r.details ? <ActivityDetails text={r.details} t={t} /> : t.noDetails}
-                  </td>
-                  <td className="px-4 py-3 whitespace-nowrap">
-                    {formatDateTime(r.created_at, lang)}
-                  </td>
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm">
+              <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                <tr>
+                  <th className="px-4 py-2.5 text-start">{t.colUser}</th>
+                  <th className="px-4 py-2.5 text-start">{t.colAction}</th>
+                  <th className="px-4 py-2.5 text-start">{t.colDetails}</th>
+                  <th className="px-4 py-2.5 text-end">{t.colTime}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                {rows.map((r) => {
+                  const actor =
+                    r.name ||
+                    (isSuperAdminAction(r.action)
+                      ? t.superAdminUser
+                      : r.entity.startsWith("guardian/")
+                        ? t.guardianUser
+                        : r.user_id
+                        ? `${t.formerUser} #${r.user_id}`
+                        : t.systemUser);
+                  const kind = KIND_STYLE[activityKind(r.entity, r.action)];
+                  return (
+                    <tr key={r.id} className="align-top transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3">
+                        <div className="flex items-start gap-2.5">
+                          <span
+                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
+                            aria-hidden
+                          >
+                            {initialOf(actor)}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="font-medium text-slate-900 dark:text-slate-100">{actor}</div>
+                            {r.role_name && (
+                              <div className="text-xs text-slate-500 dark:text-slate-400">{r.role_name}</div>
+                            )}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="min-w-[200px] max-w-[280px] px-4 py-3">
+                        <div className="flex items-start gap-2">
+                          <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${kind.dot}`} aria-hidden />
+                          <div className="min-w-0">
+                            <div className={`font-medium leading-snug ${kind.text}`}>
+                              {translateActivityAction(r.entity, r.action, t)}
+                            </div>
+                            <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                              {translateEntityName(r.entity, t)}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        {r.details ? <ActivityDetails text={r.details} t={t} /> : t.noDetails}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-end text-xs text-slate-500 dark:text-slate-400">
+                        {formatDateTime(r.created_at, lang)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 text-sm dark:border-slate-700">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
             <span className="text-slate-500 dark:text-slate-400">
               {t.totalLabel(formatNumber(total, lang))}
+              <span className="mx-2 text-slate-300 dark:text-slate-600">·</span>
+              <span className="text-xs">{t.retentionNote(formatNumber(RETENTION_DAYS, lang))}</span>
             </span>
             <div className="flex items-center gap-2">
               <Button
                 variant="secondary"
+                className="!px-3 !py-1.5"
                 disabled={page <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
               >
@@ -474,6 +524,7 @@ export default function ActivityPage() {
               </span>
               <Button
                 variant="secondary"
+                className="!px-3 !py-1.5"
                 disabled={page >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               >

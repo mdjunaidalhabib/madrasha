@@ -54,6 +54,8 @@ export function buildAdmissionPayload(form: AdmissionFormData) {
     alt_guardian_phone: form.hasAltGuardian
       ? cleanPhone(form.altGuardianPhone) || null
       : null,
+    reference_name: (form.referenceName || "").trim() || null,
+    reference_phone: cleanPhone(form.referencePhone || "") || null,
     division: form.division || null,
     district: form.district || null,
     thana: form.thana || null,

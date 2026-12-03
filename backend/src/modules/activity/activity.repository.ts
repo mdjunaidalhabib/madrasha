@@ -2,6 +2,63 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { ActivityLogRow } from "./activity.types";
 
+/** A UI module covers every entity family its services log under (older
+ * services use singular/uppercase names, e.g. INCOME for আয়). */
+const ACTIVITY_MODULE_ALIASES: Record<string, string[]> = {
+  users: ["users", "user"],
+  accounts: ["accounts", "account", "income", "expense", "fund_settings", "category_settings"],
+  "document-templates": ["document-templates", "documenttemplate"],
+  invoices: ["invoices", "fee-carry-forward"],
+  "fee-structures": ["fee-structures", "fee-billing-rules"],
+  grades: ["general-grades", "madrasa-grades", "fail-mark"],
+  settings: ["settings", "sidebar"],
+  attendance: ["attendance", "attendance-analytics"],
+};
+
+/** A UI action filter covers the service-specific verbs that mean the same
+ * kind of change (ফলাফল প্রকাশ/প্রসেস = হালনাগাদ, টেমপ্লেট তৈরি = যোগ, ...). */
+const ACTIVITY_ACTION_GROUPS: Record<string, string[]> = {
+  CREATE: [
+    "CREATE",
+    "DOCUMENT_TEMPLATE.CREATE",
+    "DOCUMENT_TEMPLATE.CLONE",
+    "MADRASA_CREATED",
+    "SUPER_ADMIN_USER_CREATED",
+    "SUPER_ADMIN_SUBSCRIPTION_PURCHASED",
+  ],
+  UPDATE: [
+    "UPDATE",
+    "PUBLISH",
+    "UNPUBLISH",
+    "PROCESS",
+    "RECALCULATE",
+    "SUBMIT",
+    "VERIFY",
+    "REJECT",
+    "APPLY",
+    "REOPEN",
+    "DOCUMENT_TEMPLATE.UPDATE",
+    "DOCUMENT_TEMPLATE.PUBLISH",
+    "DOCUMENT_TEMPLATE.VERSION_RESTORE",
+    "DOCUMENT_TEMPLATE.SET_SYSTEM_DEFAULT",
+    "DOCUMENT_TEMPLATE.SET_TENANT_DEFAULT",
+    "DOCUMENT_TEMPLATE.AUTO_MIGRATED",
+    "SUPER_ADMIN_MADRASA_UPDATED",
+    "SUPER_ADMIN_DOMAIN_UPDATED",
+    "SUPER_ADMIN_USER_CREDENTIALS_RESET",
+    "SUPER_ADMIN_USER_ROLE_STATUS_UPDATED",
+  ],
+  DELETE: [
+    "DELETE",
+    "DOCUMENT_TEMPLATE.DELETE",
+    "SUPER_ADMIN_USER_DELETED",
+    "SUPER_ADMIN_MADRASA_DATA_CLEANED",
+    "SUPER_ADMIN_SUBSCRIPTION_REFUNDED",
+  ],
+  LOGIN_FAILED: ["LOGIN_FAILED", "ACCOUNT_LOCKED"],
+  LOGOUT: ["LOGOUT", "LOGOUT_DEVICE", "LOGOUT_OTHERS", "LOGOUT_ALL"],
+};
+
 export class ActivityRepository {
   /**
    * activity_logs.user_id has no FK constraint in the DB schema (a log
@@ -22,17 +79,17 @@ export class ActivityRepository {
   }): Promise<{ rows: ActivityLogRow[]; total: number }> {
     const { madrasaId, from, to, page, limit, entity, action, search } = params;
     const offset = (page - 1) * limit;
-    const aliases: Record<string, string[]> = {
-      users: ["users", "user"],
-      accounts: ["accounts", "account", "income", "expense", "fund_settings", "category_settings"],
-      "document-templates": ["document-templates", "documenttemplate"],
-    };
-    const entityNames = entity ? (aliases[entity] ?? [entity.toLowerCase()]) : [];
+    const entityNames = entity
+      ? (ACTIVITY_MODULE_ALIASES[entity] ?? [entity.toLowerCase()])
+      : [];
     const entityFilter = entityNames.length
       ? Prisma.sql`AND LOWER(SPLIT_PART(a.entity, '/', 1)) IN (${Prisma.join(entityNames)})`
       : Prisma.empty;
-    const actionFilter = action
-      ? Prisma.sql`AND UPPER(a.action) = ${action.toUpperCase()}`
+    const actionNames = action
+      ? (ACTIVITY_ACTION_GROUPS[action.toUpperCase()] ?? [action.toUpperCase()])
+      : [];
+    const actionFilter = actionNames.length
+      ? Prisma.sql`AND UPPER(a.action) IN (${Prisma.join(actionNames)})`
       : Prisma.empty;
     // POSITION treats user input literally, including SQL LIKE wildcard characters.
     const searchFilter = search

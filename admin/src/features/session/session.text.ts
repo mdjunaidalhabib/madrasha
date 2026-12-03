@@ -62,6 +62,9 @@ export const sessionText = defineText({
         ? `এখন থেকে ফি, হাজিরা, পরীক্ষা ও ড্যাশবোর্ড "${name}" অনুযায়ী চলবে; "${prev}" পূর্বের {{session}} হিসেবে রেকর্ডে থাকবে।`
         : `এখন থেকে ফি, হাজিরা, পরীক্ষা ও ড্যাশবোর্ড "${name}" অনুযায়ী চলবে।`,
     makeCurrent: "চলতি করুন",
+    endedPending: (n: string) =>
+      `{{session}} শেষ হয়ে গেছে, কিন্তু এখনও ${n} জন {{student}}র প্রমোশন বাকি — প্রমোশন না হওয়া পর্যন্ত তাদের মাসিক ফি তৈরি হবে না।`,
+    goToPromotion: "প্রমোশন করুন",
   },
   en: {
     divisionN: (id) => `{{division}} #${id}`,
@@ -124,5 +127,8 @@ export const sessionText = defineText({
         ? `Fees, attendance, exams and the dashboard will follow "${name}" from now on; "${prev}" stays on record as a past {{session}}.`
         : `Fees, attendance, exams and the dashboard will follow "${name}" from now on.`,
     makeCurrent: "Make current",
+    endedPending: (n) =>
+      `This {{session}} has ended, but ${n} {{student}}(s) are still awaiting promotion — their monthly fees won't be billed until they are promoted.`,
+    goToPromotion: "Promote",
   },
 });

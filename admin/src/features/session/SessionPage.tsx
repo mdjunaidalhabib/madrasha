@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  AlertTriangle,
   ArrowRight,
   CalendarClock,
   CalendarPlus,
@@ -459,6 +460,19 @@ const SessionPage = () => {
                               <div className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
                                 {formatDate(session.startDate, lang)} – {formatDate(session.endDate, lang)}
                               </div>
+                              {!!session.studentsLeftAfterEnd && (
+                                <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md bg-amber-50 px-2 py-1 text-xs text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/30 dark:text-amber-300 dark:ring-amber-900">
+                                  <AlertTriangle size={12} className="shrink-0" />
+                                  <span>{t.endedPending(session.studentsLeftAfterEnd.toLocaleString(LOCALE_MAP[lang]))}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => navigate("/students/promotion")}
+                                    className="font-semibold underline underline-offset-2 hover:text-amber-900 dark:hover:text-amber-200"
+                                  >
+                                    {t.goToPromotion}
+                                  </button>
+                                </div>
+                              )}
                             </div>
                             <div className="flex shrink-0 flex-wrap items-center gap-1">
                               {!session.isActive && (

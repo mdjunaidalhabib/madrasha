@@ -163,7 +163,9 @@ export default function FullResultTable({
     setQuery("");
     setStatusFilter("ALL");
   };
-  const cleanLabel = (label: string) => label.replace(/^[^\p{L}\p{N}]+/u, "");
+  // মোট নম্বরের নিচের ছোট বার: পূর্ণমানের যোগফলের কত শতাংশ পেয়েছে।
+  const fullTotal = subjectList.reduce((sum, book) => sum + Number(book.full_marks ?? 100), 0);
+  const cleanLabel =(label: string) => label.replace(/^[^\p{L}\p{N}]+/u, "");
 
   const rawStatus = dataList[0]?.publish_status;
   const alreadyPublished = rawStatus === "PUBLISHED";
@@ -214,7 +216,7 @@ export default function FullResultTable({
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-lg font-bold tracking-tight sm:text-xl">{t.title}</h2>
+              <h2 className="full-result-title">{t.title}</h2>
               {dataList.length > 0 && (
                 <span
                   className={
@@ -225,9 +227,7 @@ export default function FullResultTable({
                 </span>
               )}
             </div>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 sm:text-sm">
-              {t.subtitle}
-            </p>
+            <p className="full-result-subtitle">{t.subtitle}</p>
           </div>
         </div>
         {(alreadyPublished || (onPublish && canPublishNow)) && (
@@ -339,8 +339,9 @@ export default function FullResultTable({
               data-status={status}
               className={"full-result-filter " + (statusFilter === status ? "is-active" : "")}
             >
+              {status !== "ALL" && <span className="full-result-dot" aria-hidden="true" />}
               {status === "ALL" ? t.all : statusLabel(status)}
-              <span>{num(counts[status] || 0)}</span>
+              <span className="full-result-count">{num(counts[status] || 0)}</span>
             </button>
           ))}
         </div>
@@ -393,7 +394,7 @@ export default function FullResultTable({
                 </th>
                 {subjectList.map((book) => (
                   <th scope="col" key={book.book_id} className="full-result-subject">
-                    <span className="block leading-relaxed">
+                    <span className="full-result-subject-name">
                       {book.book_name ||
                         book.book_name_bn ||
                         book.name_bn ||
@@ -411,12 +412,10 @@ export default function FullResultTable({
                     {book.is_miyari && <span className="full-result-miyari">{t.miyari}</span>}
                   </th>
                 ))}
-                <th scope="col" className="full-result-summary">
+                <th scope="col" className="full-result-summary-start">
                   {t.total}
                 </th>
-                <th scope="col" className="full-result-summary">
-                  {t.average}
-                </th>
+                <th scope="col">{t.average}</th>
                 <th scope="col">{t.generalGrade}</th>
                 {isMadrasa && <th scope="col">{t.madrasaGrade}</th>}
                 <th scope="col">{t.resultState}</th>
@@ -435,13 +434,17 @@ export default function FullResultTable({
               {visibleRows.length === 0 ? (
                 <tr>
                   <td colSpan={tableColumns} className="full-result-empty">
-                    <Search size={28} className="mx-auto mb-3 text-slate-300" />
-                    <p>{dataList.length === 0 ? t.noResult : t.noMatch}</p>
+                    <div className="full-result-empty-icon">
+                      <Search size={24} />
+                    </div>
+                    <p className="font-semibold">
+                      {dataList.length === 0 ? t.noResult : t.noMatch}
+                    </p>
                     {(query || statusFilter !== "ALL") && (
                       <button
                         type="button"
                         onClick={clearFilters}
-                        className="mt-3 text-sm font-semibold text-blue-600"
+                        className="mt-3 text-sm font-semibold text-indigo-600 hover:underline dark:text-indigo-400"
                       >
                         {t.clearFilters}
                       </button>
@@ -459,14 +462,14 @@ export default function FullResultTable({
                     status === "PASS";
                   return (
                     <tr key={student.student_id} data-status={status}>
-                      <td className="full-result-roll font-semibold">
-                        {student.roll == null ? "-" : num(student.roll)}
+                      <td className="full-result-roll">
+                        <span className="full-result-roll-chip">
+                          {student.roll == null ? "-" : num(student.roll)}
+                        </span>
                       </td>
                       <td className="full-result-student">
-                        <div className="font-semibold text-slate-800 dark:text-slate-100">
-                          {student.name_bn}
-                        </div>
-                        <div className="mt-1 text-xs text-slate-400 dark:text-slate-500">
+                        <div className="full-result-name">{student.name_bn}</div>
+                        <div className="full-result-reg">
                           {t.regNo}: {num(student.registration_no)}
                         </div>
                       </td>
@@ -492,42 +495,72 @@ export default function FullResultTable({
                           </td>
                         );
                       })}
-                      <td className="full-result-total">{absent ? "-" : num(student.total)}</td>
+                      <td className="full-result-summary-start">
+                        {absent ? (
+                          "-"
+                        ) : (
+                          <>
+                            <span className="full-result-total-value">{num(student.total)}</span>
+                            {fullTotal > 0 && (
+                              <span className="full-result-bar" aria-hidden="true">
+                                <span
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, (Number(student.total) / fullTotal) * 100))}%`,
+                                  }}
+                                />
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </td>
                       <td className="full-result-average">
                         {absent ? "-" : num(Number(student.average).toFixed(2))}
                       </td>
                       <td>
-                        <span className="font-semibold">{student.general_grade || "-"}</span>
+                        {student.general_grade ? (
+                          <span className="full-result-grade">{student.general_grade}</span>
+                        ) : (
+                          "-"
+                        )}
                         {typeof student.gpa === "number" && student.general_grade && (
-                          <span className="mt-1 block text-xs text-slate-400">
-                            {num(student.gpa.toFixed(2))}
-                          </span>
+                          <span className="full-result-gpa">{num(student.gpa.toFixed(2))}</span>
                         )}
                       </td>
-                      {isMadrasa && <td className="font-medium">{student.madrasa_grade || "-"}</td>}
+                      {isMadrasa && (
+                        <td>
+                          {student.madrasa_grade ? (
+                            <span className="full-result-grade is-plain">
+                              {student.madrasa_grade}
+                            </span>
+                          ) : (
+                            "-"
+                          )}
+                        </td>
+                      )}
                       <td>
                         <span className="full-result-status" data-status={status}>
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
                           {statusLabel(status)}
                         </span>
                       </td>
                       <td>
-                        <span className={"full-result-place " + (topRank ? "is-top" : "")}>
-                          {topRank && <Trophy size={13} aria-hidden="true" />}
+                        <span
+                          className="full-result-place"
+                          data-medal={topRank ? student.place_no ?? undefined : undefined}
+                        >
                           {student.place_no == null ? "-" : num(student.place_no)}
                         </span>
                       </td>
-                      <td className="text-slate-500 dark:text-slate-400">
+                      <td className="full-result-rank">
                         {student.rank_no > 0 ? num(student.rank_no) : "-"}
                       </td>
                       {hasActions && (
                         <td className="print:hidden">
-                          <div className="flex items-center justify-center gap-1.5">
+                          <div className="full-result-row-actions">
                             {onView && (
                               <button
                                 type="button"
                                 onClick={() => onView(student.student_id)}
-                                className="full-result-row-action"
+                                className="full-result-row-action is-primary"
                                 title={t.view}
                                 aria-label={t.view + ": " + student.name_bn}
                               >
@@ -564,16 +597,16 @@ export default function FullResultTable({
       <div className="full-result-footer">
         <p aria-live="polite">
           {t.showing(num(visibleRows.length), num(dataList.length))}
-          <span className="mx-2 text-slate-300">·</span>
+          <span className="mx-2 opacity-40">·</span>
           {num(subjectList.length)} {t.subjects}
         </p>
-        <div className="flex flex-wrap items-center gap-4 text-xs">
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm border border-red-200 bg-red-100" />
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="full-result-legend">
+            <i className="border border-red-200 bg-red-50" />
             {t.failedSubject}
           </span>
-          <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm border border-amber-200 bg-amber-100" />
+          <span className="full-result-legend">
+            <i className="border border-amber-200 bg-amber-50" />
             {t.absentSubject}
           </span>
           <span className="hidden items-center gap-1.5 2xl:flex print:hidden">

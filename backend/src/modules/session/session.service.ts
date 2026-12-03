@@ -92,10 +92,23 @@ export class SessionService {
       data.divisionId = dto.division_id === null || dto.division_id === "" ? null : Number(dto.division_id);
     }
 
-    if (data.startDate && data.endDate && data.startDate >= data.endDate) {
-      throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
-    }
     if (!Object.keys(data).length) throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
+
+    // Only one date sent: check it against the stored other date, so an edit
+    // can never leave end before start (which would silently stop billing).
+    if (data.startDate || data.endDate) {
+      let startDate = data.startDate as Date | undefined;
+      let endDate = data.endDate as Date | undefined;
+      if (!startDate || !endDate) {
+        const existing = await this.repository.findSessionForTenant(id, madrasaId);
+        if (!existing) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
+        startDate ??= existing.startDate;
+        endDate ??= existing.endDate;
+      }
+      if (startDate >= endDate) {
+        throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
+      }
+    }
 
     try {
       const result = await this.repository.updateSession(id, madrasaId, data);

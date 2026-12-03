@@ -42,6 +42,8 @@ export const STUDENT_FIELD_MAP: Record<string, string> = {
   alt_guardian_relation: "altGuardianRelation",
   alt_guardian_address: "altGuardianAddress",
   alt_guardian_phone: "altGuardianPhone",
+  reference_name: "referenceName",
+  reference_phone: "referencePhone",
   division: "division",
   district: "district",
   thana: "thana",

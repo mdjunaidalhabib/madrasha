@@ -61,7 +61,6 @@ export const NON_MADRASA_CLASSES: Record<string, SeedNamed[]> = {
   kg_preprimary: [
     { name: "Play", nameBn: "প্লে" },
     { name: "Nursery", nameBn: "নার্সারি" },
-    { name: "KG", nameBn: "কেজি" },
   ],
   kg_primary: PRIMARY_CLASSES,
 };
@@ -149,20 +148,38 @@ const HSC_HUMANITIES = [
   ...papers("Economics", "অর্থনীতি"),
   ...papers("Islamic History and Culture", "ইসলামের ইতিহাস ও সংস্কৃতি"),
 ];
-const KG_EARLY = [
-  s("Bangla", "বাংলা"),
-  s("English", "ইংরেজি"),
-  s("Mathematics", "গণিত"),
-  s("Rhymes and Stories", "ছড়া ও গল্প"),
-  s("Drawing", "ছবি আঁকা"),
+/** Play and Nursery share the same four books. */
+const KG_PREPRIMARY = [
+  s("Horof Shikkha", "হরফ শিক্ষা"),
+  s("Bangla Borno Shikkha", "বাংলা বর্ণ শিক্ষা"),
+  s("Smart English Book", "স্মার্ট ইংলিশ বুক"),
+  s("Ongko Shikkha", "অংক শিক্ষা"),
 ];
-const KG_UPPER = [
-  s("Bangla", "বাংলা"),
-  s("English", "ইংরেজি"),
-  s("Mathematics", "গণিত"),
+/** Kindergarten primary classes use the kindergarten's own book list, not
+ * the NCTB school one. */
+const KG_CLASS_ONE = [
+  s("Arabic and Islamic Education", "আরবী ও ইসলাম শিক্ষা"),
+  s("Bangla Shikkha", "বাংলা শিক্ষা"),
+  s("Smart English Book", "স্মার্ট ইংলিশ বুক"),
+  s("Gonit Shikkha", "গণিত শিক্ষা"),
   s("General Knowledge", "সাধারণ জ্ঞান"),
-  s("Religion", "ধর্ম"),
-  s("Drawing", "ছবি আঁকা"),
+];
+const KG_CLASS_TWO = [
+  s("Islam and Aqaid Education", "ইসলাম ও আকাইদ শিক্ষা"),
+  s("Amar Bangla Boi", "আমার বাংলা বই"),
+  s("Smart English Book", "স্মার্ট ইংলিশ বুক"),
+  s("Gonit Shikkha", "গণিত শিক্ষা"),
+  s("General Knowledge", "সাধারণ জ্ঞান"),
+];
+/** Class Three, Four and Five share the same books. */
+const KG_CLASS_THREE_TO_FIVE = [
+  s("Islam Shikkha", "ইসলাম শিক্ষা"),
+  s("Amar Bangla Boi", "আমার বাংলা বই"),
+  s("Smart English Book", "স্মার্ট ইংলিশ বুক"),
+  s("Gonit Shikkha", "গণিত শিক্ষা"),
+  s("General Knowledge", "সাধারণ জ্ঞান"),
+  s("Social Studies", "সমাজ"),
+  s("Science", "বিজ্ঞান"),
 ];
 
 const forClasses = (division: string, classes: SeedNamed[], books: (c: SeedNamed, i: number) => SeedNamed[]) =>
@@ -177,9 +194,36 @@ export const NON_MADRASA_BOOKS: Record<string, SeedNamed[]> = {
   ...forClasses("hsc_science", HSC_CLASSES, () => HSC_SCIENCE),
   ...forClasses("hsc_business", HSC_CLASSES, () => HSC_BUSINESS),
   ...forClasses("hsc_humanities", HSC_CLASSES, () => HSC_HUMANITIES),
-  ...forClasses("kg_preprimary", NON_MADRASA_CLASSES.kg_preprimary, (_c, i) => (i < 2 ? KG_EARLY : KG_UPPER)),
-  ...forClasses("kg_primary", PRIMARY_CLASSES, (_c, i) => (i < 2 ? PRIMARY_EARLY : PRIMARY_LATE)),
+  ...forClasses("kg_preprimary", NON_MADRASA_CLASSES.kg_preprimary, () => KG_PREPRIMARY),
+  ...forClasses("kg_primary", PRIMARY_CLASSES, (_c, i) => (i === 0 ? KG_CLASS_ONE : i === 1 ? KG_CLASS_TWO : KG_CLASS_THREE_TO_FIVE)),
 };
+
+/** Catalogue classes dropped from the baseline ("division/Class"). Seed is
+ * create-if-missing, so a removed class would otherwise stay in an existing
+ * database: seed.ts switches these catalogue templates off so new
+ * institutions stop receiving them. Institutions that already have one keep
+ * their own snapshot copy untouched. */
+export const RETIRED_CATALOGUE_CLASSES: string[] = ["kg_preprimary/KG"];
+
+/** Catalogue books dropped from the baseline ("division/Class/Book name").
+ * Books have no isActive flag, so seed.ts deletes the catalogue row - but
+ * only while nothing references it (no tenant link, marks, teacher
+ * assignment...); a referenced one is left alone. */
+export const RETIRED_CATALOGUE_BOOKS: string[] = [
+  ...["Play", "Nursery"].flatMap((cls) =>
+    ["Bangla", "English", "Mathematics", "General Knowledge", "Religion", "Rhymes and Stories", "Drawing"]
+      .map((b) => `kg_preprimary/${cls}/${b}`),
+  ),
+  ...["Class One", "Class Two"].flatMap((cls) =>
+    ["Bangla", "English", "Mathematics"].map((b) => `kg_primary/${cls}/${b}`),
+  ),
+  ...["Class Three", "Class Four", "Class Five"].flatMap((cls) =>
+    [
+      "Bangla", "English", "Mathematics", "Bangladesh and Global Studies",
+      "Primary Science", "Religion and Moral Education",
+    ].map((b) => `kg_primary/${cls}/${b}`),
+  ),
+];
 
 type FeeTier = { admission: number; form: number; tuition: number; exam: number; boarding: number };
 

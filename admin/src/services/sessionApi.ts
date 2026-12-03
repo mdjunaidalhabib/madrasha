@@ -9,6 +9,9 @@ export interface Session {
   /** Upcoming session that new admissions go into while the current one runs. */
   isAdmissionOpen?: boolean;
   divisionId: number | null;
+  /** Set only when the end date has passed and enrolled students are still
+   *  in this session (their monthly billing has stopped until promoted). */
+  studentsLeftAfterEnd?: number;
   division?: { id: number; name: string | null; nameBn: string | null } | null;
 }
 

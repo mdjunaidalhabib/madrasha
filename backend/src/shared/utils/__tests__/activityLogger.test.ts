@@ -2,8 +2,15 @@ import { EventEmitter } from "node:events";
 import type { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), loader: vi.fn(), findLoader: vi.fn() }));
-vi.mock("../../database/prisma", () => ({ prisma: { activityLog: { create: mocks.create } } }));
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  loader: vi.fn(),
+  findLoader: vi.fn(),
+  guardian: vi.fn(),
+}));
+vi.mock("../../database/prisma", () => ({
+  prisma: { activityLog: { create: mocks.create }, guardian: { findUnique: mocks.guardian } },
+}));
 vi.mock("../activityDetails", () => ({
   findSnapshotLoader: mocks.findLoader,
   buildSnapshotDetails: (before: { title: string } | null, after: { title: string } | null) =>
@@ -25,6 +32,7 @@ function request(
     body?: unknown;
   } = {},
   service?: () => Promise<void>,
+  guardian?: { guardianId: number; madrasaId: number },
 ) {
   const req = {
     method: options.method ?? "POST",
@@ -41,6 +49,7 @@ function request(
       (async () => {
         req.tenant = { madrasa_id: options.tenant ?? 1 } as Request["tenant"];
         if (options.actor !== 0) req.user = { id: options.actor ?? 10 } as Request["user"];
+        if (guardian) req.guardian = { type: "guardian", ...guardian };
         await service?.();
         res.json({ data: { id: 45 } });
         res.emit("finish");
@@ -157,5 +166,58 @@ describe("automatic activity logging", () => {
     const event = mocks.create.mock.calls[0][0].data;
     expect(event.details).not.toContain("Private other tenant");
     expect(event.details).toContain("রেকর্ড আইডি: 8");
+  });
+
+  it("keeps only the acting institution's copy of a shared catalogue record", async () => {
+    mocks.findLoader.mockReturnValue(mocks.loader);
+    mocks.loader.mockResolvedValue([
+      { madrasaId: 99, title: "বিভাগ: অন্য প্রতিষ্ঠান", fields: {} },
+      { madrasaId: 1, title: "বিভাগ: নিজস্ব নাম", fields: {} },
+    ]);
+    await request("madrasa-divisions/3", { method: "PUT" });
+    expect(mocks.create.mock.calls[0][0].data.details).toBe("বিভাগ: নিজস্ব নাম");
+  });
+
+  it("names the old record and the sent values when an edit moves it to a new id", async () => {
+    mocks.findLoader.mockReturnValue(mocks.loader);
+    mocks.loader
+      .mockResolvedValueOnce({ madrasaId: 1, title: "কিতাব: পুরনো নাম", fields: {} })
+      .mockResolvedValueOnce(null);
+    await request("madrasa-books/7", { method: "PUT", body: { name_bn: "নতুন নাম" } });
+    const details = mocks.create.mock.calls[0][0].data.details as string;
+    expect(details.split("\n")[0]).toBe("কিতাব: পুরনো নাম");
+    expect(details).toContain("নাম: নতুন নাম");
+  });
+
+  it("does not duplicate menu-label and previous-due service logs", async () => {
+    await request("sidebar/labels", { method: "PUT" }, () =>
+      logActivity({ madrasa_id: 1, user_id: 10, entity: "settings/menu-labels", action: "UPDATE" }),
+    );
+    await request("fee-carry-forward/students/5/pay", {}, () =>
+      logActivity({ madrasa_id: 1, user_id: 10, entity: "invoices/pay", action: "CREATE" }),
+    );
+    expect(mocks.create).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not log read-only previews", async () => {
+    await request("promotion/preview");
+    await request("billing/sms/preview");
+    await request("auth/verify-password");
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("logs guardian-portal actions of the same institution without an admin user", async () => {
+    mocks.guardian.mockResolvedValue({ name: "আব্দুল্লাহ", phone: "01700000000" });
+    await request("guardian/leaves", { actor: 0 }, async () => {}, { guardianId: 3, madrasaId: 1 });
+    await request("guardian/leaves", { actor: 0 }, async () => {}, { guardianId: 4, madrasaId: 2 });
+    expect(mocks.create).toHaveBeenCalledOnce();
+    const event = mocks.create.mock.calls[0][0].data;
+    expect(event.userId).toBeNull();
+    expect(event.details.split("\n")[0]).toBe("অভিভাবক: আব্দুল্লাহ (01700000000)");
+  });
+
+  it("notes that deleted academic records went to trash", async () => {
+    await request("madrasa-classes/4", { method: "DELETE" });
+    expect(mocks.create.mock.calls[0][0].data.details).toContain("ট্র্যাশে সরানো হয়েছে");
   });
 });
