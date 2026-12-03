@@ -55,7 +55,8 @@ createServer(async (req, res) => {
       const longAdmissionRequest = /^(POST|PATCH)$/.test(req.method || "") &&
         /^\/api\/students\/(?:admission\/(?:bulk|approve-bulk|reject-bulk)|\d+\/approve)(?:\?|$)/.test(req.url);
       upstream.setTimeout(longAdmissionRequest ? 310_000 : 120_000, () => upstream.destroy(new Error("API timeout")));
-      upstream.on("error", () => {
+      upstream.on("error", (err) => {
+        console.error(`[admin] API proxy to ${target.origin} failed:`, err?.code || err?.message || err);
         if (!res.headersSent) res.writeHead(502);
         res.end();
       });
@@ -99,12 +100,19 @@ createServer(async (req, res) => {
         res.writeHead(400).end();
         return;
       }
-      const response = await fetch(`${api}/website/resolve-admin-domain`, {
-        headers: { Origin: `https://${host}` },
-        signal: AbortSignal.timeout(8000),
-      });
-      if (!response.ok) throw new Error("Domain lookup failed");
-      const { data } = await response.json();
+      // Branding lookup is best-effort: if the API is unreachable, serve the
+      // platform shell instead of blocking the whole admin with a 503.
+      let data = null;
+      try {
+        const response = await fetch(`${api}/website/resolve-admin-domain`, {
+          headers: { Origin: `https://${host}` },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        ({ data } = await response.json());
+      } catch (err) {
+        console.error(`[admin] domain lookup via ${api} failed for ${host}:`, err?.cause?.code || err?.message || err);
+      }
       body = Buffer.from(data ? institutionHtml(html, data, publicApi) : html);
       type = types[".html"];
     }
@@ -121,9 +129,12 @@ createServer(async (req, res) => {
     }
     res.setHeader("Content-Length", body.length);
     res.end(req.method === "HEAD" ? undefined : body);
-  } catch {
+  } catch (err) {
+    console.error("[admin] request failed:", req.url, err?.message || err);
     res
       .writeHead(503, { "Content-Type": "text/plain; charset=utf-8" })
       .end("Unable to connect. Please try again.");
   }
-}).listen(Number(process.env.PORT || 5181), "0.0.0.0");
+}).listen(Number(process.env.PORT || 5181), "0.0.0.0", () => {
+  console.log(`[admin] listening on ${process.env.PORT || 5181}, API → ${api}`);
+});
