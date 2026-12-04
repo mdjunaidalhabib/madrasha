@@ -21,6 +21,7 @@ import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import TenantBlockedScreen, {
   type TenantBlockInfo,
+  tenantBlockFromError,
 } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 import { getTenantGuardianBase } from "../../utils/tenantSlug";
 import { useTenantSlug } from "../../utils/useTenantSlug";
@@ -107,10 +108,8 @@ export default function GuardianLoginPage() {
         && Number.isInteger(failure.remainingAttempts) && failure.remainingAttempts > 0
         ? { slug: madrasaSlug, phone: normalizeGuardianPhone(phone), remaining: failure.remainingAttempts }
         : null);
-      const status = err?.response?.status;
-      if (status === 410 || status === 423) {
-        setTenantBlock({ status, message: err?.response?.data?.message });
-      }
+      const block = tenantBlockFromError(err);
+      if (block) setTenantBlock(block);
       // Otherwise guardianApi's response interceptor already shows the
       // server error as a toast.
     } finally {

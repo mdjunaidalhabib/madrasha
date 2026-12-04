@@ -61,6 +61,9 @@ import {
 } from "./superadmin.dto";
 import { t } from "../../shared/i18n";
 
+/** Automatic login codes start here and count up: 501, 502, 503, ... */
+const FIRST_INSTITUTION_CODE = 501;
+
 function slugify(text: string) {
   return text
     .toLowerCase()
@@ -80,22 +83,6 @@ const changeOf = (from: string | null | undefined, to: string | null | undefined
 
 export class SuperAdminService {
   constructor(private readonly repository: SuperAdminRepository = superAdminRepository) {}
-
-  // NOTE: we intentionally do NOT filter by deleted_at here.
-  // A trashed (soft-deleted) madrasa still "owns" its slug — it can be
-  // restored later with everything intact, so a new madrasa must not be
-  // allowed to steal that slug. Only a PERMANENT delete removes the row
-  // entirely, which is what actually frees the slug for reuse.
-  private async makeUniqueSlug(base: string) {
-    const rows = await this.repository.findMadrasaSlugsStartingWith(base);
-    const used = new Set(rows.map((x) => x.slug));
-
-    if (!used.has(base)) return base;
-
-    let i = 2;
-    while (used.has(`${base}-${i}`)) i++;
-    return `${base}-${i}`;
-  }
 
   async listMadrasas(query: { q?: string; page?: unknown; limit?: unknown }) {
     const q = String(query.q || "");
@@ -167,9 +154,44 @@ export class SuperAdminService {
     const default_users = dto.default_users || [];
 
     const institutionType = parseInstitutionType(dto.institution_type) ?? "MADRASA";
-    const baseSlug = slugify(dto.slug || dto.name);
-    const finalSlug = await this.makeUniqueSlug(baseSlug);
 
+    // The login code is always assigned automatically (501, 502, ...); any
+    // code sent by the client is ignored. Two creates racing for the same
+    // number hit the unique index - the loser just takes the next number.
+    for (let attempt = 1; ; attempt++) {
+      const finalSlug = await this.nextInstitutionCode();
+      try {
+        return await this.createMadrasaWithSlug(dto, finalSlug, {
+          institutionType, divisionIds, moduleIds, classIds, bookIds, default_users,
+        });
+      } catch (err: any) {
+        const slugTaken = err?.code === "P2002" && String(err?.meta?.target ?? "").includes("slug");
+        if (!slugTaken || attempt >= 5) throw err;
+      }
+    }
+  }
+
+  /** The next free automatic login code: one past the highest all-digit code
+   * ever used (trashed institutions included, so a code is never reused),
+   * starting at FIRST_INSTITUTION_CODE. */
+  async nextInstitutionCode(): Promise<string> {
+    const rows = await this.repository.findAllMadrasaSlugs();
+    const highest = rows.reduce((max, { slug }) => (/^\d+$/.test(slug) ? Math.max(max, Number(slug)) : max), FIRST_INSTITUTION_CODE - 1);
+    return String(highest + 1);
+  }
+
+  private async createMadrasaWithSlug(
+    dto: CreateMadrasaRequestDto,
+    finalSlug: string,
+    { institutionType, divisionIds, moduleIds, classIds, bookIds, default_users }: {
+      institutionType: NonNullable<ReturnType<typeof parseInstitutionType>>;
+      divisionIds: number[];
+      moduleIds: number[];
+      classIds: number[];
+      bookIds: number[];
+      default_users: NonNullable<CreateMadrasaRequestDto["default_users"]>;
+    },
+  ) {
     const result = await this.repository.runTransaction(async (tx) => {
       const madrasa = await this.repository.createMadrasaOnTx(tx, {
         name: dto.name,
@@ -576,6 +598,26 @@ export class SuperAdminService {
       throw new InvalidWebsiteStatusError();
     }
 
+    // The slug is the login code: tenant lookup lowercases it and keeps only
+    // a-z, 0-9 and "-", so it must be stored in exactly that form - a raw
+    // "Arqam" saved here could never be logged into.
+    let normalizedSlug: string | undefined;
+    if (dto.slug !== undefined && dto.slug !== null && String(dto.slug).trim() !== "") {
+      normalizedSlug = slugify(String(dto.slug));
+      if (!normalizedSlug) {
+        throw new BadRequestError(t({
+          bn: "কোডে শুধু ইংরেজি অক্ষর (a-z), সংখ্যা (0-9) ও হাইফেন (-) ব্যবহার করুন।",
+          en: "Use only English letters (a-z), digits (0-9) and hyphens (-) in the code.",
+        }));
+      }
+      if (await this.repository.findSlugConflict(normalizedSlug, id)) {
+        throw new BadRequestError(t({
+          bn: `"${normalizedSlug}" কোডটি অন্য একটি প্রতিষ্ঠান ব্যবহার করছে। অন্য কোড দিন।`,
+          en: `The code "${normalizedSlug}" is already used by another institution. Choose another code.`,
+        }));
+      }
+    }
+
     // undefined = "not part of this update" (unchanged), null/"" = "clear it".
     let normalizedCustomDomain: string | null | undefined;
     if (dto.custom_domain !== undefined) {
@@ -635,7 +677,7 @@ export class SuperAdminService {
     await this.repository.runTransaction(async (tx) => {
       await this.repository.updateMadrasaFieldsOnTx(tx, id, {
         ...(dto.name ? { name: dto.name } : {}),
-        ...(dto.slug ? { slug: dto.slug } : {}),
+        ...(normalizedSlug ? { slug: normalizedSlug } : {}),
         address: dto.address || null,
         phone: dto.phone || null,
         ...(Number(dto.student_limit) ? { studentLimit: Number(dto.student_limit) } : {}),
@@ -695,7 +737,7 @@ export class SuperAdminService {
         entityId: id,
         details: JSON.stringify({
           name: changeOf(before?.name, dto.name),
-          slug: changeOf(before?.slug, dto.slug),
+          slug: changeOf(before?.slug, normalizedSlug),
           // The edit form re-sends status/plan on every save - log them only
           // when they actually changed, so unchanged values don't show up.
           website_status: changeOf(before?.websiteStatus, dto.website_status),
@@ -799,7 +841,7 @@ export class SuperAdminService {
         t({ bn: "ট্র্যাশে থাকা প্রতিষ্ঠান পাওয়া যায়নি", en: "Trashed institution not found" }),
       );
 
-    // Safety net: a trashed madrasa's slug is reserved (see makeUniqueSlug),
+    // Safety net: a trashed madrasa's slug is reserved (see nextInstitutionCode),
     // so this should never actually find a conflict — but we keep the check
     // in case a slug was ever changed manually while the madrasa was trashed.
     const conflict = await this.repository.findActiveSlugConflict(madrasa.slug, id);

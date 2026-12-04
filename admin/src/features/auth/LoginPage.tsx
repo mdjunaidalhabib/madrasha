@@ -11,17 +11,13 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useForceLightTheme } from "@madrasha/shared-ui/src/hooks/useForceLightTheme";
 import TenantBlockedScreen, {
   type TenantBlockInfo,
+  isTenantNotFoundError,
+  tenantBlockFromError,
 } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 import { getSavedAccounts, upsertSavedAccount, type SavedAccount } from "../../services/savedAccounts";
 import SavedAccountsList, { AccountAvatar } from "./SavedAccountsList";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { authText } from "./auth.text";
-
-function readTenantBlockFromResponse(err: any): TenantBlockInfo | null {
-  const status = err?.response?.status;
-  if (status !== 410 && status !== 423) return null;
-  return { status, message: err?.response?.data?.message };
-}
 
 export default function LoginPage() {
   useForceLightTheme();
@@ -51,6 +47,8 @@ export default function LoginPage() {
   // suspended/deleted tenant can't succeed, so there's no reason to leave
   // the inputs usable.
   const [tenantBlock, setTenantBlock] = useState<TenantBlockInfo | null>(null);
+  // A mistyped institution code: shown under the code field, not as a block.
+  const [codeError, setCodeError] = useState("");
 
   const setAuth = useAuthStore((s) => s.setAuth);
   const toast = useToastStore();
@@ -116,8 +114,12 @@ export default function LoginPage() {
     try {
       const trimmedCode = institution?.slug || madrasaCode.trim();
       await doLogin(trimmedCode.toLowerCase(), email.trim(), password, trimmedCode);
-    } catch (err) {
-      const block = readTenantBlockFromResponse(err);
+    } catch (err: any) {
+      if (isTenantNotFoundError(err)) {
+        setCodeError(err?.response?.data?.message || t.institutionNotFound);
+        return;
+      }
+      const block = tenantBlockFromError(err);
       if (block) setTenantBlock(block);
       // Otherwise no local toast here — the global api.ts response
       // interceptor already shows the exact error from the server (e.g.
@@ -143,8 +145,19 @@ export default function LoginPage() {
         password,
         activeAccount.madrasaCode,
       );
-    } catch (err) {
-      const block = readTenantBlockFromResponse(err);
+    } catch (err: any) {
+      // A saved account whose code no longer exists: open the manual form
+      // with the problem explained instead of a dead end.
+      if (isTenantNotFoundError(err)) {
+        const message = err?.response?.data?.message || t.institutionNotFound;
+        const account = activeAccount;
+        openManualForm();
+        setMadrasaCode(account.madrasaCode);
+        setEmail(account.email);
+        setCodeError(message);
+        return;
+      }
+      const block = tenantBlockFromError(err);
       if (block) setTenantBlock(block);
       // see handleManualLogin
     } finally {
@@ -160,6 +173,7 @@ export default function LoginPage() {
     setPassword("");
     setAttempted(false);
     setTenantBlock(null);
+    setCodeError("");
   };
 
   const pickAccount = (account: SavedAccount) => {
@@ -280,14 +294,34 @@ export default function LoginPage() {
               </button>
             )}
 
-            {!institution && <Input
-              type="text"
-              autoComplete="organization"
-              placeholder={t.institutionCode}
-              value={madrasaCode}
-              onChange={(e) => setMadrasaCode(e.target.value)}
-              invalid={attempted && !madrasaCode.trim()}
-            />}
+            {!institution && (
+              <div className="space-y-1.5">
+                <Input
+                  type="text"
+                  autoComplete="organization"
+                  placeholder={t.institutionCode}
+                  value={madrasaCode}
+                  onChange={(e) => {
+                    setMadrasaCode(e.target.value);
+                    if (codeError) setCodeError("");
+                  }}
+                  invalid={(attempted && !madrasaCode.trim()) || !!codeError}
+                  aria-invalid={!!codeError}
+                  aria-describedby={codeError ? "login-code-error" : undefined}
+                />
+                {codeError && (
+                  <p id="login-code-error" role="alert" className="text-xs text-rose-600">
+                    {codeError}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {institution && codeError && (
+              <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {codeError}
+              </p>
+            )}
 
             <Input
               type="email"

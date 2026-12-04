@@ -53,12 +53,24 @@ export const assignPlanToMadrasa = async (req: Request, res: Response) => {
   }
 };
 
+/* ================= NEXT AUTOMATIC LOGIN CODE (preview) ================= */
+export const getNextInstitutionCode = async (_req: Request, res: Response) => {
+  try {
+    res.json({ data: { code: await superAdminService.nextInstitutionCode() } });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
 /* ================= CREATE MADRASA ================= */
 export const createMadrasa = async (req: Request, res: Response) => {
   try {
     const result = await superAdminService.createMadrasa(req.body);
     res.status(HttpStatus.CREATED).json({
-      message: t({ bn: "প্রতিষ্ঠান তৈরি হয়েছে", en: "Institution created successfully" }),
+      message: t({
+        bn: `প্রতিষ্ঠান তৈরি হয়েছে — লগইন কোড: ${result.finalSlug}`,
+        en: `Institution created — login code: ${result.finalSlug}`,
+      }),
       madrasa_id: result.madrasaId,
       slug: result.finalSlug,
     });

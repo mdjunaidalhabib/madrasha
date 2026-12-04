@@ -74,12 +74,23 @@ const resolveTenant = (allowExpired: boolean) => async (req: Request, res: Respo
       select: { id: true, slug: true, name: true, isActive: true, deletedAt: true, websiteStatus: true },
     });
 
+    // `code` lets clients tell a mistyped institution code (show a normal
+    // form error) apart from a closed account (show the block screen).
     if (!madrasa) {
-      return res.status(410).json({ message: t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }) });
+      return res.status(410).json({
+        code: "TENANT_NOT_FOUND",
+        message: t({
+          bn: "এই কোডে কোনো প্রতিষ্ঠান পাওয়া যায়নি। কোডটি যাচাই করে আবার চেষ্টা করুন।",
+          en: "No institution matches this code. Please check the code and try again.",
+        }),
+      });
     }
 
     if (madrasa.deletedAt) {
-      return res.status(410).json({ message: t({ bn: "এই প্রতিষ্ঠানটি মুছে ফেলা হয়েছে", en: "This institution has been deleted" }) });
+      return res.status(410).json({
+        code: "TENANT_CLOSED",
+        message: t({ bn: "এই প্রতিষ্ঠানের অ্যাকাউন্টটি বর্তমানে বন্ধ আছে", en: "This institution's account is currently closed" }),
+      });
     }
 
     if (!madrasa.isActive && !allowExpired) {

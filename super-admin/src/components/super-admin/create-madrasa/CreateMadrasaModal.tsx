@@ -7,7 +7,7 @@ import PlanSection, { RegBlockPreviewRow } from "./PlanSection";
 import DefaultUsersSection from "./DefaultUsersSection";
 import { CreateMadrasaPayload } from "./types";
 import { Plan } from "../../../features/super-admin/madrasa-management/SuperAdminMadrasasPage";
-import { cachedGet } from "../../../services/adminApi";
+import adminApi, { cachedGet } from "../../../services/adminApi";
 import { commonText, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
 import { createMadrasaText } from "./createMadrasa.text";
 import InstitutionSection, { normalizeDefaultLanguage, type DefaultLanguageValue } from "./InstitutionSection";
@@ -47,10 +47,11 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
   const c = useText(commonText);
   const [form, setForm] = useState({
     name: "",
-    slug: "",
     address: "",
     phone: "",
   });
+  // The server assigns the login code itself; this is only a preview.
+  const [nextCode, setNextCode] = useState("");
 
   const [institutionType, setInstitutionType] = useState<InstitutionType>("MADRASA");
   const [defaultLanguage, setDefaultLanguage] = useState<DefaultLanguageValue>("");
@@ -88,19 +89,15 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
   const [saving, setSaving] = useState(false);
 
   /* =========================
-  Auto Slug
+  Automatic login code (preview)
   ========================= */
   useEffect(() => {
-    if (!form.name) return;
-
-    const slug = form.name
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, "-")
-      .replace(/^-+|-+$/g, "");
-
-    setForm((prev) => ({ ...prev, slug }));
-  }, [form.name]);
+    // Plain get, not cachedGet: the number moves with every new institution.
+    adminApi
+      .get("/super/madrasas/next-code")
+      .then((res) => setNextCode(String(res.data?.data?.code || "")))
+      .catch(() => setNextCode(""));
+  }, []);
 
   /* =========================
   Fetch ALL Data
@@ -355,6 +352,7 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
       <div className="relative bg-white w-full max-w-2xl rounded-xl shadow-xl p-4 sm:p-6 space-y-6 max-h-[95vh] sm:max-h-[90vh] overflow-y-auto dark:bg-slate-900 dark:text-slate-100">
         <BasicInfoSection
           data={form}
+          nextCode={nextCode}
           errors={errors}
           onChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
         />

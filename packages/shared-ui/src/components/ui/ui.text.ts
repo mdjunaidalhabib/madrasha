@@ -31,12 +31,12 @@ export const uiText = defineText({
     onlyArabic: "শুধু আরবিতে লিখুন",
     onlyEnglish: "শুধু ইংরেজিতে লিখুন",
     // TenantBlockedScreen
-    tenantDeletedHeading: "{{institution}} অ্যাকাউন্ট বাতিল করা হয়েছে",
-    tenantSuspendedHeading: "{{institution}} অ্যাকাউন্ট সাময়িকভাবে স্থগিত",
+    tenantDeletedHeading: "অ্যাকাউন্টটি এখন সক্রিয় নেই",
+    tenantSuspendedHeading: "অ্যাকাউন্টটি সাময়িকভাবে বন্ধ আছে",
     tenantDeletedText:
-      "এই {{institution}} অ্যাকাউন্টটি স্থায়ীভাবে মুছে ফেলা হয়েছে, তাই এটি দিয়ে আর লগইন করা যাবে না। বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।",
+      "এই {{institution}} অ্যাকাউন্টটি বর্তমানে বন্ধ রয়েছে। অ্যাকাউন্টটি পুনরায় চালু করতে বা বিস্তারিত জানতে অনুগ্রহ করে আমাদের সাপোর্ট টিমের সাথে যোগাযোগ করুন।",
     tenantSuspendedText:
-      "আপনার {{institution}} অ্যাকাউন্ট সাময়িকভাবে স্থগিত করা হয়েছে। এটি পুনরায় সক্রিয় করা হতে পারে — বিস্তারিত জানতে সাপোর্টে যোগাযোগ করুন।",
+      "আপনার {{institution}} অ্যাকাউন্টের সেবা সাময়িকভাবে বন্ধ রাখা হয়েছে। পুনরায় চালু করতে অনুগ্রহ করে আমাদের সাপোর্ট টিমের সাথে যোগাযোগ করুন।",
     loginWithOther: "অন্য {{institution}} দিয়ে লগইন করুন",
     // ThemeToggle
     enableLight: "লাইট মোড চালু করুন",
@@ -74,12 +74,12 @@ export const uiText = defineText({
     onlyBangla: "Write in Bangla only",
     onlyArabic: "Write in Arabic only",
     onlyEnglish: "Write in English only",
-    tenantDeletedHeading: "{{institution}} account has been cancelled",
-    tenantSuspendedHeading: "{{institution}} account temporarily suspended",
+    tenantDeletedHeading: "This account is no longer active",
+    tenantSuspendedHeading: "This account is temporarily paused",
     tenantDeletedText:
-      "This {{institution}} account has been permanently deleted, so it can no longer be used to log in. Contact support for details.",
+      "This {{institution}} account is currently closed. To reactivate it or learn more, please contact our support team.",
     tenantSuspendedText:
-      "Your {{institution}} account has been temporarily suspended. It may be reactivated — contact support for details.",
+      "Service for your {{institution}} account has been temporarily paused. Please contact our support team to restore access.",
     loginWithOther: "Log in with another {{institution}}",
     enableLight: "Switch to light mode",
     enableDark: "Switch to dark mode",

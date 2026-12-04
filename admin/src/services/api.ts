@@ -348,7 +348,8 @@ api.interceptors.response.use(
       // mount and show TenantBlockedScreen instead of the normal form. A
       // 401 (plain expired/bad token) gets no such treatment - that's a
       // routine "please log in again", not an account-level block.
-      if (wasLoggedIn && (status === 410 || status === 423) && typeof window !== "undefined") {
+      const tenantNotFound = status === 410 && err?.response?.data?.code === "TENANT_NOT_FOUND";
+      if (wasLoggedIn && !tenantNotFound && (status === 410 || status === 423) && typeof window !== "undefined") {
         try {
           window.sessionStorage.setItem(
             TENANT_BLOCK_STORAGE_KEY,

@@ -9,7 +9,8 @@ export const createMadrasaText = defineBilingualText({
     // Basic info
     basicInfo: "মৌলিক তথ্য",
     institutionNameRequired: "প্রতিষ্ঠানের নাম *",
-    slugOptional: "স্লাগ (ঐচ্ছিক)",
+    loginCode: "লগইন কোড",
+    loginCodeAuto: "স্বয়ংক্রিয়ভাবে দেওয়া হবে",
     addressOptional: "ঠিকানা (ঐচ্ছিক)",
     contactNumber: "মোবাইল / যোগাযোগ নম্বর",
 
@@ -94,7 +95,8 @@ export const createMadrasaText = defineBilingualText({
     websiteDemoSetup: "Open demo setup",
     basicInfo: "Basic Information",
     institutionNameRequired: "Institution Name *",
-    slugOptional: "Slug (optional)",
+    loginCode: "Login code",
+    loginCodeAuto: "Assigned automatically",
     addressOptional: "Address (optional)",
     contactNumber: "Mobile / Contact Number",
 

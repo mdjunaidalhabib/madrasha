@@ -14,7 +14,6 @@ export type CreateMadrasaPayload = {
   Madrasa Info
   ======================== */
   name: string;
-  slug?: string;
   address?: string;
   phone?: string;
   institution_type: InstitutionType;

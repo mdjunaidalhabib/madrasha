@@ -6,7 +6,7 @@
   "scripts": {
     "predev": "node scripts/free-port.js",
     "dev": "ts-node-dev --respawn --transpile-only --watch node_modules/.prisma/client/index.js src/core/server.ts",
-    "build": "tsc",
+    "build": "node scripts/build.js",
     "start": "node dist/core/server.js",
     "lint": "eslint \"src/**/*.ts\"",
     "test": "vitest run",
@@ -16,7 +16,9 @@
     "prisma:generate": "prisma generate",
     "prisma:pull": "prisma db pull",
     "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "prisma:studio": "prisma studio",
+    "build:tsc": "tsc",
+    "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile .tsbuildinfo"
   },
   "prisma": {
     "schema": "prisma",
@@ -51,6 +53,7 @@
     "@types/nodemailer": "^6.4.15",
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
+    "esbuild": "^0.21.5",
     "eslint": "^8.57.0",
     "eslint-config-prettier": "^9.1.0",
     "husky": "^9.1.4",

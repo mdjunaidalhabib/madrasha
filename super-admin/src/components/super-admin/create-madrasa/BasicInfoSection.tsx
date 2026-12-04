@@ -4,18 +4,19 @@ import { createMadrasaText } from "./createMadrasa.text";
 
 type FormData = {
   name: string;
-  slug: string;
   address: string;
   phone: string;
 };
 
 type Props = {
   data: FormData;
+  /** Preview of the automatic login code this institution will get. */
+  nextCode: string;
   errors: Record<string, string>;
   onChange: (field: keyof FormData, value: string) => void;
 };
 
-export default function BasicInfoSection({ data, errors, onChange }: Props) {
+export default function BasicInfoSection({ data, nextCode, errors, onChange }: Props) {
   const t = useText(createMadrasaText);
   const fieldClass = (name: keyof FormData) => (errors[name] ? "border-red-500" : "");
 
@@ -32,8 +33,14 @@ export default function BasicInfoSection({ data, errors, onChange }: Props) {
         />
       </Field>
 
-      <Field label={t.slugOptional}>
-        <Input name="slug" value={data.slug} onChange={(e) => onChange("slug", e.target.value)} />
+      {/* The login code is assigned by the server (501, 502, ...): shown, not typed. */}
+      <Field label={t.loginCode}>
+        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/30">
+          <span className="font-mono text-base font-semibold text-emerald-800 dark:text-emerald-300">
+            {nextCode || "…"}
+          </span>
+          <span className="text-xs text-emerald-700 dark:text-emerald-400">{t.loginCodeAuto}</span>
+        </div>
       </Field>
 
       <Field label={t.addressOptional}>

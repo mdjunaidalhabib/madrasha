@@ -19,8 +19,9 @@ export class SuperAdminRepository {
 
   /* ================= SLUG ================= */
 
-  findMadrasaSlugsStartingWith(base: string) {
-    return prisma.madrasa.findMany({ where: { slug: { startsWith: base } }, select: { slug: true } });
+  /** Every madrasa's slug, trashed ones included (for the next automatic code). */
+  findAllMadrasaSlugs() {
+    return prisma.madrasa.findMany({ select: { slug: true } });
   }
 
   /* ================= LIST / STATS ================= */
@@ -182,6 +183,11 @@ export class SuperAdminRepository {
       where: { slug, deletedAt: null, id: { not: excludeId } },
       select: { id: true },
     });
+  }
+
+  /** Any other madrasa, trashed ones included (they keep their slug for restore). */
+  findSlugConflict(slug: string, excludeId: number) {
+    return prisma.madrasa.findFirst({ where: { slug, id: { not: excludeId } }, select: { id: true } });
   }
 
   findActiveCustomDomainConflict(customDomain: string, excludeId: number) {

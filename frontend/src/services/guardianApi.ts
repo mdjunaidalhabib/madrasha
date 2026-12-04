@@ -49,7 +49,7 @@ guardianApi.interceptors.response.use(
         // see GuardianLoginPage, which reads this on mount and renders
         // TenantBlockedScreen instead of the login form. A plain 401
         // (expired token) skips this - that's routine, not an account block.
-        if (status === 410 || status === 423) {
+        if ((status === 410 && err?.response?.data?.code !== "TENANT_NOT_FOUND") || status === 423) {
           try {
             window.sessionStorage.setItem(
               GUARDIAN_TENANT_BLOCK_STORAGE_KEY,

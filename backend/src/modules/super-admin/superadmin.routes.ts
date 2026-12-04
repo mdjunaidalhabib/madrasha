@@ -9,6 +9,7 @@ import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middlew
 import {
   listMadrasas,
   createMadrasa,
+  getNextInstitutionCode,
   updateMadrasa,
   activateMadrasa,
   suspendMadrasa,
@@ -176,6 +177,7 @@ router.post("/madrasas/:id/domain-subscriptions", superAdminMiddleware, createDo
 router.put("/madrasas/:id/domain-subscriptions/:domainId", superAdminMiddleware, updateDomainSubscription);
 router.delete("/madrasas/:id/domain-subscriptions/:domainId", superAdminMiddleware, removeDomainSubscription);
 router.get("/madrasas", superAdminMiddleware, listMadrasas);
+router.get("/madrasas/next-code", superAdminMiddleware, getNextInstitutionCode);
 router.post("/madrasas", superAdminMiddleware, createMadrasa);
 router.put("/madrasas/:id", superAdminMiddleware, updateMadrasa);
 router.post("/madrasas/:id/activate", superAdminMiddleware, activateMadrasa);

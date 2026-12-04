@@ -805,7 +805,11 @@ function EditMadrasaModal({
             <input
               className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
               value={form.slug}
-              onChange={(e) => update("slug", e.target.value)}
+              // The slug is the login code: keep it in the exact form login
+              // looks it up in (lowercase a-z, 0-9, "-").
+              onChange={(e) => update("slug", e.target.value.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, ""))}
+              autoCapitalize="off"
+              spellCheck={false}
             />
           </div>
           <div>
