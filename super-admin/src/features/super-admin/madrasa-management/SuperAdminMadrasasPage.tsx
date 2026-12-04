@@ -2,6 +2,7 @@ import { planToolsText } from "../subscriptions/plan-tools.text";
 import type { AdminPlan, SubscriptionSnapshot } from "../../../services/subscriptionApi";
 import MadrasaSubscriptionCard from "../subscriptions/MadrasaSubscriptionCard";
 import DomainAddOnFields from "../subscriptions/DomainAddOnFields";
+import DomainSetupSection from "./DomainSetupSection";
 import ExpiredMadrasaList from "../subscriptions/ExpiredMadrasaList";
 import { useEffect, useMemo, useState, useCallback } from "react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
@@ -647,6 +648,9 @@ function EditMadrasaModal({
 
   const update = (key: keyof typeof form, value: string | number) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+  const handleDomainChanged = useCallback((kind: "website" | "admin", domain: string | null) => {
+    setForm((prev) => ({ ...prev, [kind === "website" ? "custom_domain" : "admin_domain"]: domain || "" }));
+  }, []);
 
   // প্ল্যান বাছলে সেই প্ল্যানের নিজের student/user limit দিয়ে ফিল্ড সাথে সাথে
   // ওভাররাইট হবে (Create Madrasa-র handlePlanChange-এর সাথে consistent) - এতে
@@ -905,27 +909,9 @@ function EditMadrasaModal({
               <option value="disabled">{t.websiteDisabled}</option>
             </select>
           </div>
-          <div className="md:col-span-2">
-            <label className="mb-1 block text-sm font-semibold dark:text-slate-200">
-              {t.customDomain}
-            </label>
-            <input
-              className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              placeholder="www.example.com"
-              value={form.custom_domain}
-              onChange={(e) => update("custom_domain", e.target.value)}
-            />
-            <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-              {t.customDomainHint}
-            </p>
-          </div>
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-sm font-semibold dark:text-slate-200">{t.adminDomain}</label>
-          <input className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            placeholder="admin.example.com" value={form.admin_domain}
-            onChange={(e) => update("admin_domain", e.target.value)} />
-          <p className="mt-1 text-xs text-slate-500">{t.adminDomainHint}</p>
-        </div>
+          {/* Domains connect through their own verify flow (DNS -> Coolify -> SSL),
+              never through this form's Save. */}
+          <DomainSetupSection madrasaId={madrasa.id} onChanged={handleDomainChanged} />
         </div>
 
         <div className="institution-edit-section mt-5"><DomainAddOnFields madrasaId={madrasa.id} connectedDomain={form.custom_domain} prices={snapshot?.custom_domain_prices} onBusyChange={setDomainBusy} onConnectedChange={(domain) => { update("custom_domain", domain); setSubscriptionVersion((value) => value + 1); }} /></div>
@@ -964,7 +950,9 @@ function EditMadrasaModal({
             className="flex-1 sm:flex-none"
             onClick={() =>
               onSubmit({
-                ...form,
+                // Domains are saved by DomainSetupSection / DomainAddOnFields
+                // directly; resending them here could overwrite a fresh change.
+                ...omitDomains(form),
                 default_language: defaultLanguage || null,
                 plan_id: form.plan_id && form.plan_id !== String(madrasa.plan_id ?? "") ? Number(form.plan_id) : undefined,
                 start_date: form.plan_id ? form.start_date : undefined,
@@ -983,6 +971,11 @@ function EditMadrasaModal({
       </div>
     </div>
   );
+}
+
+function omitDomains<T extends { custom_domain: string; admin_domain: string }>(form: T) {
+  const { custom_domain: _website, admin_domain: _admin, ...rest } = form;
+  return rest;
 }
 
 function EditSectionHeading({ icon, title, hint, divider = false }: { icon: React.ReactNode; title: string; hint: string; divider?: boolean }) {

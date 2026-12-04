@@ -125,6 +125,33 @@ platform logo is substituted if the institution has no logo. Platform promotion
 cards and the vendor About entry are hidden there. Shared-domain branding and
 login retain their existing behavior. Public website domains remain independent.
 
+### One-click domain setup (Super Admin)
+
+Super Admin → Institutions → Edit → Website & domains has one card per kind
+(website = `customDomain` on the `frontend` app, admin = `adminDomain` on the
+`admin` app). The plain domain inputs were removed from the edit form; the
+form's Save no longer sends `custom_domain` / `admin_domain`.
+
+"Verify & connect" calls `POST /api/super/madrasas/:id/domain-setup/:kind/verify`
+(`backend/src/modules/super-admin/domain-setup/`). It is stateless and
+idempotent; the UI re-calls it every 15s (max ~6 min) while waiting:
+
+1. DNS: A records (via 1.1.1.1 / 8.8.8.8) must all be in `CUSTOM_DOMAIN_SERVER_IP`
+   (fallback: IPs of `ADMIN_BASE_URL`'s host). AAAA records are flagged.
+2. Server: with `COOLIFY_DASHBOARD_URL`, `COOLIFY_API_TOKEN` and the app UUID set,
+   the domain is appended to the Coolify app's `domains` and the app is
+   restarted (`COOLIFY_AFTER_DOMAIN_CHANGE=redeploy` rebuilds instead) so the proxy
+   issues a Let's Encrypt certificate. Unset = manual mode (add it in Coolify).
+3. SSL: `https://<domain>/` must answer with a trusted certificate.
+4. Only then is the domain saved on the institution - a saved website domain
+   immediately redirects the platform URL, so it must not be saved before SSL.
+
+"Connect without verification" (`force: true`) skips failed checks, e.g. for
+a Cloudflare-proxied domain. Disconnect clears the mapping and removes the
+domain from the Coolify app. Polls that change nothing are not written to the
+platform activity log (`res.locals.skipActivityLog`). Exact host only: connect
+`www.school.com` separately if both forms must work.
+
 ### Public website domains
 
 A madrasa can optionally connect its own domain (`Madrasa.customDomain`,

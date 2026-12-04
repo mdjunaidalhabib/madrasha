@@ -13,7 +13,7 @@ const nouns: Record<string, string> = {
   documenttemplate: "ডকুমেন্ট টেমপ্লেট", "platform-settings": "প্ল্যাটফর্ম সেটিংস", storage: "স্টোরেজ",
   sms: "এসএমএস", email: "ইমেইল", logo: "লোগো", leads: "লিড", "message-billing": "বার্তা বিলিং",
   packages: "প্যাকেজ", pricing: "মূল্য নির্ধারণ", "purchase-requests": "ক্রয় অনুরোধ",
-  subscriptions: "সাবস্ক্রিপশন", "domain-subscriptions": "ডোমেইন সাবস্ক্রিপশন", website: "ওয়েবসাইট",
+  subscriptions: "সাবস্ক্রিপশন", "domain-subscriptions": "ডোমেইন সাবস্ক্রিপশন", "domain-setup": "ডোমেইন সেটআপ", website: "ওয়েবসাইট",
   websites: "ওয়েবসাইট", "website-control": "ওয়েবসাইট নিয়ন্ত্রণ", auth: "অ্যাকাউন্ট", login: "লগইন",
   templates: "টেমপ্লেট", template: "টেমপ্লেট", config: "সেটিংস", settings: "সেটিংস",
   "default-template": "ডিফল্ট ওয়েবসাইট টেমপ্লেট", image: "ছবি", donations: "অনুদান",

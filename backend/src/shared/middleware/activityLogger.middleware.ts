@@ -141,7 +141,8 @@ export const activityLoggerMiddleware = (req: Request, res: Response, next: Next
       const originalJson = res.json.bind(res);
       res.json = (payload: unknown) => { reply = payload; return originalJson(payload); };
       res.on("finish", () => {
-        if (res.statusCode >= 200 && res.statusCode < 300)
+        // Polled checks (domain verify) flag res.locals when they changed nothing.
+        if (res.statusCode >= 200 && res.statusCode < 300 && !res.locals.skipActivityLog)
           void audit.finish(reply).catch((error) => logger.error("Platform activity log failed", error));
       });
       void audit.ready.finally(() => next());

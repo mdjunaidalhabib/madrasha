@@ -67,7 +67,7 @@ function target(path: string): { entity: string; id: number | null; madrasaId: n
   const parts = path.split("?")[0].replace(/^\/api\//, "").replace(/^website\/super\//, "super/website/").split("/").filter(Boolean);
   const numbers = parts.filter((part) => /^\d+$/.test(part));
   const mi = parts.indexOf("madrasas");
-  const subresource = mi >= 0 && ["users", "role-permissions", "subscriptions", "domain-subscriptions"].includes(parts[mi + 2]);
+  const subresource = mi >= 0 && ["users", "role-permissions", "subscriptions", "domain-subscriptions", "domain-setup"].includes(parts[mi + 2]);
   return { entity: parts.filter((part) => !/^\d+$/.test(part)).join("/"),
     id: numbers.length && (!subresource || numbers.length > 1) ? Number(numbers[numbers.length - 1]) : null,
     madrasaId: mi >= 0 && /^\d+$/.test(parts[mi + 1] ?? "") ? Number(parts[mi + 1]) : null };
