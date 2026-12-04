@@ -36,7 +36,7 @@ export function withoutDomain(domains: string[], host: string) {
 
 export class CoolifyError extends Error {
   /** "deploy" = the domain list WAS saved on Coolify but the redeploy call failed. */
-  constructor(message: string, readonly stage: "domains" | "deploy" = "domains") {
+  constructor(message: string, readonly stage: "domains" | "deploy" = "domains", readonly status?: number) {
     super(message);
   }
 }
@@ -66,7 +66,7 @@ export class CoolifyClient {
     if (!response.ok) {
       const message = typeof body === "object" && body ? body.message || JSON.stringify(body.errors || body) : text;
       const hint = response.status === 401 || response.status === 403 ? " (check the API token and its permissions: write + deploy)" : "";
-      throw new CoolifyError(`Coolify ${response.status}: ${String(message).slice(0, 300)}${hint}`);
+      throw new CoolifyError(`Coolify ${response.status}: ${String(message).slice(0, 300)}${hint}`, "domains", response.status);
     }
     return body;
   }
@@ -79,9 +79,18 @@ export class CoolifyClient {
    * (routing + Let's Encrypt). Needs the token's "deploy" permission. */
   async apply(kind: DomainKind) {
     const uuid = this.config.apps[kind];
+    const path = this.config.applyMode === "deploy"
+      ? `/deploy?uuid=${encodeURIComponent(uuid)}&force=false`
+      : `/applications/${uuid}/restart`;
     try {
-      if (this.config.applyMode === "deploy") await this.call(`/deploy?uuid=${encodeURIComponent(uuid)}&force=false`);
-      else await this.call(`/applications/${uuid}/restart`);
+      // Newer Coolify accepts only POST here (405 "changed to a POST request");
+      // older versions only GET - try POST first, fall back on 405.
+      try {
+        await this.call(path, { method: "POST" });
+      } catch (error) {
+        if (!(error instanceof CoolifyError && error.status === 405)) throw error;
+        await this.call(path, { method: "GET" });
+      }
     } catch (error) {
       throw new CoolifyError((error as Error).message, "deploy");
     }

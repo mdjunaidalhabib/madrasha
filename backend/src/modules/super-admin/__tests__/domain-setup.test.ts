@@ -177,3 +177,26 @@ describe("domain already on coolify but never deployed", () => {
     expect(coolify.apply).not.toHaveBeenCalled();
   });
 });
+
+describe("CoolifyClient.apply", () => {
+  const config = { url: "https://c.test", token: "x", apps: { website: "web", admin: "adm" }, applyMode: "deploy" as const, enabled: () => true };
+  const reply = (status: number, body: unknown = {}) => new Response(JSON.stringify(body), { status });
+
+  it("redeploys with POST", async () => {
+    const { CoolifyClient } = await import("../domain-setup/coolify.client");
+    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(reply(200));
+    await new CoolifyClient(config as any).apply("website");
+    expect(fetchMock).toHaveBeenCalledWith("https://c.test/api/v1/deploy?uuid=web&force=false", expect.objectContaining({ method: "POST" }));
+    fetchMock.mockRestore();
+  });
+
+  it("falls back to GET on older Coolify (405)", async () => {
+    const { CoolifyClient } = await import("../domain-setup/coolify.client");
+    const fetchMock = vi.spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(reply(405, { message: "Method not allowed" }))
+      .mockResolvedValueOnce(reply(200));
+    await new CoolifyClient(config as any).apply("website");
+    expect(fetchMock).toHaveBeenLastCalledWith("https://c.test/api/v1/deploy?uuid=web&force=false", expect.objectContaining({ method: "GET" }));
+    fetchMock.mockRestore();
+  });
+});
