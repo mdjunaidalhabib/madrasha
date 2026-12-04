@@ -34,7 +34,12 @@ export function withoutDomain(domains: string[], host: string) {
   return domains.filter((d) => normalizeHost(d) !== host);
 }
 
-export class CoolifyError extends Error {}
+export class CoolifyError extends Error {
+  /** "deploy" = the domain list WAS saved on Coolify but the redeploy call failed. */
+  constructor(message: string, readonly stage: "domains" | "deploy" = "domains") {
+    super(message);
+  }
+}
 
 export class CoolifyClient {
   constructor(private readonly config = coolifyConfig()) {}
@@ -60,7 +65,8 @@ export class CoolifyClient {
     }
     if (!response.ok) {
       const message = typeof body === "object" && body ? body.message || JSON.stringify(body.errors || body) : text;
-      throw new CoolifyError(`Coolify ${response.status}: ${String(message).slice(0, 300)}`);
+      const hint = response.status === 401 || response.status === 403 ? " (check the API token and its permissions: write + deploy)" : "";
+      throw new CoolifyError(`Coolify ${response.status}: ${String(message).slice(0, 300)}${hint}`);
     }
     return body;
   }
@@ -69,12 +75,33 @@ export class CoolifyClient {
     return parseFqdn((await this.call(`/applications/${uuid}`))?.fqdn);
   }
 
-  private async setDomains(uuid: string, domains: string[]) {
-    await this.call(`/applications/${uuid}`, { method: "PATCH", body: JSON.stringify({ domains: domains.join(",") }) });
-    // Proxy labels (routing + Let's Encrypt) are only rebuilt when the
-    // container is recreated.
-    if (this.config.applyMode === "deploy") await this.call(`/deploy?uuid=${encodeURIComponent(uuid)}&force=false`);
-    else await this.call(`/applications/${uuid}/restart`);
+  /** Recreates the app's container so the proxy picks up its domain list
+   * (routing + Let's Encrypt). Needs the token's "deploy" permission. */
+  async apply(kind: DomainKind) {
+    const uuid = this.config.apps[kind];
+    try {
+      if (this.config.applyMode === "deploy") await this.call(`/deploy?uuid=${encodeURIComponent(uuid)}&force=false`);
+      else await this.call(`/applications/${uuid}/restart`);
+    } catch (error) {
+      throw new CoolifyError((error as Error).message, "deploy");
+    }
+  }
+
+  /** true = a deployment of this app is queued/running; null = unknown
+   * (older Coolify without the per-app deployments endpoint). */
+  async isDeploying(kind: DomainKind): Promise<boolean | null> {
+    try {
+      const body = await this.call(`/deployments/applications/${this.config.apps[kind]}?skip=0&take=5`);
+      const list: any[] = Array.isArray(body) ? body : Array.isArray(body?.deployments) ? body.deployments : [];
+      return list.some((d) => ["queued", "in_progress"].includes(String(d?.status)));
+    } catch {
+      return null;
+    }
+  }
+
+  private async setDomains(kind: DomainKind, domains: string[]) {
+    await this.call(`/applications/${this.config.apps[kind]}`, { method: "PATCH", body: JSON.stringify({ domains: domains.join(",") }) });
+    await this.apply(kind);
   }
 
   /** Adds the domain unless already present. true = changed (app restarting). */
@@ -83,7 +110,7 @@ export class CoolifyClient {
     const current = await this.domains(uuid);
     const next = withDomain(current, host);
     if (next === current) return false;
-    await this.setDomains(uuid, next);
+    await this.setDomains(kind, next);
     return true;
   }
 
@@ -92,7 +119,7 @@ export class CoolifyClient {
     const current = await this.domains(uuid);
     const next = withoutDomain(current, host);
     if (next.length === current.length) return false;
-    await this.setDomains(uuid, next);
+    await this.setDomains(kind, next);
     return true;
   }
 }

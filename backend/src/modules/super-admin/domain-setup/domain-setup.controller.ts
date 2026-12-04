@@ -26,5 +26,9 @@ export const verifyDomainSetup = handle(async (req, res) => {
 });
 
 export const disconnectDomainSetup = handle(async (req, res) => {
-  res.json({ data: await domainSetupService.disconnect(id(req.params.id), parseKind(req.params.kind)) });
+  res.json({ data: await domainSetupService.disconnect(id(req.params.id), parseKind(req.params.kind), req.query.domain) });
+});
+
+export const redeployDomainApp = handle(async (req, res) => {
+  res.json({ data: await domainSetupService.redeploy(id(req.params.id), parseKind(req.params.kind)) });
 });

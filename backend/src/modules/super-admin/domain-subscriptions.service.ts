@@ -8,6 +8,7 @@ import { DomainSubscriptionsRepository } from "./domain-subscriptions.repository
 import { DomainSubscriptionDto } from "./domain-subscriptions.dto";
 import { dateOnly } from "./subscriptions.service";
 import { MADRASA_ACTIVITY } from "./superadmin.constants";
+import { domainSetupService } from "./domain-setup/domain-setup.service";
 
 const schema = z
   .object({
@@ -99,7 +100,7 @@ export class DomainSubscriptionsService {
     }
   }
   async remove(madrasaId: number, id: number) {
-    return this.repository.transaction(async (tx) => {
+    const domain = await this.repository.transaction(async (tx) => {
       if (!(await subscriptionsRepository.lock(tx, madrasaId))) throw new NotFoundError();
       const row = await this.repository.find(tx, madrasaId, id);
       if (!row) throw new NotFoundError();
@@ -113,7 +114,10 @@ export class DomainSubscriptionsService {
         id,
         "Domain manually disconnected",
       );
+      return row.domain;
     });
+    // Also take it off the Coolify website app (skipped while still in use).
+    await domainSetupService.release("website", domain);
   }
 }
 export const domainSubscriptionsService = new DomainSubscriptionsService();

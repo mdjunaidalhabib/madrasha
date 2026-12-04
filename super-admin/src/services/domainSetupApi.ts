@@ -27,6 +27,14 @@ export async function verifyDomain(madrasaId: number, kind: DomainKind, domain: 
   return (await api.post(`/super/madrasas/${madrasaId}/domain-setup/${kind}/verify`, { domain, force })).data.data;
 }
 
-export async function disconnectDomain(madrasaId: number, kind: DomainKind) {
-  return (await api.delete(`/super/madrasas/${madrasaId}/domain-setup/${kind}`)).data.data;
+export type DomainDisconnectResult = { disconnected: boolean; server_removed: boolean; server_error: string | null };
+
+/** domain = an unsaved attempt to take off the Coolify app (ignored when a domain is saved). */
+export async function disconnectDomain(madrasaId: number, kind: DomainKind, domain?: string): Promise<DomainDisconnectResult> {
+  return (await api.delete(`/super/madrasas/${madrasaId}/domain-setup/${kind}`, { params: domain ? { domain } : undefined })).data.data;
+}
+
+/** Asks Coolify to redeploy the app (when an automatic redeploy failed). */
+export async function redeployDomainApp(madrasaId: number, kind: DomainKind) {
+  return (await api.post(`/super/madrasas/${madrasaId}/domain-setup/${kind}/redeploy`)).data.data;
 }

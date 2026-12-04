@@ -1,6 +1,6 @@
 import { renewSubscription, cancelAndRefund, listExpiredSubscriptions, listDomainSubscriptions, createDomainSubscription, updateDomainSubscription, removeDomainSubscription } from "./subscriptions.controller";
 import { Router } from "express";
-import { getDomainSetup, verifyDomainSetup, disconnectDomainSetup } from "./domain-setup/domain-setup.controller";
+import { getDomainSetup, verifyDomainSetup, disconnectDomainSetup, redeployDomainApp } from "./domain-setup/domain-setup.controller";
 import { getPlatformActivities } from "./platform-activity.controller";
 import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middleware";
 
@@ -180,6 +180,7 @@ router.delete("/madrasas/:id/domain-subscriptions/:domainId", superAdminMiddlewa
 router.get("/madrasas/:id/domain-setup", superAdminMiddleware, getDomainSetup);
 router.post("/madrasas/:id/domain-setup/:kind/verify", superAdminMiddleware, verifyDomainSetup);
 router.delete("/madrasas/:id/domain-setup/:kind", superAdminMiddleware, disconnectDomainSetup);
+router.post("/madrasas/:id/domain-setup/:kind/redeploy", superAdminMiddleware, redeployDomainApp);
 router.get("/madrasas", superAdminMiddleware, listMadrasas);
 router.get("/madrasas/next-code", superAdminMiddleware, getNextInstitutionCode);
 router.post("/madrasas", superAdminMiddleware, createMadrasa);

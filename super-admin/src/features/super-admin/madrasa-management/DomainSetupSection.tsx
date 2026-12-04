@@ -7,6 +7,7 @@ import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import {
   disconnectDomain,
   getDomainSetup,
+  redeployDomainApp,
   verifyDomain,
   type DomainKind,
   type DomainSetupStatus,
@@ -115,27 +116,47 @@ function DomainCard({
       onConfirm: () => run(host, MAX_POLLS, true),
     });
 
+  // Saved domain -> disconnect + remove from server. Unsaved attempt (it may
+  // already be on the Coolify app) -> remove from server only.
+  const removeTarget = saved || host;
   const confirmDisconnect = () =>
-    saved &&
+    removeTarget &&
     useConfirmStore.getState().show({
-      title: t.disconnectTitle,
-      message: t.disconnectMessage(saved),
-      confirmText: t.disconnect,
+      title: saved ? t.disconnectTitle : t.removeTitle,
+      message: saved ? t.disconnectMessage(removeTarget) : t.removeMessage(removeTarget),
+      confirmText: saved ? t.disconnect : t.removeFromServer,
       danger: true,
       onConfirm: async () => {
         try {
-          await disconnectDomain(madrasaId, kind);
+          const data = await disconnectDomain(madrasaId, kind, removeTarget);
           clearTimeout(timer.current);
           setResult(null);
           setPolls(0);
           setInput("");
-          onChanged(kind, null);
-          show(t.disconnected, "success");
+          if (saved) onChanged(kind, null);
+          if (data.server_error) show(t.serverError(data.server_error), "error");
+          else show(saved ? t.disconnected : data.server_removed ? t.removedFromServer : t.notOnServer, "success");
         } catch (error) {
           show(errorMessage(error) || t.failed, "error");
         }
       },
     });
+
+  const redeploy = async () => {
+    setBusy(true);
+    try {
+      await redeployDomainApp(madrasaId, kind);
+      show(t.redeployStarted, "success");
+      // Coolify needs a while to rebuild - start the normal SSL wait loop.
+      setPolls(1);
+      clearTimeout(timer.current);
+      timer.current = setTimeout(() => void run(host, 1), POLL_MS);
+    } catch (error) {
+      show(errorMessage(error) || t.failed, "error");
+    } finally {
+      if (alive.current) setBusy(false);
+    }
+  };
 
   const copy = async (value: string) => {
     try {
@@ -196,10 +217,10 @@ function DomainCard({
           {busy ? <Loader2 size={16} className="animate-spin" aria-hidden="true" /> : null}
           {busy ? t.checking : r ? t.recheck : t.verify}
         </Button>
-        {saved && (
+        {(saved || (host && status.automation[kind])) && (
           <Button type="button" variant="secondary" className="shrink-0" disabled={busy} onClick={confirmDisconnect}>
             <Link2Off size={16} aria-hidden="true" />
-            {t.disconnect}
+            {saved ? t.disconnect : t.removeFromServer}
           </Button>
         )}
       </div>
@@ -244,6 +265,15 @@ function DomainCard({
           <Step state={sslState} label={t.stepSsl} detail={sslDetail} />
           <Step state={r.connected ? "ok" : "idle"} label={t.stepDone} detail={r.connected ? t.done(r.domain) : undefined} />
         </ol>
+      )}
+
+      {r && !r.connected && !busy && !waiting && r.dns.ok && r.server.mode === "coolify" && (
+        <div className="flex flex-wrap items-center gap-2 rounded-lg bg-amber-50 px-3 py-2 dark:bg-amber-900/20">
+          <p className="flex-1 text-xs text-amber-800 dark:text-amber-200">{t.redeployHint}</p>
+          <Button type="button" variant="secondary" className="shrink-0" onClick={() => void redeploy()}>
+            {t.redeploy}
+          </Button>
+        </div>
       )}
 
       {r && !r.connected && !busy && !waiting && (
