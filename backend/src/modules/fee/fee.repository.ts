@@ -269,6 +269,27 @@ export class FeeRepository {
     return (agg._max.sortOrder ?? -1) + 1;
   }
 
+  /** Makes sure the tenant has its "সেশন চার্জ" ফি ধরণ (the one flagged
+   * isSessionCharge - billed to promoted students only). Tenants seeded before
+   * it existed get it now: an existing row with the default name is flagged,
+   * otherwise the default row is appended. No-op once one is flagged. */
+  async ensureSessionChargeCategory(madrasaId: number) {
+    if (await prisma.feeCategory.count({ where: { madrasaId, isSessionCharge: true } })) return;
+    const name = FEE_CATEGORY_DEFAULTS.find((c) => c.isSessionCharge)?.name;
+    if (!name) return;
+    const existing = await prisma.feeCategory.findFirst({ where: { madrasaId, name }, select: { id: true } });
+    if (existing) {
+      await prisma.feeCategory.update({
+        where: { id: existing.id },
+        data: { isSessionCharge: true, isAdmissionType: false },
+      });
+      return;
+    }
+    await prisma.feeCategory.create({
+      data: { madrasaId, name, isAdmissionType: false, isSessionCharge: true, sortOrder: await this.nextCategorySortOrder(madrasaId) },
+    });
+  }
+
   findCategories(madrasaId: number, activeOnly = false) {
     return prisma.feeCategory.findMany({
       where: { madrasaId, ...(activeOnly ? { isActive: true } : {}) },
@@ -327,15 +348,6 @@ export class FeeRepository {
       where: { studentId, status: { in: ["PROMOTED", "RETAINED"] }, batch: { madrasaId, toYear: sessionName } },
     });
     return count > 0;
-  }
-
-  async findBillingRules(madrasaId: number) {
-    const row = await prisma.madrasa.findUnique({ where: { id: madrasaId }, select: { feeBillingRules: true } });
-    return row?.feeBillingRules ?? null;
-  }
-
-  updateBillingRules(madrasaId: number, rules: { sessionCharge: boolean; promotionAdmissionFee: boolean }) {
-    return prisma.madrasa.update({ where: { id: madrasaId }, data: { feeBillingRules: rules }, select: { id: true } });
   }
 
   /** Active ফি ধরণ names marked সেশন চার্জ (FeeCategory.isSessionCharge). */

@@ -120,14 +120,6 @@ const applyDiscount = (
   };
 };
 
-/** ফি ধরণ সেটিংস -> বিলিং নিয়ম (Madrasa.feeBillingRules). */
-export interface FeeBillingRules {
-  /** সেশন চার্জ-চিহ্নিত ফি সব ছাত্রের (নতুন ও পুরনো) প্রতি সেশনে বিল হবে (default ON). */
-  session_charge: boolean;
-  /** প্রমোশন/একই শ্রেণিতে থাকা ছাত্রদের নতুন সেশনে ভর্তি ফি (default OFF). */
-  promotion_admission_fee: boolean;
-}
-
 const buildAutoInvoiceRows = (
   madrasaId: number,
   studentId: number,
@@ -383,27 +375,21 @@ export class FeeService {
     try {
       const count = await this.repository.countCategories(madrasaId);
       if (count === 0) await this.repository.seedDefaultCategories(madrasaId);
+      else await this.repository.ensureSessionChargeCategory(madrasaId);
       return await this.repository.findCategories(madrasaId);
     } catch (err) {
       return friendlyFailure("getFeeCategories error:", err, t({ bn: "ফি ধরণ লোড করা যায়নি", en: "Failed to load fee categories" }));
     }
   }
 
-  /** বিলিং নিয়ম with defaults applied - a missing key means the default. */
-  async getBillingRules(madrasaId: number): Promise<FeeBillingRules> {
-    const raw = (await this.repository.findBillingRules(madrasaId)) as Record<string, unknown> | null;
-    return {
-      session_charge: raw?.sessionCharge !== false,
-      promotion_admission_fee: raw?.promotionAdmissionFee === true,
-    };
-  }
-
-  /** Drops the fee structures the বিলিং নিয়ম say this student must not be
-   * billed for (ফি ধরণ flags are DB-driven, never hardcoded names):
-   *  - সেশন চার্জ OFF: no সেশন চার্জ-type fee for anyone.
-   *  - প্রমোশনে ভর্তি ফি OFF: a student carried into this session by
-   *    promotion/retention (never admitted into it) skips admission-type fees.
-   * Rules/promotion history are only looked up when such a fee is present. */
+  /** Drops the fee structures this student must not be billed for (ফি ধরণ
+   * flags are DB-driven, never hardcoded names):
+   *  - ভর্তি-ধরণের ফি: only a student admitted into this session pays it; a
+   *    student carried in by প্রমোশন (promoted/retained) never does.
+   *  - সেশন চার্জ: billed only to a student carried in by প্রমোশন. Switching
+   *    the "সেশন চার্জ" ফি ধরণ off also switches its fee structures off
+   *    (see updateCategory), so students then move up with no charge at all.
+   * Promotion history is only looked up when such a fee is present. */
   private async applyBillingRules<T extends { feeType: string }>(
     madrasaId: number,
     studentId: number,
@@ -421,35 +407,8 @@ export class FeeService {
     const hasSessionCharge = structures.some((s) => sessionCharge.has(s.feeType));
     if (!hasAdmission && !hasSessionCharge) return structures;
 
-    const rules = await this.getBillingRules(madrasaId);
-    let result = structures;
-    if (hasSessionCharge && !rules.session_charge) {
-      result = result.filter((s) => !sessionCharge.has(s.feeType));
-    }
-    if (
-      !rules.promotion_admission_fee &&
-      result.some((s) => admission.has(s.feeType)) &&
-      (await this.repository.wasCarriedIntoSession(madrasaId, studentId, sessionName))
-    ) {
-      result = result.filter((s) => !admission.has(s.feeType));
-    }
-    return result;
-  }
-
-  async updateBillingRules(madrasaId: number, dto: Partial<FeeBillingRules>) {
-    const next = await this.getBillingRules(madrasaId);
-    for (const key of ["session_charge", "promotion_admission_fee"] as const) {
-      if (dto?.[key] === undefined) continue;
-      if (typeof dto[key] !== "boolean") {
-        throw new BadRequestError(t({ bn: "অবৈধ মান", en: "Invalid value" }));
-      }
-      next[key] = dto[key] as boolean;
-    }
-    await this.repository.updateBillingRules(madrasaId, {
-      sessionCharge: next.session_charge,
-      promotionAdmissionFee: next.promotion_admission_fee,
-    });
-    return next;
+    const carried = await this.repository.wasCarriedIntoSession(madrasaId, studentId, sessionName);
+    return structures.filter((s) => (carried ? !admission.has(s.feeType) : !sessionCharge.has(s.feeType)));
   }
 
   /** Active category names flagged isAdmissionType - replaces the old

@@ -15,8 +15,6 @@ import {
   createFeeCategory,
   updateFeeCategory,
   deleteFeeCategory,
-  getFeeBillingRules,
-  updateFeeBillingRules,
   getInvoices,
   getOverdueFees,
   getPendingInvoices,
@@ -68,8 +66,6 @@ router.get("/fee-categories", rbacMiddleware("fee.read"), getFeeCategories);
 router.post("/fee-categories", rbacMiddleware("fee.manage"), createFeeCategory);
 router.patch("/fee-categories/:id", rbacMiddleware("fee.manage"), updateFeeCategory);
 router.delete("/fee-categories/:id", rbacMiddleware("fee.manage"), deleteFeeCategory);
-router.get("/fee-billing-rules", rbacMiddleware("fee.read"), getFeeBillingRules);
-router.put("/fee-billing-rules", rbacMiddleware("fee.manage"), updateFeeBillingRules);
 
 /* ================= INVOICES ================= */
 // Runs auto-billing for every currently-enrolled student in a class/session -

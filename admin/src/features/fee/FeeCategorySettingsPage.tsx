@@ -1,12 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowLeft, Check, Pencil, Plus, Trash2, X } from "lucide-react";
-import {
-  feeBillingRulesApi,
-  feeCategoryApi,
-  type FeeBillingRules,
-  type FeeCategoryItem,
-} from "../../services/phase2Api";
+import { ArrowLeft, Check, Info, Pencil, Plus, Trash2, X } from "lucide-react";
+import { feeCategoryApi, type FeeCategoryItem } from "../../services/phase2Api";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
@@ -57,34 +52,6 @@ const FeeCategorySettingsPage = () => {
     loadCategories();
   }, [loadCategories]);
 
-  // বিলিং নিয়ম - two on/off switches stored per madrasa (backend getBillingRules).
-  const [rules, setRules] = useState<FeeBillingRules | null>(null);
-  const [savingRule, setSavingRule] = useState<keyof FeeBillingRules | null>(null);
-
-  useEffect(() => {
-    feeBillingRulesApi
-      .get()
-      .then((res) => setRules(res.data?.data ?? null))
-      .catch((err) => logger.error("LOAD FEE BILLING RULES ERROR:", err));
-  }, []);
-
-  const toggleRule = async (key: keyof FeeBillingRules, value: boolean) => {
-    if (!rules) return;
-    const previous = rules;
-    setRules({ ...rules, [key]: value });
-    try {
-      setSavingRule(key);
-      const res = await feeBillingRulesApi.update({ [key]: value });
-      if (res.data?.data) setRules(res.data.data);
-      useToastStore.getState().show(getText(feeCategoryText).rulesSaved, "success");
-    } catch (err: any) {
-      setRules(previous);
-      useToastStore.getState().show(getErrorMessage(err, getText(feeCategoryText).saveFailed), "error");
-    } finally {
-      setSavingRule(null);
-    }
-  };
-
   const handleCreate = async () => {
     const name = newName.trim();
     if (!name) {
@@ -132,49 +99,6 @@ const FeeCategorySettingsPage = () => {
       setSavingEdit(false);
     }
   };
-
-  // ভর্তি ফি / সেশন চার্জ মার্ক - একটি ফি ধরণ একসাথে দুটো হতে পারে না
-  // (backend একটি চালু করলে অন্যটি বন্ধ করে দেয়)।
-  const toggleMark = async (category: FeeCategoryItem, mark: "admission" | "session") => {
-    const payload =
-      mark === "admission"
-        ? { is_admission_type: !category.isAdmissionType }
-        : { is_session_charge: !category.isSessionCharge };
-    try {
-      await feeCategoryApi.update(category.id, payload);
-      setCategories((prev) =>
-        prev.map((c) => {
-          if (c.id !== category.id) return c;
-          if (mark === "admission") {
-            const on = !c.isAdmissionType;
-            return { ...c, isAdmissionType: on, isSessionCharge: on ? false : c.isSessionCharge };
-          }
-          const on = !c.isSessionCharge;
-          return { ...c, isSessionCharge: on, isAdmissionType: on ? false : c.isAdmissionType };
-        }),
-      );
-    } catch (err: any) {
-      useToastStore.getState().show(getErrorMessage(err, getText(feeCategoryText).updateFailed), "error");
-    }
-  };
-
-  const markChip = (active: boolean, label: string, onClick: () => void, tone: "violet" | "amber") => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={t.markHint}
-      aria-pressed={active}
-      className={`rounded-full border px-2 py-0.5 text-[11px] font-medium transition ${
-        active
-          ? tone === "violet"
-            ? "border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-900/60 dark:bg-violet-950/40 dark:text-violet-300"
-            : "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
-          : "border-dashed border-gray-200 text-gray-400 hover:border-gray-300 hover:text-gray-600 dark:border-slate-700 dark:text-slate-500 dark:hover:text-slate-300"
-      }`}
-    >
-      {label}
-    </button>
-  );
 
   const applyToggleActive = async (category: FeeCategoryItem) => {
     try {
@@ -272,10 +196,6 @@ const FeeCategorySettingsPage = () => {
           )}
         </div>
         <div className="flex shrink-0 flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1.5">
-            {markChip(Boolean(category.isAdmissionType), t.markAdmission, () => toggleMark(category, "admission"), "violet")}
-            {markChip(Boolean(category.isSessionCharge), t.markSessionCharge, () => toggleMark(category, "session"), "amber")}
-          </div>
           <ToggleSwitch
             checked={category.isActive}
             onChange={() => handleToggleActive(category)}
@@ -355,44 +275,10 @@ const FeeCategorySettingsPage = () => {
         </div>
       </SectionCard>
 
-      <SectionCard title={t.rulesTitle} hint={t.rulesHint}>
-        {!rules ? (
-          <SkeletonList items={2} />
-        ) : (
-          <div className="divide-y divide-gray-100 dark:divide-slate-800">
-            {(
-              [
-                ["session_charge", t.sessionFeeTitle, t.sessionFeeHint],
-                ["promotion_admission_fee", t.promotionFeeTitle, t.promotionFeeHint],
-              ] as const
-            ).map(([key, title, hint]) => (
-              <div key={key} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-                <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm font-medium text-gray-800 dark:text-slate-200">{title}</span>
-                    <span
-                      className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
-                        rules[key]
-                          ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300"
-                          : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400"
-                      }`}
-                    >
-                      {rules[key] ? t.on : t.off}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-gray-500 dark:text-slate-400">{hint}</p>
-                </div>
-                <ToggleSwitch
-                  checked={rules[key]}
-                  disabled={savingRule !== null}
-                  onChange={(value) => toggleRule(key, value)}
-                  title={title}
-                />
-              </div>
-            ))}
-          </div>
-        )}
-      </SectionCard>
+      <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm leading-relaxed text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200">
+        <Info size={16} className="mt-0.5 shrink-0" />
+        <p>{t.sessionChargeNote}</p>
+      </div>
     </div>
   );
 };

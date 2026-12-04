@@ -155,17 +155,6 @@ export interface FeeCategoryItem {
   isActive: boolean;
 }
 
-/** ফি ধরণ সেটিংস -> বিলিং নিয়ম. */
-export interface FeeBillingRules {
-  session_charge: boolean;
-  promotion_admission_fee: boolean;
-}
-
-export const feeBillingRulesApi = {
-  get: () => api.get("/fee-billing-rules"),
-  update: (payload: Partial<FeeBillingRules>) => api.put("/fee-billing-rules", payload),
-};
-
 export const feeCategoryApi = {
   list: () => api.get("/fee-categories"),
   create: (payload: { name: string; is_admission_type?: boolean }) =>

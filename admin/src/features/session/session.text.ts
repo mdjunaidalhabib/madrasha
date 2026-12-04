@@ -31,6 +31,8 @@ export const sessionText = defineText({
     division: "{{division}}",
     startDate: "শুরুর তারিখ",
     endDate: "শেষের তারিখ",
+    editHint:
+      "নতুন বছরের জন্য এই {{session}} এডিট করবেন না — নতুন {{session}} তৈরি করে ভর্তি চালু করুন। তথ্য থাকা {{session}}ের বছর বা তারিখ এমনভাবে বদলানো যায় না যাতে আগের রেকর্ড বাইরে পড়ে যায়।",
     cannotDelete: "মুছে ফেলা যাচ্ছে না",
     understood: "বুঝেছি",
     goToTrash: "ট্র্যাশে যান",
@@ -96,6 +98,8 @@ export const sessionText = defineText({
     division: "{{division}}",
     startDate: "Start date",
     endDate: "End date",
+    editHint:
+      "Don't edit this {{session}} for a new year — create a new {{session}} and open admissions for it. A {{session}} that has records can't have its year or dates changed in a way that leaves those records outside it.",
     cannotDelete: "Cannot delete",
     understood: "Got it",
     goToTrash: "Go to trash",

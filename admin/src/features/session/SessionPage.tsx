@@ -575,6 +575,9 @@ const SessionPage = () => {
               className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
+          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+            {t.editHint}
+          </p>
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button

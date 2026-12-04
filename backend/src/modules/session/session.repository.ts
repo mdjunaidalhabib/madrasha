@@ -112,6 +112,33 @@ export class SessionRepository {
     return { activeStudentCount, rejectedStudentCount, trashedStudentCount, feeStructureCount, invoicedFeeStructureCount };
   }
 
+  /** What an edit of this session's name/dates must not disconnect from it
+   * (see SessionService.update): whether it holds any real data at all, and
+   * the earliest/latest due date of its invoices that fall inside its
+   * current date range (advance-admission invoices due before the start are
+   * ignored - they were never inside the range). */
+  async findUsageForEdit(id: number, madrasaId: number, range: { startDate: Date; endDate: Date }) {
+    const [studentCount, feeStructureCount, examCandidateCount, dueRange] = await Promise.all([
+      prisma.student.count({ where: { sessionId: id, madrasaId } }),
+      prisma.feeStructure.count({ where: { sessionId: id, madrasaId } }),
+      prisma.examCandidate.count({ where: { sessionId: id, madrasaId } }),
+      prisma.invoice.aggregate({
+        where: {
+          madrasaId,
+          feeStructure: { sessionId: id },
+          dueDate: { gte: range.startDate, lte: range.endDate },
+        },
+        _min: { dueDate: true },
+        _max: { dueDate: true },
+      }),
+    ]);
+    return {
+      hasData: studentCount + feeStructureCount + examCandidateCount > 0,
+      firstDue: dueRange._min.dueDate,
+      lastDue: dueRange._max.dueDate,
+    };
+  }
+
   /** Only ever called after the service confirms invoicedFeeStructureCount
    * is 0, but the `invoices: { none: {} }` guard is kept here too so this
    * method stays safe to call in isolation even if that check is ever

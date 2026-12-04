@@ -101,7 +101,6 @@ describe("advance admission billing (আগামী সেশনে ভর্�
     admissionDate: Date,
     today: Date,
     carried = false,
-    rules: Record<string, unknown> | null = null,
   ) => {
     vi.useFakeTimers();
     vi.setSystemTime(today);
@@ -112,7 +111,6 @@ describe("advance admission billing (আগামী সেশনে ভর্�
         findDiscountsForStudent: vi.fn().mockResolvedValue([]),
         findAdmissionCategoryNames: vi.fn().mockResolvedValue(["ভর্তি"]),
         findSessionChargeCategoryNames: vi.fn().mockResolvedValue(["সেশন চার্জ"]),
-        findBillingRules: vi.fn().mockResolvedValue(rules),
         wasCarriedIntoSession: vi.fn().mockResolvedValue(carried),
         runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn({})),
         generateInvoicesOnTx: vi.fn((_tx: unknown, rows: unknown[]) => Promise.resolve(rows.length)),
@@ -127,7 +125,7 @@ describe("advance admission billing (আগামী সেশনে ভর্�
   it("bills the admission fee now (due today) and no monthly fee before the session starts", async () => {
     const today = new Date("2026-12-03T06:00:00Z");
     const rows = await billFor(UPCOMING, new Date("2026-12-03"), today);
-    expect(rows!.map((r) => r.title)).toEqual(["ভর্তি ফি", "সেশন চার্জ"]);
+    expect(rows!.map((r) => r.title)).toEqual(["ভর্তি ফি"]);
     expect(rows![0].dueDate.getTime()).toBe(today.getTime());
   });
 
@@ -145,25 +143,11 @@ describe("advance admission billing (আগামী সেশনে ভর্�
     expect(rows!.filter((r) => r.month !== null).map((r) => r.month)).toEqual(["2026-01", "2026-02"]);
   });
 
-  it("bills সেশন চার্জ to promoted and new students alike while the switch is on", async () => {
+  it("bills সেশন চার্জ only to students promoted into the session", async () => {
     const promoted = await billFor(CURRENT, new Date("2025-02-01"), new Date("2026-02-20T06:00:00Z"), true);
     const admitted = await billFor(CURRENT, new Date("2026-02-01"), new Date("2026-02-20T06:00:00Z"), false);
     expect(promoted!.map((r) => r.title)).toContain("সেশন চার্জ");
-    expect(admitted!.map((r) => r.title)).toContain("সেশন চার্জ");
-  });
-
-  it("bills সেশন চার্জ to nobody while the switch is off", async () => {
-    const rows = await billFor(CURRENT, new Date("2026-02-01"), new Date("2026-02-20T06:00:00Z"), false, {
-      sessionCharge: false,
-    });
-    expect(rows!.map((r) => r.title)).toEqual(["ভর্তি ফি", "মাসিক বেতন"]);
-  });
-
-  it("bills the admission fee to promoted students when প্রমোশনে ভর্তি ফি is switched on", async () => {
-    const rows = await billFor(CURRENT, new Date("2025-02-01"), new Date("2026-02-20T06:00:00Z"), true, {
-      promotionAdmissionFee: true,
-    });
-    expect(rows!.map((r) => r.title)).toContain("ভর্তি ফি");
+    expect(admitted!.map((r) => r.title)).toEqual(["ভর্তি ফি", "মাসিক বেতন"]);
   });
 
   it("still bills the admission fee to a student admitted into the session", async () => {

@@ -18,6 +18,13 @@ const parseDate = (value: unknown, label: string): Date => {
   return date;
 };
 
+/** Four-digit years written in a session name ("সেশন ২০২৬", "2026-27",
+ * "১৪৪৭ হিজরি"), Bangla digits normalised. */
+const yearsInName = (name: string): string[] => {
+  const ascii = name.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
+  return ascii.match(/(?<!\d)\d{4}(?!\d)/g) ?? [];
+};
+
 export class SessionService {
   constructor(private readonly repository: SessionRepository = sessionRepository) {}
 
@@ -96,18 +103,19 @@ export class SessionService {
 
     // Only one date sent: check it against the stored other date, so an edit
     // can never leave end before start (which would silently stop billing).
-    if (data.startDate || data.endDate) {
-      let startDate = data.startDate as Date | undefined;
-      let endDate = data.endDate as Date | undefined;
-      if (!startDate || !endDate) {
-        const existing = await this.repository.findSessionForTenant(id, madrasaId);
-        if (!existing) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
-        startDate ??= existing.startDate;
-        endDate ??= existing.endDate;
-      }
+    if (data.startDate || data.endDate || data.name !== undefined) {
+      const existing = await this.repository.findSessionForTenant(id, madrasaId);
+      if (!existing) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
+      const startDate = (data.startDate as Date | undefined) ?? existing.startDate;
+      const endDate = (data.endDate as Date | undefined) ?? existing.endDate;
       if (startDate >= endDate) {
         throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
       }
+      await this.assertEditKeepsHistory(id, madrasaId, existing, {
+        name: (data.name as string | undefined) ?? existing.name,
+        startDate,
+        endDate,
+      });
     }
 
     try {
@@ -119,6 +127,66 @@ export class SessionService {
         throw new ConflictError(t({ bn: "এই নামে একটি সেশন ইতিমধ্যে আছে", en: "A session with this name already exists" }));
       }
       return friendlyFailure("updateSession error:", err, t({ bn: "সেশন আপডেট করা যায়নি", en: "Failed to update session" }));
+    }
+  }
+
+  /** A session that already holds a year's records (students, fee
+   * structures/invoices, exam candidates) must not be "turned into" another
+   * year by editing it - e.g. সেশন ২০২৬ renamed/re-dated to 2027 in December.
+   * That would relabel the whole 2026 history as 2027, stop the current
+   * month's billing (today falls outside the new dates) and orphan invoices
+   * whose due dates no longer fall inside the session. A fresh session with
+   * no data yet can still be edited freely, and safe edits (spelling fixes,
+   * extending the end date, moving the start earlier) stay allowed. */
+  private async assertEditKeepsHistory(
+    id: number,
+    madrasaId: number,
+    existing: { name: string; startDate: Date; endDate: Date; isActive: boolean },
+    next: { name: string; startDate: Date; endDate: Date },
+  ) {
+    const oldYears = yearsInName(existing.name);
+    const newYears = new Set(yearsInName(next.name));
+    const yearChanged = oldYears.some((y) => !newYears.has(y));
+    const datesChanged =
+      next.startDate.getTime() !== existing.startDate.getTime() || next.endDate.getTime() !== existing.endDate.getTime();
+    if (!yearChanged && !datesChanged) return;
+
+    const usage = await this.repository.findUsageForEdit(id, madrasaId, existing);
+    if (!usage.hasData) return;
+
+    const newSessionHint = {
+      bn: " — নতুন বছরের জন্য নতুন সেশন তৈরি করুন, সেশন পেজ থেকে ভর্তি চালু করুন, আর বছর শুরু হলে প্রমোশন করুন বা নতুন সেশনকে চলতি সেশন করুন।",
+      en: " — create a new session for the new year, open admissions for it from the session page, and promote students or make it current when the year begins.",
+    };
+    const block = (bn: string, en: string): never => {
+      throw new BadRequestError(t({ bn: bn + newSessionHint.bn, en: en + newSessionHint.en }));
+    };
+
+    if (yearChanged) {
+      block(
+        `"${existing.name}" সেশনে ইতিমধ্যে শিক্ষার্থী/ফি/পরীক্ষার তথ্য আছে, তাই এর নামের বছর বদলানো যাবে না`,
+        `Session "${existing.name}" already has student/fee/exam records, so the year in its name can't be changed`,
+      );
+    }
+
+    const now = new Date();
+    const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+    const covers = (range: { startDate: Date; endDate: Date }, time: number) =>
+      range.startDate.getTime() <= time && time <= range.endDate.getTime();
+    if (existing.isActive && covers(existing, today) && !covers(next, today)) {
+      block(
+        "এটি চলতি সেশন এবং নতুন তারিখে আজকের দিন বাদ পড়ে যাচ্ছে — এতে শিক্ষার্থীদের এই মাসের ফি তৈরি হওয়া বন্ধ হয়ে যাবে",
+        "This is the current session and the new dates leave out today — monthly fees would stop being billed for its students",
+      );
+    }
+    if (
+      (usage.firstDue && next.startDate.getTime() > usage.firstDue.getTime()) ||
+      (usage.lastDue && next.endDate.getTime() < usage.lastDue.getTime())
+    ) {
+      block(
+        "এই সেশনের কিছু ইনভয়েস নতুন তারিখের বাইরে পড়ে যাচ্ছে — তারিখ এমনভাবে দিন যাতে আগের ইনভয়েসগুলো সেশনের মধ্যেই থাকে",
+        "Some of this session's invoices would fall outside the new dates — keep its existing invoices inside the session",
+      );
     }
   }
 

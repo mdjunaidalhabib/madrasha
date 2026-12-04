@@ -158,20 +158,8 @@ export const feeCategoryText = defineText({
     newPlaceholder: "নতুন ফি ধরণের নাম",
     emptyTitle: "এখনো কোনো ফি ধরণ যোগ করা হয়নি",
     emptyHint: "উপরের ফর্ম থেকে প্রথম ফি ধরণটি যোগ করুন।",
-    rulesTitle: "বিলিং নিয়ম",
-    rulesHint: "চালু থাকলে নিয়মটি কাজ করবে, বন্ধ থাকলে করবে না",
-    sessionFeeTitle: "সেশন চার্জ",
-    sessionFeeHint:
-      "চালু থাকলে \"সেশন চার্জ\" চিহ্ন দেওয়া ফি ধরণ নতুন-পুরনো সব {{student}}র প্রতি সেশনে একবার বিল হবে। বন্ধ থাকলে কারো হবে না।",
-    markAdmission: "ভর্তি ফি",
-    markSessionCharge: "সেশন চার্জ",
-    markHint: "ফি ধরণটি কোন নিয়মে পড়বে - চাপ দিয়ে চালু/বন্ধ করুন",
-    promotionFeeTitle: "প্রমোশনে ভর্তি ফি",
-    promotionFeeHint:
-      "চালু থাকলে প্রমোশন পাওয়া (বা একই শ্রেণিতে রাখা) {{student}}দের নতুন সেশনে ভর্তি-ধরণের ফি বিল হবে। বন্ধ থাকলে শুধু নতুন ভর্তির {{student}}রা ভর্তি ফি দেবে।",
-    on: "চালু",
-    off: "বন্ধ",
-    rulesSaved: "বিলিং নিয়ম সংরক্ষণ করা হয়েছে",
+    sessionChargeNote:
+      "\"সেশন চার্জ\" ফি ধরণ চালু থাকলে প্রমোশনের সময় {{student}}দের সেশন চার্জ বিল হবে। বন্ধ থাকলে কোনো চার্জ ছাড়াই পরের শ্রেণিতে চলে যাবে। নতুন ভর্তির {{student}}রা সেশন চার্জ নয়, ভর্তি ফি দেবে।",
   },
   en: {
     enterName: "Enter a name",
@@ -195,20 +183,8 @@ export const feeCategoryText = defineText({
     newPlaceholder: "New fee type name",
     emptyTitle: "No fee types added yet",
     emptyHint: "Add the first fee type using the form above.",
-    rulesTitle: "Billing Rules",
-    rulesHint: "A rule applies while it is on, and not while it is off",
-    sessionFeeTitle: "Session charge",
-    sessionFeeHint:
-      "When on, fee types marked \"Session charge\" are billed once per session to every {{student}}, new and continuing. When off, nobody is billed.",
-    markAdmission: "Admission fee",
-    markSessionCharge: "Session charge",
-    markHint: "Which rule this fee type falls under - click to toggle",
-    promotionFeeTitle: "Admission fee on promotion",
-    promotionFeeHint:
-      "When on, promoted (or retained) {{student}}s are billed admission-type fees in the new session. When off, only newly admitted {{student}}s pay the admission fee.",
-    on: "On",
-    off: "Off",
-    rulesSaved: "Billing rules saved",
+    sessionChargeNote:
+      "While the \"Session charge\" fee type is on, {{student}}s are billed the session charge on promotion. While it is off, they move up to the next class with no charge. Newly admitted {{student}}s pay the admission fee instead.",
   },
 });
 
