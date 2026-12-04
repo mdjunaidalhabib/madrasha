@@ -63,6 +63,8 @@ export const authText = defineText({
     poweredBy: "Powered by",
     secureConnection: "নিরাপদ ও এনক্রিপ্টেড সংযোগ",
     allRights: "সর্বস্বত্ব সংরক্ষিত",
+    adminPanel: "অ্যাডমিন প্যানেল",
+    instIntro: "প্রতিষ্ঠানের সকল দাপ্তরিক কাজ — শিক্ষার্থী, হাজিরা, পরীক্ষা ও হিসাব — এক নিরাপদ প্যানেলে।",
   },
   en: {
     loginTitle: "{{institution}} Admin Login",
@@ -122,5 +124,7 @@ export const authText = defineText({
     poweredBy: "Powered by",
     secureConnection: "Secure, encrypted connection",
     allRights: "All rights reserved",
+    adminPanel: "Admin Panel",
+    instIntro: "All of the institution's office work — students, attendance, exams and accounts — in one secure panel.",
   },
 });
