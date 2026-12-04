@@ -118,10 +118,14 @@ export class SessionRepository {
    * current date range (advance-admission invoices due before the start are
    * ignored - they were never inside the range). */
   async findUsageForEdit(id: number, madrasaId: number, range: { startDate: Date; endDate: Date }) {
-    const [studentCount, feeStructureCount, examCandidateCount, dueRange] = await Promise.all([
-      prisma.student.count({ where: { sessionId: id, madrasaId } }),
-      prisma.feeStructure.count({ where: { sessionId: id, madrasaId } }),
+    // A fee structure with no invoice is only a price list (it is copied in
+    // automatically from the previous session), so it is not "history" and
+    // never blocks an edit. Students are counted in every state - trashed
+    // and rejected ones still point at this session and would be relabelled.
+    const [refs, examCandidateCount, invoiceCount, dueRange] = await Promise.all([
+      this.countReferencingRows(id, madrasaId),
       prisma.examCandidate.count({ where: { sessionId: id, madrasaId } }),
+      prisma.invoice.count({ where: { madrasaId, feeStructure: { sessionId: id } } }),
       prisma.invoice.aggregate({
         where: {
           madrasaId,
@@ -132,8 +136,16 @@ export class SessionRepository {
         _max: { dueDate: true },
       }),
     ]);
+    const counts = {
+      activeStudents: refs.activeStudentCount,
+      rejectedStudents: refs.rejectedStudentCount,
+      trashedStudents: refs.trashedStudentCount,
+      invoices: invoiceCount,
+      examCandidates: examCandidateCount,
+    };
     return {
-      hasData: studentCount + feeStructureCount + examCandidateCount > 0,
+      hasData: Object.values(counts).some((n) => n > 0),
+      counts,
       firstDue: dueRange._min.dueDate,
       lastDue: dueRange._max.dueDate,
     };

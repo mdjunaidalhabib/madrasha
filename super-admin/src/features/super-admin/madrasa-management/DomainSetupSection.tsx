@@ -15,7 +15,7 @@ import {
 import { domainSetupText } from "./domainSetup.text";
 
 const POLL_MS = 15_000;
-const MAX_POLLS = 24; // ~6 minutes of waiting for Coolify + Let's Encrypt
+const MAX_POLLS = 60; // ~15 minutes: a Coolify redeploy + Let's Encrypt
 
 const SECOND_LEVEL = new Set(["com", "net", "org", "edu", "ac", "gov", "co", "info", "gen"]);
 /** Same rule as the backend's dnsRecordName - only for the hint box. */

@@ -10,8 +10,17 @@ const domainApi = axios.create({ baseURL: API_BASE_URL, timeout: 20_000 });
 // One resolution per page load is enough - a module-level cache (not
 // sessionStorage) so a stale slug never survives past a hard reload, in
 // case a tenant's connected domain gets reassigned.
-let cached: Promise<string> | null = null;
-let resolvedSync = "";
+/** Slug the frontend server already resolved for this host and embedded in
+ * the HTML (frontend/server/social-preview.mjs) - "" when the host is not a
+ * connected institution domain, or the server lookup failed. */
+export function embeddedTenantSlug() {
+  if (typeof document === "undefined") return "";
+  return document.querySelector('meta[name="ems-tenant-slug"]')?.getAttribute("content")?.trim() || "";
+}
+
+const embedded = embeddedTenantSlug();
+let cached: Promise<string> | null = embedded ? Promise.resolve(embedded) : null;
+let resolvedSync = embedded;
 
 async function fetchSlugForCurrentHost(): Promise<string> {
   const res = await domainApi.get("/website/resolve-domain");

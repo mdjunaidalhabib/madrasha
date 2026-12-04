@@ -11,9 +11,10 @@ export function coolifyConfig() {
     website: (process.env.COOLIFY_PUBLIC_WEBSITE_APP_UUID || "").trim(),
     admin: (process.env.COOLIFY_ADMIN_PANEL_APP_UUID || "").trim(),
   };
-  // restart = reuse the built image with regenerated proxy labels (fast);
-  // redeploy = full rebuild, for Coolify versions whose restart keeps old labels.
-  const applyMode = ["redeploy", "deploy"].includes(process.env.COOLIFY_AFTER_DOMAIN_CHANGE || "") ? "deploy" : "restart";
+  // redeploy (default) = rebuild, which regenerates the proxy routing/SSL
+  // labels. A plain restart was seen in production to keep the OLD labels
+  // (new domain -> Coolify "Site not available"), so restart is opt-in only.
+  const applyMode = process.env.COOLIFY_AFTER_DOMAIN_CHANGE === "restart" ? "restart" : "deploy";
   return { url, token, apps, applyMode, enabled: (kind: DomainKind) => Boolean(url && token && apps[kind]) };
 }
 

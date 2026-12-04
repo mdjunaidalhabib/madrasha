@@ -14,6 +14,15 @@ const config = {
   internalApiBase: process.env.INTERNAL_API_URL,
   platformHost: process.env.PLATFORM_ROOT_HOST || builtConfig.platformHost,
 };
+// The browser decides "EMS landing page vs institution website" by comparing
+// its hostname with the platform host. Embedding the runtime value means a
+// PLATFORM_ROOT_HOST env (no rebuild) is enough; without it every domain was
+// treated as the platform and showed the landing page.
+const platformHostMeta = config.platformHost
+  ? `<meta name="ems-platform-host" content="${String(config.platformHost).trim().toLowerCase().replace(/[^a-z0-9.-]/g, "")}" />`
+  : "";
+if (!config.platformHost) console.warn("[frontend] PLATFORM_ROOT_HOST is not set - every page load asks the API whether its host is an institution domain.");
+const withPlatformHost = (page) => (platformHostMeta ? page.replace("</head>", `${platformHostMeta}</head>`) : page);
 const types = {
   ".html": "text/html; charset=utf-8", ".js": "application/javascript", ".css": "text/css",
   ".json": "application/json", ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml",
@@ -51,7 +60,7 @@ createServer(async (req, res) => {
       return;
     } else {
       type = types[".html"];
-      body = Buffer.from(await renderSocialPreview(html, req, config));
+      body = Buffer.from(withPlatformHost(await renderSocialPreview(html, req, config)));
     }
     res.setHeader("Content-Type", type);
     res.setHeader("Vary", "Accept-Encoding");

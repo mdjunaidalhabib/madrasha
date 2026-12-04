@@ -163,9 +163,20 @@ export class SessionService {
     };
 
     if (yearChanged) {
+      // Name exactly what is still linked - students deleted from the list
+      // sit in the trash and still belong to this session, which is
+      // otherwise invisible to the admin ("I deleted everyone, so what's left?").
+      const c = usage.counts;
+      const bn: string[] = [];
+      const en: string[] = [];
+      if (c.activeStudents) { bn.push(`${c.activeStudents} জন শিক্ষার্থী`); en.push(`${c.activeStudents} student(s)`); }
+      if (c.trashedStudents) { bn.push(`ট্র্যাশে ${c.trashedStudents} জন শিক্ষার্থী`); en.push(`${c.trashedStudents} student(s) in the trash`); }
+      if (c.rejectedStudents) { bn.push(`${c.rejectedStudents}টি বাতিল হওয়া ভর্তির আবেদন`); en.push(`${c.rejectedStudents} rejected admission(s)`); }
+      if (c.invoices) { bn.push(`${c.invoices}টি ফি ইনভয়েস`); en.push(`${c.invoices} fee invoice(s)`); }
+      if (c.examCandidates) { bn.push(`${c.examCandidates}টি পরীক্ষার্থী রেকর্ড`); en.push(`${c.examCandidates} exam candidate record(s)`); }
       block(
-        `"${existing.name}" সেশনে ইতিমধ্যে শিক্ষার্থী/ফি/পরীক্ষার তথ্য আছে, তাই এর নামের বছর বদলানো যাবে না`,
-        `Session "${existing.name}" already has student/fee/exam records, so the year in its name can't be changed`,
+        `"${existing.name}" সেশনে এখনও যুক্ত আছে: ${bn.join(", ")} — তাই এর নামের বছর বদলানো যাবে না। সত্যিই খালি করতে চাইলে ট্র্যাশ ও বাতিল আবেদন থেকে স্থায়ীভাবে মুছে ফেলুন`,
+        `Session "${existing.name}" is still linked to: ${en.join(", ")} — so the year in its name can't be changed. To really empty it, permanently delete them from the trash and rejected admissions`,
       );
     }
 

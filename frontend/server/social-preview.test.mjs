@@ -66,3 +66,30 @@ test("internal API routing keeps public image URLs and drops tracking parameters
   assert.ok(!result.includes("backend:5000"));
   assert.ok(!result.includes("fbclid"));
 });
+
+test("without a configured platform host, a connected institution domain still gets its site", async () => {
+  const result = await renderSocialPreview(template, req("/", "school.edu.bd"), { apiBase: config.apiBase, platformHost: "" }, async (url) => {
+    assert.equal(url, "https://api.example.com/api/website/share?host=school.edu.bd");
+    return { ok: true, json: async () => ({ data: tenants.school }) };
+  });
+  assert.ok(result.includes('content="Another School"'));
+  assert.ok(result.includes('<meta name="ems-tenant-slug" content="school" />'));
+});
+
+test("without a configured platform host, the platform itself keeps EMS metadata", async () => {
+  const unknown = { apiBase: config.apiBase, platformHost: "" };
+  const notFound = async (url) => url.includes("share?host=")
+    ? { ok: false, status: 404 }
+    : { ok: true, json: async () => ({ data: tenants.school }) };
+  const home = await renderSocialPreview(template, req("/"), unknown, notFound);
+  assert.ok(home.includes('content="EMS'));
+  assert.ok(!home.includes("ems-tenant-slug"));
+  const slugPage = await renderSocialPreview(template, req("/school"), unknown, notFound);
+  assert.ok(slugPage.includes('content="Another School"'));
+  assert.ok(!slugPage.includes("ems-tenant-slug"));
+});
+
+test("platform paths never get the tenant marker", async () => {
+  const result = await renderSocialPreview(template, req("/school"), config, fetcher);
+  assert.ok(!result.includes("ems-tenant-slug"));
+});

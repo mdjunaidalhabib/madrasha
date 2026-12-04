@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
-import { isPlatformRootHost } from "../../utils/platformHost";
+import { isPlatformHostUnknown, isPlatformRootHost } from "../../utils/platformHost";
 import { resolveDomainToSlug } from "../../services/domainResolve";
 import DomainNotConnected from "./DomainNotConnected";
 import NotFoundPage from "../common/NotFoundPage";
@@ -14,21 +14,22 @@ import NotFoundPage from "../common/NotFoundPage";
 // bare paths have no meaning (a real visitor always has a slug in the URL
 // there), so they 404 instead.
 export default function CustomDomainTenantGate() {
-  const onPlatformHost = isPlatformRootHost();
-  const [state, setState] = useState<"loading" | "found" | "not-found">("loading");
+  const unknownHost = isPlatformHostUnknown();
+  const onPlatformHost = isPlatformRootHost() && !unknownHost;
+  const [state, setState] = useState<"loading" | "found" | "not-found" | "platform">("loading");
 
   useEffect(() => {
     if (onPlatformHost) return;
     let cancelled = false;
     resolveDomainToSlug().then((resolved) => {
-      if (!cancelled) setState(resolved ? "found" : "not-found");
+      if (!cancelled) setState(resolved ? "found" : unknownHost ? "platform" : "not-found");
     });
     return () => {
       cancelled = true;
     };
-  }, [onPlatformHost]);
+  }, [onPlatformHost, unknownHost]);
 
-  if (onPlatformHost) return <NotFoundPage />;
+  if (onPlatformHost || state === "platform") return <NotFoundPage />;
   if (state === "loading") return <PageLoader />;
   if (state === "not-found") return <DomainNotConnected />;
 

@@ -134,13 +134,13 @@ form's Save no longer sends `custom_domain` / `admin_domain`.
 
 "Verify & connect" calls `POST /api/super/madrasas/:id/domain-setup/:kind/verify`
 (`backend/src/modules/super-admin/domain-setup/`). It is stateless and
-idempotent; the UI re-calls it every 15s (max ~6 min) while waiting:
+idempotent; the UI re-calls it every 15s (max ~15 min) while waiting:
 
 1. DNS: A records (via 1.1.1.1 / 8.8.8.8) must all be in `CUSTOM_DOMAIN_SERVER_IP`
    (fallback: IPs of `ADMIN_BASE_URL`'s host). AAAA records are flagged.
 2. Server: with `COOLIFY_DASHBOARD_URL`, `COOLIFY_API_TOKEN` and the app UUID set,
    the domain is appended to the Coolify app's `domains` and the app is
-   restarted (`COOLIFY_AFTER_DOMAIN_CHANGE=redeploy` rebuilds instead) so the proxy
+   redeployed (default; `COOLIFY_AFTER_DOMAIN_CHANGE=restart` only restarts, which on our Coolify kept the old routing) so the proxy
    issues a Let's Encrypt certificate. Unset = manual mode (add it in Coolify).
 3. SSL: `https://<domain>/` must answer with a trusted certificate.
 4. Only then is the domain saved on the institution - a saved website domain

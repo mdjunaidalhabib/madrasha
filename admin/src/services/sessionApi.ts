@@ -1,4 +1,9 @@
 import api from "./api";
+import type { AxiosRequestConfig } from "axios";
+
+/** Pages that show their own error message pass `{ silent: true }` so the
+ * generic interceptor toast doesn't show the same error a second time. */
+type Cfg = AxiosRequestConfig;
 
 export interface Session {
   id: number;
@@ -24,11 +29,11 @@ export const sessionApi = {
         ...(params?.divisionId != null ? { division_id: params.divisionId } : {}),
       },
     }),
-  create: (payload: { name: string; start_date: string; end_date: string; is_active?: boolean; division_id?: number | null }) =>
-    api.post("/sessions", payload),
-  update: (id: number, payload: Record<string, unknown>) => api.put(`/sessions/${id}`, payload),
-  setCurrent: (id: number) => api.patch(`/sessions/${id}/set-current`, {}),
-  setAdmission: (id: number, open: boolean) => api.patch(`/sessions/${id}/admission`, { open }),
-  remove: (id: number) => api.delete(`/sessions/${id}`),
-  removeUnusedFeeStructures: (id: number) => api.delete(`/sessions/${id}/unused-fee-structures`),
+  create: (payload: { name: string; start_date: string; end_date: string; is_active?: boolean; division_id?: number | null }, cfg?: Cfg) =>
+    api.post("/sessions", payload, cfg),
+  update: (id: number, payload: Record<string, unknown>, cfg?: Cfg) => api.put(`/sessions/${id}`, payload, cfg),
+  setCurrent: (id: number, cfg?: Cfg) => api.patch(`/sessions/${id}/set-current`, {}, cfg),
+  setAdmission: (id: number, open: boolean, cfg?: Cfg) => api.patch(`/sessions/${id}/admission`, { open }, cfg),
+  remove: (id: number, cfg?: Cfg) => api.delete(`/sessions/${id}`, cfg),
+  removeUnusedFeeStructures: (id: number, cfg?: Cfg) => api.delete(`/sessions/${id}/unused-fee-structures`, cfg),
 };

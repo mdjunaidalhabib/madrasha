@@ -61,6 +61,7 @@ const SessionPage = () => {
   const [editTarget, setEditTarget] = useState<Session | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editSaving, setEditSaving] = useState(false);
+  const [editError, setEditError] = useState("");
 
   // useConfirmStore-এর onConfirm শেষে finally ব্লকে hide() কল হয়, তাই এখান
   // থেকে দ্বিতীয় useConfirmStore.show() ডাকলে সেটা সাথে সাথে বন্ধ হয়ে যাবে —
@@ -139,12 +140,15 @@ const SessionPage = () => {
     }
     try {
       setSaving(true);
-      await sessionApi.create({
-        name: form.name.trim(),
-        start_date: form.start_date,
-        end_date: form.end_date,
-        division_id: form.division_id ? Number(form.division_id) : null,
-      });
+      await sessionApi.create(
+        {
+          name: form.name.trim(),
+          start_date: form.start_date,
+          end_date: form.end_date,
+          division_id: form.division_id ? Number(form.division_id) : null,
+        },
+        { silent: true },
+      );
       useToastStore.getState().show(getText(sessionText).created, "success");
       setForm(emptyForm);
       loadSessions();
@@ -158,6 +162,7 @@ const SessionPage = () => {
 
   const openEditModal = (session: Session) => {
     setEditTarget(session);
+    setEditError("");
     setEditForm({
       name: session.name,
       division_id: session.divisionId != null ? String(session.divisionId) : "",
@@ -178,18 +183,25 @@ const SessionPage = () => {
     }
     try {
       setEditSaving(true);
-      await sessionApi.update(editTarget.id, {
-        name: editForm.name.trim(),
-        start_date: editForm.start_date,
-        end_date: editForm.end_date,
-        division_id: editForm.division_id ? Number(editForm.division_id) : null,
-      });
+      setEditError("");
+      await sessionApi.update(
+        editTarget.id,
+        {
+          name: editForm.name.trim(),
+          start_date: editForm.start_date,
+          end_date: editForm.end_date,
+          division_id: editForm.division_id ? Number(editForm.division_id) : null,
+        },
+        { silent: true },
+      );
       useToastStore.getState().show(getText(sessionText).updated, "success");
       setEditTarget(null);
       loadSessions();
     } catch (err: any) {
+      // Shown inside the modal, next to the fields that caused it, instead
+      // of a toast stacked behind the overlay.
       const msg = err?.response?.data?.message || getText(sessionText).updateFailed;
-      useToastStore.getState().show(msg, "error");
+      setEditError(typeof msg === "string" ? msg : getText(sessionText).updateFailed);
     } finally {
       setEditSaving(false);
     }
@@ -208,7 +220,7 @@ const SessionPage = () => {
       confirmText: t.makeCurrent,
       onConfirm: async () => {
         try {
-          await sessionApi.setCurrent(session.id);
+          await sessionApi.setCurrent(session.id, { silent: true });
           useToastStore.getState().show(getText(sessionText).nowActive(session.name), "success");
           loadSessions();
         } catch (err: any) {
@@ -225,7 +237,7 @@ const SessionPage = () => {
     const open = !session.isAdmissionOpen;
     try {
       setAdmissionBusyId(session.id);
-      await sessionApi.setAdmission(session.id, open);
+      await sessionApi.setAdmission(session.id, open, { silent: true });
       const text = getText(sessionText);
       useToastStore.getState().show(open ? text.admissionOpened(session.name) : text.admissionClosed(session.name), "success");
       await loadSessions();
@@ -247,7 +259,7 @@ const SessionPage = () => {
         try {
           await progressTask.run(
             { title: pt.deleteTitle, steps: [pt.stepCheck, pt.stepDelete, pt.stepFinish], estimate: true },
-            () => sessionApi.remove(session.id),
+            () => sessionApi.remove(session.id, { silent: true }),
           );
           useToastStore.getState().show(getText(sessionText).deleted, "success");
           setSessions((prev) => prev.filter((s) => s.id !== session.id));
@@ -288,7 +300,7 @@ const SessionPage = () => {
         try {
           await progressTask.run(
             { title: pt.feeTitle, steps: [pt.stepFeeCheck, pt.stepFeeDelete, pt.stepFinish], estimate: true },
-            () => sessionApi.removeUnusedFeeStructures(session.id),
+            () => sessionApi.removeUnusedFeeStructures(session.id, { silent: true }),
           );
           useToastStore
             .getState()
@@ -575,9 +587,19 @@ const SessionPage = () => {
               className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
             />
           </div>
-          <p className="rounded-md bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
-            {t.editHint}
-          </p>
+          {editError ? (
+            <div
+              role="alert"
+              className="flex gap-2 rounded-md bg-red-50 px-3 py-2 text-xs leading-relaxed text-red-800 ring-1 ring-inset ring-red-200 dark:bg-red-950/30 dark:text-red-300 dark:ring-red-900"
+            >
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{editError}</span>
+            </div>
+          ) : (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800 dark:bg-amber-900/20 dark:text-amber-300">
+              {t.editHint}
+            </p>
+          )}
         </div>
         <div className="mt-4 flex justify-end gap-2">
           <button
