@@ -100,9 +100,7 @@ export default function PublicMobileMenu({
               {logo ? <img src={logo} alt={t.logo} className="h-full w-full object-cover" /> : <GraduationCap size={27} aria-hidden="true" />}
             </span>
             <div className="min-w-0">
-              <p id="public-mobile-menu-title" className="break-words text-base font-extrabold leading-snug text-slate-900">{name}</p>
-              <p className="mt-1 text-xs text-slate-500">{t.officialWebsite}</p>
-            </div>
+              <p id="public-mobile-menu-title" className="break-words text-base font-extrabold leading-snug text-slate-900">{name}</p>            </div>
           </Link>
           <button type="button" autoFocus onClick={onClose} aria-label={t.closeMenu} className="public-mobile-menu__close">
             <X size={20} aria-hidden="true" />

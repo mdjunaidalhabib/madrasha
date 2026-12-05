@@ -541,7 +541,7 @@ export default function PublicWebsitePage({
         >
           <Link
             to={homePath}
-            className="flex min-w-0 flex-1 items-center gap-2.5 lg:max-w-[230px] xl:max-w-[280px] 2xl:max-w-[360px]"
+            className="flex min-w-0 flex-1 items-center gap-2.5 lg:max-w-[230px] lg:gap-4 xl:max-w-[280px] 2xl:max-w-[360px]"
           >
             {madrasa?.logo_url ? (
               <img
@@ -554,12 +554,9 @@ export default function PublicWebsitePage({
                 <GraduationCap size={24} strokeWidth={1.7} />
               </span>
             )}
-            <div className="min-w-0">
-              {/* Never clip the name: a long one wraps onto the next line. */}
-              <div className="break-words text-base font-extrabold leading-snug text-slate-900 [text-wrap:balance] md:text-lg">
-                {madrasa?.name}
-              </div>
-              <div className="text-[11px] font-semibold tracking-wide text-slate-400">{t.officialWebsite}</div>
+            {/* Never clip the name: a long one wraps onto the next line. */}
+            <div className="min-w-0 break-words text-base font-extrabold leading-snug text-slate-900 [text-wrap:balance] md:text-lg">
+              {madrasa?.name}
             </div>
           </Link>
 
