@@ -13,6 +13,8 @@ import {
   ADMIN_COMMITTEE_LIMIT,
   ADMIN_VIDEOS_LIMIT,
   ADMIN_ADMISSIONS_LIMIT,
+  ADMIN_TEACHERS_LIMIT,
+  PUBLIC_MANUAL_TEACHERS_LIMIT,
 } from "./website.constants";
 
 export class WebsiteRepository {
@@ -50,6 +52,7 @@ export class WebsiteRepository {
         brandingEmails: true,
         brandingSocialLinks: true,
         customDomain: true,
+        servicePackage: true,
       },
     });
   }
@@ -159,6 +162,7 @@ export class WebsiteRepository {
         address: true,
         websiteStatus: true,
         customDomain: true,
+        servicePackage: true,
       },
     });
   }
@@ -356,6 +360,74 @@ export class WebsiteRepository {
 
   updateWebsiteStatus(id: number, status: WebsiteStatus) {
     return prisma.madrasa.updateMany({ where: { id, deletedAt: null }, data: { websiteStatus: status } });
+  }
+  // ---- Manual website teachers (WEBSITE_ONLY package) ----
+
+  findPublishedManualTeachers(madrasaId: number) {
+    return prisma.websiteTeacher.findMany({
+      where: { madrasaId, isPublished: 1 },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      take: PUBLIC_MANUAL_TEACHERS_LIMIT,
+    });
+  }
+
+  findAllManualTeachers(madrasaId: number) {
+    return prisma.websiteTeacher.findMany({
+      where: { madrasaId },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      take: ADMIN_TEACHERS_LIMIT,
+    });
+  }
+
+  findManualTeacherById(id: number, madrasaId: number) {
+    return prisma.websiteTeacher.findFirst({ where: { id, madrasaId } });
+  }
+
+  async nextManualTeacherSortOrder(madrasaId: number) {
+    const result = await prisma.websiteTeacher.aggregate({ where: { madrasaId }, _max: { sortOrder: true } });
+    return (result._max.sortOrder ?? 0) + 1;
+  }
+
+  createManualTeacher(data: Prisma.WebsiteTeacherUncheckedCreateInput) {
+    return prisma.websiteTeacher.create({ data });
+  }
+
+  updateManualTeacher(id: number, madrasaId: number, data: Prisma.WebsiteTeacherUpdateManyMutationInput) {
+    return prisma.websiteTeacher.updateMany({ where: { id, madrasaId }, data });
+  }
+
+  deleteManualTeacher(id: number, madrasaId: number) {
+    return prisma.websiteTeacher.deleteMany({ where: { id, madrasaId } });
+  }
+
+  /** Saves sort_order = position in `ids` (1-based); ids of other tenants are ignored. */
+  reorderManualTeachers(madrasaId: number, ids: number[]) {
+    return prisma.$transaction(
+      ids.map((id, index) =>
+        prisma.websiteTeacher.updateMany({ where: { id, madrasaId }, data: { sortOrder: index + 1 } }),
+      ),
+    );
+  }
+
+  /** Counts + recent notices for the website-admin overview card. */
+  async getOverviewCounts(madrasaId: number) {
+    const where = { madrasaId };
+    const [notices, gallery, videos, slides, committee, teachers, pages, recentNotices] = await Promise.all([
+      prisma.websiteNotice.count({ where }),
+      prisma.websiteGallery.count({ where }),
+      prisma.websiteVideo.count({ where }),
+      prisma.websiteSlide.count({ where }),
+      prisma.websiteCommitteeMember.count({ where }),
+      prisma.websiteTeacher.count({ where }),
+      prisma.websitePage.count({ where }),
+      prisma.websiteNotice.findMany({
+        where,
+        select: { id: true, title: true, createdAt: true },
+        orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+        take: 5,
+      }),
+    ]);
+    return { counts: { notices, gallery, videos, slides, committee, teachers, pages }, recentNotices };
   }
 }
 

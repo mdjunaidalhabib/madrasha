@@ -1,8 +1,13 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
+import { getServicePackage } from "../../shared/subscription/service-package";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
 
 export class SidebarRepository {
+  findServicePackage(madrasaId: number) {
+    return getServicePackage(madrasaId);
+  }
+
   findRoleById(roleId: number) {
     return prisma.role.findUnique({
       where: { id: roleId },

@@ -17,7 +17,34 @@ export type PublicBrand = {
   address?: string | null;
   logo_url?: string | null;
   institution?: Parameters<ReturnType<typeof useLanguageStore.getState>["setInstitution"]>[0];
+  service_package?: string | null;
+  features?: Partial<PublicFeatures> | null;
 };
+
+/** Which software-backed services the public site may advertise. */
+export type PublicFeatures = { online_admission: boolean; guardian_portal: boolean; results: boolean };
+
+/**
+ * Normalise the public `features` flags. An older backend sends none - then
+ * everything stays on, so FULL sites behave exactly as before. A website-only
+ * package without explicit flags means every software service is off.
+ */
+export function resolvePublicFeatures(
+  features?: Partial<PublicFeatures> | null,
+  servicePackage?: string | null,
+): PublicFeatures {
+  const fallback = servicePackage !== "WEBSITE_ONLY";
+  return {
+    online_admission: features?.online_admission ?? fallback,
+    guardian_portal: features?.guardian_portal ?? fallback,
+    results: features?.results ?? fallback,
+  };
+}
+
+/** True when the brand actually says something about the service flags. */
+export function brandKnowsFeatures(brand: PublicBrand | null | undefined) {
+  return Boolean(brand && (brand.features || brand.service_package));
+}
 type BrandCache = { brand: PublicBrand; savedAt: number };
 const brandCache = new Map<string, BrandCache>();
 const brandRequests = new Map<string, Promise<PublicBrand>>();
@@ -52,6 +79,13 @@ export function getPublicBrand(slug: string): Promise<PublicBrand> {
   const request = publicApi.get(`/website/public/${encodeURIComponent(slug)}/brand`).then((res) => {
     const brand = res.data?.data as PublicBrand;
     if (!brand || brand.slug !== slug) throw new Error("Invalid institution brand");
+    // The light /brand payload may not carry the service flags; keep the ones
+    // learnt from the full website response instead of forgetting them.
+    const previous = getCachedPublicBrand(slug);
+    if (!brandKnowsFeatures(brand) && previous && brandKnowsFeatures(previous)) {
+      brand.features = previous.features;
+      brand.service_package = previous.service_package;
+    }
     saveBrand(brand);
     useLanguageStore.getState().setInstitution(brand.institution);
     return brand;
@@ -70,8 +104,8 @@ export async function getPublicWebsite(slug: string) {
   // admin controlled) unless they picked another one themselves.
   useLanguageStore.getState().setInstitution(res.data?.data?.madrasa?.institution);
   if (res.data?.data?.madrasa?.slug === slug) {
-    const { name, address, logo_url, institution } = res.data.data.madrasa;
-    saveBrand({ slug, name, address, logo_url, institution });
+    const { name, address, logo_url, institution, service_package } = res.data.data.madrasa;
+    saveBrand({ slug, name, address, logo_url, institution, service_package, features: res.data.data.features ?? null });
   }
   return res.data.data;
 }

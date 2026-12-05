@@ -206,3 +206,60 @@ export async function deleteAdmissionApplication(id: number) {
   const res = await api.delete(`/website/admin/admissions/${id}`);
   return res.data;
 }
+
+/* ---------- Website-only package: manual teachers + overview ---------- */
+
+export type WebsiteTeacher = {
+  id: number;
+  name: string;
+  designation?: string | null;
+  subject?: string | null;
+  qualification?: string | null;
+  photo_url?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  bio?: string | null;
+  is_published?: 0 | 1;
+  sort_order?: number;
+};
+
+export type WebsiteTeacherPayload = Omit<WebsiteTeacher, "id"> & { id?: number };
+
+export async function saveWebsiteTeacher(payload: WebsiteTeacherPayload): Promise<WebsiteTeacher> {
+  const res = await api.post("/website/admin/teachers", payload);
+  return res.data?.data ?? res.data;
+}
+
+export async function deleteWebsiteTeacher(id: number) {
+  const res = await api.delete(`/website/admin/teachers/${id}`);
+  return res.data;
+}
+
+export async function reorderWebsiteTeachers(ids: number[]) {
+  const res = await api.put("/website/admin/teachers/order", { ids });
+  return res.data;
+}
+
+export type WebsiteOverview = {
+  service_package: "FULL" | "WEBSITE_ONLY";
+  website_status?: string | null;
+  is_published: 0 | 1;
+  slug: string;
+  custom_domain?: string | null;
+  counts: {
+    notices: number;
+    gallery: number;
+    videos: number;
+    slides: number;
+    committee: number;
+    teachers: number;
+    pages: number;
+  };
+  recent_notices: { id: number; title: string; created_at: string }[];
+  updated_at?: string | null;
+};
+
+export async function getWebsiteOverview(): Promise<WebsiteOverview> {
+  const res = await api.get("/website/admin/overview", { silent: true });
+  return res.data?.data ?? res.data;
+}

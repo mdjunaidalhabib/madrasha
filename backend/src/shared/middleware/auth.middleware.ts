@@ -3,6 +3,13 @@ import { verifyToken } from "../utils/jwt.util";
 import { AuthenticatedUser } from "../types/common.types";
 import { isSessionActive } from "../auth/sessionStatus";
 import { t } from "../i18n";
+import {
+  getServicePackage,
+  isWebsiteOnly,
+  isWebsiteOnlyPathAllowed,
+  serviceNotInPackageMessage,
+  SERVICE_NOT_IN_PACKAGE_CODE,
+} from "../subscription/service-package";
 
 export const authMiddleware = async (req: Request, res: Response, next: NextFunction) => {
   const header = req.headers.authorization;
@@ -36,6 +43,21 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     // through until they expire on their own.
     if (typeof decoded?.sid === "number" && !(await isSessionActive(decoded.sid))) {
       return res.status(401).json({ message: t({ bn: "এই ডিভাইস থেকে লগআউট করা হয়েছে", en: "This device has been logged out" }) });
+    }
+
+    // WEBSITE_ONLY package: the tenant bought only the public website, so any
+    // authenticated call outside the website allowlist is refused. The DB/cache
+    // lookup only happens for paths outside the allowlist.
+    if (decoded?.madrasa_id && !isWebsiteOnlyPathAllowed(req.originalUrl || req.url, req.method)) {
+      let servicePackage: string = "FULL";
+      try {
+        servicePackage = await getServicePackage(Number(decoded.madrasa_id));
+      } catch {
+        // Fail open: the route itself needs the DB and will surface the outage.
+      }
+      if (isWebsiteOnly(servicePackage)) {
+        return res.status(403).json({ code: SERVICE_NOT_IN_PACKAGE_CODE, message: serviceNotInPackageMessage() });
+      }
     }
 
     req.user = decoded;

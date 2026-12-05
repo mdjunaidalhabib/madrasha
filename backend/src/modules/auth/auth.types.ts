@@ -42,6 +42,8 @@ export interface LoginResult {
    * the slug/code the user typed in. */
   madrasa_name: string;
   institution: InstitutionInfo;
+  /** "FULL" | "WEBSITE_ONLY" - same as institution.service_package. */
+  service_package: string;
 }
 
 export interface RefreshTokenResult {
@@ -72,6 +74,8 @@ export interface MyProfile {
   permissions: string[];
   modules: string[];
   institution: InstitutionInfo;
+  /** "FULL" | "WEBSITE_ONLY" - same as institution.service_package. */
+  service_package: string;
 }
 
 export interface UpdateMyProfileInput {

@@ -16,3 +16,5 @@ export const ADMIN_SLIDES_LIMIT = 20;
 export const ADMIN_COMMITTEE_LIMIT = 50;
 export const ADMIN_VIDEOS_LIMIT = 50;
 export const ADMIN_ADMISSIONS_LIMIT = 200;
+export const ADMIN_TEACHERS_LIMIT = 200;
+export const PUBLIC_MANUAL_TEACHERS_LIMIT = 100;

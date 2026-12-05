@@ -17,8 +17,15 @@ import {
   suspendMadrasa,
   trashMadrasa,
   updateMadrasa,
+  normalizeServicePackage,
+  SERVICE_PACKAGES,
   type MadrasaCleanPayload,
+  type ServicePackage,
 } from "../../../services/superAdminApi";
+import ServicePackageSection, {
+  WebsiteOnlySetupSummary,
+} from "../../../components/super-admin/create-madrasa/ServicePackageSection";
+import { servicePackageText } from "../../../components/super-admin/servicePackage.text";
 import SearchPaginationBar from "../../../components/super-admin/SearchPaginationBar";
 import MadrasasTable from "../../../components/super-admin/MadrasasTable";
 import CreateMadrasaModal from "../../../components/super-admin/create-madrasa/CreateMadrasaModal";
@@ -53,7 +60,7 @@ import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
-import { Building2, CheckCircle2, CirclePause, Layers, Hash, Trash2, X, Globe2, Settings2, CreditCard, Save, Plus } from "lucide-react";
+import { Building2, CheckCircle2, CirclePause, Layers, Hash, Trash2, X, Globe2, Settings2, CreditCard, Save, Plus, Package, LayoutGrid, Undo2, AlertTriangle, ArrowUpCircle } from "lucide-react";
 import SaPageHeader from "../../../components/ui/SaPageHeader";
 import "./institutions.css";
 
@@ -77,6 +84,8 @@ export type Madrasa = {
   institution_type?: InstitutionType;
   /** Effective default language (list rows resolve the type default). */
   default_language?: Lang;
+  /** FULL = management software + website; WEBSITE_ONLY = public website only. */
+  service_package?: ServicePackage;
 };
 
 export type Plan = AdminPlan;
@@ -109,6 +118,8 @@ export default function SuperAdminMadrasasPage() {
   const [q, setQ] = useState(() => new URLSearchParams(window.location.search).get("q") ?? "");
   const dq = useDebounce(q, 350);
   const [typeFilter, setTypeFilter] = useState<InstitutionType | "">("");
+  const [packageFilter, setPackageFilter] = useState<ServicePackage | "">("");
+  const sp = useText(servicePackageText);
 
   const [page, setPage] = useState(1);
   const [limit] = useState(10);
@@ -148,12 +159,19 @@ export default function SuperAdminMadrasasPage() {
         page,
         limit,
         institution_type: typeFilter || undefined,
+        service_package: packageFilter || undefined,
       });
 
       const rows: Madrasa[] = Array.isArray(data) ? data : (data.data ?? []);
-      // The type filter is also applied here so the list stays correct even
-      // where the API ignores the institution_type query param.
-      setItems(typeFilter ? rows.filter((m) => (m.institution_type ?? "MADRASA") === typeFilter) : rows);
+      // The type/package filters are also applied here so the list stays
+      // correct even where the API ignores those query params.
+      setItems(
+        rows.filter(
+          (m) =>
+            (!typeFilter || (m.institution_type ?? "MADRASA") === typeFilter) &&
+            (!packageFilter || normalizeServicePackage(m.service_package) === packageFilter),
+        ),
+      );
 
       if (!Array.isArray(data) && data.meta?.total != null) {
         setTotal(Number(data.meta.total));
@@ -169,7 +187,7 @@ export default function SuperAdminMadrasasPage() {
     } finally {
       setLoading(false);
     }
-  }, [dq, page, limit, typeFilter]);
+  }, [dq, page, limit, typeFilter, packageFilter]);
 
   useEffect(() => {
     fetchAll();
@@ -178,7 +196,7 @@ export default function SuperAdminMadrasasPage() {
   // Selection is page/search scoped — clear it whenever the visible set changes.
   useEffect(() => {
     setSelectedIds(new Set());
-  }, [dq, page, typeFilter]);
+  }, [dq, page, typeFilter, packageFilter]);
 
   /* ==============================
      FETCH PLANS
@@ -486,6 +504,45 @@ export default function SuperAdminMadrasasPage() {
         })}
       </div>
 
+      {/* Service package filter */}
+      <div
+        className="-mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 sm:pb-0"
+        role="group"
+        aria-label={sp.filterByPackage}
+      >
+        <span className="me-1 hidden shrink-0 items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-slate-400 sm:inline-flex dark:text-slate-500">
+          <Package size={14} aria-hidden="true" />
+          {sp.colPackage}
+        </span>
+        {([""] as (ServicePackage | "")[]).concat(SERVICE_PACKAGES).map((pkg) => {
+          const active = packageFilter === pkg;
+          const Icon = pkg === "WEBSITE_ONLY" ? Globe2 : pkg === "FULL" ? LayoutGrid : null;
+          return (
+            <button
+              key={pkg || "all"}
+              type="button"
+              aria-pressed={active}
+              onClick={() => {
+                setPackageFilter(pkg);
+                setPage(1);
+              }}
+              className={`inline-flex min-h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                active
+                  ? pkg === "WEBSITE_ONLY"
+                    ? "border-cyan-600 bg-cyan-600 text-white"
+                    : pkg === "FULL"
+                      ? "border-indigo-600 bg-indigo-600 text-white"
+                      : "border-slate-700 bg-slate-700 text-white dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900"
+                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
+              }`}
+            >
+              {Icon && <Icon size={14} aria-hidden="true" />}
+              {pkg === "WEBSITE_ONLY" ? sp.websiteTitle : pkg === "FULL" ? sp.fullTitle : sp.allPackages}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Search + Pagination */}
       <SearchPaginationBar
         q={q}
@@ -626,6 +683,14 @@ function EditMadrasaModal({
   const tc = useText(createMadrasaText);
   const pt = useText(planToolsText);
   const c = useText(commonText);
+  const sp = useText(servicePackageText);
+
+  // Saved package (detail endpoint wins over the list row) vs the one being edited.
+  const [savedPackage, setSavedPackage] = useState<ServicePackage>(normalizeServicePackage(madrasa.service_package));
+  const [servicePackage, setServicePackage] = useState<ServicePackage>(savedPackage);
+  const websiteOnly = servicePackage === "WEBSITE_ONLY";
+  const upgrading = savedPackage === "WEBSITE_ONLY" && servicePackage === "FULL";
+  const downgrading = savedPackage === "FULL" && servicePackage === "WEBSITE_ONLY";
 
   // Institution type + raw default-language override (detail endpoint; "" = type default).
   const [institutionType, setInstitutionType] = useState<InstitutionType>(madrasa.institution_type ?? "MADRASA");
@@ -730,6 +795,9 @@ function EditMadrasaModal({
         setDefaultLanguage(normalizeDefaultLanguage(detailType, detail.default_language || ""));
         setDivisions((detail.divisions || []).map((id: number) => String(id)));
         setModules((detail.modules || []).map((id: number) => String(id)));
+        const detailPackage = normalizeServicePackage(detail.service_package ?? madrasa.service_package);
+        setSavedPackage(detailPackage);
+        setServicePackage(detailPackage);
       } catch (err) {
         if (!cancelled) setSetupError(true);
         logger.error("Failed to load madrasa setup data:", err);
@@ -749,6 +817,35 @@ function EditMadrasaModal({
     () => allDivisionItems.filter((d) => d.institutionType === institutionType),
     [allDivisionItems, institutionType],
   );
+
+  const applyPackage = (pkg: ServicePackage) => {
+    setServicePackage(pkg);
+    // Upgrading a website-only tenant: start from the whole catalogue of its
+    // type when nothing is linked yet, and every module (only the 3 website
+    // modules were on) - same defaults as Create; still editable below.
+    if (pkg === "FULL" && savedPackage === "WEBSITE_ONLY") {
+      setDivisions((prev) => (prev.length ? prev : divisionItems.map((d) => d.key)));
+      setModules(moduleItems.map((m) => m.key));
+    }
+  };
+
+  const handlePackageChange = (pkg: ServicePackage) => {
+    // Going back to the saved package needs no confirmation.
+    if (pkg === savedPackage) {
+      setServicePackage(pkg);
+      return;
+    }
+    const upgrade = pkg === "FULL";
+    useConfirmStore.getState().show({
+      title: upgrade ? sp.upgradeTitle : sp.downgradeTitle,
+      message: upgrade ? sp.upgradeMessage : sp.downgradeMessage,
+      confirmText: upgrade ? sp.upgradeConfirm : sp.downgradeConfirm,
+      danger: !upgrade,
+      onConfirm: () => applyPackage(pkg),
+    });
+  };
+
+  const upgradeIncomplete = upgrading && (!divisions.length || !modules.length);
 
   // The institution type is fixed after creation (read-only here; the
   // backend rejects a change too) - grading, language, session and the
@@ -794,6 +891,43 @@ function EditMadrasaModal({
         </div>
         <div className="institution-edit-body min-h-0 flex-1 overflow-y-auto bg-slate-50 p-4 dark:bg-slate-950/40 sm:p-6">
         {setupError && <p role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">{t.setupFailed}</p>}
+        <div className="institution-edit-section mb-5 space-y-4">
+          <EditSectionHeading icon={<Package size={19} />} title={sp.sectionTitle} hint={sp.sectionHint} />
+          <ServicePackageSection
+            hideHeading
+            value={servicePackage}
+            current={savedPackage}
+            disabled={loadingSetup || setupError}
+            onChange={handlePackageChange}
+          />
+          {(upgrading || downgrading) && (
+            <div
+              role="status"
+              className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-sm ${
+                upgrading
+                  ? "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200"
+                  : "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+              }`}
+            >
+              <span className="flex min-w-0 items-start gap-2">
+                {upgrading ? (
+                  <ArrowUpCircle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden="true" />
+                )}
+                {upgrading ? sp.pendingUpgrade : sp.pendingDowngrade}
+              </span>
+              <button
+                type="button"
+                onClick={() => setServicePackage(savedPackage)}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+              >
+                <Undo2 size={15} aria-hidden="true" />
+                {sp.undoChange}
+              </button>
+            </div>
+          )}
+        </div>
         <div className="institution-edit-section grid gap-5 md:grid-cols-2">
           <EditSectionHeading icon={<Building2 size={19} />} title={t.basicSection} hint={t.basicHint} />
           <div>
@@ -924,17 +1058,26 @@ function EditMadrasaModal({
             <p className="text-sm text-gray-500 dark:text-slate-400">{t.loadingSetup}</p>
           ) : (
             <>
-              <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
-              {!divisionItems.length && allDivisionItems.length > 0 && (
-                <p className="-mt-2 text-xs text-amber-600 dark:text-amber-400">{tc.noDivisionsForType}</p>
-              )}
+              {websiteOnly ? (
+                <WebsiteOnlySetupSummary />
+              ) : (
+                <>
+                  <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
+                  {!divisionItems.length && allDivisionItems.length > 0 && (
+                    <p className="-mt-2 text-xs text-amber-600 dark:text-amber-400">{tc.noDivisionsForType}</p>
+                  )}
 
-              <ToggleSection
-                title={tc.modules}
-                items={moduleItems}
-                selected={modules}
-                setSelected={setModules}
-              />
+                  <ToggleSection
+                    title={tc.modules}
+                    items={moduleItems}
+                    selected={modules}
+                    setSelected={setModules}
+                  />
+                  {upgradeIncomplete && (
+                    <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{sp.upgradeNeedsSetup}</p>
+                  )}
+                </>
+              )}
 
               <MadrasaUsersSection madrasaId={madrasa.id} />
             </>
@@ -956,13 +1099,21 @@ function EditMadrasaModal({
                 default_language: defaultLanguage || null,
                 plan_id: form.plan_id && form.plan_id !== String(madrasa.plan_id ?? "") ? Number(form.plan_id) : undefined,
                 start_date: form.plan_id ? form.start_date : undefined,
-                divisions: divisions.map(Number),
-                modules: modules.map(Number),
-                classes: classes.map(Number),
-                books: books.map(Number),
+                service_package: servicePackage,
+                // WEBSITE_ONLY: leave the academic links untouched - the
+                // backend forces the website modules, and an upgrade later
+                // sends the real selection.
+                ...(websiteOnly
+                  ? {}
+                  : {
+                      divisions: divisions.map(Number),
+                      modules: modules.map(Number),
+                      classes: classes.map(Number),
+                      books: books.map(Number),
+                    }),
               } as any)
             }
-            disabled={busy || loadingSetup || setupError || domainBusy || refundBusy}
+            disabled={busy || loadingSetup || setupError || domainBusy || refundBusy || upgradeIncomplete}
           >
             <Save size={17} aria-hidden="true" />
             {busy ? c.saving : t.saveChanges}

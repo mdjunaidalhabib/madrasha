@@ -117,3 +117,21 @@ export interface SaveWebsiteVideoRequestDto {
 export interface UpdateWebsiteStatusRequestDto {
   status: string;
 }
+
+export interface SaveWebsiteTeacherRequestDto {
+  id?: number;
+  name: string;
+  designation?: string;
+  subject?: string;
+  qualification?: string;
+  photo_url?: string;
+  phone?: string;
+  email?: string;
+  bio?: string;
+  is_published?: unknown;
+  sort_order?: number | string;
+}
+
+export interface ReorderWebsiteTeachersRequestDto {
+  ids: number[];
+}

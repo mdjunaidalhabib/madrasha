@@ -12,6 +12,10 @@ import {
   getDonationAccess, updateDonationAccess, getOwnDonationSettings, saveOwnDonationSettings, getOwnDonationDemo,
   deleteAdmissionApplication,
   deleteWebsiteCommitteeMember,
+  deleteWebsiteTeacher,
+  getWebsiteOverview,
+  reorderWebsiteTeachers,
+  saveWebsiteTeacher,
   deleteWebsiteGalleryItem,
   deleteWebsiteNotice,
   deleteWebsiteSlide,
@@ -82,6 +86,7 @@ router.post("/public/:slug/admission-full", submitFullAdmissionApplication);
 const adminGuard = [tenantMiddleware, authMiddleware, rbacMiddleware("website.manage"), websiteActivityMiddleware];
 
 router.get("/admin/settings", ...adminGuard, getWebsiteSettings);
+router.get("/admin/overview", ...adminGuard, getWebsiteOverview);
 router.get("/admin/donations", ...adminGuard, getOwnDonationSettings);
 router.get("/admin/donations/demo", ...adminGuard, getOwnDonationDemo);
 router.put("/admin/donations", ...adminGuard, saveOwnDonationSettings);
@@ -100,6 +105,10 @@ router.post("/admin/videos", ...adminGuard, saveWebsiteVideo);
 router.delete("/admin/videos/:id", ...adminGuard, deleteWebsiteVideo);
 router.post("/admin/committee", ...adminGuard, saveWebsiteCommitteeMember);
 router.delete("/admin/committee/:id", ...adminGuard, deleteWebsiteCommitteeMember);
+// Manual website teachers (used by WEBSITE_ONLY institutions; available to all).
+router.put("/admin/teachers/order", ...adminGuard, reorderWebsiteTeachers);
+router.post("/admin/teachers", ...adminGuard, saveWebsiteTeacher);
+router.delete("/admin/teachers/:id", ...adminGuard, deleteWebsiteTeacher);
 router.patch("/admin/admissions/:id/status", ...adminGuard, updateAdmissionApplicationStatus);
 router.delete("/admin/admissions/:id", ...adminGuard, deleteAdmissionApplication);
 router.patch("/super/madrasas/:id/status", superAdminMiddleware, updateWebsiteStatusBySuperAdmin);

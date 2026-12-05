@@ -1,4 +1,5 @@
-import { DATA_RETENTION_WARNING_DAYS, retentionNotice, CUSTOM_DOMAIN_PRICES, SUBSCRIPTION_INCLUDES, SUBSCRIPTION_EXCLUDES } from "../../shared/subscription/subscription.constants";
+import { DATA_RETENTION_WARNING_DAYS, retentionNotice, customDomainPricesFor, SUBSCRIPTION_INCLUDES, SUBSCRIPTION_EXCLUDES } from "../../shared/subscription/subscription.constants";
+import { getServicePackage } from "../../shared/subscription/service-package";
 import { recommendOverLimitAction, pickPlanForStudents, priceForCycle, isRefundEligible, REFUND_DAYS, daysRemainingInTerm } from "../../shared/subscription/subscription-pricing";
 import { Prisma } from "@prisma/client";
 import { vendorPromoService } from "../super-admin/vendor-promo.service";
@@ -1064,7 +1065,7 @@ export class SettingsService {
   }
 
   async getMyPlan(madrasaId: number): Promise<MyPlanData> {
-    const [madrasa, subscription, students, users, plans, domain, payments, firstSubscription, contact] = await Promise.all([
+    const [madrasa, subscription, students, users, plans, domain, payments, firstSubscription, contact, servicePackage] = await Promise.all([
       this.repository.findMadrasaLimits(madrasaId),
       this.repository.findActiveSubscription(madrasaId),
       this.repository.countActiveStudents(madrasaId),
@@ -1074,6 +1075,7 @@ export class SettingsService {
       this.repository.findSubscriptionPayments(madrasaId),
       this.repository.findFirstSubscription(madrasaId),
       vendorPromoService.getConfig(),
+      getServicePackage(madrasaId),
     ]);
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
 
@@ -1120,7 +1122,7 @@ export class SettingsService {
       },
       custom_domain: domain ? { domain: domain.domain, end_date: domain.endDate, is_active: domain.isActive === 1 && +domain.endDate + 86400000 > +now } : null,
       payments: payments.map((p) => ({ amount: p.amount == null ? null : Number(p.amount), method: p.paymentMethod, status: p.status, date: p.createdAt })),
-      includes: SUBSCRIPTION_INCLUDES, excludes: SUBSCRIPTION_EXCLUDES, custom_domain_prices: CUSTOM_DOMAIN_PRICES,
+      includes: SUBSCRIPTION_INCLUDES, excludes: SUBSCRIPTION_EXCLUDES, custom_domain_prices: customDomainPricesFor(servicePackage),
       over_limit: recommendation?.overLimit ? {
         ...recommendation,
         extra_students: Math.max(0, students - recommendation.studentLimit),

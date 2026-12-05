@@ -34,7 +34,17 @@ export type AuthPayload = {
   madrasaSlug?: string;
   /** Institution type + language policy (see shared-ui i18n). */
   institution?: InstitutionInfo;
+  /** "FULL" (default) or "WEBSITE_ONLY" - institutions that bought only the
+   * public-website service (no academic modules). */
+  service_package?: string | null;
+  madrasa?: { service_package?: string | null } | null;
 };
+
+export type ServicePackage = "FULL" | "WEBSITE_ONLY";
+
+export function normalizeServicePackage(value: unknown): ServicePackage {
+  return String(value ?? "").toUpperCase() === "WEBSITE_ONLY" ? "WEBSITE_ONLY" : "FULL";
+}
 
 type AuthState = {
   token: string | null;
@@ -42,6 +52,7 @@ type AuthState = {
   permissions: string[];
   modules: string[];
   madrasaSlug: string | null;
+  servicePackage: ServicePackage;
   setAuth: (data: AuthPayload) => void;
   updateUser: (patch: Partial<AuthUser>) => void;
   setAccess: (permissions: string[], modules: string[]) => void;
@@ -49,6 +60,7 @@ type AuthState = {
    * (see api.ts's 401 response interceptor, which calls this after a
    * successful /auth/refresh instead of a full re-login). */
   setToken: (token: string) => void;
+  setServicePackage: (value: unknown) => void;
   logout: () => void;
 };
 
@@ -60,6 +72,7 @@ export const useAuthStore = create<AuthState>()(
       permissions: [],
       modules: [],
       madrasaSlug: null,
+      servicePackage: "FULL",
 
       setAuth: (data) => {
         usePlanStore.getState().reset();
@@ -72,6 +85,7 @@ export const useAuthStore = create<AuthState>()(
           },
           permissions: data.permissions || [],
           modules: data.modules || [],
+          servicePackage: normalizeServicePackage(data.service_package ?? data.madrasa?.service_package),
           ...(data.madrasaSlug ? { madrasaSlug: data.madrasaSlug } : {}),
         });
       },
@@ -92,9 +106,13 @@ export const useAuthStore = create<AuthState>()(
         set({ token });
       },
 
+      setServicePackage: (value) => {
+        set({ servicePackage: normalizeServicePackage(value) });
+      },
+
       logout: () => {
         usePlanStore.getState().reset();
-        set({ token: null, user: null, permissions: [], modules: [], madrasaSlug: null });
+        set({ token: null, user: null, permissions: [], modules: [], madrasaSlug: null, servicePackage: "FULL" });
         // এই "fetch-once" স্টোরগুলোর `loaded` flag রিসেট না করলে SPA
         // নেভিগেশনে (ফুল রিফ্রেশ ছাড়া) পরের মাদরাসায় লগইন করলেও এরা আগের
         // ট্যানেন্টের ডেটা (নাম/ঠিকানা, আইডি কার্ড/সার্টিফিকেট ডিজাইন
@@ -117,10 +135,21 @@ export const useAuthStore = create<AuthState>()(
         permissions: state.permissions,
         modules: state.modules,
         madrasaSlug: state.madrasaSlug,
+        servicePackage: state.servicePackage,
       }),
     },
   ),
 );
+
+/** True when the signed-in institution bought only the public-website service. */
+export function useIsWebsiteOnly(): boolean {
+  return useAuthStore((s) => s.servicePackage === "WEBSITE_ONLY");
+}
+
+/** Non-hook variant for services/stores. */
+export function isWebsiteOnlyNow(): boolean {
+  return useAuthStore.getState().servicePackage === "WEBSITE_ONLY";
+}
 
 /* Keep every open tab (and the installed PWA window) on the same session.
    Without this a tab kept using a token another tab had already replaced or

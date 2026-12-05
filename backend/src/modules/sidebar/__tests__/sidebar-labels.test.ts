@@ -42,6 +42,7 @@ function setup(labels: unknown) {
     findActiveMadrasaModules: vi.fn().mockResolvedValue([
       { module: { id: 1, keyName: "library", nameBn: "লাইব্রেরি", groupName: "core", sortOrder: 5 } },
     ]),
+    findServicePackage: vi.fn().mockResolvedValue("FULL"),
     findFeaturesByModuleIds: vi.fn().mockResolvedValue([
       { id: 11, moduleId: 1, keyName: "catalog", nameBn: "বই তালিকা", sortOrder: 1 },
     ]),

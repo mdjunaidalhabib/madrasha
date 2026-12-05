@@ -18,7 +18,7 @@ describe("public institution branding", () => {
   it("returns name, address and saved logo without loading website collections", async () => {
     const result = await new WebsiteService(repository() as any).getPublicBrand("school");
     expect(result).toMatchObject({ slug: "school", name: "School", address: "Dhaka", logo_url: "logo.png" });
-    expect(Object.keys(result).sort()).toEqual(["address", "institution", "logo_url", "name", "slug"]);
+    expect(Object.keys(result).sort()).toEqual(["address", "features", "institution", "logo_url", "name", "service_package", "slug"]);
   });
 
   it.each([{ isActive: 0 }, { websiteStatus: "disabled" }])("rejects unavailable institutions: %j", async (overrides) => {

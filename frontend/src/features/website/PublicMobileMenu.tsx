@@ -14,8 +14,8 @@ export default function PublicMobileMenu({
   logo?: string;
   phone?: string;
   homeUrl: string;
-  admissionUrl: string;
-  guardianLoginUrl: string;
+  admissionUrl?: string;
+  guardianLoginUrl?: string;
   accent: string;
   onAccent: string;
   children: ReactNode;
@@ -113,15 +113,20 @@ export default function PublicMobileMenu({
           <nav aria-label={t.menu} className="space-y-1">{children}</nav>
         </div>
         <div className="public-mobile-menu__footer">
-          <Link to={admissionUrl} onClick={onClose} className="public-mobile-menu__admission">
-            <GraduationCap size={19} aria-hidden="true" />
-            <span className="flex-1">{t.onlineAdmission}</span>
-            <ArrowRight size={17} className="rtl:rotate-180" aria-hidden="true" />
-          </Link>
-          <Link to={guardianLoginUrl} onClick={onClose} className="public-mobile-menu__login">
-            <LogIn size={18} aria-hidden="true" />{t.guardianLogin}
-          </Link>
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-3">
+          {/* Only the services in this institution's package are offered. */}
+          {admissionUrl && (
+            <Link to={admissionUrl} onClick={onClose} className="public-mobile-menu__admission">
+              <GraduationCap size={19} aria-hidden="true" />
+              <span className="flex-1">{t.onlineAdmission}</span>
+              <ArrowRight size={17} className="rtl:rotate-180" aria-hidden="true" />
+            </Link>
+          )}
+          {guardianLoginUrl && (
+            <Link to={guardianLoginUrl} onClick={onClose} className="public-mobile-menu__login">
+              <LogIn size={18} aria-hidden="true" />{t.guardianLogin}
+            </Link>
+          )}
+          <div className={`flex flex-wrap items-center justify-between gap-3 ${admissionUrl || guardianLoginUrl ? "pt-3" : ""}`}>
             {phone && <a href={`tel:${phone}`} onClick={onClose} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-600"><Phone size={15} aria-hidden="true" /><span dir="ltr">{phone}</span></a>}
             <LanguageSwitcher dropUp className="ms-auto" />
           </div>

@@ -4,6 +4,8 @@ import { Navigate, createBrowserRouter } from "react-router-dom";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
 
 const GuardianRoute = lazy(() => import("../layouts/GuardianRoute"));
+// Website-only packages have no guardian portal; this gate shows a notice.
+const GuardianServiceGate = lazy(() => import("../features/guardian/GuardianServiceGate"));
 const RootRoute = lazy(() => import("../features/landing/RootRoute"));
 const CustomDomainTenantGate = lazy(() => import("../features/landing/CustomDomainTenantGate"));
 const PublicWebsitePage = lazy(() => import("../features/website/PublicWebsitePage"));
@@ -31,6 +33,21 @@ const withSuspense = (element: JSX.Element) => (
   <Suspense fallback={<PageLoader />}>{element}</Suspense>
 );
 
+// Same portal pages under "/:slug/guardian" and the custom-domain "/guardian".
+const guardianPortalChildren = () => [
+  { index: true, element: <Navigate to="dashboard" replace /> },
+  { path: "dashboard", element: withSuspense(<GuardianDashboardPage />) },
+  { path: "profile", element: withSuspense(<MyChildProfile />) },
+  { path: "attendance", element: withSuspense(<GuardianAttendancePage />) },
+  { path: "results", element: withSuspense(<GuardianResultsPage />) },
+  { path: "results/:resultMasterId", element: withSuspense(<GuardianMarksheetPage />) },
+  { path: "exam-routine", element: withSuspense(<GuardianExamRoutinePage />) },
+  { path: "fees", element: withSuspense(<GuardianFeesPage />) },
+  { path: "notices", element: withSuspense(<GuardianNoticesPage />) },
+  { path: "leave", element: withSuspense(<GuardianLeavePage />) },
+  { path: "*", element: withSuspense(<NotFoundPage />) },
+];
+
 export const router = createBrowserRouter([
   { path: "/", element: withSuspense(<RootRoute />) },
   { path: "/demo", element: <Navigate to="/" replace /> },
@@ -39,27 +56,20 @@ export const router = createBrowserRouter([
   { path: "/m/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
   { path: "/m/:madrasaSlug/contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
 
-  { path: "/:madrasaSlug/guardian/login", element: withSuspense(<GuardianLoginPage />) },
   {
-    path: "/:madrasaSlug/guardian",
-    element: withSuspense(<GuardianRoute />),
+    element: withSuspense(<GuardianServiceGate />),
     children: [
-      { index: true, element: <Navigate to="dashboard" replace /> },
-      { path: "dashboard", element: withSuspense(<GuardianDashboardPage />) },
-      { path: "profile", element: withSuspense(<MyChildProfile />) },
-      { path: "attendance", element: withSuspense(<GuardianAttendancePage />) },
-      { path: "results", element: withSuspense(<GuardianResultsPage />) },
-      { path: "results/:resultMasterId", element: withSuspense(<GuardianMarksheetPage />) },
-      { path: "exam-routine", element: withSuspense(<GuardianExamRoutinePage />) },
-      { path: "fees", element: withSuspense(<GuardianFeesPage />) },
-      { path: "notices", element: withSuspense(<GuardianNoticesPage />) },
-      { path: "leave", element: withSuspense(<GuardianLeavePage />) },
-      { path: "*", element: withSuspense(<NotFoundPage />) },
+      { path: "/:madrasaSlug/guardian/login", element: withSuspense(<GuardianLoginPage />) },
+      {
+        path: "/:madrasaSlug/guardian",
+        element: withSuspense(<GuardianRoute />),
+        children: guardianPortalChildren(),
+      },
+      {
+        path: "/:madrasaSlug/guardian/change-password",
+        element: withSuspense(<GuardianChangePasswordPage />),
+      },
     ],
-  },
-  {
-    path: "/:madrasaSlug/guardian/change-password",
-    element: withSuspense(<GuardianChangePasswordPage />),
   },
 
   { path: "/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
@@ -79,25 +89,18 @@ export const router = createBrowserRouter([
     children: [
       { path: "admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
       { path: "contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
-      { path: "guardian/login", element: withSuspense(<GuardianLoginPage />) },
       {
-        path: "guardian",
-        element: withSuspense(<GuardianRoute />),
+        element: withSuspense(<GuardianServiceGate />),
         children: [
-          { index: true, element: <Navigate to="dashboard" replace /> },
-          { path: "dashboard", element: withSuspense(<GuardianDashboardPage />) },
-          { path: "profile", element: withSuspense(<MyChildProfile />) },
-          { path: "attendance", element: withSuspense(<GuardianAttendancePage />) },
-          { path: "results", element: withSuspense(<GuardianResultsPage />) },
-          { path: "results/:resultMasterId", element: withSuspense(<GuardianMarksheetPage />) },
-          { path: "exam-routine", element: withSuspense(<GuardianExamRoutinePage />) },
-          { path: "fees", element: withSuspense(<GuardianFeesPage />) },
-          { path: "notices", element: withSuspense(<GuardianNoticesPage />) },
-          { path: "leave", element: withSuspense(<GuardianLeavePage />) },
-          { path: "*", element: withSuspense(<NotFoundPage />) },
+          { path: "guardian/login", element: withSuspense(<GuardianLoginPage />) },
+          {
+            path: "guardian",
+            element: withSuspense(<GuardianRoute />),
+            children: guardianPortalChildren(),
+          },
+          { path: "guardian/change-password", element: withSuspense(<GuardianChangePasswordPage />) },
         ],
       },
-      { path: "guardian/change-password", element: withSuspense(<GuardianChangePasswordPage />) },
     ],
   },
 

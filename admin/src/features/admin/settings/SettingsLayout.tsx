@@ -1,6 +1,6 @@
 import { useAdminDomainStore } from "../../../store/adminDomainStore";
 import ResponsiveSettingsMenu from "../../../components/settings/ResponsiveSettingsMenu";
-import { NavLink, Outlet, useLocation } from "react-router-dom";
+import { Navigate, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   Settings2,
   UserCog,
@@ -17,7 +17,7 @@ import {
   Languages,
 } from "lucide-react";
 import { prefetchAdminRoute } from "../../../app/routePrefetch";
-import { useAuthStore } from "../../../store/authStore";
+import { useAuthStore, useIsWebsiteOnly } from "../../../store/authStore";
 import { hasPermission } from "../../../utils/permissions";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { sidebarText } from "../../../components/sidebar/sidebar.text";
@@ -53,6 +53,10 @@ const SETTINGS_NAV_ITEMS: {
   { key: "about", label: "about", icon: Info },
 ];
 
+/** Academic/fee settings that do not exist in the website-only package
+ * (their APIs are refused for WEBSITE_ONLY institutions). */
+const WEBSITE_ONLY_HIDDEN_KEYS = new Set(["report-design", "payment-methods", "trash"]);
+
 export default function SettingsLayout() {
   const { pathname } = useLocation();
   const institution = useAdminDomainStore((s) => s.institution);
@@ -60,8 +64,10 @@ export default function SettingsLayout() {
   const permissions = useAuthStore((s) => s.permissions);
   const modules = useAuthStore((s) => s.modules);
   const t = useText(sidebarText);
+  const websiteOnly = useIsWebsiteOnly();
 
   const visibleItems = SETTINGS_NAV_ITEMS.filter((item) => {
+    if (websiteOnly && WEBSITE_ONLY_HIDDEN_KEYS.has(item.key)) return false;
     if (institution && item.key === "about") return false;
     if (item.module && !modules.includes(item.module)) return false;
     if (item.permission && !hasPermission(user, permissions, item.permission)) return false;
@@ -72,6 +78,11 @@ export default function SettingsLayout() {
     const path = item.path ?? `/settings/${item.key}`;
     return pathname === path || pathname.startsWith(`${path}/`);
   });
+
+  const blockedKey = websiteOnly
+    ? [...WEBSITE_ONLY_HIDDEN_KEYS].find((key) => pathname === `/settings/${key}` || pathname.startsWith(`/settings/${key}/`))
+    : undefined;
+  if (blockedKey) return <Navigate to="/settings/profile" replace />;
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-24">

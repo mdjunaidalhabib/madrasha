@@ -70,3 +70,27 @@ export const PLAN_SEEDS = rows.map(
   }),
 );
 
+
+/** The plan super admin assigns to "শুধু ওয়েবসাইট" (service_package
+ * WEBSITE_ONLY) institutions. Kept OUT of PLAN_SEEDS on purpose: those are
+ * the 9 student-count tiers that reseed-plans.ts maps by studentLimit. Hidden
+ * from the public landing page; the super-admin create form preselects it
+ * because its name contains "Website". */
+export const WEBSITE_PLAN_SEED = {
+  name: "Website Package",
+  nameBn: "ওয়েবসাইট প্যাকেজ",
+  studentLimit: 0,
+  price: 3000,
+  renewalPrice: 3000,
+  tagline: "Public website only",
+  taglineBn: "শুধু পাবলিক ওয়েবসাইট",
+  accentColor: "#0891B2",
+  userLimit: 3,
+  durationDays: 365,
+  extraStudentPriceFirst: 0,
+  extraStudentPriceRenewal: 0,
+  sortOrder: PLAN_SEEDS.length + 1,
+  showOnLanding: 0,
+  isFeatured: 0,
+  isActive: 1,
+};

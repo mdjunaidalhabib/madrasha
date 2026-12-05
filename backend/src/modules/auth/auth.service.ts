@@ -32,6 +32,7 @@ import {
   ACCOUNT_LOCKOUT_DURATION_MS,
 } from "./auth.constants";
 import { t } from "../../shared/i18n";
+import { modulesForPackage, normalizeServicePackage } from "../../shared/subscription/service-package";
 import { logActivity } from "../../shared/utils/activity.util";
 import { USER_ACTIVITY_ENTITY } from "../users/user.constants";
 
@@ -155,9 +156,10 @@ export class AuthService {
         photo_url: user.photoUrl,
       },
       permissions,
-      modules,
+      modules: modulesForPackage(modules, madrasa?.servicePackage),
       madrasa_name: madrasa?.name || "",
       institution: buildInstitutionInfo(madrasa),
+      service_package: normalizeServicePackage(madrasa?.servicePackage),
     };
   }
 
@@ -520,8 +522,9 @@ export class AuthService {
       role_key: roleKey,
       role_label: user.role?.nameBn || "",
       permissions,
-      modules,
+      modules: modulesForPackage(modules, madrasa?.servicePackage),
       institution: buildInstitutionInfo(madrasa),
+      service_package: normalizeServicePackage(madrasa?.servicePackage),
     };
   }
 

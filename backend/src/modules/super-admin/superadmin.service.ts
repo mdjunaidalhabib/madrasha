@@ -1,6 +1,13 @@
 import { settingsService } from "../settings/settings.service";
 import { subscriptionsService } from "./subscriptions.service";
 import { invalidateSubscriptionCache } from "../../shared/subscription/subscription-state";
+import {
+  invalidateServicePackageCache,
+  isServicePackage,
+  isWebsiteOnly,
+  normalizeServicePackage,
+  WEBSITE_ONLY_MODULES,
+} from "../../shared/subscription/service-package";
 import { InstitutionType, Prisma, WebsiteStatus } from "@prisma/client";
 import { buildDemoClassRoutines } from "./demo-class-routine";
 import { provisionWebsiteOnTx } from "../public-website/website-template.service";
@@ -84,7 +91,7 @@ const changeOf = (from: string | null | undefined, to: string | null | undefined
 export class SuperAdminService {
   constructor(private readonly repository: SuperAdminRepository = superAdminRepository) {}
 
-  async listMadrasas(query: { q?: string; page?: unknown; limit?: unknown }) {
+  async listMadrasas(query: { q?: string; page?: unknown; limit?: unknown; service_package?: unknown }) {
     const q = String(query.q || "");
     const page = Math.max(1, Number(query.page || 1));
     const limit = Math.min(100, Number(query.limit || 10));
@@ -93,6 +100,7 @@ export class SuperAdminService {
     const where: Prisma.MadrasaWhereInput = {
       deletedAt: null,
       ...(q ? { OR: [{ name: { contains: q } }, { slug: { contains: q } }] } : {}),
+      ...(isServicePackage(query.service_package) ? { servicePackage: query.service_package } : {}),
     };
 
     const total = await this.repository.countMadrasas(where);
@@ -113,6 +121,7 @@ export class SuperAdminService {
         is_active: m.isActive,
         website_status: m.websiteStatus,
         institution_type: m.institutionType,
+        service_package: normalizeServicePackage(m.servicePackage),
         default_language: resolveDefaultLanguage(m.institutionType, m.defaultLanguage),
         custom_domain: m.customDomain,
         admin_domain: m.adminDomain,
@@ -147,10 +156,16 @@ export class SuperAdminService {
         t({ bn: "প্রতিষ্ঠানের নাম আবশ্যক", en: "Institution name required" }),
       );
 
-    const divisionIds = cleanNumberArray(dto.divisions);
-    const moduleIds = cleanNumberArray(dto.modules);
-    const classIds = cleanNumberArray(dto.classes);
-    const bookIds = cleanNumberArray(dto.books);
+    if (dto.service_package !== undefined && dto.service_package !== null && dto.service_package !== "" && !isServicePackage(dto.service_package)) {
+      throw new BadRequestError(t({ bn: "সার্ভিস প্যাকেজ সঠিক নয়", en: "Invalid service package" }));
+    }
+    const servicePackage = normalizeServicePackage(dto.service_package);
+    const websiteOnly = isWebsiteOnly(servicePackage);
+    // WEBSITE_ONLY links no academic structure; modules are forced in provisioning.
+    const divisionIds = websiteOnly ? [] : cleanNumberArray(dto.divisions);
+    const moduleIds = websiteOnly ? [] : cleanNumberArray(dto.modules);
+    const classIds = websiteOnly ? [] : cleanNumberArray(dto.classes);
+    const bookIds = websiteOnly ? [] : cleanNumberArray(dto.books);
     const default_users = dto.default_users || [];
 
     const institutionType = parseInstitutionType(dto.institution_type) ?? "MADRASA";
@@ -162,7 +177,7 @@ export class SuperAdminService {
       const finalSlug = await this.nextInstitutionCode();
       try {
         return await this.createMadrasaWithSlug(dto, finalSlug, {
-          institutionType, divisionIds, moduleIds, classIds, bookIds, default_users,
+          institutionType, servicePackage, divisionIds, moduleIds, classIds, bookIds, default_users,
         });
       } catch (err: any) {
         const slugTaken = err?.code === "P2002" && String(err?.meta?.target ?? "").includes("slug");
@@ -183,8 +198,9 @@ export class SuperAdminService {
   private async createMadrasaWithSlug(
     dto: CreateMadrasaRequestDto,
     finalSlug: string,
-    { institutionType, divisionIds, moduleIds, classIds, bookIds, default_users }: {
+    { institutionType, servicePackage, divisionIds, moduleIds, classIds, bookIds, default_users }: {
       institutionType: NonNullable<ReturnType<typeof parseInstitutionType>>;
+      servicePackage: string;
       divisionIds: number[];
       moduleIds: number[];
       classIds: number[];
@@ -201,6 +217,7 @@ export class SuperAdminService {
         studentLimit: Number(dto.student_limit) || DEFAULT_STUDENT_LIMIT,
         userLimit: Number(dto.user_limit) || DEFAULT_USER_LIMIT,
         institutionType,
+        servicePackage,
         defaultLanguage: parseLanguage(dto.default_language) ?? null,
         isActive: 1,
       });
@@ -208,6 +225,7 @@ export class SuperAdminService {
 
       await this.provisionTenantOnTx(tx, madrasaId, {
         institutionType,
+        servicePackage,
         divisionIds,
         moduleIds,
         classIds,
@@ -225,7 +243,8 @@ export class SuperAdminService {
         // Every activated class gets its registration-number block from the
         // plan (default: 50 numbers per madrasa class), one after
         // another - the madrasa admin can change them later.
-        await assignMissingRegistrationBlocksOnTx(tx, madrasaId, plan.id);
+        // (WEBSITE_ONLY has no classes, so there is nothing to lay out.)
+        if (!isWebsiteOnly(servicePackage)) await assignMissingRegistrationBlocksOnTx(tx, madrasaId, plan.id);
       }
 
       /* ========================= LOG ========================= */
@@ -241,6 +260,7 @@ export class SuperAdminService {
     });
 
     invalidateSubscriptionCache(result.madrasaId);
+    invalidateServicePackageCache(result.madrasaId);
     return result;
   }
 
@@ -260,6 +280,8 @@ export class SuperAdminService {
     madrasaId: number,
     input: {
       institutionType: NonNullable<ReturnType<typeof parseInstitutionType>>;
+      /** Omitted = read from the Madrasa row (factory reset keeps the package). */
+      servicePackage?: string;
       divisionIds: number[];
       moduleIds: number[];
       classIds: number[];
@@ -329,7 +351,51 @@ export class SuperAdminService {
       });
     }
 
+    // WEBSITE_ONLY package: no academic structure or academic seeding at all -
+    // only the website modules, roles/users (above) and the website itself.
+    const servicePackage = normalizeServicePackage(
+      input.servicePackage ??
+        (await tx.madrasa.findUnique({ where: { id: madrasaId }, select: { servicePackage: true } }))?.servicePackage,
+    );
+    if (isWebsiteOnly(servicePackage)) {
+      await this.activateWebsiteOnlyModulesOnTx(tx, madrasaId, { seedRows: true });
+      await provisionWebsiteOnTx(tx, madrasaId);
+      return;
+    }
+
     const { classMap } = await this.seedAndActivate(tx, madrasaId, divisionIds, moduleIds, classIds, bookIds);
+    await this.provisionAcademicDefaultsOnTx(tx, madrasaId, institutionType, classMap);
+    await provisionWebsiteOnTx(tx, madrasaId);
+  }
+
+  /** WEBSITE_ONLY: exactly dashboard/settings/website active, every other
+   * module row inactive. Academic data is never touched. */
+  private async activateWebsiteOnlyModulesOnTx(tx: TransactionClient, madrasaId: number, options: { seedRows?: boolean } = {}) {
+    const [allModules, websiteModules] = await Promise.all([
+      this.repository.findAllModuleIdsOnTx(tx),
+      this.repository.findModuleIdsByKeysOnTx(tx, WEBSITE_ONLY_MODULES),
+    ]);
+    if (allModules.length) {
+      await this.repository.seedMadrasaModulesOnTx(
+        tx,
+        allModules.map((m) => ({ madrasaId, moduleId: m.id, isActive: 0 })),
+      );
+    }
+    if (!options.seedRows) await this.repository.deactivateAllMadrasaModulesOnTx(tx, madrasaId);
+    await this.repository.activateMadrasaModulesOnTx(tx, madrasaId, websiteModules.map((m) => m.id));
+  }
+
+  /** Exams, grades, settings, the default session, fee structures and the
+   * demo class/exam routines - everything academic a FULL institution gets.
+   * Runs at creation, and once when a WEBSITE_ONLY institution is upgraded
+   * to FULL (it never received these). */
+  private async provisionAcademicDefaultsOnTx(
+    tx: TransactionClient,
+    madrasaId: number,
+    institutionType: NonNullable<ReturnType<typeof parseInstitutionType>>,
+    classMap: Map<number, number>,
+  ) {
+    let classIds: number[];
     classIds = (await tx.madrasaClass.findMany({
       where: { madrasaId, isActive: 1, deletedAt: null }, select: { classId: true },
     })).map((row) => row.classId);
@@ -511,7 +577,6 @@ export class SuperAdminService {
     }
 
     await this.repository.createExamRoutinesOnTx(tx, routineRows);
-    await provisionWebsiteOnTx(tx, madrasaId);
   }
 
   private async seedAndActivate(
@@ -671,6 +736,17 @@ export class SuperAdminService {
         en: "The institution type cannot be changed after creation.",
       }));
     }
+    if (dto.service_package !== undefined && dto.service_package !== null && dto.service_package !== "" && !isServicePackage(dto.service_package)) {
+      throw new BadRequestError(t({ bn: "সার্ভিস প্যাকেজ সঠিক নয়", en: "Invalid service package" }));
+    }
+    // Omitted = unchanged. WEBSITE_ONLY -> FULL is an upgrade: the request's
+    // divisions/modules/classes/books then apply and the academic defaults the
+    // institution never received are provisioned once.
+    const requestedPackage = isServicePackage(dto.service_package) ? dto.service_package : undefined;
+    const beforePackage = normalizeServicePackage(before?.servicePackage);
+    const websiteOnlyAfter = isWebsiteOnly(requestedPackage ?? beforePackage);
+    const upgrading = isWebsiteOnly(beforePackage) && !websiteOnlyAfter;
+
     let newPlanId: number | null = null;
     let newPlanName: string | null = null;
 
@@ -689,6 +765,7 @@ export class SuperAdminService {
         ...(parseLanguage(dto.default_language) === undefined
           ? {}
           : { defaultLanguage: parseLanguage(dto.default_language) }),
+        ...(requestedPackage ? { servicePackage: requestedPackage } : {}),
       });
 
       if (dto.plan_id) {
@@ -708,14 +785,18 @@ export class SuperAdminService {
         }
       }
 
-      if (divisionIds !== null || moduleIds !== null || classIds !== null || bookIds !== null) {
+      if (websiteOnlyAfter) {
+        // WEBSITE_ONLY: divisions/classes/books are ignored (never touched) and
+        // the active modules are forced to dashboard/settings/website.
+        await this.activateWebsiteOnlyModulesOnTx(tx, id);
+      } else if (upgrading || divisionIds !== null || moduleIds !== null || classIds !== null || bookIds !== null) {
         const [currentDivisions, currentClasses, currentBooks, currentModules] = await Promise.all([
           tx.madrasaDivision.findMany({ where: { madrasaId: id, isActive: 1, deletedAt: null }, select: { divisionId: true, division: { select: { sourceTemplateId: true } } } }),
           tx.madrasaClass.findMany({ where: { madrasaId: id, isActive: 1, deletedAt: null }, select: { classId: true, class: { select: { sourceTemplateId: true } } } }),
           tx.madrasaBook.findMany({ where: { madrasaId: id, isActive: 1, deletedAt: null }, select: { bookId: true, book: { select: { sourceTemplateId: true } } } }),
           tx.madrasaModule.findMany({ where: { madrasaId: id, isActive: 1 }, select: { moduleId: true } }),
         ]);
-        await this.seedAndActivate(
+        const academic = await this.seedAndActivate(
           tx,
           id,
           divisionIds ?? currentDivisions.map((r) => r.division.sourceTemplateId ?? r.divisionId),
@@ -724,6 +805,15 @@ export class SuperAdminService {
           bookIds ?? currentBooks.map((r) => r.book.sourceTemplateId ?? r.bookId),
           { resetFirst: true },
         );
+        if (upgrading && before) {
+          const [examCount, sessionCount] = await Promise.all([
+            tx.exam.count({ where: { madrasaId: id } }),
+            tx.session.count({ where: { madrasaId: id } }),
+          ]);
+          if (!examCount && !sessionCount) {
+            await this.provisionAcademicDefaultsOnTx(tx, id, before.institutionType, academic.classMap);
+          }
+        }
       }
 
       // Newly activated classes (or a new plan) - fill in any missing
@@ -741,6 +831,7 @@ export class SuperAdminService {
           // The edit form re-sends status/plan on every save - log them only
           // when they actually changed, so unchanged values don't show up.
           website_status: changeOf(before?.websiteStatus, dto.website_status),
+          service_package: changeOf(before?.servicePackage, requestedPackage),
           plan:
             newPlanName && newPlanId !== beforePlan?.planId
               ? { from: beforePlan?.plan?.name ?? "", to: newPlanName }
@@ -749,6 +840,7 @@ export class SuperAdminService {
       });
     });
     invalidateSubscriptionCache(id);
+    invalidateServicePackageCache(id);
   }
 
   async getMadrasaDetail(id: number) {
@@ -769,6 +861,7 @@ export class SuperAdminService {
       is_active: madrasa.isActive,
       website_status: madrasa.websiteStatus,
       institution_type: madrasa.institutionType,
+      service_package: normalizeServicePackage(madrasa.servicePackage),
       default_language: madrasa.defaultLanguage ?? null,
       custom_domain: madrasa.customDomain,
       admin_domain: madrasa.adminDomain,

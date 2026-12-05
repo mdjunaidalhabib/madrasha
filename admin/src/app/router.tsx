@@ -10,6 +10,7 @@ import WebsiteSettingsSkeleton from "../features/admin/website-builder/WebsiteSe
 import { SettingsLayoutSkeleton, SettingsRouteSkeleton } from "../components/settings/SettingsPageSkeleton";
 import StudentProfileSkeleton from "../components/studentProfile/StudentProfileSkeleton";
 import LoginPage from "../features/auth/LoginPage";
+import { useIsWebsiteOnly } from "../store/authStore";
 const ForgotPasswordPage = lazy(() => import("../features/auth/ForgotPasswordPage"));
 const ResetPasswordPage = lazy(() => import("../features/auth/ResetPasswordPage"));
 
@@ -19,6 +20,14 @@ const ResetPasswordPage = lazy(() => import("../features/auth/ResetPasswordPage"
 // who never logs in — had to wait for the whole bundle before anything
 // rendered.
 const DashboardPage = lazy(() => import("../features/dashboard/DashboardPage"));
+const WebsiteOnlyDashboard = lazy(() => import("../features/dashboard/WebsiteOnlyDashboard"));
+
+// Website-only institutions get their own dashboard; the academic one (and its
+// /dashboard + session API calls) is never mounted for them.
+const DashboardEntry = () => {
+  const websiteOnly = useIsWebsiteOnly();
+  return websiteOnly ? withSuspense(<WebsiteOnlyDashboard />) : withSuspense(<DashboardPage />);
+};
 const HikmahItPage = lazy(() => import("../features/vendor/HikmahItPage"));
 const StudentsDashboardPage = lazy(() => import("../features/students/StudentsDashboardPage"));
 const StudentListPage = lazy(() => import("../features/students/StudentListPage"));
@@ -166,7 +175,7 @@ const madrasaAdminChildren = [
 
   {
     path: "dashboard",
-    element: <ModuleGuard module="dashboard">{withSuspense(<DashboardPage />)}</ModuleGuard>,
+    element: <ModuleGuard module="dashboard"><DashboardEntry /></ModuleGuard>,
   },
   // পুরনো URL — ডেভেলপার তথ্য এখন সেটিংসের ভেতরে (/settings/about)।
   { path: "hikmah-it", element: <Navigate to="/settings/about" replace /> },

@@ -2,6 +2,10 @@ import { t } from "../i18n";
 
 export const DATA_RETENTION_WARNING_DAYS = 60;
 export const CUSTOM_DOMAIN_PRICES = { firstYear: 3500, renewal: 2500 } as const;
+/** "শুধু ওয়েবসাইট" (WEBSITE_ONLY) institutions pay this flat .com fee every year. */
+export const WEBSITE_ONLY_DOMAIN_PRICES = { firstYear: 2000, renewal: 2000 } as const;
+export const customDomainPricesFor = (servicePackage: unknown): { firstYear: number; renewal: number } =>
+  servicePackage === "WEBSITE_ONLY" ? WEBSITE_ONLY_DOMAIN_PRICES : CUSTOM_DOMAIN_PRICES;
 export const SUBSCRIPTION_INCLUDES = [
   { bn: "সকল সফটওয়্যার সুবিধা", en: "All software features" },
   { bn: "পাবলিক ওয়েবসাইট", en: "Public website" },

@@ -2,6 +2,15 @@ import type { PlanDisplayFields } from "./subscriptionApi";
 import api, { cachedGet } from "./adminApi";
 import type { InstitutionType, Lang } from "@madrasha/shared-ui/src/i18n";
 
+/** What the institution bought: the whole management software (+ website) or only the public website. */
+export type ServicePackage = "FULL" | "WEBSITE_ONLY";
+export const SERVICE_PACKAGES: ServicePackage[] = ["FULL", "WEBSITE_ONLY"];
+
+/** Missing / unknown values (older API responses) mean FULL. */
+export function normalizeServicePackage(value: unknown): ServicePackage {
+  return value === "WEBSITE_ONLY" ? "WEBSITE_ONLY" : "FULL";
+}
+
 export type MadrasaListItem = {
   id: number;
   name: string;
@@ -17,13 +26,20 @@ export type MadrasaListItem = {
   institution_type?: InstitutionType;
   /** Effective (resolved) default language - never null in list rows. */
   default_language?: Lang;
+  service_package?: ServicePackage;
 };
 
 /* =========================
    MADRASAS
 ========================= */
 
-export async function listMadrasas(params?: { q?: string; page?: number; limit?: number; institution_type?: InstitutionType }) {
+export async function listMadrasas(params?: {
+  q?: string;
+  page?: number;
+  limit?: number;
+  institution_type?: InstitutionType;
+  service_package?: ServicePackage;
+}) {
   const res = await cachedGet("/super/madrasas", { params });
   return res.data;
 }

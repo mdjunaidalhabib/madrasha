@@ -62,6 +62,11 @@ function DashboardShell() {
     try {
       const profile = await getMyProfile();
       setAccess(profile.permissions, profile.modules);
+      if (profile.service_package != null || profile.madrasa?.service_package != null) {
+        useAuthStore
+          .getState()
+          .setServicePackage(profile.service_package ?? profile.madrasa?.service_package);
+      }
       useLanguageStore.getState().setInstitution(profile.institution);
       updateUser({
         name: profile.name,

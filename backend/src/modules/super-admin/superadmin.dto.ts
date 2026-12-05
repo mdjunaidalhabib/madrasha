@@ -20,6 +20,9 @@ export interface CreateMadrasaRequestDto extends SubscriptionPurchaseDto {
   institution_type?: string;
   /** "bn" | "en"; null/"" = the institution type default. */
   default_language?: string | null;
+  /** "FULL" (default) | "WEBSITE_ONLY" - website-only ignores divisions/
+   * modules/classes/books and skips academic seeding. */
+  service_package?: string;
   default_users?: Array<{ role: string; name?: string; email: string; password: string }>;
 }
 
@@ -37,6 +40,9 @@ export interface UpdateMadrasaRequestDto extends SubscriptionPurchaseDto {
   admin_domain?: string | null;
   institution_type?: string;
   default_language?: string | null;
+  /** Omitted = unchanged. WEBSITE_ONLY forces the website modules and ignores
+   * divisions/modules/classes/books; WEBSITE_ONLY -> FULL is an upgrade. */
+  service_package?: string;
   plan_id?: number | string;
   /** See CreateMadrasaRequestDto.start_date. */
   start_date?: string;

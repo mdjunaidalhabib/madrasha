@@ -2,7 +2,8 @@ import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { BadRequestError, NotFoundError } from "../../shared/errors";
 import { t } from "../../shared/i18n";
-import { CUSTOM_DOMAIN_PRICES } from "../../shared/subscription/subscription.constants";
+import { customDomainPricesFor } from "../../shared/subscription/subscription.constants";
+import { getServicePackage } from "../../shared/subscription/service-package";
 import { subscriptionsRepository } from "./subscriptions.repository";
 import { DomainSubscriptionsRepository } from "./domain-subscriptions.repository";
 import { DomainSubscriptionDto } from "./domain-subscriptions.dto";
@@ -47,14 +48,12 @@ export class DomainSubscriptionsService {
           .toLowerCase();
         const previous = await this.repository.history(tx, madrasaId, domain);
         const startDate = dto.startDate ?? existing?.startDate ?? dateOnly(new Date());
-        const amountPaid =
-          dto.amountPaid ??
-          existing?.amountPaid ??
-          (domain.endsWith(".com")
-            ? previous
-              ? CUSTOM_DOMAIN_PRICES.renewal
-              : CUSTOM_DOMAIN_PRICES.firstYear
-            : undefined);
+        let amountPaid = dto.amountPaid ?? existing?.amountPaid;
+        if (amountPaid == null && domain.endsWith(".com")) {
+          // WEBSITE_ONLY institutions have their own (lower) domain fee.
+          const prices = customDomainPricesFor(await getServicePackage(madrasaId));
+          amountPaid = previous ? prices.renewal : prices.firstYear;
+        }
         const result = schema.safeParse({
           domain,
           amountPaid,

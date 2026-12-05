@@ -1,4 +1,4 @@
-import { PLAN_SEEDS, seedPlans } from "./data/plans.seed";
+import { PLAN_SEEDS, seedPlans, seedWebsitePlan } from "./data/plans.seed";
 import "dotenv/config";
 import { InstitutionType, PrismaClient } from "@prisma/client";
 import { logger } from "../src/shared/logger/logger";
@@ -298,6 +298,8 @@ async function main() {
   /* ============== PLANS ============== */
   const plans = PLAN_SEEDS;
   const planIds = await seedPlans(prisma.plan);
+  // "শুধু ওয়েবসাইট" প্যাকেজের প্ল্যান - কোনো রেজিস্ট্রেশন ব্লক লাগে না।
+  await seedWebsitePlan(prisma.plan);
   // Do not syncDelete plans: legacy and custom plans may have subscriptions.
 
   /* ============== DIVISIONS ============== */

@@ -12,6 +12,8 @@ export type MyProfile = {
   permissions: string[];
   modules: string[];
   institution?: InstitutionInfo;
+  service_package?: string | null;
+  madrasa?: { service_package?: string | null } | null;
 };
 
 export type UpdateMyProfilePayload = {

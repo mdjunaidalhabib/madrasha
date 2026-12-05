@@ -355,3 +355,51 @@ export const updateWebsiteThemeBySuperAdmin = async (req: Request, res: Response
     res.json({ message: t({ bn: "ওয়েবসাইট থিম আপডেট হয়েছে", en: "Website theme updated" }), theme_key });
   } catch (error) { respondError(res, error); }
 };
+
+export const saveWebsiteTeacher = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    if (!madrasaId) throw new BadRequestError(t({ bn: "madrasa_id আবশ্যক", en: "madrasa_id required" }));
+
+    const data = await websiteService.saveWebsiteTeacher(madrasaId, req.body);
+    res.json({ message: t({ bn: "শিক্ষকের তথ্য সংরক্ষণ হয়েছে", en: "Teacher saved" }), data });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const deleteWebsiteTeacher = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    const id = Number(req.params.id);
+    if (!madrasaId || !id) throw new BadRequestError(t({ bn: "অনুরোধটি সঠিক নয়", en: "Invalid request" }));
+
+    await websiteService.deleteWebsiteTeacher(madrasaId, id);
+    res.json({ message: t({ bn: "শিক্ষক মুছে ফেলা হয়েছে", en: "Teacher deleted" }) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const reorderWebsiteTeachers = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    if (!madrasaId) throw new BadRequestError(t({ bn: "madrasa_id আবশ্যক", en: "madrasa_id required" }));
+
+    await websiteService.reorderWebsiteTeachers(madrasaId, req.body?.ids);
+    res.json({ message: t({ bn: "শিক্ষকদের ক্রম সংরক্ষণ হয়েছে", en: "Teacher order saved" }) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const getWebsiteOverview = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    if (!madrasaId) throw new BadRequestError(t({ bn: "madrasa_id আবশ্যক", en: "madrasa_id required" }));
+
+    res.json({ data: await websiteService.getWebsiteOverview(madrasaId) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};

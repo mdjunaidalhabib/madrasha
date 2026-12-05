@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-const { lock, log } = vi.hoisted(() => ({ lock: vi.fn(), log: vi.fn() }));
+const { lock, log, getServicePackage } = vi.hoisted(() => ({
+  lock: vi.fn(),
+  log: vi.fn(),
+  getServicePackage: vi.fn(),
+}));
 vi.mock("../../../shared/database/prisma", () => ({ prisma: {} }));
+vi.mock("../../../shared/subscription/service-package", () => ({ getServicePackage }));
 vi.mock("../subscriptions.repository", () => ({ subscriptionsRepository: { lock, log } }));
 import { DomainSubscriptionsService } from "../domain-subscriptions.service";
 
@@ -21,6 +26,7 @@ const setup = () => {
 beforeEach(() => {
   lock.mockReset().mockResolvedValue({ id: 7 });
   log.mockReset();
+  getServicePackage.mockReset().mockResolvedValue("FULL");
   vi.useFakeTimers();
   vi.setSystemTime(new Date("2026-11-07T00:00:00Z"));
 });
@@ -41,6 +47,13 @@ describe("domain add-on", () => {
     const { service, repo } = setup();
     repo.history.mockResolvedValue(1);
     expect((await service.save(7, { domain: "school.com" })).amountPaid).toBe(2500);
+  });
+  it("charges a website-only institution 2000 for the first year and renewal", async () => {
+    const { service, repo } = setup();
+    getServicePackage.mockResolvedValue("WEBSITE_ONLY");
+    expect((await service.save(7, { domain: "site.com" })).amountPaid).toBe(2000);
+    repo.history.mockResolvedValue(1);
+    expect((await service.save(7, { domain: "site.com" })).amountPaid).toBe(2000);
   });
   it("requires a manual amount for another TLD and accepts platform ownership", async () => {
     const { service } = setup();

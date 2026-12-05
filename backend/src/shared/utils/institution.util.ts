@@ -50,6 +50,9 @@ export type InstitutionInfo = {
    * website payload never selects these columns. null = no override. */
   ui_language?: AppLanguage | null;
   ui_theme?: UiTheme | null;
+  /** Purchased service package ("FULL" | "WEBSITE_ONLY"); present whenever
+   * the caller selected Madrasa.servicePackage. */
+  service_package?: string;
 };
 
 export type UiTheme = "light" | "dark";
@@ -65,6 +68,7 @@ export function buildInstitutionInfo(madrasa?: {
   defaultLanguage?: string | null;
   uiLanguage?: string | null;
   uiTheme?: string | null;
+  servicePackage?: string | null;
 } | null): InstitutionInfo {
   const type = madrasa?.institutionType ?? "MADRASA";
   const info: InstitutionInfo = {
@@ -77,5 +81,6 @@ export function buildInstitutionInfo(madrasa?: {
     info.ui_language = ui && (info.languages as string[]).includes(ui) ? (ui as AppLanguage) : null;
   }
   if (madrasa && "uiTheme" in madrasa) info.ui_theme = parseUiTheme(madrasa.uiTheme) ?? null;
+  if (madrasa && "servicePackage" in madrasa) info.service_package = madrasa.servicePackage === "WEBSITE_ONLY" ? "WEBSITE_ONLY" : "FULL";
   return info;
 }

@@ -10,6 +10,7 @@ import { buildInstitutionInfo } from "../../shared/utils/institution.util";
  * teacher.mapper.ts / student.mapper.ts.
  */
 
+import { normalizeServicePackage } from "../../shared/subscription/service-package";
 import { DEFAULT_WEBSITE_THEME, WEBSITE_THEME_KEYS } from "./website.constants";
 
 const toThemeKey = (value: unknown): string =>
@@ -34,6 +35,7 @@ export const toMadrasaApiDto = (row: Record<string, any> | null | undefined) => 
     // not the old website-settings logo_url field - see BrandingSettingsPage.
     logo_url: row.reportLogo ?? null,
     custom_domain: row.customDomain ?? null,
+    service_package: normalizeServicePackage(row.servicePackage),
     institution: buildInstitutionInfo(row),
   };
 };
@@ -154,4 +156,30 @@ export const toWebsiteAdmissionApplicationApiDto = (row: Record<string, any>) =>
   note: row.note ?? null,
   status: row.status ?? "pending",
   created_at: row.createdAt ?? null,
+});
+
+export const toWebsiteTeacherApiDto = (row: Record<string, any>) => ({
+  id: row.id,
+  name: row.name,
+  designation: row.designation ?? null,
+  subject: row.subject ?? null,
+  qualification: row.qualification ?? null,
+  photo_url: row.photoUrl ?? null,
+  phone: row.phone ?? null,
+  email: row.email ?? null,
+  bio: row.bio ?? null,
+  is_published: row.isPublished ?? 1,
+  sort_order: row.sortOrder ?? 0,
+});
+
+/** Public card shape for a manual website teacher (no phone/email). */
+export const toPublicWebsiteTeacherDto = (row: Record<string, any>) => ({
+  id: row.id,
+  name: row.name,
+  designation: row.designation ?? null,
+  subject: row.subject ?? null,
+  qualification: row.qualification ?? null,
+  bio: row.bio ?? null,
+  photo_url: row.photoUrl ?? null,
+  is_demo: false,
 });

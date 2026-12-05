@@ -63,6 +63,11 @@ model Madrasa {
   adminDomain   String?       @unique @map("admin_domain") @db.VarChar(190)
   planStatus    PlanStatus    @default(active) @map("plan_status")
   institutionType InstitutionType @default(MADRASA) @map("institution_type")
+  /// Purchased service package: "FULL" (whole software) | "WEBSITE_ONLY"
+  /// (public website only - modules forced to dashboard/settings/website, no
+  /// academic seeding, tenant API limited to a website allowlist - see
+  /// shared/subscription/service-package.ts). Upgrade = switch to FULL.
+  servicePackage  String      @default("FULL") @map("service_package") @db.VarChar(20)
   /// Admin panel/website/print default language ("bn" | "en" | "ar"), set by
   /// super admin. NULL = the institution type's default (MADRASA -> bn,
   /// everything else -> en). Each user can still switch their own UI language.
@@ -212,6 +217,7 @@ model Madrasa {
   websiteSlides                WebsiteSlide[]
   websiteVideos                WebsiteVideo[]
   websiteCommitteeMembers      WebsiteCommitteeMember[]
+  websiteTeachers              WebsiteTeacher[]
   websiteAdmissionApplications WebsiteAdmissionApplication[]
   attendances                  Attendance[]
   classRoutines                ClassRoutine[]
@@ -694,6 +700,30 @@ model WebsiteCommitteeMember {
 
   @@index([madrasaId, isPublished, sortOrder], map: "idx_website_committee_madrasa")
   @@map("website_committee_members")
+}
+
+/// Manually entered teacher profiles for the public website (WEBSITE_ONLY
+/// institutions have no HR/teacher-module data to show).
+model WebsiteTeacher {
+  id            Int      @id @default(autoincrement())
+  madrasaId     Int      @map("madrasa_id")
+  name          String   @db.VarChar(190)
+  designation   String?  @db.VarChar(190)
+  subject       String?  @db.VarChar(190)
+  qualification String?  @db.VarChar(255)
+  photoUrl      String?  @map("photo_url") @db.VarChar(255)
+  phone         String?  @db.VarChar(20)
+  email         String?  @db.VarChar(190)
+  bio           String?  @db.Text
+  isPublished   Int?     @default(1) @map("is_published")
+  sortOrder     Int?     @default(0) @map("sort_order")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@index([madrasaId, isPublished, sortOrder], map: "idx_website_teachers_madrasa")
+  @@map("website_teachers")
 }
 
 /// Public "online admission" form submissions from the marketing website.

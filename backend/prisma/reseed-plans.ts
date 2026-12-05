@@ -3,7 +3,12 @@ import { Prisma, PrismaClient } from "@prisma/client";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { strict as assert } from "node:assert";
-import { PLAN_SEEDS } from "../src/shared/subscription/plan-defaults";
+import { PLAN_SEEDS, WEBSITE_PLAN_SEED } from "../src/shared/subscription/plan-defaults";
+
+/** The website-only plan is not a student tier: it is never remapped to one.
+ * It is parked and re-created right after the 9 tiers (ID 10) with its own
+ * current values, and its subscriptions follow it. */
+const WEBSITE_PLAN_ID = PLAN_SEEDS.length + 1;
 
 /** Deliberate catalogue reset, unlike the create-only regular seed.
  * npx ts-node prisma/reseed-plans.ts            # read-only preview
@@ -30,12 +35,14 @@ async function main() {
             "LOCK TABLE plans, madrasa_subscriptions, plan_division_reg_blocks, subscription_payments IN ACCESS EXCLUSIVE MODE",
           );
         }
-        const [plans, subscriptions, blocks, payments] = await Promise.all([
+        const [allPlans, subscriptions, blocks, payments] = await Promise.all([
           tx.plan.findMany({ orderBy: { id: "asc" } }),
           tx.madrasaSubscription.findMany({ orderBy: { id: "asc" } }),
           tx.planDivisionRegBlock.findMany({ orderBy: [{ planId: "asc" }, { divisionId: "asc" }] }),
           tx.subscriptionPayment.findMany({ orderBy: { id: "asc" } }),
         ]);
+        const websitePlan = allPlans.find((p) => p.name === WEBSITE_PLAN_SEED.name) ?? null;
+        const plans = allPlans.filter((p) => p !== websitePlan);
         // Negative IDs temporarily park old rows. Both known foreign keys cascade
         // ON UPDATE; verify before changing any IDs, rather than assuming schema.
         const references = await tx.$queryRaw<{ table_name: string; update_action: string }[]>`
@@ -50,6 +57,9 @@ async function main() {
           )
         ) {
           throw new Error("Unexpected plan foreign keys: aborting before writes.");
+        }
+        if (websitePlan && websitePlan.id <= 0) {
+          throw new Error("Unsupported website plan ID: manual mapping required.");
         }
         if (
           plans.some(
@@ -74,6 +84,10 @@ async function main() {
           console.log(
             JSON.stringify({ oldId: old.id, oldName: old.name, newId, newName: seed.name }),
           );
+        }
+        if (websitePlan) {
+          mapping.set(websitePlan.id, WEBSITE_PLAN_ID);
+          console.log(JSON.stringify({ oldId: websitePlan.id, oldName: websitePlan.name, newId: WEBSITE_PLAN_ID, kept: true }));
         }
         const newBlocks: { planId: number; divisionId: number; blockSize: number }[] = [];
         for (const [index, seed] of PLAN_SEEDS.entries()) {
@@ -115,7 +129,7 @@ async function main() {
           JSON.stringify(
             {
               createdAt: new Date(),
-              plans,
+              plans: allPlans,
               subscriptions,
               blocks,
               payments,
@@ -131,6 +145,11 @@ async function main() {
         await tx.$executeRawUnsafe("UPDATE plans SET id = -id, name = '__reseed_old_' || id::text");
         for (const [index, seed] of PLAN_SEEDS.entries()) {
           await tx.plan.create({ data: { id: index + 1, ...seed } });
+        }
+        if (websitePlan) {
+          // Same row, new ID: keeps whatever the super admin set (price etc.).
+          const { id: _oldId, ...kept } = websitePlan;
+          await tx.plan.create({ data: { ...kept, id: WEBSITE_PLAN_ID } });
         }
         for (const [oldId, newId] of mapping) {
           // Raw SQL changes only the FK; historical updatedAt also stays intact.
@@ -153,10 +172,11 @@ async function main() {
           ),
           JSON.parse(JSON.stringify(payments)),
         );
-        assert.equal(await tx.plan.count(), PLAN_SEEDS.length);
+        assert.equal(await tx.plan.count(), PLAN_SEEDS.length + (websitePlan ? 1 : 0));
         // ALTER SEQUENCE is transactional; unlike setval it rolls back on failure.
+        const nextId = websitePlan ? WEBSITE_PLAN_ID + 1 : PLAN_SEEDS.length + 1;
         await tx.$executeRawUnsafe(
-          `DO $$ BEGIN EXECUTE format('ALTER SEQUENCE %s RESTART WITH 10', pg_get_serial_sequence('plans', 'id')); END $$`,
+          `DO $$ BEGIN EXECUTE format('ALTER SEQUENCE %s RESTART WITH ${nextId}', pg_get_serial_sequence('plans', 'id')); END $$`,
         );
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 120_000 },

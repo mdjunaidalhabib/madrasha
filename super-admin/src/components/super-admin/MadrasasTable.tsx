@@ -5,6 +5,7 @@ import { commonText, formatNumber, useLang, useText } from "@madrasha/shared-ui/
 import { superAdminText } from "./superAdmin.text";
 import InstitutionTypeBadge, { LanguageChip } from "./InstitutionTypeBadge";
 import InstitutionWebsiteLink from "./InstitutionWebsiteLink";
+import ServicePackageBadge from "./ServicePackageBadge";
 import {
   Madrasa,
   Plan,
@@ -179,6 +180,7 @@ export default function MadrasasTable({
                   <div className="min-w-0">
                     {renderIdentity(m, index)}
                     <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <ServicePackageBadge value={m.service_package} />
                       <InstitutionTypeBadge type={m.institution_type} />
                       <LanguageChip lang={m.default_language} />
                     </div>
@@ -270,6 +272,7 @@ export default function MadrasasTable({
                   </td>
                   <td className="p-3 text-center">
                     <div className="flex flex-col items-center gap-1">
+                      <ServicePackageBadge value={m.service_package} />
                       <InstitutionTypeBadge type={m.institution_type} />
                       <LanguageChip lang={m.default_language} />
                     </div>

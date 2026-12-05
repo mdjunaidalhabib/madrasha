@@ -40,6 +40,7 @@ export class SuperAdminRepository {
         slug: true,
         institutionType: true,
         defaultLanguage: true,
+        servicePackage: true,
         address: true,
         phone: true,
         studentLimit: true,
@@ -317,6 +318,10 @@ export class SuperAdminRepository {
       where: divisionIds.length ? { madrasaId, divisionId: { in: divisionIds } } : { madrasaId },
       data: { isActive: 1 },
     });
+  }
+
+  findModuleIdsByKeysOnTx(tx: TransactionClient, keys: readonly string[]) {
+    return tx.moduleDef.findMany({ where: { keyName: { in: [...keys] } }, select: { id: true } });
   }
 
   findAllModuleIdsOnTx(tx: TransactionClient) {
@@ -617,6 +622,7 @@ export class SuperAdminRepository {
         slug: true,
         institutionType: true,
         defaultLanguage: true,
+        servicePackage: true,
         address: true,
         phone: true,
         studentLimit: true,
@@ -656,6 +662,7 @@ export class SuperAdminRepository {
         slug: true,
         websiteStatus: true,
         institutionType: true,
+        servicePackage: true,
         subscriptions: { where: { isActive: 1 }, take: 1, select: { planId: true, plan: { select: { name: true } } } },
       },
     });

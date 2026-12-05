@@ -19,11 +19,12 @@ const labels: Record<string, string> = {
   whatsappChannelUrl: "হোয়াটসঅ্যাপ", socialLinks: "সোশ্যাল লিংক", mapUrl: "মানচিত্র",
   published: "অনুদান প্রকাশিত", description: "বিবরণ", instructions: "অনুদানের নির্দেশনা",
   contactPhone: "যোগাযোগের ফোন", checkoutUrl: "পেমেন্ট লিংক",
+  subject: "বিষয়", qualification: "শিক্ষাগত যোগ্যতা", bio: "পরিচিতি",
 };
 const sections: Record<string, string> = {
   settings: "সেটিংস", pages: "পেজ", notices: "নোটিশ", gallery: "গ্যালারি",
   slides: "স্লাইড", videos: "ভিডিও", committee: "কমিটি সদস্য", admissions: "ভর্তি আবেদন",
-  donations: "অনুদান সেটিংস", reset: "রিসেট",
+  donations: "অনুদান সেটিংস", reset: "রিসেট", teachers: "শিক্ষক",
 };
 Object.entries({ Notices: "নোটিশ", Gallery: "গ্যালারি", Teachers: "শিক্ষক", Admission: "ভর্তি", About: "পরিচিতি", Contact: "যোগাযোগ", Slider: "স্লাইডার", Muhtamim: "মুহতামিম", Committee: "কমিটি", NoticeBar: "নোটিশ বার", Sovapoti: "সভাপতি", VideoGallery: "ভিডিও গ্যালারি" }).forEach(([key, name]) => { labels[`show${key}`] = `${name} দেখানো`; });
 
@@ -71,6 +72,7 @@ async function readSnapshot(madrasaId: number, section: string, id: number | nul
     : section === "slides" ? await prisma.websiteSlide.findFirst({ where })
     : section === "videos" ? await prisma.websiteVideo.findFirst({ where })
     : section === "committee" ? await prisma.websiteCommitteeMember.findFirst({ where })
+    : section === "teachers" ? await prisma.websiteTeacher.findFirst({ where })
     : section === "admissions" ? await prisma.websiteAdmissionApplication.findFirst({ where }) : null;
   return websiteSnapshot(madrasaId, section, row);
 }

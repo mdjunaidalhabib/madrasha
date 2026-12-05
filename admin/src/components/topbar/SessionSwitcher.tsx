@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { CalendarRange, ChevronDown } from "lucide-react";
 import { useText, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
-import { useAuthStore } from "../../store/authStore";
+import { useAuthStore, useIsWebsiteOnly } from "../../store/authStore";
 import { useSessionScopeStore, sessionDisplayName } from "../../store/sessionScopeStore";
 import { dashboardText } from "../../features/dashboard/dashboard.text";
 
@@ -17,13 +17,15 @@ export default function SessionSwitcher({ compact = false }: { compact?: boolean
   const lang = useLang();
   const token = useAuthStore((s) => s.token);
   const madrasaSlug = useAuthStore((s) => s.madrasaSlug);
+  const websiteOnly = useIsWebsiteOnly();
   const { selection, sessions, loaded, setSelection, loadSessions } = useSessionScopeStore();
 
+  // Website-only institutions have no academic sessions (the API is 403 for them).
   useEffect(() => {
-    if (token) void loadSessions();
-  }, [token, madrasaSlug, loadSessions]);
+    if (token && !websiteOnly) void loadSessions();
+  }, [token, madrasaSlug, websiteOnly, loadSessions]);
 
-  if (!loaded || sessions.length === 0) return null;
+  if (websiteOnly || !loaded || sessions.length === 0) return null;
 
   const activeSessions = sessions.filter((s) => s.isActive);
   const singleActive = activeSessions.length === 1 ? activeSessions[0] : null;

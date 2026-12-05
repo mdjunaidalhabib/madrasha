@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
 import { Link } from "react-router-dom";
 import { Globe2, ExternalLink } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
@@ -8,12 +8,15 @@ import DefaultUsersSection from "./DefaultUsersSection";
 import { CreateMadrasaPayload } from "./types";
 import { Plan } from "../../../features/super-admin/madrasa-management/SuperAdminMadrasasPage";
 import adminApi, { cachedGet } from "../../../services/adminApi";
-import { commonText, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
+import { commonText, useLang, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
 import { createMadrasaText } from "./createMadrasa.text";
 import InstitutionSection, { normalizeDefaultLanguage, type DefaultLanguageValue } from "./InstitutionSection";
 
 import DivisionsSection from "./DivisionsSection";
 import ToggleSection from "./ToggleSection";
+import ServicePackageSection, { WebsiteOnlySetupSummary } from "./ServicePackageSection";
+import { isWebsitePlan, servicePackageText } from "../servicePackage.text";
+import type { ServicePackage } from "../../../services/superAdminApi";
 
 type Props = {
   plans: Plan[];
@@ -45,6 +48,8 @@ type DefaultUser = {
 export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) {
   const t = useText(createMadrasaText);
   const c = useText(commonText);
+  const sp = useText(servicePackageText);
+  const lang = useLang();
   const [form, setForm] = useState({
     name: "",
     address: "",
@@ -53,6 +58,8 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
   // The server assigns the login code itself; this is only a preview.
   const [nextCode, setNextCode] = useState("");
 
+  const [servicePackage, setServicePackage] = useState<ServicePackage>("FULL");
+  const websiteOnly = servicePackage === "WEBSITE_ONLY";
   const [institutionType, setInstitutionType] = useState<InstitutionType>("MADRASA");
   const [defaultLanguage, setDefaultLanguage] = useState<DefaultLanguageValue>("");
 
@@ -269,11 +276,41 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
       });
   }, [plans, planId, divisionItems, divisions, allClasses, classes]);
 
+  // The website plan (matched by name) - preselected for WEBSITE_ONLY.
+  const websitePlan = useMemo(() => plans.find(isWebsitePlan), [plans]);
+
   useEffect(() => {
     if (plans.length && !planId) {
-      handlePlanChange(String(plans[0].id));
+      // Full software starts on the first non-website plan.
+      const first = plans.find((p) => !isWebsitePlan(p)) ?? plans[0];
+      handlePlanChange(String(first.id));
     }
   }, [plans, planId, handlePlanChange]);
+
+  const handlePackageChange = (pkg: ServicePackage) => {
+    setServicePackage(pkg);
+    const current = plans.find((p) => String(p.id) === planId);
+    if (pkg === "WEBSITE_ONLY") {
+      if (websitePlan) handlePlanChange(String(websitePlan.id));
+    } else if (current && isWebsitePlan(current)) {
+      // Leaving the website package: don't keep the website plan selected.
+      const full = plans.find((p) => !isWebsitePlan(p));
+      if (full) handlePlanChange(String(full.id));
+    }
+  };
+
+  const selectedPlan = plans.find((p) => String(p.id) === planId);
+  const selectedPlanName = selectedPlan ? (lang === "bn" ? selectedPlan.nameBn || selectedPlan.name : selectedPlan.name) : "";
+  // Academic default users (Talimat/Accountant) make no sense for a website-only tenant.
+  const visibleDefaultUsers = websiteOnly ? defaultUsers.filter((u) => u.role === "muhtamim") : defaultUsers;
+  // Edits made through the filtered list must keep the hidden rows intact.
+  const setVisibleDefaultUsers: Dispatch<SetStateAction<DefaultUser[]>> = (action) =>
+    setDefaultUsers((prev) => {
+      if (!websiteOnly) return typeof action === "function" ? action(prev) : action;
+      const visible = prev.filter((u) => u.role === "muhtamim");
+      const next = typeof action === "function" ? action(visible) : action;
+      return [...next, ...prev.filter((u) => u.role !== "muhtamim")];
+    });
 
   /* =========================
   Validation
@@ -283,7 +320,7 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
 
     if (!form.name.trim()) newErrors.name = t.errInstitutionName;
 
-    defaultUsers.forEach((u) => {
+    visibleDefaultUsers.forEach((u) => {
       if (!u.enabled) return;
 
       if (!u.name.trim()) {
@@ -320,18 +357,21 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
         ...form,
         institution_type: institutionType,
         default_language: defaultLanguage || null,
+        service_package: servicePackage,
         plan_id: Number(planId),
         student_limit: studentLimit,
         user_limit: userLimit,
         duration_days: durationDays,
         start_date: startDate,
 
-        divisions: divisions.map(Number),
-        classes: classes.map(Number),
-        books: books.map(Number),
-        modules: modules.map(Number),
+        // WEBSITE_ONLY: the backend links no catalogue and forces the
+        // dashboard/settings/website modules itself.
+        divisions: websiteOnly ? [] : divisions.map(Number),
+        classes: websiteOnly ? [] : classes.map(Number),
+        books: websiteOnly ? [] : books.map(Number),
+        modules: websiteOnly ? [] : modules.map(Number),
 
-        default_users: defaultUsers
+        default_users: visibleDefaultUsers
           .filter((u) => u.enabled)
           .map((u) => ({
             role: u.role,
@@ -356,6 +396,8 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
           errors={errors}
           onChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
         />
+
+        <ServicePackageSection value={servicePackage} onChange={handlePackageChange} />
 
         <div className="flex gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950/30">
           <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden="true" />
@@ -388,28 +430,47 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
           locked={!!planId}
           onPlanChange={handlePlanChange}
           onStartDateChange={setStartDate}
-          regBlockPreview={regBlockPreview}
+          regBlockPreview={websiteOnly ? [] : regBlockPreview}
         />
+        {websiteOnly && (
+          <p
+            className={`-mt-3 rounded-lg px-3 py-2 text-xs ${
+              websitePlan && String(websitePlan.id) === planId
+                ? "bg-cyan-50 text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200"
+                : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
+            }`}
+          >
+            {websitePlan && String(websitePlan.id) === planId ? sp.websitePlanPicked(selectedPlanName) : sp.websitePlanHint}
+          </p>
+        )}
 
-        <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
-        {!divisionItems.length && allDivisionItems.length > 0 && (
-          <p className="-mt-4 text-xs text-amber-600 dark:text-amber-400">{t.noDivisionsForType}</p>
+        {websiteOnly ? (
+          <WebsiteOnlySetupSummary />
+        ) : (
+          <>
+            <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
+            {!divisionItems.length && allDivisionItems.length > 0 && (
+              <p className="-mt-4 text-xs text-amber-600 dark:text-amber-400">{t.noDivisionsForType}</p>
+            )}
+          </>
         )}
 
         {/* Classes section intentionally hidden: classes are auto-created based on selected divisions */}
 
         {/* Books section intentionally hidden: books are auto-created based on the auto-selected classes */}
 
-        <ToggleSection
-          title={t.modules}
-          items={moduleItems}
-          selected={modules}
-          setSelected={setModules}
-        />
+        {!websiteOnly && (
+          <ToggleSection
+            title={t.modules}
+            items={moduleItems}
+            selected={modules}
+            setSelected={setModules}
+          />
+        )}
 
         <DefaultUsersSection
-          defaultUsers={defaultUsers}
-          setDefaultUsers={setDefaultUsers}
+          defaultUsers={visibleDefaultUsers}
+          setDefaultUsers={setVisibleDefaultUsers}
           errors={errors}
         />
 

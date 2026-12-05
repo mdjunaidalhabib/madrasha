@@ -15,6 +15,7 @@ import {
   GalleryHorizontalEnd,
   Heart,
   Globe,
+  GraduationCap,
   Images,
   Link2,
   Megaphone,
@@ -65,7 +66,10 @@ import {
   type WebsiteSlidePayload,
   type WebsiteVideoPayload,
 } from "../../../services/websiteApi";
-import { useAuthStore } from "../../../store/authStore";
+import { useAuthStore, useIsWebsiteOnly } from "../../../store/authStore";
+import WebsiteTeachersManager from "./WebsiteTeachersManager";
+import { websiteTeachersText } from "./websiteTeachers.text";
+import type { WebsiteTeacher } from "../../../services/websiteApi";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { getPublicSiteUrl } from "../../../utils/publicSiteUrl";
@@ -190,7 +194,16 @@ type TabKey =
   | "muhtamim"
   | "sovapoti"
   | "committee"
+  | "teachers"
   | "pages";
+
+const TAB_KEYS: readonly TabKey[] = [
+  "donations", "general", "appearance", "notice-bar", "notices", "gallery",
+  "video", "slider", "muhtamim", "sovapoti", "committee", "teachers", "pages",
+];
+
+/** Admission (online form / admission section) is not part of the website-only package. */
+const WEBSITE_ONLY_HIDDEN_TOGGLES: ReadonlyArray<keyof WebsiteSettingsPayload> = ["show_admission"];
 
 type WebsiteThemeKey = import("@madrasha/shared-ui/src/website/themes").WebsiteThemeKey;
 
@@ -281,8 +294,21 @@ export default function AdminWebsiteSettingsPage() {
   const slug = useAuthStore((s) => s.madrasaSlug) || "";
   const toast = useToastStore((s) => s.show);
 
+  const websiteOnly = useIsWebsiteOnly();
+  const tt = useText(websiteTeachersText);
   const [searchParams] = useSearchParams();
-  const [tab, setTab] = useState<TabKey>(searchParams.get("tab") === "donations" ? "donations" : "general");
+  // ?tab=<key>[&add=1] deep links (used by the website-only dashboard's quick actions).
+  const [tab, setTab] = useState<TabKey>(() => {
+    const requested = searchParams.get("tab") as TabKey | null;
+    if (!requested || !TAB_KEYS.includes(requested)) return "general";
+    if (requested === "teachers" && !websiteOnly) return "general";
+    return requested;
+  });
+  // Consumed once: the add dialog opens on the first visit only, not every time the tab is re-opened.
+  const [autoAddTab, setAutoAddTab] = useState<TabKey | null>(() =>
+    searchParams.get("add") === "1" ? tab : null,
+  );
+  const [manualTeachers, setManualTeachers] = useState<WebsiteTeacher[]>([]);
   const [donationAllowed, setDonationAllowed] = useState(false);
   useEffect(() => {
     let current = true;
@@ -396,6 +422,9 @@ export default function AdminWebsiteSettingsPage() {
         if (Array.isArray(data?.videos)) setVideos(data.videos);
         if (Array.isArray(data?.slides)) setSlides(data.slides);
         if (Array.isArray(data?.committee)) setCommittee(data.committee);
+        if (Array.isArray(data?.manual_teachers)) {
+          setManualTeachers(data.manual_teachers);
+        }
       })
       .catch((err) => {
         logger.error("LOAD WEBSITE SETTINGS ERROR:", err);
@@ -404,6 +433,18 @@ export default function AdminWebsiteSettingsPage() {
       .finally(() => setLoading(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.madrasa_id]);
+
+  // ?add=1 deep link: open the matching "add" dialog once the data has loaded.
+  useEffect(() => {
+    if (loading || !autoAddTab) return;
+    if (autoAddTab === "gallery") setGalleryAddOpen(true);
+    else if (["notices", "video", "slider", "committee"].includes(autoAddTab)) setItemAddOpen(autoAddTab);
+    if (autoAddTab !== "teachers") setAutoAddTab(null);
+  }, [loading, autoAddTab]);
+
+  useEffect(() => {
+    if (autoAddTab && tab !== autoAddTab) setAutoAddTab(null);
+  }, [tab, autoAddTab]);
 
   /**
    * Queues a settings PUT so saves never overlap. Each task re-reads
@@ -1007,6 +1048,7 @@ export default function AdminWebsiteSettingsPage() {
     { key: "muhtamim", label: t.tabs["muhtamim"], icon: Quote },
     { key: "sovapoti", label: t.tabs["sovapoti"], icon: Award },
     { key: "committee", label: t.tabs["committee"], icon: Users, badge: committee.length },
+    ...(websiteOnly ? [{ key: "teachers" as const, label: tt.tab, icon: GraduationCap, badge: manualTeachers.length }] : []),
     { key: "pages", label: t.pageContent, icon: FileText },
     ...(donationAllowed ? [{ key: "donations" as const, label: lang === "bn" ? "অনুদান" : "Donations", icon: Heart }] : []),
   ];
@@ -1135,7 +1177,7 @@ export default function AdminWebsiteSettingsPage() {
             hint={t.sectionVisibilityHint}
           >
             <div className="grid gap-3 md:grid-cols-2">
-              {toggleFields.map(([key]) => [key, ...(t.sections[String(key)] ?? ["", ""])] as const).map(([key, label, hint]) => (
+              {toggleFields.filter(([key]) => !websiteOnly || !WEBSITE_ONLY_HIDDEN_TOGGLES.includes(key)).map(([key]) => [key, ...(t.sections[String(key)] ?? ["", ""])] as const).map(([key, label, hint]) => (
                 <div
                   key={String(key)}
                   className="flex items-center justify-between gap-4 rounded-xl border border-gray-200 p-4 dark:border-slate-700"
@@ -1341,7 +1383,7 @@ export default function AdminWebsiteSettingsPage() {
             hint={t.pageContentHint}
           >
             <div className="space-y-3">
-              {pages.map((page, index) =>
+              {pages.map((page, index) => websiteOnly && page.page_key === "admission" ? null :
 (
                   <div
                     key={page.page_key}
@@ -1763,6 +1805,14 @@ export default function AdminWebsiteSettingsPage() {
             )}
           </SectionCard>
         </div>
+      )}
+
+      {tab === "teachers" && websiteOnly && (
+        <WebsiteTeachersManager
+          initialTeachers={manualTeachers}
+          autoOpenAdd={autoAddTab === "teachers"}
+          onTeachersChange={setManualTeachers}
+        />
       )}
 
       {tab === "general" && <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-red-200 bg-red-50/50 p-5 dark:border-red-900/50 dark:bg-red-950/10">

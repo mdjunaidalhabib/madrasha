@@ -1,4 +1,5 @@
 import type { InstitutionType, Lang } from "@madrasha/shared-ui/src/i18n";
+import type { ServicePackage } from "../../../services/superAdminApi";
 
 export type UserRole = "muhtamim" | "talimat" | "accountant";
 
@@ -19,6 +20,8 @@ export type CreateMadrasaPayload = {
   institution_type: InstitutionType;
   /** null = the institution type's own default language. */
   default_language: Lang | null;
+  /** WEBSITE_ONLY: backend ignores divisions/classes/books and forces the website modules. */
+  service_package: ServicePackage;
 
   /* ========================
   Plan

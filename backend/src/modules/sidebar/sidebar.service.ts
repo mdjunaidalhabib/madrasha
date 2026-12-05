@@ -1,6 +1,7 @@
 import { implicitPermissionKeysForRole, normalizeAppRole } from "../../shared/permissions";
 import { Prisma } from "@prisma/client";
 import { feeService } from "../fee/fee.service";
+import { isWebsiteOnly, WEBSITE_ONLY_MODULES } from "../../shared/subscription/service-package";
 import { logActivity } from "../../shared/utils/activity.util";
 import { publishSidebarChange } from "./sidebar.events";
 import { MenuLabels, sanitizeMenuLabels } from "./sidebar.labels";
@@ -11,6 +12,9 @@ import {
   SIDEBAR_SUPER_ADMIN_ROLE,
   MODULE_PERMISSION_PREFIXES,
 } from "./sidebar.constants";
+
+/** Settings-module sidebar children a WEBSITE_ONLY institution keeps. */
+const WEBSITE_ONLY_SETTINGS_CHILDREN = ["profile", "website", "branding", "display", "users", "roles", "menu_labels", "activity"];
 
 const isModuleAllowed = (role: string, permissionKeys: string[], moduleKey: string) => {
   if (!role || role === SIDEBAR_MUHTAMIM_ROLE || role === SIDEBAR_SUPER_ADMIN_ROLE) return true;
@@ -100,12 +104,14 @@ export class SidebarService {
     // madrasaModules, then admissionFeeTypes one after another) - each extra
     // round trip to the DB directly added to how long the sidebar took to
     // appear after login.
-    const [roleKey, grantedPermissionKeys, madrasaModules, admissionFeeTypes] = await Promise.all([
+    const [roleKey, grantedPermissionKeys, madrasaModules, admissionFeeTypes, servicePackage] = await Promise.all([
       this.resolveRoleKey(roleId),
       this.resolvePermissionKeys(roleId),
       this.repository.findActiveMadrasaModules(madrasaId),
       feeService.getAdmissionCategoryNames(madrasaId),
+      this.repository.findServicePackage(madrasaId),
     ]);
+    const websiteOnly = isWebsiteOnly(servicePackage);
 
     // তালিমাত implicitly holds every exam-department permission (see
     // roleImpliesPermission), so its modules must show even when no
@@ -205,6 +211,14 @@ export class SidebarService {
     // tenant actually has the `settings` module, so a tenant without it
     // (which shouldn't normally happen, but keeps this change non-breaking)
     // still gets a way to reach their website settings.
+    // WEBSITE_ONLY package: only dashboard/settings/website ever show - this
+    // also drops every students/ihtemam-driven fallback module pushed above.
+    if (websiteOnly) {
+      modules = modules.filter((module) =>
+        (WEBSITE_ONLY_MODULES as readonly string[]).includes(module.keyName || ""),
+      );
+    }
+
     const hasSettingsModule = modules.some((module) => module.keyName === "settings");
     if (hasSettingsModule) {
       modules = modules.filter((module) => module.keyName !== "website");
@@ -712,7 +726,14 @@ export class SidebarService {
         }
       }
 
-      children.sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
+      // WEBSITE_ONLY: the settings entry keeps only website-relevant pages
+      // (general settings hub - branding/display/users/roles/menu names/
+      // activity live in its tabs - and the website builder).
+      const visibleChildren =
+        websiteOnly && mod.keyName === "settings"
+          ? children.filter((child) => WEBSITE_ONLY_SETTINGS_CHILDREN.includes(child.key || ""))
+          : children;
+      visibleChildren.sort((a, b) => (a.sort_order ?? 999) - (b.sort_order ?? 999));
 
       return {
         id: mod.id,
@@ -721,7 +742,7 @@ export class SidebarService {
         group: mod.groupName,
         sort_order: mod.sortOrder,
         disabled,
-        children,
+        children: visibleChildren,
       };
     });
   }

@@ -24,7 +24,9 @@ import {
   ZoomIn,
 } from "lucide-react";
 import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
-import { getPublicWebsite } from "../../services/publicWebsiteApi";
+import { getPublicWebsite, resolvePublicFeatures } from "../../services/publicWebsiteApi";
+import TeacherCard from "./TeacherCard";
+import ServiceUnavailableNotice from "./ServiceUnavailableNotice";
 import { getResolvedDomainSlugSync } from "../../services/domainResolve";
 import { getTenantGuardianBase } from "../../utils/tenantSlug";
 import { useCustomDomainRedirect } from "../../utils/useCustomDomainRedirect";
@@ -224,55 +226,6 @@ function SectionHeader({
   );
 }
 
-function PersonCard({
-  name,
-  role,
-  photo,
-  accentSolid,
-  accentLabel,
-  theme,
-  delay = 0,
-}: {
-  name: string;
-  role: string;
-  photo?: string | null;
-  accentSolid: string;
-  accentLabel: string;
-  theme: ThemeTokens;
-  delay?: number;
-}) {
-  const [failedPhoto, setFailedPhoto] = useState<string | null>(null);
-  const avatarSrc = photo && photo !== failedPhoto ? photo : "/images/teacher-avatar.svg";
-
-  return (
-    <div
-      className={`group overflow-hidden ${theme.card} ${theme.person} text-center`}
-      style={{ transitionDelay: `${delay}ms` }}
-    >
-      <div
-        className="h-16"
-        style={{ background: `linear-gradient(135deg, ${withAlpha(accentSolid, 0.18)}, ${withAlpha(accentSolid, 0.05)})` }}
-      />
-      <div className="-mt-10 px-5 pb-6">
-        <img
-          src={avatarSrc}
-          alt={name}
-          loading="lazy"
-          decoding="async"
-          onError={() => { if (photo) setFailedPhoto(photo); }}
-          className={`mx-auto h-20 w-20 ${theme.round} object-cover shadow-md ring-4 ring-white transition duration-300 group-hover:scale-105`}
-        />
-        <div className="mt-4 font-bold leading-snug text-slate-900">{name}</div>
-        <div
-          className={`mx-auto mt-2 inline-block max-w-full ${theme.round} px-3 py-1 text-xs font-semibold`}
-          style={{ backgroundColor: withAlpha(accentSolid, 0.1), color: accentLabel }}
-        >
-          {role}
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function PublicWebsitePage({
   slug: slugProp,
@@ -338,6 +291,14 @@ export default function PublicWebsitePage({
   const slides = data?.slides || [];
   const committee = data?.committee || [];
   const videos = data?.videos || [];
+  // Software-backed services this institution's package includes. An older
+  // backend sends no flags: everything stays on (FULL behaves as before).
+  const features = useMemo(
+    () => resolvePublicFeatures(data?.features, data?.madrasa?.service_package),
+    [data],
+  );
+  const canAdmit = features.online_admission;
+  const canGuardian = features.guardian_portal;
 
   const pageMap = useMemo(() => {
     const pages = data?.pages || [];
@@ -380,12 +341,12 @@ export default function PublicWebsitePage({
     if (s.show_muhtamim !== 0 && settings.muhtamim_message) list.push("muhtamim");
     if (s.show_sovapoti !== 0 && settings.sovapoti_message) list.push("sovapoti");
     if (s.show_committee !== 0 && committee.length) list.push("committee");
-    if (s.show_admission !== 0 && pageMap.admission) list.push("admission");
+    if (canAdmit && s.show_admission !== 0 && pageMap.admission) list.push("admission");
     if (s.show_notices !== 0) list.push("notices");
     if (data?.donation) list.push("donation");
     if (s.show_contact !== 0) list.push("contact");
     return list;
-  }, [data, pageMap, committee.length, settings.muhtamim_message, settings.sovapoti_message, videos.length, teachers.length]);
+  }, [data, pageMap, canAdmit, committee.length, settings.muhtamim_message, settings.sovapoti_message, videos.length, teachers.length]);
   const navKeys = useMemo(() => ["home", ...visibleSections], [visibleSections]);
   const primaryNavKeys = useMemo(
     () => ["home", "about", "admission", "teachers", "notices", "donation", "contact"]
@@ -616,24 +577,39 @@ export default function PublicWebsitePage({
 
           <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
             <LanguageSwitcher />
-            <Link
-              to={guardianLoginUrl}
-              aria-label={t.guardianLogin}
-              title={t.guardianLogin}
-              className={`inline-flex items-center gap-1.5 whitespace-nowrap ${theme.button} border px-2.5 py-2 text-sm font-medium transition hover:bg-slate-50`}
-              style={{ borderColor: withAlpha(accentSolid, 0.35), color: accentLabel }}
-            >
-              <LogIn size={15} />
-              <span className="hidden 2xl:inline">{t.guardianLogin}</span>
-            </Link>
-            <Link
-              to={admissionUrl}
-              className={`hidden items-center gap-1.5 whitespace-nowrap ${theme.button} px-3 py-2 text-sm font-semibold xl:inline-flex ${theme.shadowSm} transition hover:opacity-90`}
-              style={{ backgroundColor: accentSolid, color: onAccent }}
-            >
-              {t.onlineAdmission}
-              <ArrowRight size={15} className="rtl:rotate-180" />
-            </Link>
+            {canGuardian && (
+              <Link
+                to={guardianLoginUrl}
+                aria-label={t.guardianLogin}
+                title={t.guardianLogin}
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap ${theme.button} border px-2.5 py-2 text-sm font-medium transition hover:bg-slate-50`}
+                style={{ borderColor: withAlpha(accentSolid, 0.35), color: accentLabel }}
+              >
+                <LogIn size={15} />
+                <span className="hidden 2xl:inline">{t.guardianLogin}</span>
+              </Link>
+            )}
+            {canAdmit ? (
+              <Link
+                to={admissionUrl}
+                className={`hidden items-center gap-1.5 whitespace-nowrap ${theme.button} px-3 py-2 text-sm font-semibold xl:inline-flex ${theme.shadowSm} transition hover:opacity-90`}
+                style={{ backgroundColor: accentSolid, color: onAccent }}
+              >
+                {t.onlineAdmission}
+                <ArrowRight size={15} className="rtl:rotate-180" />
+              </Link>
+            ) : settings.show_contact !== 0 && (
+              // Keep one clear call to action in the header when there is no
+              // online admission: the contact page.
+              <Link
+                to={contactUrl}
+                className={`hidden items-center gap-1.5 whitespace-nowrap ${theme.button} px-3 py-2 text-sm font-semibold xl:inline-flex ${theme.shadowSm} transition hover:opacity-90`}
+                style={{ backgroundColor: accentSolid, color: onAccent }}
+              >
+                {t.contactUs}
+                <ArrowRight size={15} className="rtl:rotate-180" />
+              </Link>
+            )}
           </div>
 
           <button
@@ -662,8 +638,8 @@ export default function PublicWebsitePage({
         logo={madrasa?.logo_url}
         phone={madrasa?.phone}
         homeUrl={homePath}
-        admissionUrl={admissionUrl}
-        guardianLoginUrl={guardianLoginUrl}
+        admissionUrl={canAdmit ? admissionUrl : undefined}
+        guardianLoginUrl={canGuardian ? guardianLoginUrl : undefined}
         accent={accentSolid}
         onAccent={onAccent}
       >
@@ -686,7 +662,22 @@ export default function PublicWebsitePage({
         })}
       </PublicMobileMenu>
 
-      {view === "admission" ? (
+      {view === "admission" && !canAdmit ? (
+        <ServiceUnavailableNotice
+          title={t.admissionClosedTitle}
+          body={t.admissionClosedBody}
+          icon="admission"
+          homePath={homePath}
+          contactPath={settings.show_contact !== 0 ? contactUrl : undefined}
+          phones={phones}
+          emails={emails}
+          whatsappUrl={whatsappUrl}
+          theme={theme}
+          accentSolid={accentSolid}
+          accentLabel={accentLabel}
+          onAccent={onAccent}
+        />
+      ) : view === "admission" ? (
         <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="animate-spin" /></div>}>
           <AdmissionApplyPage key={slug} data={data} slug={slug} homePath={homePath} />
         </Suspense>
@@ -1055,11 +1046,10 @@ export default function PublicWebsitePage({
                           />
                           <SidebarAwareGrid>
                             {teachers.map((teacher: any, idx: number) => (
-                              <PersonCard
-                                key={teacher.id}
-                                name={teacher.name || teacher.teacher_name}
-                                photo={teacher.photo_url}
-                                role={[teacher.designation, teacher.subject].filter(Boolean).join(" · ") || t.teacherFallback}
+                              <TeacherCard
+                                key={teacher.id ?? idx}
+                                teacher={teacher}
+                                fallbackRole={t.teacherFallback}
                                 accentSolid={accentSolid}
                                 accentLabel={accentLabel}
                                 theme={theme}
@@ -1156,7 +1146,7 @@ export default function PublicWebsitePage({
         <div className="h-1 w-full" style={{ backgroundColor: accentSolid }} />
 
         <div className="mx-auto max-w-[1200px] px-4 py-14">
-          <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+          <div className={`grid gap-10 sm:grid-cols-2 ${canAdmit || canGuardian ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
             {/* Brand */}
             <div className="sm:col-span-2 lg:col-span-1">
               <Link to={homePath} className="flex items-center gap-3">
@@ -1239,26 +1229,34 @@ export default function PublicWebsitePage({
               )}
             </div>
 
-            {/* CTA */}
-            <div>
-              <h3 className="text-sm font-bold uppercase tracking-wide text-white">{t.guardianAndAdmission}</h3>
-              <span className="mt-2 block h-0.5 w-8 rounded-full" style={{ backgroundColor: accentSolid }} />
-              <div className="mt-4 flex flex-col gap-2.5">
-                <Link
-                  to={admissionUrl}
-                  className={`inline-flex items-center justify-center gap-1.5 ${theme.button} px-4 py-2.5 text-sm font-bold shadow-sm transition hover:opacity-90`}
-                  style={{ backgroundColor: accentSolid, color: onAccent }}
-                >
-                  {t.onlineAdmission}
-                </Link>
-                <Link
-                  to={guardianLoginUrl}
-                  className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
-                >
-                  {t.guardianLogin}
-                </Link>
+            {/* CTA - only the services this institution's package includes */}
+            {(canAdmit || canGuardian) && (
+              <div>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-white">
+                  {canAdmit && canGuardian ? t.guardianAndAdmission : canAdmit ? t.nav.admission : t.guardianLogin}
+                </h3>
+                <span className="mt-2 block h-0.5 w-8 rounded-full" style={{ backgroundColor: accentSolid }} />
+                <div className="mt-4 flex flex-col gap-2.5">
+                  {canAdmit && (
+                    <Link
+                      to={admissionUrl}
+                      className={`inline-flex items-center justify-center gap-1.5 ${theme.button} px-4 py-2.5 text-sm font-bold shadow-sm transition hover:opacity-90`}
+                      style={{ backgroundColor: accentSolid, color: onAccent }}
+                    >
+                      {t.onlineAdmission}
+                    </Link>
+                  )}
+                  {canGuardian && (
+                    <Link
+                      to={guardianLoginUrl}
+                      className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
+                    >
+                      {t.guardianLogin}
+                    </Link>
+                  )}
+                </div>
               </div>
-            </div>
+            )}
           </div>
         </div>
 

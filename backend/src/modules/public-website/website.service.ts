@@ -14,6 +14,7 @@ import {
   SaveWebsiteGalleryItemRequestDto,
   SaveWebsiteNoticeRequestDto,
   SaveWebsiteSlideRequestDto,
+  SaveWebsiteTeacherRequestDto,
   SaveWebsiteVideoRequestDto,
   SubmitFullAdmissionRequestDto,
   SubmitWebsiteAdmissionApplicationRequestDto,
@@ -36,8 +37,11 @@ import {
   toWebsitePageApiDto,
   toWebsiteSettingsApiDto,
   toWebsiteSlideApiDto,
+  toWebsiteTeacherApiDto,
+  toPublicWebsiteTeacherDto,
   toWebsiteVideoApiDto,
 } from "./website.mapper";
+import { isWebsiteOnly, normalizeServicePackage } from "../../shared/subscription/service-package";
 import { t } from "../../shared/i18n";
 import { env } from "../../shared/config/env";
 import { getSubscriptionState } from "../../shared/subscription/subscription-state";
@@ -81,6 +85,16 @@ export const normalizeSlideLink = (value: unknown): string | null => {
   return withScheme;
 };
 
+/** Which software-backed features the public site may offer. WEBSITE_ONLY
+ * institutions have no students/results/guardians, so everything is off. */
+export const publicWebsiteFeatures = (servicePackage: unknown, settings: { showAdmission?: number | null } | null | undefined) =>
+  isWebsiteOnly(servicePackage)
+    ? { online_admission: false, guardian_portal: false, results: false }
+    : { online_admission: (settings?.showAdmission ?? 1) !== 0, guardian_portal: true, results: true };
+
+const websiteOnlyForbidden = () =>
+  new ForbiddenError(t({ bn: "এই সেবাটি আপনার প্যাকেজে নেই", en: "This service is not included in your package" }));
+
 export class WebsiteService {
   constructor(private readonly repository: WebsiteRepository = websiteRepository) {}
 
@@ -91,7 +105,15 @@ export class WebsiteService {
     const settings = await this.repository.findSettings(madrasa.id);
     if (settings?.isPublished === 0) throw new ForbiddenError("This website is not published yet");
     const brand = toMadrasaApiDto(madrasa)!;
-    return { slug: brand.slug, name: brand.name, address: brand.address, logo_url: brand.logo_url, institution: brand.institution };
+    return {
+      slug: brand.slug,
+      name: brand.name,
+      address: brand.address,
+      logo_url: brand.logo_url,
+      institution: brand.institution,
+      service_package: brand.service_package,
+      features: publicWebsiteFeatures(madrasa.servicePackage, settings),
+    };
   }
 
   async getPublicShareMetadata(slug: string) {
@@ -127,6 +149,7 @@ export class WebsiteService {
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
 
     await this.assertWebsiteAvailable(madrasa);
+    const websiteOnly = isWebsiteOnly(madrasa.servicePackage);
 
     // Everything is fetched in one parallel round - the DB is remote, so each
     // sequential await used to add a full network round-trip to page load.
@@ -145,14 +168,19 @@ export class WebsiteService {
       this.repository.findSettings(madrasa.id),
       this.repository.findPublishedPages(madrasa.id),
       this.repository.findPublishedNotices(madrasa.id),
-      this.repository.findTeachersOptional(madrasa.id),
+      // WEBSITE_ONLY has no teacher module - its manual website teachers are shown instead.
+      websiteOnly
+        ? this.repository.findPublishedManualTeachers(madrasa.id).then((rows) => rows.map(toPublicWebsiteTeacherDto))
+        : this.repository.findTeachersOptional(madrasa.id),
       this.repository.findPublishedGallery(madrasa.id),
       this.repository.findPublishedSlides(madrasa.id),
       this.repository.findPublishedCommittee(madrasa.id),
       this.repository.findPublishedVideos(madrasa.id),
       // Reused as-is from the admin class panel - madrasaId is passed
       // directly so no tenant-header auth is needed for this public route.
-      classPanelService.listDivisions(madrasa.id).then(async (divisions) => ({
+      websiteOnly
+        ? Promise.resolve({ divisions: [] as any[], classes: [] as any[] })
+        : classPanelService.listDivisions(madrasa.id).then(async (divisions) => ({
         divisions,
         classes: (
           await Promise.all(
@@ -162,7 +190,7 @@ export class WebsiteService {
           )
         ).flat(),
       })),
-      this.repository.findPublicAdmissionSessions(madrasa.id),
+      websiteOnly ? Promise.resolve([]) : this.repository.findPublicAdmissionSessions(madrasa.id),
     ]);
 
     if (settings?.isPublished === 0) {
@@ -170,10 +198,14 @@ export class WebsiteService {
     }
     const { divisions, classes } = divisionsWithClasses;
 
+    const settingsDto: Record<string, unknown> = toWebsiteSettingsApiDto(settings);
+    if (websiteOnly) settingsDto.show_admission = 0;
+
     return {
       madrasa: toMadrasaApiDto(madrasa),
+      features: publicWebsiteFeatures(madrasa.servicePackage, settings),
       donation: publicDonationConfig(madrasa.websiteDonations ?? null),
-      settings: toWebsiteSettingsApiDto(settings),
+      settings: settingsDto,
       pages: pages.map(toWebsitePageApiDto),
       notices: notices.map(toWebsiteNoticeApiDto),
       teachers: teachers.length ? teachers : publicDemoTeachers(settings?.demoTeachers),
@@ -197,7 +229,7 @@ export class WebsiteService {
   }
 
   async getWebsiteSettings(madrasaId: number) {
-    const [madrasa, settings, pages, notices, gallery, slides, committee, videos, admissions] =
+    const [madrasa, settings, pages, notices, gallery, slides, committee, videos, admissions, manualTeachers] =
       await Promise.all([
         this.repository.findMadrasaForAdmin(madrasaId),
         this.repository.findSettings(madrasaId),
@@ -208,6 +240,7 @@ export class WebsiteService {
         this.repository.findAllCommittee(madrasaId),
         this.repository.findAllVideos(madrasaId),
         this.repository.findAllAdmissionApplications(madrasaId),
+        this.repository.findAllManualTeachers(madrasaId),
       ]);
 
     return {
@@ -220,6 +253,7 @@ export class WebsiteService {
       committee: committee.map(toWebsiteCommitteeMemberApiDto),
       videos: videos.map(toWebsiteVideoApiDto),
       admissions: admissions.map(toWebsiteAdmissionApplicationApiDto),
+      manual_teachers: manualTeachers.map(toWebsiteTeacherApiDto),
     };
   }
 
@@ -488,6 +522,86 @@ export class WebsiteService {
     await this.repository.deleteCommitteeMember(id, madrasaId);
   }
 
+  async saveWebsiteTeacher(madrasaId: number, body: SaveWebsiteTeacherRequestDto) {
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    if (!name) throw new BadRequestError(t({ bn: "শিক্ষকের নাম আবশ্যক", en: "Teacher name required" }));
+    const text = (value: unknown, max: number, label: { bn: string; en: string }) => {
+      const str = typeof value === "string" ? value.trim() : "";
+      if (str.length > max) {
+        throw new BadRequestError(t({ bn: `${label.bn} অনেক বড়`, en: `${label.en} is too long` }));
+      }
+      return str || null;
+    };
+    if (name.length > 190) throw new BadRequestError(t({ bn: "শিক্ষকের নাম অনেক বড়", en: "Teacher name is too long" }));
+
+    const shared = {
+      name,
+      designation: text(body.designation, 190, { bn: "পদবি", en: "Designation" }),
+      subject: text(body.subject, 190, { bn: "বিষয়", en: "Subject" }),
+      qualification: text(body.qualification, 255, { bn: "শিক্ষাগত যোগ্যতা", en: "Qualification" }),
+      photoUrl: text(body.photo_url, 255, { bn: "ছবির লিংক", en: "Photo URL" }),
+      phone: text(body.phone, 20, { bn: "ফোন নম্বর", en: "Phone" }),
+      email: text(body.email, 190, { bn: "ইমেইল", en: "Email" }),
+      bio: typeof body.bio === "string" && body.bio.trim() ? body.bio.trim() : null,
+      isPublished: boolValue(body.is_published),
+    };
+    const sortOrderInput =
+      body.sort_order === undefined || body.sort_order === null || body.sort_order === ""
+        ? undefined
+        : Number(body.sort_order) || 0;
+
+    let teacherId = Number(body.id) || 0;
+    if (teacherId) {
+      const result = await this.repository.updateManualTeacher(teacherId, madrasaId, {
+        ...shared,
+        ...(sortOrderInput !== undefined ? { sortOrder: sortOrderInput } : {}),
+      });
+      if (!result.count) throw new NotFoundError(t({ bn: "শিক্ষক পাওয়া যায়নি", en: "Teacher not found" }));
+    } else {
+      const sortOrder = sortOrderInput || (await this.repository.nextManualTeacherSortOrder(madrasaId));
+      const created = await this.repository.createManualTeacher({ madrasaId, ...shared, sortOrder });
+      teacherId = created.id;
+    }
+
+    const saved = await this.repository.findManualTeacherById(teacherId, madrasaId);
+    if (!saved) throw new NotFoundError(t({ bn: "শিক্ষক পাওয়া যায়নি", en: "Teacher not found" }));
+    return toWebsiteTeacherApiDto(saved);
+  }
+
+  async deleteWebsiteTeacher(madrasaId: number, id: number) {
+    await this.repository.deleteManualTeacher(id, madrasaId);
+  }
+
+  async reorderWebsiteTeachers(madrasaId: number, ids: unknown) {
+    if (!Array.isArray(ids) || ids.length > 500) {
+      throw new BadRequestError(t({ bn: "ক্রমের তালিকা সঠিক নয়", en: "Invalid order list" }));
+    }
+    const clean = ids.map(Number);
+    if (clean.some((id) => !Number.isSafeInteger(id) || id <= 0) || new Set(clean).size !== clean.length) {
+      throw new BadRequestError(t({ bn: "ক্রমের তালিকা সঠিক নয়", en: "Invalid order list" }));
+    }
+    await this.repository.reorderManualTeachers(madrasaId, clean);
+  }
+
+  async getWebsiteOverview(madrasaId: number) {
+    const [madrasa, settings, overview] = await Promise.all([
+      this.repository.findMadrasaForAdmin(madrasaId),
+      this.repository.findSettings(madrasaId),
+      this.repository.getOverviewCounts(madrasaId),
+    ]);
+    if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
+    return {
+      service_package: normalizeServicePackage(madrasa.servicePackage),
+      website_status: madrasa.websiteStatus ?? "active",
+      is_published: settings ? (settings.isPublished === 0 ? 0 : 1) : 1,
+      slug: madrasa.slug,
+      custom_domain: madrasa.customDomain ?? null,
+      counts: overview.counts,
+      recent_notices: overview.recentNotices.map((row) => ({ id: row.id, title: row.title, created_at: row.createdAt })),
+      updated_at: settings?.updatedAt ?? null,
+    };
+  }
+
   async submitAdmissionApplication(
     slug: string,
     body: SubmitWebsiteAdmissionApplicationRequestDto,
@@ -495,6 +609,7 @@ export class WebsiteService {
     const madrasa = await this.repository.findPublicMadrasaBySlug(slug);
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
     await this.assertWebsiteAvailable(madrasa);
+    if (isWebsiteOnly(madrasa.servicePackage)) throw websiteOnlyForbidden();
 
     const {
       student_name,
@@ -538,6 +653,7 @@ export class WebsiteService {
     const madrasa = await this.repository.findPublicMadrasaBySlug(slug);
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
     await this.assertWebsiteAvailable(madrasa);
+    if (isWebsiteOnly(madrasa.servicePackage)) throw websiteOnlyForbidden();
 
     const payload = { ...body };
     // Anonymous applicants submit the photo with the admission form, rather

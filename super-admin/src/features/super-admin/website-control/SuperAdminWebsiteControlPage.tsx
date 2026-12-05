@@ -18,6 +18,7 @@ import {
 import { websiteControlText } from "./websiteControl.text";
 import { Globe2, LayoutTemplate, RotateCcw } from "lucide-react";
 import WebsiteTemplateEditor from "./WebsiteTemplateEditor";
+import ServicePackageBadge from "../../../components/super-admin/ServicePackageBadge";
 import SaPageHeader, { SaTabs } from "../../../components/ui/SaPageHeader";
 import DonationAccessControl from "./DonationAccessControl";
 import InstitutionWebsiteLink from "../../../components/super-admin/InstitutionWebsiteLink";
@@ -209,8 +210,9 @@ export default function SuperAdminWebsiteControlPage() {
                 <span className="text-slate-500 dark:text-slate-400">
                   {t.name}
                 </span>
-                <p className="font-bold text-slate-900 dark:text-slate-100">
+                <p className="flex flex-wrap items-center gap-1.5 font-bold text-slate-900 dark:text-slate-100">
                   {selected.name}
+                  <ServicePackageBadge value={selected.service_package} />
                 </p>
               </div>
               <div>
