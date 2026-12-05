@@ -7,6 +7,7 @@ import { formatDate, formatNumber, useLang, useText } from "@madrasha/shared-ui/
 import SectionCard from "../../../components/settings/SectionCard";
 import { getPlanAppearance, isPlanSuspended, type MyPlan } from "../../../services/planApi";
 import { usePlanStore } from "../../../store/planStore";
+import { useAuthStore } from "../../../store/authStore";
 import {
   OverLimitNotice,
   PlanContact,
@@ -61,6 +62,7 @@ export default function PlanSettingsPage({
   const plan = usePlanStore((s) => s.plan);
   const block = usePlanStore((s) => s.block);
   const [appearance, setAppearance] = useState<Partial<PlanCardData> | null>(null);
+  const servicePackage = useAuthStore((s) => s.servicePackage);
   const t = useText(planText);
   const lang = useLang();
   const planName = plan?.plan_name;
@@ -150,6 +152,8 @@ export default function PlanSettingsPage({
             renewalPrice: plan.renewal_price,
             accentColor: plan.accent_color ?? appearance?.accentColor,
             sortOrder: plan.sort_order ?? appearance?.sortOrder,
+            // Website-only tenants: the card shows the website package, not a student count.
+            servicePackage,
           }}
         />
         <SectionCard

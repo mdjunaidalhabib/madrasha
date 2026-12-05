@@ -6,6 +6,8 @@ import { superAdminText } from "./superAdmin.text";
 import InstitutionTypeBadge, { LanguageChip } from "./InstitutionTypeBadge";
 import InstitutionWebsiteLink from "./InstitutionWebsiteLink";
 import ServicePackageBadge from "./ServicePackageBadge";
+import { plansForPackage } from "./servicePackage.text";
+import { normalizeServicePackage } from "../../services/superAdminApi";
 import {
   Madrasa,
   Plan,
@@ -85,8 +87,11 @@ export default function MadrasasTable({
   // alongside it — lock them so the row's only usable control is its checkbox.
   const selectionMode = selectedIds.size > 0;
 
-  const renderPlanControl = (m: Madrasa) =>
-    plans.length ? (
+  const renderPlanControl = (m: Madrasa) => {
+    // Only the plans of the institution's own package can be assigned.
+    const own = plansForPackage(plans, normalizeServicePackage(m.service_package));
+    const currentElsewhere = !!m.plan_id && !own.some((p) => p.id === m.plan_id);
+    return own.length ? (
       <select
         aria-label={`${t.colPlan}: ${m.name}`}
         className="w-full rounded border bg-white px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-auto"
@@ -97,7 +102,12 @@ export default function MadrasasTable({
         <option value="" disabled>
           {t.selectPlan}
         </option>
-        {plans.map((p) => (
+        {currentElsewhere && (
+          <option value={String(m.plan_id)} disabled>
+            {m.plan_name || `#${m.plan_id}`}
+          </option>
+        )}
+        {own.map((p) => (
           <option key={p.id} value={String(p.id)}>
             {p.name}
           </option>
@@ -106,6 +116,7 @@ export default function MadrasasTable({
     ) : (
       <span>{m.plan_name || "-"}</span>
     );
+  };
 
   // `compact` = desktop table cell (small buttons); otherwise = card footer.
   // Both use a 2-col grid with the last button spanning the full row.

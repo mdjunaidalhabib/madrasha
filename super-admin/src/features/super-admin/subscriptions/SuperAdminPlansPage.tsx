@@ -5,6 +5,7 @@ import {
   LayoutGrid,
   CheckCircle2,
   Sparkles,
+  Globe2,
 } from "lucide-react";
 import PlanCard from "@madrasha/shared-ui/src/components/plans/PlanCard";
 import PlanEditorFields, {
@@ -34,7 +35,11 @@ import {
   deletePlan, // ✅ moves to trash
   restorePlan,
   permanentDeletePlan,
+  normalizeServicePackage,
+  SERVICE_PACKAGES,
+  type ServicePackage,
 } from "../../../services/superAdminApi";
+import { servicePackageText } from "../../../components/super-admin/servicePackage.text";
 import {
   catalogDivisionApi,
   type CatalogDivisionDto,
@@ -61,9 +66,12 @@ type Plan = Partial<PlanDisplayFields> & {
   isActive: number | boolean;
   deletedAt?: string | null;
   regBlocks?: { divisionId: number; blockSize: number }[];
+  servicePackage?: string | null;
 };
 
 type PlanForm = PlanDisplayDraft & {
+  /** Which service package the plan is sold for. */
+  service_package: ServicePackage;
   name: string;
   student_limit: number;
   user_limit: number;
@@ -96,6 +104,7 @@ const emptyForm: PlanForm = {
   duration_days: 365,
   price: 0,
   is_active: 1,
+  service_package: "FULL",
 };
 
 function fmtMoney(v: number | string | null | undefined) {
@@ -118,6 +127,7 @@ export default function SuperAdminPlansPage() {
   const t = useText(plansText);
   const c = useText(commonText);
   const pt = useText(planToolsText);
+  const sp = useText(servicePackageText);
   const [displayBusy, setDisplayBusy] = useState<number | null>(null);
   const [resetDraft, setResetDraft] = useState<PlanDefaults | null>(null);
   const lang = useLang();
@@ -133,6 +143,7 @@ export default function SuperAdminPlansPage() {
 
   const [q, setQ] = useState("");
   const [active, setActive] = useState<"all" | "1" | "0">("all");
+  const [packageFilter, setPackageFilter] = useState<"" | ServicePackage>("");
 
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<Plan | null>(null);
@@ -163,7 +174,7 @@ export default function SuperAdminPlansPage() {
   async function loadPlans() {
     setLoading(true);
     try {
-      const res = await fetchPlans({ q, active });
+      const res = await fetchPlans({ q, active, service_package: packageFilter || undefined });
       setOrderCount(
         res?.meta?.totalPlans ??
           Math.max(
@@ -216,12 +227,14 @@ export default function SuperAdminPlansPage() {
     if (tab !== "plans") return;
     loadPlans();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, active]);
+  }, [q, active, packageFilter]);
 
   function openCreate() {
     setEditing(null);
     setForm({
       ...emptyForm,
+      // Creating from a filtered list starts in that package.
+      service_package: packageFilter || "FULL",
       sortOrder: orderCount + 1,
     });
     setPriceText("0");
@@ -239,6 +252,7 @@ export default function SuperAdminPlansPage() {
       duration_days: Number(p.durationDays ?? 0),
       price: Number(p.price ?? 0),
       is_active: p.isActive ? 1 : 0,
+      service_package: normalizeServicePackage(p.servicePackage),
     };
     const price = String(Number(p.price ?? 0));
     const blocks = Object.fromEntries(
@@ -272,7 +286,7 @@ export default function SuperAdminPlansPage() {
     if (form.user_limit < 0) return t.errUserLimit;
     if (form.duration_days <= 0) return t.errDuration;
     if (Number.isNaN(priceNum) || priceNum < 0) return t.errPrice;
-    for (const d of divisions) {
+    for (const d of websiteOnly ? [] : divisions) {
       const v = (regBlocks[d.id] || "").trim();
       if (v && (!/^\d+$/.test(v) || Number(v) > 100000)) return t.errRegBlock;
     }
@@ -291,15 +305,22 @@ export default function SuperAdminPlansPage() {
 
     setSaving(true);
     try {
+      // Website plans: no student limit, extra-student prices or reg. blocks
+      // (the backend enforces the same defaults).
       const payload = {
         ...form,
         ...displayPayload(form),
+        ...(websiteOnly
+          ? { student_limit: 0, extraStudentPriceFirst: null, extraStudentPriceRenewal: null }
+          : {}),
         price: Number(priceText || 0),
       };
-      const reg_block_sizes = divisions.map((d) => ({
-        division_id: d.id,
-        block_size: Number((regBlocks[d.id] || "").trim() || 0),
-      }));
+      const reg_block_sizes = websiteOnly
+        ? []
+        : divisions.map((d) => ({
+            division_id: d.id,
+            block_size: Number((regBlocks[d.id] || "").trim() || 0),
+          }));
 
       if (editing) {
         const response = await updatePlan(editing.id, {
@@ -400,6 +421,8 @@ export default function SuperAdminPlansPage() {
     }
   }
 
+  const websiteOnly = form.service_package === "WEBSITE_ONLY";
+
   const confirmTitle =
     confirmMode === "trash"
       ? t.confirmTrashTitle
@@ -445,7 +468,7 @@ export default function SuperAdminPlansPage() {
       {/* Filters (Plans tab only) */}
       {tab === "plans" && (
         <div className="mt-5 grid gap-3 md:grid-cols-12">
-          <div className="md:col-span-5">
+          <div className="md:col-span-4">
             <label className="mb-1 block text-xs text-gray-600 dark:text-slate-400">
               {t.search}
             </label>
@@ -464,7 +487,7 @@ export default function SuperAdminPlansPage() {
             </div>
           </div>
 
-          <div className="md:col-span-3">
+          <div className="md:col-span-2">
             <label className="mb-1 block text-xs text-gray-600 dark:text-slate-400">
               {t.status}
             </label>
@@ -476,6 +499,26 @@ export default function SuperAdminPlansPage() {
               <option value="all">{t.all}</option>
               <option value="1">{t.active}</option>
               <option value="0">{t.inactive}</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2">
+            <label
+              htmlFor="plans-package-filter"
+              className="mb-1 block text-xs text-gray-600 dark:text-slate-400"
+            >
+              {sp.colPackage}
+            </label>
+            <select
+              id="plans-package-filter"
+              aria-label={sp.filterByPackage}
+              className="w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              value={packageFilter}
+              onChange={(e) => setPackageFilter(e.target.value as "" | ServicePackage)}
+            >
+              <option value="">{sp.allPackages}</option>
+              <option value="FULL">{sp.fullTitle}</option>
+              <option value="WEBSITE_ONLY">{sp.websiteTitle}</option>
             </select>
           </div>
 
@@ -628,6 +671,40 @@ export default function SuperAdminPlansPage() {
           className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_340px]"
         >
           <div className="grid gap-4">
+            <fieldset className="grid gap-2">
+              <legend className="text-xs text-gray-600 dark:text-slate-400">
+                {sp.sectionTitle}
+              </legend>
+              <div role="radiogroup" aria-label={sp.sectionTitle} className="grid grid-cols-2 gap-2">
+                {SERVICE_PACKAGES.map((pkg) => {
+                  const on = form.service_package === pkg;
+                  const Icon = pkg === "WEBSITE_ONLY" ? Globe2 : LayoutGrid;
+                  return (
+                    <button
+                      key={pkg}
+                      type="button"
+                      role="radio"
+                      aria-checked={on}
+                      onClick={() => setForm({ ...form, service_package: pkg })}
+                      className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                        on
+                          ? pkg === "WEBSITE_ONLY"
+                            ? "border-cyan-500 bg-cyan-50 text-cyan-800 ring-1 ring-cyan-500 dark:bg-cyan-950/40 dark:text-cyan-200"
+                            : "border-indigo-500 bg-indigo-50 text-indigo-800 ring-1 ring-indigo-500 dark:bg-indigo-950/40 dark:text-indigo-200"
+                          : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      }`}
+                    >
+                      <Icon size={17} aria-hidden="true" className="shrink-0" />
+                      {pkg === "WEBSITE_ONLY" ? sp.websiteTitle : sp.fullTitle}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">
+                {websiteOnly ? sp.websitePlanNoLimits : sp.planPackageHint}
+              </p>
+            </fieldset>
+
             <div className="grid gap-2">
               <label htmlFor="plan-name" className="text-xs text-gray-600">
                 {t.planName}
@@ -642,6 +719,7 @@ export default function SuperAdminPlansPage() {
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              {!websiteOnly && (
               <div className="grid gap-2">
                 <label
                   htmlFor="plan-student-limit"
@@ -659,6 +737,7 @@ export default function SuperAdminPlansPage() {
                   }
                 />
               </div>
+              )}
 
               <div className="grid gap-2">
                 <label
@@ -705,6 +784,7 @@ export default function SuperAdminPlansPage() {
             </div>
 
             <PlanEditorFields
+              websiteOnly={websiteOnly}
               orderCount={orderCount + (editing ? 0 : 1)}
               value={form}
               onChange={(patch) =>
@@ -721,7 +801,7 @@ export default function SuperAdminPlansPage() {
                 {pt.reset}
               </button>
             )}
-            {divisions.length > 0 && (
+            {!websiteOnly && divisions.length > 0 && (
               <div className="grid gap-2 rounded-xl border p-3 dark:border-slate-700">
                 <div>
                   <div className="text-sm font-medium text-gray-800 dark:text-slate-200">
@@ -805,8 +885,9 @@ export default function SuperAdminPlansPage() {
               preview
               plan={{
                 ...form,
-                studentLimit: form.student_limit,
+                studentLimit: websiteOnly ? 0 : form.student_limit,
                 price: Number(priceText || 0),
+                servicePackage: form.service_package,
               }}
             />
           </aside>
@@ -829,6 +910,7 @@ export default function SuperAdminPlansPage() {
             duration_days: resetDraft.durationDays,
             price: Number(resetDraft.price),
             is_active: resetDraft.isActive ? 1 : 0,
+            service_package: normalizeServicePackage(resetDraft.servicePackage),
           });
           setPriceText(String(resetDraft.price));
           setResetDraft(null);

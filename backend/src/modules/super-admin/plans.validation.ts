@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { BadRequestError } from "../../shared/errors";
 import { t } from "../../shared/i18n";
+import { isServicePackage, SERVICE_PACKAGES } from "../../shared/subscription/service-package";
 
 const money = z.coerce.number().finite().min(0).max(99_999_999);
 const flag = z
@@ -23,6 +24,7 @@ const schema = z
     isFeatured: flag,
     isActive: flag,
     sortOrder: z.coerce.number().int().min(0),
+    servicePackage: z.enum(SERVICE_PACKAGES),
     accentColor: z
       .string()
       .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
@@ -47,6 +49,7 @@ const aliases: Record<string, string> = {
   is_featured: "isFeatured",
   accent_color: "accentColor",
   sort_order: "sortOrder",
+  service_package: "servicePackage",
 };
 export function parsePlanFields(input: object, existing?: object) {
   const fields: Record<string, unknown> = {
@@ -65,6 +68,7 @@ export function parsePlanFields(input: object, existing?: object) {
     isFeatured: 0,
     isActive: 1,
     sortOrder: 0,
+    servicePackage: "FULL",
     ...existing,
   };
   for (const [key, value] of Object.entries(input))
@@ -76,6 +80,15 @@ export function parsePlanFields(input: object, existing?: object) {
     "extraStudentPriceRenewal",
   ]) {
     if (fields[key] != null) fields[key] = Number(fields[key]);
+  }
+  if (!isServicePackage(fields.servicePackage))
+    throw new BadRequestError(t({ bn: "সার্ভিস প্যাকেজ সঠিক নয়", en: "Invalid service package" }));
+  // A website plan is not a student-count tier: no student limit and no
+  // extra-student prices, whatever the client sent.
+  if (fields.servicePackage === "WEBSITE_ONLY") {
+    fields.studentLimit = 0;
+    fields.extraStudentPriceFirst = null;
+    fields.extraStudentPriceRenewal = null;
   }
   const result = schema.safeParse(fields);
   if (!result.success)

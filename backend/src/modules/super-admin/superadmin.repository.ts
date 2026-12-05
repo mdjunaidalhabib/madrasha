@@ -73,6 +73,7 @@ export class SuperAdminRepository {
         durationDays: true,
         price: true,
         isActive: true,
+        servicePackage: true,
         regBlocks: { select: { divisionId: true, blockSize: true } },
       },
       orderBy: { id: "asc" },
@@ -236,7 +237,14 @@ export class SuperAdminRepository {
   }
 
   findActivePlanOnTx(tx: TransactionClient, planId: number) {
-    return tx.plan.findFirst({ where: { id: planId, isActive: 1 } });
+    return tx.plan.findFirst({ where: { id: planId, isActive: 1, deletedAt: null } });
+  }
+
+  findActivePlan(planId: number) {
+    return prisma.plan.findFirst({
+      where: { id: planId, isActive: 1, deletedAt: null },
+      select: { id: true, name: true, servicePackage: true },
+    });
   }
 
   deactivateSubscriptionsOnTx(tx: TransactionClient, madrasaId: number) {
@@ -663,6 +671,7 @@ export class SuperAdminRepository {
         websiteStatus: true,
         institutionType: true,
         servicePackage: true,
+        defaultLanguage: true,
         subscriptions: { where: { isActive: 1 }, take: 1, select: { planId: true, plan: { select: { name: true } } } },
       },
     });

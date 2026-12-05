@@ -15,6 +15,7 @@ export const publicPlanSelect = {
   extraStudentPriceRenewal: true,
   isFeatured: true,
   accentColor: true,
+  servicePackage: true,
 } satisfies Prisma.PlanSelect;
 
 export class PublicPlansRepository {

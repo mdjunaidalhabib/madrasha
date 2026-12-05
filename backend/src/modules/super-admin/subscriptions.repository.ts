@@ -12,7 +12,11 @@ export class SubscriptionsRepository {
     return tx.madrasa.findFirst({ where: { id: madrasaId, deletedAt: null } });
   }
   latest(tx: TransactionClient, madrasaId: number) {
-    return tx.madrasaSubscription.findFirst({ where: { madrasaId }, orderBy: { id: "desc" } });
+    return tx.madrasaSubscription.findFirst({
+      where: { madrasaId },
+      orderBy: { id: "desc" },
+      include: { plan: { select: { servicePackage: true } } },
+    });
   }
   plans(tx: TransactionClient) {
     return tx.plan.findMany({

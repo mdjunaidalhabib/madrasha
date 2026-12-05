@@ -22,9 +22,11 @@ export function normalizeDefaultLanguage(type: InstitutionType, value: DefaultLa
 type Props = {
   institutionType: InstitutionType;
   defaultLanguage: DefaultLanguageValue;
-  /** Omit (edit form) to show the type read-only: it is fixed after creation. */
+  /** Omit to show the type read-only (a FULL institution: fixed after creation). */
   onTypeChange?: (type: InstitutionType) => void;
   onLanguageChange: (lang: DefaultLanguageValue) => void;
+  /** Overrides the hint under the type picker (it depends on the service package). */
+  typeHint?: string;
   /** Label/select styling of the surrounding form. */
   labelClassName?: string;
   selectClassName?: string;
@@ -36,6 +38,7 @@ export default function InstitutionSection({
   defaultLanguage,
   onTypeChange,
   onLanguageChange,
+  typeHint,
   labelClassName = "text-sm font-medium text-gray-600 block mb-1 dark:text-slate-400",
   selectClassName = "w-full border rounded px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100",
 }: Props) {
@@ -61,7 +64,7 @@ export default function InstitutionSection({
           ))}
         </select>
         <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
-          {onTypeChange ? t.typeHint : t.typeLockedHint}
+          {typeHint ?? (onTypeChange ? t.typeHint : t.typeLockedHint)}
         </p>
       </div>
 

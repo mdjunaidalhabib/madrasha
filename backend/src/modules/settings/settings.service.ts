@@ -1065,17 +1065,18 @@ export class SettingsService {
   }
 
   async getMyPlan(madrasaId: number): Promise<MyPlanData> {
+    const servicePackagePromise = getServicePackage(madrasaId);
     const [madrasa, subscription, students, users, plans, domain, payments, firstSubscription, contact, servicePackage] = await Promise.all([
       this.repository.findMadrasaLimits(madrasaId),
       this.repository.findActiveSubscription(madrasaId),
       this.repository.countActiveStudents(madrasaId),
       this.repository.countActiveUsers(madrasaId),
-      this.repository.findAvailablePricingPlans(),
+      servicePackagePromise.then((pkg) => this.repository.findAvailablePricingPlans(pkg)),
       this.repository.findDomainSubscription(madrasaId),
       this.repository.findSubscriptionPayments(madrasaId),
       this.repository.findFirstSubscription(madrasaId),
       vendorPromoService.getConfig(),
-      getServicePackage(madrasaId),
+      servicePackagePromise,
     ]);
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
 

@@ -8,6 +8,10 @@ vi.mock("../../storage", () => ({ storageProvider: {} }));
 vi.mock("../../../modules/guardian/guardian.service", () => ({ guardianService: {} }));
 vi.mock("../../../modules/fee/fee.service", () => ({ feeService: {} }));
 vi.mock("../../../modules/notifications/notification.service", () => ({ notificationService: {} }));
+vi.mock("../service-package", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../service-package")>()),
+  getServicePackage: vi.fn(async () => "FULL"),
+}));
 
 import { SettingsService } from "../../../modules/settings/settings.service";
 import { StudentService } from "../../../modules/students/student.service";
@@ -44,6 +48,8 @@ describe("subscription limits are advisory", () => {
     };
     const service = new SettingsService(repo as any);
     const first = await service.getMyPlan(7);
+    // Priced only against plans of the institution's own package.
+    expect(repo.findAvailablePricingPlans).toHaveBeenCalledWith("FULL");
     expect(first).toMatchObject({
       plan_name: "Plus",
       price: 10000,

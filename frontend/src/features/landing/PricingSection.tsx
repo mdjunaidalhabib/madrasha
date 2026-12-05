@@ -89,8 +89,18 @@ export default function PricingSection() {
     };
   }, [retry]);
 
-  const defaultCount = data?.plans.length
-    ? Math.min(...data.plans.map((plan) => plan.studentLimit))
+  // The student-count selector and tiers cover only the FULL plans; website
+  // plans (no student limit) are listed in their own group below.
+  const fullPlans = useMemo(
+    () => (data?.plans ?? []).filter((plan) => plan.servicePackage !== "WEBSITE_ONLY"),
+    [data],
+  );
+  const websitePlans = useMemo(
+    () => (data?.plans ?? []).filter((plan) => plan.servicePackage === "WEBSITE_ONLY"),
+    [data],
+  );
+  const defaultCount = fullPlans.length
+    ? Math.min(...fullPlans.map((plan) => plan.studentLimit))
     : 0;
   const input = studentInput ?? String(defaultCount);
   const count =
@@ -98,13 +108,13 @@ export default function PricingSection() {
       ? Number(input)
       : null;
   const match = useMemo(
-    () => (data && count !== null ? matchingPlan(data.plans, count, data.maxPlanStudents) : null),
-    [data, count],
+    () => (data && count !== null ? matchingPlan(fullPlans, count, data.maxPlanStudents) : null),
+    [data, fullPlans, count],
   );
   const custom = !!data && count !== null && !match;
-  const groups = pricingGroups(data?.plans ?? []);
+  const groups = pricingGroups(fullPlans);
   const matchingGroup =
-    match && data ? Math.floor(data.plans.findIndex((plan) => plan.id === match.id) / 3) : 0;
+    match && data ? Math.floor(fullPlans.findIndex((plan) => plan.id === match.id) / 3) : 0;
   const activeGroup = Math.min(manualGroup ?? matchingGroup, Math.max(0, groups.length - 1));
   const visiblePlans = centerFeatured(groups[activeGroup] ?? []);
   const money = (value: number | null) =>
@@ -219,7 +229,7 @@ export default function PricingSection() {
                 />
               </div>
               <div role="group" aria-label={t.quickChoices} className="mt-4 flex flex-wrap gap-2">
-                {pricingQuickChoices(data.plans).map((value) => (
+                {pricingQuickChoices(fullPlans).map((value) => (
                   <button
                     type="button"
                     key={value}
@@ -353,6 +363,29 @@ export default function PricingSection() {
                   );
                 })}
               </div>
+            )}
+
+            {websitePlans.length > 0 && (
+              <section aria-labelledby="pricing-website-heading" className="mt-10">
+                <div className="mx-auto mb-4 max-w-2xl text-center">
+                  <h3 id="pricing-website-heading" className="text-xl font-semibold text-slate-900">
+                    {t.websitePlansTitle}
+                  </h3>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">{t.websitePlansBody}</p>
+                </div>
+                <div className={rowClass}>
+                  {websitePlans.map((plan) => (
+                    <div key={plan.id} data-plan-id={plan.id} className={cardClass}>
+                      <PlanCard
+                        plan={plan}
+                        href="#demo"
+                        ctaLabel={t.contact}
+                        onSelect={() => chooseDemo({ planId: plan.id, studentCount: null, custom: false })}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
             )}
 
             <div className="mt-7 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5 sm:px-6">

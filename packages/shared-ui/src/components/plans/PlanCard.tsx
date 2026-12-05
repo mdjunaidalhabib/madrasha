@@ -14,6 +14,9 @@ export interface PlanCardData {
   sortOrder?: number;
   accentColor?: string | null;
   isFeatured?: number | boolean;
+  /** "WEBSITE_ONLY" plans have no student limit: the card shows the website
+   * package instead of a student count. Missing = "FULL". */
+  servicePackage?: string | null;
 }
 
 export interface PlanCardProps {
@@ -43,6 +46,7 @@ export default function PlanCard({
   const money = (value: number | string) =>
     `৳${Number(value).toLocaleString(LOCALE_MAP[lang], { maximumFractionDigits: 2 })}`;
   const name = lang === "bn" ? plan.nameBn || plan.name : plan.name;
+  const websiteOnly = plan.servicePackage === "WEBSITE_ONLY";
   const tagline =
     lang === "bn"
       ? plan.taglineBn || plan.tagline
@@ -137,12 +141,23 @@ export default function PlanCard({
           })}
         </svg>
         <div className="relative mt-5">
-          <div className="text-6xl font-semibold tracking-tight tabular-nums">
-            {formatNumber(plan.studentLimit, lang)}
-          </div>
-          <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
-            {t.students}
-          </p>
+          {websiteOnly ? (
+            <>
+              <div className="text-4xl font-semibold tracking-tight">{t.websiteOnly}</div>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {t.websiteOnlyHint}
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="text-6xl font-semibold tracking-tight tabular-nums">
+                {formatNumber(plan.studentLimit, lang)}
+              </div>
+              <p className="mt-1 text-sm text-slate-600 dark:text-slate-300">
+                {t.students}
+              </p>
+            </>
+          )}
         </div>
         <div className="mt-6 min-h-28">
           <p className="text-xs text-slate-600 dark:text-slate-300">
@@ -163,13 +178,13 @@ export default function PlanCard({
             </span>
           </p>
           <p className="mt-2 min-h-5 text-xs text-slate-600 dark:text-slate-300">
-            {plan.price != null && plan.studentLimit > 0
+            {!websiteOnly && plan.price != null && plan.studentLimit > 0
               ? t.perStudent(money(Number(plan.price) / plan.studentLimit))
               : ""}
           </p>
         </div>
         <ul className="my-5 space-y-2 border-t border-slate-200 pt-5 text-sm dark:border-slate-700">
-          {t.highlights.map((highlight) => (
+          {(websiteOnly ? t.websiteHighlights : t.highlights).map((highlight) => (
             <li key={highlight} className="flex gap-2">
               <span aria-hidden="true" className="font-semibold">
                 ✓

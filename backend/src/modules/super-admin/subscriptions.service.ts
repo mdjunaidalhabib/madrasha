@@ -14,6 +14,7 @@ import { MADRASA_ACTIVITY } from "./superadmin.constants";
 import { SubscriptionPurchaseDto } from "./subscriptions.dto";
 import { subscriptionsRepository, SubscriptionsRepository } from "./subscriptions.repository";
 import { z } from "zod";
+import { isWebsiteOnly, normalizeServicePackage } from "../../shared/subscription/service-package";
 
 const purchaseSchema = z.object({
   plan_id: z.coerce.number().int().positive().optional(),
@@ -43,18 +44,32 @@ export class SubscriptionsService {
     const madrasa = await this.repository.lock(tx, madrasaId);
     if (!madrasa)
       throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
-    const previous = await this.repository.latest(tx, madrasaId);
-    const plans = await this.repository.plans(tx);
-    const students = await settingsRepository.countActiveStudents(madrasaId, tx);
+    const latest = await this.repository.latest(tx, madrasaId);
+    // An institution is only ever sold plans of its own service package (the
+    // caller has already saved a package switch on this transaction).
+    const servicePackage = normalizeServicePackage(madrasa.servicePackage);
+    const websiteOnly = isWebsiteOnly(servicePackage);
+    const plans = (await this.repository.plans(tx)).filter(
+      (p) => normalizeServicePackage(p.servicePackage) === servicePackage,
+    );
+    // A package switch (website -> full software or back) is a new purchase,
+    // not a renewal of the other package's term.
+    const previous =
+      latest && normalizeServicePackage(latest.plan?.servicePackage) === servicePackage ? latest : null;
+    // Student count means nothing for a website plan (no student limit).
+    const students = websiteOnly ? 0 : await settingsRepository.countActiveStudents(madrasaId, tx);
     const cycle = previous ? "RENEWAL" : "FIRST";
     const fitting = pickPlanForStudents(plans, students);
     let plan =
       cycle === "FIRST"
         ? plans.find((p) => p.id === Number(dto.plan_id))
-        : fitting === "CUSTOM"
-          ? undefined
-          : fitting;
-    if (cycle === "RENEWAL" && fitting === "CUSTOM") {
+        : websiteOnly
+          ? // Website renewals keep the chosen (else the current) website plan.
+            (plans.find((p) => p.id === Number(dto.plan_id)) ?? plans.find((p) => p.id === previous?.planId) ?? (fitting === "CUSTOM" ? undefined : fitting))
+          : fitting === "CUSTOM"
+            ? undefined
+            : fitting;
+    if (cycle === "RENEWAL" && !websiteOnly && fitting === "CUSTOM") {
       plan = plans.find((p) => p.id === Number(dto.plan_id) && p.studentLimit >= students);
     }
     if (!plan || (fitting === "CUSTOM" && plan.studentLimit < students))

@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback, useMemo, type Dispatch, type SetStateAction } from "react";
+import { useState, useEffect, useCallback, useMemo, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { Link } from "react-router-dom";
-import { Globe2, ExternalLink } from "lucide-react";
+import { Globe2, ExternalLink, Check, ChevronLeft, ChevronRight, X } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import BasicInfoSection from "./BasicInfoSection";
 import PlanSection, { RegBlockPreviewRow } from "./PlanSection";
@@ -8,14 +8,24 @@ import DefaultUsersSection from "./DefaultUsersSection";
 import { CreateMadrasaPayload } from "./types";
 import { Plan } from "../../../features/super-admin/madrasa-management/SuperAdminMadrasasPage";
 import adminApi, { cachedGet } from "../../../services/adminApi";
-import { commonText, useLang, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
+import {
+  commonText,
+  defaultLanguageForInstitution,
+  formatNumber,
+  INSTITUTION_TYPE_LABELS,
+  LANGUAGE_LABELS,
+  useLang,
+  useText,
+  type InstitutionType,
+} from "@madrasha/shared-ui/src/i18n";
 import { createMadrasaText } from "./createMadrasa.text";
 import InstitutionSection, { normalizeDefaultLanguage, type DefaultLanguageValue } from "./InstitutionSection";
 
 import DivisionsSection from "./DivisionsSection";
 import ToggleSection from "./ToggleSection";
 import ServicePackageSection, { WebsiteOnlySetupSummary } from "./ServicePackageSection";
-import { isWebsitePlan, servicePackageText } from "../servicePackage.text";
+import ServicePackageBadge from "../ServicePackageBadge";
+import { plansForPackage, servicePackageText } from "../servicePackage.text";
 import type { ServicePackage } from "../../../services/superAdminApi";
 
 type Props = {
@@ -32,11 +42,6 @@ type Item = {
 /** Catalogue division row, tagged with the institution type it belongs to. */
 type DivisionItem = Item & { institutionType: InstitutionType };
 
-type Group = {
-  title: string;
-  items: Item[];
-};
-
 type DefaultUser = {
   role: "muhtamim" | "talimat" | "accountant";
   enabled: boolean;
@@ -44,6 +49,10 @@ type DefaultUser = {
   email: string;
   password: string;
 };
+
+/** Wizard steps; "academic" is skipped for WEBSITE_ONLY (nothing academic is seeded). */
+type StepKey = "package" | "basic" | "plan" | "academic" | "login" | "summary";
+const ALL_STEPS: StepKey[] = ["package", "basic", "plan", "academic", "login", "summary"];
 
 export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) {
   const t = useText(createMadrasaText);
@@ -75,15 +84,9 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
   const [allClasses, setAllClasses] = useState<any[]>([]);
   const [allBooks, setAllBooks] = useState<any[]>([]);
 
-  // ===== grouped =====
-  const [groupedClasses, setGroupedClasses] = useState<Group[]>([]);
-  const [groupedBooks, setGroupedBooks] = useState<Group[]>([]);
-
   // ===== selected =====
   const [divisions, setDivisions] = useState<string[]>([]);
   const [modules, setModules] = useState<string[]>([]);
-  const [classes, setClasses] = useState<string[]>([]);
-  const [books, setBooks] = useState<string[]>([]);
 
   // তালিমাত/অ্যাকাউন্টেন্ট রোলের ডিফল্ট লগইন এখানে আর বানানো হয় না - মুহতামিম
   // নিজেই dynamic Users/Roles সেটিংস থেকে যেকোনো রোলের স্টাফ তৈরি করতে পারেন।
@@ -94,6 +97,11 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+
+  const steps = useMemo(() => (websiteOnly ? ALL_STEPS.filter((s) => s !== "academic") : ALL_STEPS), [websiteOnly]);
+  const [stepIndex, setStepIndex] = useState(0);
+  const step = steps[Math.min(stepIndex, steps.length - 1)];
+  const isLast = stepIndex >= steps.length - 1;
 
   /* =========================
   Automatic login code (preview)
@@ -129,26 +137,21 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
         label: r.label || r.name,
       }));
 
-      const classesData = classRes.data?.data || [];
-      const booksData = bookRes.data?.data || [];
-
       setAllDivisionItems(divData);
       setModuleItems(modData);
-      setAllClasses(classesData);
-      setAllBooks(booksData);
+      setAllClasses(classRes.data?.data || []);
+      setAllBooks(bookRes.data?.data || []);
 
       // Default: every catalogue division of the (initial) institution type.
       setDivisions(divData.filter((d) => d.institutionType === "MADRASA").map((d) => d.key));
       setModules(modData.map((m: Item) => m.key));
-      setClasses(classesData.map((c: any) => String(c.id)));
-      setBooks(booksData.map((b: any) => String(b.id)));
     };
 
     fetchData();
   }, []);
 
   // Only the catalogue divisions of the selected institution type are offered
-  // (classes/books follow their division, see the effects below).
+  // (classes/books follow their division).
   const divisionItems = useMemo<Item[]>(
     () => allDivisionItems.filter((d) => d.institutionType === institutionType),
     [allDivisionItems, institutionType],
@@ -162,79 +165,22 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
     setDivisions(allDivisionItems.filter((d) => d.institutionType === type).map((d) => d.key));
   };
 
-  /* =========================
-  Division → Classes
-  ========================= */
-  useEffect(() => {
-    if (!divisions.length) {
-      setGroupedClasses([]);
-      setClasses([]);
-      return;
-    }
-
-    const grouped = divisions.map((divId) => {
-      const division = divisionItems.find((d) => d.key === divId);
-
-      const items = allClasses
-        .filter((c) => String(c.division_id) === divId)
-        .map((c) => ({
-          key: String(c.id),
-          label: c.label || c.name,
-        }));
-
-      return {
-        title: division?.label || t.unknown,
-        items,
-      };
-    });
-
-    setGroupedClasses(grouped);
-
-    const validKeys = grouped.flatMap((g) => g.items.map((i) => i.key));
-
-    // ✅ Classes UI is hidden — auto-select ALL classes under the selected divisions
-    setClasses(validKeys);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [divisions, allClasses, divisionItems]);
+  // Classes and books have no UI: every class of the selected divisions and
+  // every book of those classes is linked.
+  const classes = useMemo(
+    () => allClasses.filter((cls) => divisions.includes(String(cls.division_id))).map((cls) => String(cls.id)),
+    [allClasses, divisions],
+  );
+  const books = useMemo(
+    () => allBooks.filter((b) => classes.includes(String(b.class_id))).map((b) => String(b.id)),
+    [allBooks, classes],
+  );
 
   /* =========================
-  Class → Books
+  Plan Logic — only the plans of the chosen package are ever offered.
   ========================= */
-  useEffect(() => {
-    if (!classes.length) {
-      setGroupedBooks([]);
-      setBooks([]);
-      return;
-    }
+  const packagePlans = useMemo(() => plansForPackage(plans, servicePackage), [plans, servicePackage]);
 
-    const grouped = classes.map((classId) => {
-      const cls = allClasses.find((c) => String(c.id) === classId);
-
-      const items = allBooks
-        .filter((b) => String(b.class_id) === classId)
-        .map((b) => ({
-          key: String(b.id),
-          label: b.label || b.name,
-        }));
-
-      return {
-        title: cls?.label || cls?.name || t.unknown,
-        items,
-      };
-    });
-
-    setGroupedBooks(grouped);
-
-    const validKeys = grouped.flatMap((g) => g.items.map((i) => i.key));
-
-    // ✅ Books UI is hidden — auto-select ALL books under the auto-selected classes
-    setBooks(validKeys);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [classes, allBooks, allClasses]);
-
-  /* =========================
-  Plan Logic
-  ========================= */
   const handlePlanChange = useCallback(
     (id: string) => {
       setPlanId(id);
@@ -248,6 +194,12 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
     [plans]
   );
 
+  // A new package (or freshly loaded plans) starts on that package's first plan.
+  useEffect(() => {
+    if (packagePlans.some((p) => String(p.id) === planId)) return;
+    handlePlanChange(packagePlans[0] ? String(packagePlans[0].id) : "");
+  }, [packagePlans, planId, handlePlanChange]);
+
   /* Preview of the registration-number blocks the backend will lay out on
      creation (assignMissingRegistrationBlocksOnTx): selected বিভাগ in catalog
      order, each class a block of the plan's size, back to back from 1. */
@@ -260,7 +212,7 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
       .filter((d) => divisions.includes(d.key))
       .map((d) => {
         const classCount = allClasses.filter(
-          (c) => String(c.division_id) === d.key && selectedClasses.has(String(c.id)),
+          (cls) => String(cls.division_id) === d.key && selectedClasses.has(String(cls.id)),
         ).length;
         const size = sizes.get(d.key) ?? 0;
         const total = size * classCount;
@@ -276,30 +228,7 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
       });
   }, [plans, planId, divisionItems, divisions, allClasses, classes]);
 
-  // The website plan (matched by name) - preselected for WEBSITE_ONLY.
-  const websitePlan = useMemo(() => plans.find(isWebsitePlan), [plans]);
-
-  useEffect(() => {
-    if (plans.length && !planId) {
-      // Full software starts on the first non-website plan.
-      const first = plans.find((p) => !isWebsitePlan(p)) ?? plans[0];
-      handlePlanChange(String(first.id));
-    }
-  }, [plans, planId, handlePlanChange]);
-
-  const handlePackageChange = (pkg: ServicePackage) => {
-    setServicePackage(pkg);
-    const current = plans.find((p) => String(p.id) === planId);
-    if (pkg === "WEBSITE_ONLY") {
-      if (websitePlan) handlePlanChange(String(websitePlan.id));
-    } else if (current && isWebsitePlan(current)) {
-      // Leaving the website package: don't keep the website plan selected.
-      const full = plans.find((p) => !isWebsitePlan(p));
-      if (full) handlePlanChange(String(full.id));
-    }
-  };
-
-  const selectedPlan = plans.find((p) => String(p.id) === planId);
+  const selectedPlan = packagePlans.find((p) => String(p.id) === planId);
   const selectedPlanName = selectedPlan ? (lang === "bn" ? selectedPlan.nameBn || selectedPlan.name : selectedPlan.name) : "";
   // Academic default users (Talimat/Accountant) make no sense for a website-only tenant.
   const visibleDefaultUsers = websiteOnly ? defaultUsers.filter((u) => u.role === "muhtamim") : defaultUsers;
@@ -313,42 +242,64 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
     });
 
   /* =========================
-  Validation
+  Validation (per step)
   ========================= */
-  const validate = () => {
+  const stepErrors = (key: StepKey) => {
     const newErrors: Record<string, string> = {};
 
-    if (!form.name.trim()) newErrors.name = t.errInstitutionName;
+    if (key === "basic" && !form.name.trim()) newErrors.name = t.errInstitutionName;
 
-    visibleDefaultUsers.forEach((u) => {
-      if (!u.enabled) return;
+    if (key === "plan" && !selectedPlan) newErrors.plan = t.errPlanRequired;
 
-      if (!u.name.trim()) {
-        newErrors[u.role + "_name"] = t.errName;
+    if (key === "academic" && !websiteOnly) {
+      if (divisionItems.length && !divisions.length) newErrors.divisions = t.errDivisionsRequired;
+      if (moduleItems.length && !modules.length) newErrors.modules = t.errModulesRequired;
+    }
+
+    if (key === "login") {
+      visibleDefaultUsers.forEach((u) => {
+        if (!u.enabled) return;
+        if (!u.name.trim()) newErrors[u.role + "_name"] = t.errName;
+        if (!u.email.trim()) newErrors[u.role + "_email"] = t.errEmail;
+        if (!u.password.trim()) newErrors[u.role + "_password"] = t.errPassword;
+        if (u.password.length < 6) newErrors[u.role + "_password"] = t.errPasswordMin;
+      });
+    }
+
+    return newErrors;
+  };
+
+  /** Moves to `target`; going forward validates every step on the way and
+   * stops at the first one with errors. */
+  const goTo = (target: number) => {
+    if (target <= stepIndex) {
+      setErrors({});
+      setStepIndex(target);
+      return;
+    }
+    for (let i = stepIndex; i < target; i++) {
+      const errs = stepErrors(steps[i]);
+      if (Object.keys(errs).length) {
+        setErrors(errs);
+        setStepIndex(i);
+        return;
       }
-
-      if (!u.email.trim()) {
-        newErrors[u.role + "_email"] = t.errEmail;
-      }
-
-      if (!u.password.trim()) {
-        newErrors[u.role + "_password"] = t.errPassword;
-      }
-
-      if (u.password.length < 6) {
-        newErrors[u.role + "_password"] = t.errPasswordMin;
-      }
-    });
-
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+    }
+    setErrors({});
+    setStepIndex(target);
   };
 
   /* =========================
   Submit
   ========================= */
   const handleSubmit = async () => {
-    if (!validate()) return;
+    // Re-check every step: a step may have been skipped back over.
+    const firstInvalid = steps.findIndex((key) => Object.keys(stepErrors(key)).length > 0);
+    if (firstInvalid >= 0) {
+      setErrors(stepErrors(steps[firstInvalid]));
+      setStepIndex(firstInvalid);
+      return;
+    }
 
     setSaving(true);
 
@@ -387,101 +338,228 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
     }
   };
 
+  const stepLabel: Record<StepKey, string> = {
+    package: t.stepPackage,
+    basic: t.stepBasic,
+    plan: t.stepPlan,
+    academic: t.stepAcademic,
+    login: t.stepLogin,
+    summary: t.stepSummary,
+  };
+  const num = (n: number) => formatNumber(n, lang);
+  const head = visibleDefaultUsers.find((u) => u.role === "muhtamim");
+  const languageLabel = defaultLanguage
+    ? LANGUAGE_LABELS[defaultLanguage]
+    : t.typeDefault(LANGUAGE_LABELS[defaultLanguageForInstitution(institutionType)]);
+  const blockingError = errors.plan || errors.divisions || errors.modules;
+
   return (
-    <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-2 sm:p-4 z-50">
-      <div className="relative bg-white w-full max-w-2xl rounded-xl shadow-xl p-4 sm:p-6 space-y-6 max-h-[95vh] sm:max-h-[90vh] overflow-y-auto dark:bg-slate-900 dark:text-slate-100">
-        <BasicInfoSection
-          data={form}
-          nextCode={nextCode}
-          errors={errors}
-          onChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
-        />
-
-        <ServicePackageSection value={servicePackage} onChange={handlePackageChange} />
-
-        <div className="flex gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950/30">
-          <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden="true" />
-          <div>
-            <h4 className="font-semibold text-teal-900 dark:text-teal-200">{t.websiteDemoTitle}</h4>
-            <p className="mt-1 text-sm text-teal-800 dark:text-teal-300">{t.websiteDemoHint}</p>
-            <Link to="/websites" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-900 dark:text-teal-300">
-              {t.websiteDemoSetup}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-2 sm:p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="create-institution-title"
+        className="relative flex max-h-[95dvh] w-full max-w-3xl flex-col overflow-hidden rounded-xl bg-white shadow-xl dark:bg-slate-900 dark:text-slate-100 sm:max-h-[90vh]"
+      >
+        {/* Header + step indicator */}
+        <div className="shrink-0 border-b border-slate-200 px-4 pb-3 pt-4 dark:border-slate-800 sm:px-6">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <h2 id="create-institution-title" className="text-lg font-bold text-slate-900 dark:text-slate-100">{t.newInstitution}</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                {t.stepCounter(num(stepIndex + 1), num(steps.length))} · {stepLabel[step]}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              disabled={saving}
+              aria-label={c.cancel}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50 dark:text-slate-400 dark:hover:bg-slate-800"
+            >
+              <X size={19} />
+            </button>
           </div>
+          <ol aria-label={t.stepsLabel} className="mt-3 flex items-center gap-1 overflow-x-auto pb-1">
+            {steps.map((key, index) => {
+              const done = index < stepIndex;
+              const current = index === stepIndex;
+              return (
+                <li key={key} className="flex shrink-0 items-center gap-1">
+                  {index > 0 && <span aria-hidden="true" className={`h-px w-3 sm:w-5 ${done || current ? "bg-teal-500" : "bg-slate-200 dark:bg-slate-700"}`} />}
+                  <button
+                    type="button"
+                    onClick={() => goTo(index)}
+                    disabled={saving}
+                    aria-current={current ? "step" : undefined}
+                    className={`flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 ${
+                      current
+                        ? "bg-teal-600 text-white"
+                        : done
+                          ? "bg-teal-50 text-teal-700 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300"
+                          : "text-slate-500 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] ${
+                        current ? "bg-white/20" : done ? "bg-teal-600 text-white" : "border border-slate-300 dark:border-slate-600"
+                      }`}
+                    >
+                      {done ? <Check size={12} strokeWidth={3} /> : num(index + 1)}
+                    </span>
+                    {/* Small screens: only the current step is named. */}
+                    <span className={current ? "inline" : "hidden sm:inline"}>{stepLabel[key]}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
         </div>
 
-        <div className="space-y-3">
-          <h4 className="font-semibold text-gray-700 dark:text-slate-200">{t.typeAndLanguage}</h4>
-          <InstitutionSection
-            institutionType={institutionType}
-            defaultLanguage={defaultLanguage}
-            onTypeChange={handleTypeChange}
-            onLanguageChange={setDefaultLanguage}
-          />
+        {/* Step body */}
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-4 sm:p-6">
+          {step === "package" && (
+            <>
+              <ServicePackageSection value={servicePackage} onChange={setServicePackage} />
+              <div className="flex gap-3 rounded-xl border border-teal-200 bg-teal-50 p-4 dark:border-teal-900 dark:bg-teal-950/30">
+                <Globe2 className="mt-0.5 h-5 w-5 shrink-0 text-teal-600 dark:text-teal-400" aria-hidden="true" />
+                <div>
+                  <h4 className="font-semibold text-teal-900 dark:text-teal-200">{t.websiteDemoTitle}</h4>
+                  <p className="mt-1 text-sm text-teal-800 dark:text-teal-300">{t.websiteDemoHint}</p>
+                  <Link to="/websites" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-teal-700 underline underline-offset-4 hover:text-teal-900 dark:text-teal-300">
+                    {t.websiteDemoSetup}<ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </>
+          )}
+
+          {step === "basic" && (
+            <>
+              <BasicInfoSection
+                data={form}
+                nextCode={nextCode}
+                errors={errors}
+                onChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
+              />
+              <div className="space-y-3">
+                <h4 className="font-semibold text-gray-700 dark:text-slate-200">{t.typeAndLanguage}</h4>
+                <InstitutionSection
+                  institutionType={institutionType}
+                  defaultLanguage={defaultLanguage}
+                  onTypeChange={handleTypeChange}
+                  onLanguageChange={setDefaultLanguage}
+                  // WEBSITE_ONLY: the type stays editable until the upgrade.
+                  typeHint={websiteOnly ? sp.typeWebsiteHint : t.typeHint}
+                />
+              </div>
+            </>
+          )}
+
+          {step === "plan" && (
+            <PlanSection
+              plans={packagePlans}
+              servicePackage={servicePackage}
+              plan_id={planId}
+              student_limit={studentLimit}
+              duration_days={durationDays}
+              start_date={startDate}
+              onPlanChange={handlePlanChange}
+              onStartDateChange={setStartDate}
+              regBlockPreview={websiteOnly ? [] : regBlockPreview}
+            />
+          )}
+
+          {step === "academic" && !websiteOnly && (
+            <>
+              <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
+              {!divisionItems.length && allDivisionItems.length > 0 && (
+                <p className="-mt-4 text-xs text-amber-600 dark:text-amber-400">{t.noDivisionsForType}</p>
+              )}
+              {/* Classes and books are linked automatically from the selected divisions. */}
+              <ToggleSection title={t.modules} items={moduleItems} selected={modules} setSelected={setModules} />
+            </>
+          )}
+
+          {step === "login" && (
+            <>
+              {websiteOnly && <WebsiteOnlySetupSummary />}
+              <DefaultUsersSection defaultUsers={visibleDefaultUsers} setDefaultUsers={setVisibleDefaultUsers} errors={errors} />
+            </>
+          )}
+
+          {step === "summary" && (
+            <div className="space-y-4">
+              <div>
+                <h4 className="font-semibold text-gray-700 dark:text-slate-200">{t.summaryTitle}</h4>
+                <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{t.summaryHint}</p>
+              </div>
+              <dl className="divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm dark:divide-slate-800 dark:border-slate-700">
+                <SummaryRow label={sp.sectionTitle} onEdit={() => goTo(steps.indexOf("package"))}>
+                  <span className="inline-flex flex-wrap items-center gap-2">
+                    {websiteOnly ? sp.websiteTitle : sp.fullTitle}
+                    <ServicePackageBadge value={servicePackage} />
+                  </span>
+                </SummaryRow>
+                <SummaryRow label={t.sumName} onEdit={() => goTo(steps.indexOf("basic"))}>{form.name || t.notGiven}</SummaryRow>
+                <SummaryRow label={t.loginCode}>{nextCode || t.loginCodeAuto}</SummaryRow>
+                <SummaryRow label={t.sumAddress}>{form.address || t.notGiven}</SummaryRow>
+                <SummaryRow label={t.sumPhone}>{form.phone || t.notGiven}</SummaryRow>
+                <SummaryRow label={t.institutionType}>{INSTITUTION_TYPE_LABELS[institutionType][lang]}</SummaryRow>
+                <SummaryRow label={t.defaultLanguage}>{languageLabel}</SummaryRow>
+                <SummaryRow label={t.plan} onEdit={() => goTo(steps.indexOf("plan"))}>
+                  {selectedPlan ? `${selectedPlanName} · ৳${num(Number(selectedPlan.price ?? 0))}` : t.errPlanRequired}
+                </SummaryRow>
+                <SummaryRow label={t.sumPlanStart}>{startDate} · {num(durationDays)} {t.durationDays}</SummaryRow>
+                {!websiteOnly && (
+                  <>
+                    <SummaryRow label={t.divisions} onEdit={() => goTo(steps.indexOf("academic"))}>
+                      {divisionItems.filter((d) => divisions.includes(d.key)).map((d) => d.label).join(", ") || t.notGiven}
+                    </SummaryRow>
+                    <SummaryRow label={t.modules}>{t.countItems(num(modules.length))}</SummaryRow>
+                  </>
+                )}
+                <SummaryRow label={t.sumHeadLogin} onEdit={() => goTo(steps.indexOf("login"))}>
+                  {head ? `${head.name || t.notGiven} · ${head.email || t.notGiven}` : t.notGiven}
+                </SummaryRow>
+              </dl>
+            </div>
+          )}
+
+          {blockingError && (
+            <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{blockingError}</p>
+          )}
         </div>
 
-        <PlanSection
-          plans={plans}
-          plan_id={planId}
-          student_limit={studentLimit}
-          user_limit={userLimit}
-          duration_days={durationDays}
-          start_date={startDate}
-          locked={!!planId}
-          onPlanChange={handlePlanChange}
-          onStartDateChange={setStartDate}
-          regBlockPreview={websiteOnly ? [] : regBlockPreview}
-        />
-        {websiteOnly && (
-          <p
-            className={`-mt-3 rounded-lg px-3 py-2 text-xs ${
-              websitePlan && String(websitePlan.id) === planId
-                ? "bg-cyan-50 text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200"
-                : "bg-amber-50 text-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-            }`}
-          >
-            {websitePlan && String(websitePlan.id) === planId ? sp.websitePlanPicked(selectedPlanName) : sp.websitePlanHint}
-          </p>
-        )}
+        {/* Footer */}
+        <div className="flex shrink-0 gap-3 border-t border-slate-200 px-4 py-3 dark:border-slate-800 sm:justify-end sm:px-6">
+          {stepIndex === 0 ? (
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onClose} disabled={saving}>
+              {c.cancel}
+            </Button>
+          ) : (
+            <Button variant="secondary" className="flex-1 sm:flex-none" onClick={() => goTo(stepIndex - 1)} disabled={saving}>
+              <ChevronLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
+              {t.back}
+            </Button>
+          )}
 
-        {websiteOnly ? (
-          <WebsiteOnlySetupSummary />
-        ) : (
-          <>
-            <DivisionsSection items={divisionItems} divisions={divisions} setDivisions={setDivisions} />
-            {!divisionItems.length && allDivisionItems.length > 0 && (
-              <p className="-mt-4 text-xs text-amber-600 dark:text-amber-400">{t.noDivisionsForType}</p>
-            )}
-          </>
-        )}
-
-        {/* Classes section intentionally hidden: classes are auto-created based on selected divisions */}
-
-        {/* Books section intentionally hidden: books are auto-created based on the auto-selected classes */}
-
-        {!websiteOnly && (
-          <ToggleSection
-            title={t.modules}
-            items={moduleItems}
-            selected={modules}
-            setSelected={setModules}
-          />
-        )}
-
-        <DefaultUsersSection
-          defaultUsers={visibleDefaultUsers}
-          setDefaultUsers={setVisibleDefaultUsers}
-          errors={errors}
-        />
-
-        <div className="flex gap-3 pt-4 sm:justify-end">
-          <Button variant="secondary" className="flex-1 sm:flex-none" onClick={onClose} disabled={saving}>
-            {c.cancel}
-          </Button>
-
-          <Button className="flex-1 sm:flex-none" onClick={handleSubmit} disabled={saving}>
-            {saving ? t.creating : c.create}
-          </Button>
+          {isLast ? (
+            // No plan of this package = nothing valid to create.
+            <Button className="flex-1 sm:flex-none" onClick={handleSubmit} disabled={saving || !selectedPlan}>
+              {saving ? t.creating : c.create}
+            </Button>
+          ) : (
+            <Button
+              className="flex-1 sm:flex-none"
+              onClick={() => goTo(stepIndex + 1)}
+              disabled={saving || (step === "plan" && !packagePlans.length)}
+            >
+              {t.next}
+              <ChevronRight size={16} aria-hidden="true" className="rtl:rotate-180" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -489,6 +567,27 @@ export default function CreateMadrasaModal({ plans, onClose, onSubmit }: Props) 
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-white/30 backdrop-blur-sm dark:bg-slate-950/40">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-emerald-600 border-t-transparent" />
         </div>
+      )}
+    </div>
+  );
+}
+
+function SummaryRow({ label, children, onEdit }: { label: string; children: ReactNode; onEdit?: () => void }) {
+  const c = useText(commonText);
+  return (
+    <div className="grid grid-cols-1 gap-1 px-4 py-2.5 sm:grid-cols-[180px_minmax(0,1fr)_auto] sm:items-center sm:gap-3">
+      <dt className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</dt>
+      <dd className="min-w-0 break-words font-medium text-slate-800 dark:text-slate-100">{children}</dd>
+      {onEdit ? (
+        <button
+          type="button"
+          onClick={onEdit}
+          className="justify-self-start text-xs font-semibold text-teal-700 underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:text-teal-300 sm:justify-self-end"
+        >
+          {c.edit}
+        </button>
+      ) : (
+        <span className="hidden sm:block" />
       )}
     </div>
   );

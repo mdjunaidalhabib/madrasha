@@ -28,6 +28,8 @@ import type { CatalogDivisionDto } from "../../../services/superAdminCatalogApi"
 import { PlanVisibilityControls } from "./PlanEditorFields";
 import { plansText } from "./plans.text";
 import { planToolsText } from "./plan-tools.text";
+import ServicePackageBadge from "../../../components/super-admin/ServicePackageBadge";
+import { planPackage, servicePackageText } from "../../../components/super-admin/servicePackage.text";
 
 export default function PlanManagementCard({
   plan,
@@ -56,7 +58,10 @@ export default function PlanManagementCard({
 }) {
   const t = useText(plansText);
   const pt = useText(planToolsText);
+  const sp = useText(servicePackageText);
   const lang = useLang();
+  // Website plans have no students: no student limit, extra rates or reg. blocks.
+  const websiteOnly = planPackage(plan) === "WEBSITE_ONLY";
   const n = (value: number) => formatNumber(value, lang);
   const money = (value: number | string | null | undefined) =>
     value == null ? pt.customPrice : `৳${formatNumber(Number(value), lang)}`;
@@ -98,6 +103,7 @@ export default function PlanManagementCard({
               {n(plan.id)}
             </span>
             <div className="flex flex-wrap gap-2">
+              <ServicePackageBadge value={plan.servicePackage} className="!py-1 !text-xs" />
               {!!plan.isFeatured && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
                   <Sparkles size={12} aria-hidden="true" />
@@ -124,7 +130,7 @@ export default function PlanManagementCard({
             </p>
           )}
           <p className="mt-2 min-h-6 text-sm leading-6 text-slate-500 dark:text-slate-400">
-            {tagline || t.planSummary(n(plan.studentLimit))}
+            {tagline || (websiteOnly ? sp.badgeWebsiteTitle : t.planSummary(n(plan.studentLimit)))}
           </p>
         </header>
         <div className="grid grid-cols-2 gap-3">
@@ -156,11 +162,13 @@ export default function PlanManagementCard({
         </div>
         <dl className="grid grid-cols-3 divide-x divide-slate-100 dark:divide-slate-800">
           {[
-            {
-              icon: GraduationCap,
-              label: t.students,
-              value: n(plan.studentLimit),
-            },
+            websiteOnly
+              ? { icon: Globe2, label: sp.planPackage, value: sp.badgeWebsite }
+              : {
+                  icon: GraduationCap,
+                  label: t.students,
+                  value: n(plan.studentLimit),
+                },
             { icon: Users, label: t.users, value: t.unlimitedLabel },
             { icon: CalendarDays, label: t.days, value: n(plan.durationDays) },
           ].map(({ icon: Icon, label, value }) => (
@@ -182,6 +190,12 @@ export default function PlanManagementCard({
           <ShieldCheck size={15} className="shrink-0" aria-hidden="true" />
           {pt.unlimited}
         </p>
+        {websiteOnly ? (
+          <p className="rounded-xl bg-cyan-50 p-3.5 text-xs text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">
+            {sp.websitePlanNoLimits}
+          </p>
+        ) : (
+        <>
         <section className="rounded-xl border border-dashed border-slate-200 p-3.5 dark:border-slate-700">
           <h3 className="text-xs font-semibold text-slate-700 dark:text-slate-300">
             {t.extraRates}
@@ -243,6 +257,8 @@ export default function PlanManagementCard({
             )}
           </dl>
         </details>
+        </>
+        )}
         {trash ? (
           <p className="text-xs text-slate-400">
             {t.deleted}:{" "}

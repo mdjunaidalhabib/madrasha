@@ -60,7 +60,7 @@ export async function listPlans() {
   return res.data;
 }
 
-export async function listPlansAdmin(params?: { q?: string; active?: "all" | "1" | "0" }) {
+export async function listPlansAdmin(params?: { q?: string; active?: "all" | "1" | "0"; service_package?: ServicePackage }) {
   const res = await cachedGet("/super/plans", { params });
   return res.data;
 }
@@ -80,6 +80,7 @@ export async function createPlan(payload: Partial<PlanDisplayFields> & {
   duration_days: number;
   price: number;
   is_active?: 0 | 1;
+  service_package?: ServicePackage;
   reg_block_sizes?: PlanRegBlockSizePayload[];
 }) {
   const res = await api.post("/super/plans", payload);
@@ -95,6 +96,7 @@ export async function updatePlan(
     duration_days: number;
     price: number;
     is_active?: 0 | 1;
+    service_package?: ServicePackage;
     reg_block_sizes?: PlanRegBlockSizePayload[];
   },
 ) {

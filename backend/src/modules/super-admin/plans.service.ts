@@ -7,6 +7,13 @@ import { plansRepository, PlansRepository } from "./plans.repository";
 import { CreatePlanRequestDto, ListPlansQueryDto } from "./plans.dto";
 import { InvalidPlanIdError, PlanConflictError, PlanNotFoundError } from "./plans.types";
 import { t } from "../../shared/i18n";
+import { isServicePackage } from "../../shared/subscription/service-package";
+
+/** Website plans lay out no registration blocks (WEBSITE_ONLY has no classes). */
+const regBlocksForPackage = (
+  rows: { divisionId: number; blockSize: number }[] | null,
+  servicePackage: string,
+) => (servicePackage === "WEBSITE_ONLY" ? [] : rows);
 
 const num = (v: unknown, def = 0) => {
   const n = Number(v);
@@ -39,6 +46,7 @@ export class PlansService {
     const where: Prisma.PlanWhereInput = { deletedAt: null };
     if (q) where.name = { contains: q };
     if (active !== "all") where.isActive = active === "1" ? 1 : 0;
+    if (isServicePackage(query.service_package)) where.servicePackage = query.service_package;
 
     return this.repository.findMany(where);
   }
@@ -60,7 +68,7 @@ export class PlansService {
   async createPlan(dto: CreatePlanRequestDto, actor: number | null = null) {
     const fields = parsePlanFields(dto);
     const { name } = fields;
-    const regBlocks = parseRegBlockSizes(dto);
+    const regBlocks = regBlocksForPackage(parseRegBlockSizes(dto), fields.servicePackage);
 
     const exist = await this.repository.findActiveByName(name);
     if (exist) throw new PlanConflictError(t({ bn: "এই নামে প্ল্যান ইতিমধ্যে আছে", en: "A plan with this name already exists" }));
@@ -87,7 +95,19 @@ export class PlansService {
     if (!current) throw new PlanNotFoundError(t({ bn: "প্ল্যান পাওয়া যায়নি।", en: "Plan not found." }));
     const fields = parsePlanFields(dto, current);
     const { name } = fields;
-    const regBlocks = parseRegBlockSizes(dto);
+    const packageChanged = fields.servicePackage !== (current.servicePackage ?? "FULL");
+    // Switching package clears the blocks too when it becomes a website plan.
+    const regBlocks = regBlocksForPackage(parseRegBlockSizes(dto) ?? (packageChanged ? [] : null), fields.servicePackage);
+    // Institutions on this plan were given it for their own package - moving
+    // the plan to the other package would leave them on a foreign plan.
+    if (packageChanged && (await this.hasRunningSubscription(id))) {
+      throw new PlanConflictError(
+        t({
+          bn: "এই প্ল্যান চলমান সাবস্ক্রিপশনে ব্যবহৃত হচ্ছে, তাই এর সার্ভিস প্যাকেজ বদলানো যাবে না। নতুন প্ল্যান তৈরি করুন।",
+          en: "This plan is used by a running subscription, so its service package cannot be changed. Create a new plan instead.",
+        }),
+      );
+    }
 
     const exist = await this.repository.findActiveByNameExcludingId(name, id);
     if (exist) throw new PlanConflictError(t({ bn: "এই নামে প্ল্যান ইতিমধ্যে আছে", en: "A plan with this name already exists" }));
@@ -125,7 +145,8 @@ export class PlansService {
   }
 
   async planWarnings() {
-    const rows = (await this.repository.findMany({ isActive: 1, deletedAt: null })).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
+    // Only the FULL student-count tiers form a ladder; website plans have no student limit.
+    const rows = (await this.repository.findMany({ isActive: 1, deletedAt: null, servicePackage: "FULL" })).sort((a, b) => a.sortOrder - b.sortOrder || a.id - b.id);
     return rows.some((row, index) => index > 0 && (row.studentLimit <= rows[index - 1].studentLimit || row.sortOrder === rows[index - 1].sortOrder))
       ? [t({ bn: "ক্রম অনুযায়ী সক্রিয় প্ল্যানের শিক্ষার্থী সীমা বাড়তে হবে।", en: "Active plan student limits should increase strictly with sort order." })] : [];
   }

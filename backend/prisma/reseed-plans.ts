@@ -41,7 +41,13 @@ async function main() {
           tx.planDivisionRegBlock.findMany({ orderBy: [{ planId: "asc" }, { divisionId: "asc" }] }),
           tx.subscriptionPayment.findMany({ orderBy: { id: "asc" } }),
         ]);
-        const websitePlan = allPlans.find((p) => p.name === WEBSITE_PLAN_SEED.name) ?? null;
+        // Website plans are identified by their service package (the name is
+        // only a fallback for a row that predates the column).
+        const websitePlans = allPlans.filter((p) => p.servicePackage === "WEBSITE_ONLY" || p.name === WEBSITE_PLAN_SEED.name);
+        if (websitePlans.length > 1) {
+          throw new Error("More than one website plan: manual mapping required.");
+        }
+        const websitePlan = websitePlans[0] ?? null;
         const plans = allPlans.filter((p) => p !== websitePlan);
         // Negative IDs temporarily park old rows. Both known foreign keys cascade
         // ON UPDATE; verify before changing any IDs, rather than assuming schema.

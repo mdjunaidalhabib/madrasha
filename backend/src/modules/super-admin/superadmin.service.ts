@@ -15,6 +15,7 @@ import { hashPassword } from "../../shared/utils/hash.util";
 import { buildPeriodExpr } from "../../shared/utils/period-expr.util";
 import { normalizeHost } from "../../shared/utils/host.util";
 import {
+  languagesForInstitution,
   parseInstitutionType,
   parseLanguage,
   resolveDefaultLanguage,
@@ -139,9 +140,25 @@ export class SuperAdminService {
     return this.repository.findActivePlans();
   }
 
+  /** An institution can only be given a plan of its own service package. */
+  private async assertPlanForPackage(planId: number, servicePackage: string) {
+    const plan = await this.repository.findActivePlan(planId);
+    if (!plan) throw new InvalidPlanError(t({ bn: "plan_id সঠিক নয়", en: "Invalid plan_id" }));
+    if (normalizeServicePackage(plan.servicePackage) !== normalizeServicePackage(servicePackage)) {
+      throw new BadRequestError(t({
+        bn: "নির্বাচিত প্ল্যানটি এই সার্ভিস প্যাকেজের জন্য নয়",
+        en: "The selected plan does not belong to this service package",
+      }));
+    }
+    return plan;
+  }
+
   async assignPlanToMadrasa(madrasaId: number, dto: AssignPlanRequestDto) {
     if (!madrasaId) throw new InvalidMadrasaIdError();
     if (!dto.plan_id) throw new PlanIdRequiredError();
+    const madrasa = await this.repository.findMadrasaNameSlug(madrasaId);
+    if (!madrasa) throw new MadrasaNotFoundError();
+    await this.assertPlanForPackage(Number(dto.plan_id), madrasa.servicePackage);
 
     await this.repository.runTransaction(async (tx) => {
       const subscription = await subscriptionsService.purchaseOnTx(tx, madrasaId, dto);
@@ -169,6 +186,10 @@ export class SuperAdminService {
     const default_users = dto.default_users || [];
 
     const institutionType = parseInstitutionType(dto.institution_type) ?? "MADRASA";
+
+    // Checked before anything is provisioned: a website institution can't be
+    // given a full-software plan, or the other way round.
+    if (dto.plan_id) await this.assertPlanForPackage(Number(dto.plan_id), servicePackage);
 
     // The login code is always assigned automatically (501, 502, ...); any
     // code sent by the client is ignored. Two creates racing for the same
@@ -725,17 +746,6 @@ export class SuperAdminService {
     const before = await this.repository.findMadrasaNameSlug(id);
     const beforePlan = before?.subscriptions[0];
 
-    // The institution type is fixed after creation: grading (GPA vs madrasa
-    // grades), print language, session month and the academic catalogue all
-    // hang off it, so a later switch would silently corrupt existing data.
-    // Re-sending the unchanged type is fine.
-    const requestedType = parseInstitutionType(dto.institution_type);
-    if (before && requestedType && requestedType !== before.institutionType) {
-      throw new BadRequestError(t({
-        bn: "প্রতিষ্ঠান তৈরির পর ধরন পরিবর্তন করা যায় না।",
-        en: "The institution type cannot be changed after creation.",
-      }));
-    }
     if (dto.service_package !== undefined && dto.service_package !== null && dto.service_package !== "" && !isServicePackage(dto.service_package)) {
       throw new BadRequestError(t({ bn: "সার্ভিস প্যাকেজ সঠিক নয়", en: "Invalid service package" }));
     }
@@ -744,8 +754,44 @@ export class SuperAdminService {
     // institution never received are provisioned once.
     const requestedPackage = isServicePackage(dto.service_package) ? dto.service_package : undefined;
     const beforePackage = normalizeServicePackage(before?.servicePackage);
-    const websiteOnlyAfter = isWebsiteOnly(requestedPackage ?? beforePackage);
+    const afterPackage = requestedPackage ?? beforePackage;
+    const websiteOnlyAfter = isWebsiteOnly(afterPackage);
     const upgrading = isWebsiteOnly(beforePackage) && !websiteOnlyAfter;
+    const downgrading = !isWebsiteOnly(beforePackage) && websiteOnlyAfter;
+
+    // A package switch needs a plan of the new package in the same request,
+    // and any plan sent must belong to the (new) package.
+    if ((upgrading || downgrading) && !dto.plan_id) {
+      throw new BadRequestError(upgrading
+        ? t({ bn: "পূর্ণ সফটওয়্যারে আপগ্রেডের জন্য একটি পূর্ণ সফটওয়্যার প্ল্যান বাছুন", en: "Choose a full-software plan to upgrade" })
+        : t({ bn: "শুধু ওয়েবসাইটে পরিবর্তনের জন্য একটি ওয়েবসাইট প্ল্যান বাছুন", en: "Choose a website plan to switch to website only" }));
+    }
+    if (dto.plan_id) await this.assertPlanForPackage(Number(dto.plan_id), afterPackage);
+
+    // The institution type is fixed for FULL institutions: grading (GPA vs
+    // madrasa grades), print language, session month and the academic
+    // catalogue all hang off it, so a later switch would silently corrupt
+    // existing data. A WEBSITE_ONLY institution has none of that (the type
+    // only sets the website's language/wording), so its type can change -
+    // while it stays WEBSITE_ONLY or in the very request that upgrades it, so
+    // the academic catalogue below is provisioned for the new type.
+    // Re-sending the unchanged type is always fine.
+    const requestedType = parseInstitutionType(dto.institution_type);
+    const typeChanging = !!before && !!requestedType && requestedType !== before.institutionType;
+    if (typeChanging && !isWebsiteOnly(beforePackage)) {
+      throw new BadRequestError(t({
+        bn: "প্রতিষ্ঠান তৈরির পর ধরন পরিবর্তন করা যায় না।",
+        en: "The institution type cannot be changed after creation.",
+      }));
+    }
+    const institutionType = (typeChanging ? requestedType : before?.institutionType) ?? "MADRASA";
+    // Keep the language override only when the (new) type offers it.
+    const requestedLanguage = parseLanguage(dto.default_language);
+    let defaultLanguage = requestedLanguage;
+    if (typeChanging) {
+      const stored = requestedLanguage === undefined ? before?.defaultLanguage ?? null : requestedLanguage;
+      defaultLanguage = stored && (languagesForInstitution(institutionType) as string[]).includes(stored) ? (stored as typeof requestedLanguage) : null;
+    }
 
     let newPlanId: number | null = null;
     let newPlanName: string | null = null;
@@ -762,10 +808,10 @@ export class SuperAdminService {
         ...(dto.website_status ? { websiteStatus: dto.website_status as WebsiteStatus } : {}),
         ...(normalizedCustomDomain === undefined ? {} : { customDomain: normalizedCustomDomain }),
         ...(normalizedAdminDomain === undefined ? {} : { adminDomain: normalizedAdminDomain }),
-        ...(parseLanguage(dto.default_language) === undefined
-          ? {}
-          : { defaultLanguage: parseLanguage(dto.default_language) }),
+        ...(defaultLanguage === undefined ? {} : { defaultLanguage }),
         ...(requestedPackage ? { servicePackage: requestedPackage } : {}),
+        // Saved before the upgrade provisioning below, which reads the type.
+        ...(typeChanging ? { institutionType } : {}),
       });
 
       if (dto.plan_id) {
@@ -796,13 +842,29 @@ export class SuperAdminService {
           tx.madrasaBook.findMany({ where: { madrasaId: id, isActive: 1, deletedAt: null }, select: { bookId: true, book: { select: { sourceTemplateId: true } } } }),
           tx.madrasaModule.findMany({ where: { madrasaId: id, isActive: 1 }, select: { moduleId: true } }),
         ]);
+        let selection = {
+          divisionIds: divisionIds ?? currentDivisions.map((r) => r.division.sourceTemplateId ?? r.divisionId),
+          classIds: classIds ?? currentClasses.map((r) => r.class.sourceTemplateId ?? r.classId),
+          bookIds: bookIds ?? currentBooks.map((r) => r.book.sourceTemplateId ?? r.bookId),
+        };
+        if (upgrading) {
+          // Only catalogue divisions of the (possibly just changed) type can be
+          // linked; none of them chosen = the type's whole catalogue, the same
+          // default a new institution gets.
+          const validDivisions = await tx.division.findMany({
+            where: { ownerMadrasaId: null, institutionType, id: { in: selection.divisionIds } },
+            select: { id: true },
+          });
+          if (!validDivisions.length) selection = await this.catalogAcademicSelectionOnTx(tx, institutionType);
+        }
+        // The snapshot reads the type saved above on this transaction.
         const academic = await this.seedAndActivate(
           tx,
           id,
-          divisionIds ?? currentDivisions.map((r) => r.division.sourceTemplateId ?? r.divisionId),
+          selection.divisionIds,
           moduleIds ?? currentModules.map((r) => r.moduleId),
-          classIds ?? currentClasses.map((r) => r.class.sourceTemplateId ?? r.classId),
-          bookIds ?? currentBooks.map((r) => r.book.sourceTemplateId ?? r.bookId),
+          selection.classIds,
+          selection.bookIds,
           { resetFirst: true },
         );
         if (upgrading && before) {
@@ -811,7 +873,7 @@ export class SuperAdminService {
             tx.session.count({ where: { madrasaId: id } }),
           ]);
           if (!examCount && !sessionCount) {
-            await this.provisionAcademicDefaultsOnTx(tx, id, before.institutionType, academic.classMap);
+            await this.provisionAcademicDefaultsOnTx(tx, id, institutionType, academic.classMap);
           }
         }
       }
@@ -832,6 +894,7 @@ export class SuperAdminService {
           // when they actually changed, so unchanged values don't show up.
           website_status: changeOf(before?.websiteStatus, dto.website_status),
           service_package: changeOf(before?.servicePackage, requestedPackage),
+          institution_type: typeChanging ? changeOf(before?.institutionType, institutionType) : undefined,
           plan:
             newPlanName && newPlanId !== beforePlan?.planId
               ? { from: beforePlan?.plan?.name ?? "", to: newPlanName }

@@ -25,7 +25,7 @@ import {
 import ServicePackageSection, {
   WebsiteOnlySetupSummary,
 } from "../../../components/super-admin/create-madrasa/ServicePackageSection";
-import { servicePackageText } from "../../../components/super-admin/servicePackage.text";
+import { plansForPackage, servicePackageText } from "../../../components/super-admin/servicePackage.text";
 import SearchPaginationBar from "../../../components/super-admin/SearchPaginationBar";
 import MadrasasTable from "../../../components/super-admin/MadrasasTable";
 import CreateMadrasaModal from "../../../components/super-admin/create-madrasa/CreateMadrasaModal";
@@ -736,6 +736,16 @@ function EditMadrasaModal({
     });
   };
 
+  // Only the plans of the package being edited are offered; a package switch
+  // (upgrade/downgrade) needs a plan of the new package in the same save.
+  const packagePlans = useMemo(() => plansForPackage(plans, servicePackage), [plans, servicePackage]);
+  const switchingPackage = upgrading || downgrading;
+  const switchPlanMissing = switchingPackage && !packagePlans.some((p) => String(p.id) === form.plan_id);
+  // The type only shapes a WEBSITE_ONLY site's wording, so it stays editable
+  // while the saved package is WEBSITE_ONLY - including the upgrading save,
+  // whose academic catalogue then follows the new type. FULL: locked.
+  const typeEditable = savedPackage === "WEBSITE_ONLY";
+
   /* =========================
   System Setup (same fields as Create Madrasa)
   ========================= */
@@ -820,19 +830,45 @@ function EditMadrasaModal({
 
   const applyPackage = (pkg: ServicePackage) => {
     setServicePackage(pkg);
+    // A switch starts on the new package's first plan (changeable in the
+    // upgrade/downgrade panel) - the old package's plan can't be kept.
+    const first = plansForPackage(plans, pkg)[0];
+    handlePlanChange(first ? String(first.id) : "");
     // Upgrading a website-only tenant: start from the whole catalogue of its
-    // type when nothing is linked yet, and every module (only the 3 website
-    // modules were on) - same defaults as Create; still editable below.
+    // type when nothing of that type is linked yet, and every module (only the
+    // 3 website modules were on) - same defaults as Create; still editable below.
     if (pkg === "FULL" && savedPackage === "WEBSITE_ONLY") {
-      setDivisions((prev) => (prev.length ? prev : divisionItems.map((d) => d.key)));
+      setDivisions((prev) => {
+        const ofType = prev.filter((key) => divisionItems.some((d) => d.key === key));
+        return ofType.length ? ofType : divisionItems.map((d) => d.key);
+      });
       setModules(moduleItems.map((m) => m.key));
     }
+  };
+
+  /** Back to the saved package: its own plan and limits again. */
+  const revertPackage = () => {
+    setServicePackage(savedPackage);
+    setForm((prev) => ({
+      ...prev,
+      plan_id: madrasa.plan_id ? String(madrasa.plan_id) : "",
+      student_limit: Number(madrasa.student_limit || 0),
+      user_limit: Number(madrasa.user_limit || 0),
+    }));
+  };
+
+  // Only reachable while the saved package is WEBSITE_ONLY (typeEditable).
+  const handleTypeChange = (type: InstitutionType) => {
+    setInstitutionType(type);
+    setDefaultLanguage((prev) => normalizeDefaultLanguage(type, prev));
+    // The division list follows the type (used by an upgrade).
+    setDivisions(allDivisionItems.filter((d) => d.institutionType === type).map((d) => d.key));
   };
 
   const handlePackageChange = (pkg: ServicePackage) => {
     // Going back to the saved package needs no confirmation.
     if (pkg === savedPackage) {
-      setServicePackage(pkg);
+      revertPackage();
       return;
     }
     const upgrade = pkg === "FULL";
@@ -847,9 +883,22 @@ function EditMadrasaModal({
 
   const upgradeIncomplete = upgrading && (!divisions.length || !modules.length);
 
-  // The institution type is fixed after creation (read-only here; the
-  // backend rejects a change too) - grading, language, session and the
-  // academic catalogue all depend on it.
+  const editLabelClass = "mb-1 block text-sm font-semibold dark:text-slate-200";
+  const editFieldClass = "w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+  // FULL: read-only (grading, language, session and the academic catalogue
+  // all depend on the type; the backend rejects a change too).
+  const institutionSection = (
+    <InstitutionSection
+      institutionType={institutionType}
+      defaultLanguage={defaultLanguage}
+      onTypeChange={typeEditable ? handleTypeChange : undefined}
+      onLanguageChange={setDefaultLanguage}
+      typeHint={typeEditable ? (upgrading ? sp.upgradeTypeWarning : sp.typeWebsiteHint) : sp.typeFullHint}
+      labelClassName={editLabelClass}
+      selectClassName={editFieldClass}
+    />
+  );
+  const planName = (p: Plan) => (getLang() === "bn" ? p.nameBn || p.name : p.name);
 
   // Classes are hidden from the UI (same as Create) — auto-select ALL
   // classes under the selected divisions.
@@ -919,12 +968,58 @@ function EditMadrasaModal({
               </span>
               <button
                 type="button"
-                onClick={() => setServicePackage(savedPackage)}
+                onClick={revertPackage}
                 className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 font-semibold underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
               >
                 <Undo2 size={15} aria-hidden="true" />
                 {sp.undoChange}
               </button>
+            </div>
+          )}
+          {switchingPackage && (
+            // Everything the switch needs in one place: the new type (upgrade
+            // only), a plan of the new package; divisions/modules follow below.
+            <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+              <h4 className="font-semibold text-slate-800 dark:text-slate-100">{sp.upgradeSetupTitle}</h4>
+              {upgrading && institutionSection}
+              <div>
+                <label htmlFor="switch-plan" className={editLabelClass}>
+                  {upgrading ? sp.upgradePlanLabel : sp.downgradePlanLabel}
+                </label>
+                {packagePlans.length ? (
+                  <select
+                    id="switch-plan"
+                    className={editFieldClass}
+                    value={packagePlans.some((p) => String(p.id) === form.plan_id) ? form.plan_id : ""}
+                    onChange={(e) => handlePlanChange(e.target.value)}
+                  >
+                    <option value="" disabled>{sp.selectPlan}</option>
+                    {packagePlans.map((p) => (
+                      <option key={p.id} value={String(p.id)}>
+                        {planName(p)} · ৳{formatNumber(Number(p.price ?? 0), getLang())}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <p role="alert" className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                    {sp.noPlanForPackage}{" "}
+                    <Link to="/plans" target="_blank" rel="noopener noreferrer" className="font-semibold underline underline-offset-4">
+                      {sp.goToPlans}
+                    </Link>
+                  </p>
+                )}
+                {switchPlanMissing && packagePlans.length > 0 && (
+                  <p role="alert" className="mt-1 text-sm font-medium text-rose-600 dark:text-rose-400">
+                    {upgrading ? sp.upgradeNeedsPlan : sp.downgradeNeedsPlan}
+                  </p>
+                )}
+              </div>
+              {upgrading && (
+                <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+                  <AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+                  {sp.upgradeTypeWarning}
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -966,43 +1061,50 @@ function EditMadrasaModal({
               onChange={(e) => update("phone", e.target.value)}
             />
           </div>
-          <div className="md:col-span-2">
-            <InstitutionSection
-              institutionType={institutionType}
-              defaultLanguage={defaultLanguage}
-              onLanguageChange={setDefaultLanguage}
-              labelClassName="mb-1 block text-sm font-semibold dark:text-slate-200"
-              selectClassName="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
-          </div>
+          {/* While upgrading, the type picker lives in the upgrade panel above. */}
+          {!upgrading && <div className="md:col-span-2">{institutionSection}</div>}
           <EditSectionHeading icon={<CreditCard size={19} />} title={t.planSection} hint={t.planHint} divider />
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 md:col-span-2">
-            <div>
-              <label className="mb-1 block text-sm font-semibold dark:text-slate-200">{t.plan}</label>
-              <select
-                className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                value={form.plan_id}
-                onChange={(e) => handlePlanChange(e.target.value)}
-              >
-                <option value="">{t.noChange}</option>
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-semibold dark:text-slate-200">{t.studentLimit}</label>
-              <input
-                type="number"
-                disabled={!!form.plan_id}
-                className="w-full rounded border px-3 py-2 disabled:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/60"
-                value={form.student_limit}
-                onChange={(e) => update("student_limit", Number(e.target.value))}
-              />
-            </div>
-            <p className="self-end rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{pt.unlimited}</p>
+          <div className={`grid grid-cols-1 gap-4 md:col-span-2 ${websiteOnly ? "sm:grid-cols-2" : "sm:grid-cols-3"}`}>
+            {/* A package switch picks its plan in the panel above. */}
+            {!switchingPackage && (
+              <div>
+                <label htmlFor="edit-plan" className={editLabelClass}>{t.plan}</label>
+                <select
+                  id="edit-plan"
+                  className={editFieldClass}
+                  value={form.plan_id}
+                  onChange={(e) => handlePlanChange(e.target.value)}
+                >
+                  <option value="">{t.noChange}</option>
+                  {/* An older plan of the other package stays visible as the current one. */}
+                  {madrasa.plan_id && !packagePlans.some((p) => p.id === madrasa.plan_id) && (
+                    <option value={String(madrasa.plan_id)}>{madrasa.plan_name || `#${madrasa.plan_id}`}</option>
+                  )}
+                  {packagePlans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {planName(p)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {websiteOnly ? (
+              <p className="self-end rounded-lg bg-cyan-50 p-3 text-xs text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">{sp.websitePlanNoLimits}</p>
+            ) : (
+              <>
+                <div>
+                  <label className={editLabelClass}>{t.studentLimit}</label>
+                  <input
+                    type="number"
+                    disabled={!!form.plan_id}
+                    className="w-full rounded border px-3 py-2 disabled:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/60"
+                    value={form.student_limit}
+                    onChange={(e) => update("student_limit", Number(e.target.value))}
+                  />
+                </div>
+                <p className="self-end rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{pt.unlimited}</p>
+              </>
+            )}
           </div>
           <div>
             <label className="mb-1 block text-sm font-semibold dark:text-slate-200">
@@ -1097,9 +1199,16 @@ function EditMadrasaModal({
                 // directly; resending them here could overwrite a fresh change.
                 ...omitDomains(form),
                 default_language: defaultLanguage || null,
-                plan_id: form.plan_id && form.plan_id !== String(madrasa.plan_id ?? "") ? Number(form.plan_id) : undefined,
+                // A package switch always carries the new package's plan (the
+                // backend requires it); otherwise only a changed plan is sent.
+                plan_id:
+                  form.plan_id && (switchingPackage || form.plan_id !== String(madrasa.plan_id ?? ""))
+                    ? Number(form.plan_id)
+                    : undefined,
                 start_date: form.plan_id ? form.start_date : undefined,
                 service_package: servicePackage,
+                // Only a WEBSITE_ONLY institution (or its upgrading save) may change type.
+                institution_type: typeEditable ? institutionType : undefined,
                 // WEBSITE_ONLY: leave the academic links untouched - the
                 // backend forces the website modules, and an upgrade later
                 // sends the real selection.
@@ -1113,7 +1222,7 @@ function EditMadrasaModal({
                     }),
               } as any)
             }
-            disabled={busy || loadingSetup || setupError || domainBusy || refundBusy || upgradeIncomplete}
+            disabled={busy || loadingSetup || setupError || domainBusy || refundBusy || upgradeIncomplete || switchPlanMissing}
           >
             <Save size={17} aria-hidden="true" />
             {busy ? c.saving : t.saveChanges}

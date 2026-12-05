@@ -83,6 +83,8 @@ export function parsePublicPricing(response: unknown): PublicPricing {
       // The public catalogue is already ordered by sortOrder. Use its position
       // for the shared card's motif/palette when sortOrder is not projected.
       sortOrder: plan.sortOrder == null ? index + 1 : number(plan.sortOrder),
+      // Older API responses have no package: every plan was a FULL tier.
+      servicePackage: plan.servicePackage === "WEBSITE_ONLY" ? "WEBSITE_ONLY" : "FULL",
     };
   });
   if (new Set(plans.map((plan) => plan.id)).size !== plans.length)

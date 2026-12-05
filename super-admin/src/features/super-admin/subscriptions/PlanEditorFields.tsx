@@ -52,20 +52,25 @@ export default function PlanEditorFields({
   value,
   onChange,
   orderCount,
+  websiteOnly = false,
 }: {
   value: PlanDisplayDraft;
   orderCount: number;
   onChange: (patch: Partial<PlanDisplayDraft>) => void;
+  /** Website plans have no students: the extra-student prices are hidden. */
+  websiteOnly?: boolean;
 }) {
   const t = useText(planToolsText);
   const lang = useLang();
   const input =
     "mt-1 w-full rounded-xl border bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500";
-  const numberFields = [
-    ["renewalPrice", t.renewalPrice],
-    ["extraStudentPriceFirst", t.extraFirst],
-    ["extraStudentPriceRenewal", t.extraRenewal],
-  ] as const;
+  const numberFields = (
+    [
+      ["renewalPrice", t.renewalPrice],
+      ["extraStudentPriceFirst", t.extraFirst],
+      ["extraStudentPriceRenewal", t.extraRenewal],
+    ] as const
+  ).filter(([key]) => !websiteOnly || key === "renewalPrice");
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">

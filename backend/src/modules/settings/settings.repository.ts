@@ -167,8 +167,10 @@ export class SettingsRepository {
       select: { amount: true, paymentMethod: true, status: true, createdAt: true } });
   }
 
-  findAvailablePricingPlans() {
-    return prisma.plan.findMany({ where: { isActive: 1, deletedAt: null }, orderBy: { studentLimit: "asc" } });
+  /** Active plans of one service package - an institution is only ever
+   * priced against plans of its own package. */
+  findAvailablePricingPlans(servicePackage: string) {
+    return prisma.plan.findMany({ where: { isActive: 1, deletedAt: null, servicePackage }, orderBy: { studentLimit: "asc" } });
   }
 
   countActiveStudents(madrasaId: number, tx?: TransactionClient) {

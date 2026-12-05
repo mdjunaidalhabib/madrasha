@@ -67,6 +67,7 @@ export const PLAN_SEEDS = rows.map(
     showOnLanding: 1,
     isFeatured: name === "Plus" ? 1 : 0,
     isActive: 1,
+    servicePackage: "FULL" as const,
   }),
 );
 
@@ -74,8 +75,8 @@ export const PLAN_SEEDS = rows.map(
 /** The plan super admin assigns to "শুধু ওয়েবসাইট" (service_package
  * WEBSITE_ONLY) institutions. Kept OUT of PLAN_SEEDS on purpose: those are
  * the 9 student-count tiers that reseed-plans.ts maps by studentLimit. Hidden
- * from the public landing page; the super-admin create form preselects it
- * because its name contains "Website". */
+ * from the public landing page; servicePackage WEBSITE_ONLY makes it a plan
+ * the super-admin create form offers for that package. */
 export const WEBSITE_PLAN_SEED = {
   name: "Website Package",
   nameBn: "ওয়েবসাইট প্যাকেজ",
@@ -93,4 +94,5 @@ export const WEBSITE_PLAN_SEED = {
   showOnLanding: 0,
   isFeatured: 0,
   isActive: 1,
+  servicePackage: "WEBSITE_ONLY" as const,
 };

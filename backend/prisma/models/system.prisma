@@ -172,6 +172,10 @@ model Plan {
   showOnLanding Int @default(1) @map("show_on_landing")
   isFeatured Int @default(0) @map("is_featured")
   accentColor String? @map("accent_color")
+  /// Which service package (Madrasa.servicePackage) this plan is sold for:
+  /// "FULL" (student-count tiers) or "WEBSITE_ONLY" (public website only).
+  /// An institution can only be given a plan of its own package.
+  servicePackage String @default("FULL") @map("service_package") @db.VarChar(20)
 
   subscriptions MadrasaSubscription[]
   regBlocks     PlanDivisionRegBlock[]
