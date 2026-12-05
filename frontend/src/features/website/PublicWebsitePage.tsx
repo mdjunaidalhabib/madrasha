@@ -555,7 +555,8 @@ export default function PublicWebsitePage({
               </span>
             )}
             <div className="min-w-0">
-              <div title={madrasa?.name} className="truncate text-base font-extrabold leading-tight text-slate-900 md:text-lg">
+              {/* Never clip the name: a long one wraps onto the next line. */}
+              <div className="break-words text-base font-extrabold leading-snug text-slate-900 [text-wrap:balance] md:text-lg">
                 {madrasa?.name}
               </div>
               <div className="text-[11px] font-semibold tracking-wide text-slate-400">{t.officialWebsite}</div>
