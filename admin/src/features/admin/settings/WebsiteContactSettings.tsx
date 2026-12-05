@@ -52,8 +52,12 @@ function WebsiteContactFields({ madrasaId, children }: { madrasaId?: number; chi
         const data = await getWebsiteSettings(madrasaId, true);
         const next = { ...data.settings, ...patch };
         const madrasa = data.madrasa ?? {};
+        // A fresh row stores no list (null) - send nothing rather than null,
+        // which older backends reject (map-link saves failed with 400).
+        const { social_links: socialLinks, ...rest } = next;
         await saveWebsiteSettings({
-          ...next,
+          ...rest,
+          ...(socialLinks != null ? { social_links: socialLinks } : {}),
           madrasa_id: madrasaId,
           name: madrasa.name,
           phone: madrasa.phone,

@@ -20,10 +20,18 @@ describe("admin domain branding", () => {
     );
     expect(prisma.madrasa.findFirst).toHaveBeenCalledWith({
       where: { adminDomain: "admin.jamia.com", deletedAt: null },
-      select: { slug: true, name: true, reportLogo: true },
+      select: {
+        slug: true,
+        name: true,
+        reportLogo: true,
+        address: true,
+        institutionType: true,
+        customDomain: true,
+        websiteStatus: true,
+      },
     });
     expect(res.json).toHaveBeenCalledWith({
-      data: { slug: "jamia", name: "Jamia", logo: "logo.png" },
+      data: { slug: "jamia", name: "Jamia", logo: "logo.png", address: null, institution_type: undefined, website: null },
     });
   });
   it("keeps shared login for an unconnected domain", async () => {

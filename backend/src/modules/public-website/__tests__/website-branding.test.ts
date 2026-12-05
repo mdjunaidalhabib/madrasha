@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toMadrasaApiDto } from "../website.mapper";
+import { toMadrasaApiDto, toPublicMadrasaApiDto } from "../website.mapper";
 
 describe("public website branding contacts", () => {
   it("exposes every branded contact and adapts branding social links for the website", () => {
@@ -31,5 +31,12 @@ describe("public website branding contacts", () => {
     const dto = toMadrasaApiDto({ phone: "private-phone", email: "private@example.com", brandingPhones: [], brandingEmails: [], brandingSocialLinks: [] });
     expect(dto).toMatchObject({ phones: [], emails: [], social_links: [] });
     expect(toMadrasaApiDto({})).toMatchObject({ phones: [], emails: [], social_links: [] });
+  });
+
+  it("never sends the super admin's private phone/email to the public website", () => {
+    const dto = toPublicMadrasaApiDto({ phone: "private-phone", email: "private@example.com", brandingPhones: ["01700000000", "01800000000"], brandingEmails: [] });
+    expect(dto).not.toHaveProperty("phone");
+    expect(dto).not.toHaveProperty("email");
+    expect(dto).toMatchObject({ phones: ["01700000000", "01800000000"] });
   });
 });

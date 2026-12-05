@@ -33,6 +33,7 @@ import {
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import GalleryImageDialog from "./GalleryImageDialog";
+import GalleryUploadQueue, { type GalleryUploadItem } from "./GalleryUploadQueue";
 import WebsiteItemDialog, { WebsiteAddCard } from "./WebsiteItemDialog";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import EmptyState from "@madrasha/shared-ui/src/components/ui/EmptyState";
@@ -207,6 +208,35 @@ const WEBSITE_ONLY_HIDDEN_TOGGLES: ReadonlyArray<keyof WebsiteSettingsPayload> =
 
 type WebsiteThemeKey = import("@madrasha/shared-ui/src/website/themes").WebsiteThemeKey;
 
+/** Scales a gallery photo down to fit 1600x1600 (the server's gallery size)
+ * and re-encodes it as JPEG in the browser - a 6-10 MB phone photo becomes
+ * a few hundred KB, so uploads are fast and never hit the body/compress
+ * limits. White background keeps transparent PNGs from turning black. */
+function shrinkGalleryImage(file: File, max = 1600, quality = 0.85): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(objectUrl);
+      const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return reject(new Error("canvas 2d context unavailable"));
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL("image/jpeg", quality));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error(`Could not read ${file.name}`));
+    };
+    img.src = objectUrl;
+  });
+}
+
 import { WEBSITE_THEMES } from "@madrasha/shared-ui/src/website/themes";
 import WebsiteThemePreview from "@madrasha/shared-ui/src/website/WebsiteThemePreview";
 
@@ -328,10 +358,13 @@ export default function AdminWebsiteSettingsPage() {
   // — otherwise a slower request can overwrite a faster one's change with
   // stale data for the fields it doesn't own.
   const settingsSaveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
+  const savedNoticeBarSpeedRef = useRef<number | null>(null);
   const [pages, setPages] = useState<WebsitePagePayload[]>(defaultPages);
   const [notices, setNotices] = useState<WebsiteNoticePayload[]>([]);
   const [gallery, setGallery] = useState<WebsiteGalleryPayload[]>([]);
   const [bulkUploading, setBulkUploading] = useState(false);
+  const [bulkQueue, setBulkQueue] = useState<GalleryUploadItem[]>([]);
+  const bulkDone = bulkQueue.filter((item) => item.status === "done" || item.status === "failed").length;
   const bulkGalleryInputRef = useRef<HTMLInputElement>(null);
   const [videos, setVideos] = useState<WebsiteVideoPayload[]>([]);
   const [slides, setSlides] = useState<WebsiteSlidePayload[]>([]);
@@ -406,6 +439,8 @@ export default function AdminWebsiteSettingsPage() {
           setForm((prev) => ({ ...prev, ...data }));
         }
 
+        savedNoticeBarSpeedRef.current = Number((data?.settings ?? data)?.notice_bar_speed) || 20;
+
         if (Array.isArray(data?.pages) && data.pages.length) {
           const merged = defaultPages.map(
             (page) =>
@@ -455,11 +490,16 @@ export default function AdminWebsiteSettingsPage() {
   const queueSettingsSave = (patch: Partial<WebsiteSettingsPayload>) => {
     if (resettingRef.current) return Promise.reject(new Error(t.resetInProgress));
     const task = async () => {
+      // social_links is edited only in branding → সোশ্যাল লিংক. Never echo it
+      // back from here: a fresh row holds null (rejected by older backends,
+      // which failed every toggle) and the merged madrasa object carries the
+      // branding list under the same key, which would overwrite the website's.
       const payload: WebsiteSettingsPayload = {
         ...formRef.current,
         ...patch,
         madrasa_id: user?.madrasa_id,
       };
+      delete payload.social_links;
       await saveWebsiteSettings(payload);
       formRef.current = { ...formRef.current, ...patch };
       setForm(formRef.current);
@@ -509,8 +549,20 @@ export default function AdminWebsiteSettingsPage() {
     }
   };
 
+  // Range input: commit on pointer release or keyboard arrows, and only when
+  // the value really changed (a plain click shouldn't fire a "saved" toast).
+  const commitNoticeBarSpeed = (value: number) => {
+    const saved = savedNoticeBarSpeedRef.current ?? 20;
+    if (!Number.isFinite(value) || value === saved) return;
+    savedNoticeBarSpeedRef.current = value;
+    saveSettingsField("notice_bar_speed", value).catch(() => {
+      savedNoticeBarSpeedRef.current = saved;
+    });
+  };
+
   const handleToggle = async (key: keyof WebsiteSettingsPayload, checked: boolean) => {
     const nextValue = checked ? 1 : 0;
+    const previousValue = formRef.current[key];
     setForm((prev) => ({ ...prev, [key]: nextValue })); // optimistic UI only
     setSavingToggle(String(key));
     try {
@@ -518,7 +570,10 @@ export default function AdminWebsiteSettingsPage() {
       toast(t.updated, "success");
     } catch (err) {
       logger.error("SAVE WEBSITE TOGGLE ERROR:", err);
-      setForm(formRef.current); // revert to the last known-good server state
+      // formRef already mirrors the optimistic value, so revert this key
+      // explicitly - otherwise a failed save still shows the switch flipped.
+      formRef.current = { ...formRef.current, [key]: previousValue };
+      setForm(formRef.current);
       toast(t.updateFailed, "error");
     } finally {
       setSavingToggle(null);
@@ -753,38 +808,80 @@ export default function AdminWebsiteSettingsPage() {
   const uploadGalleryBatch = async (files: FileList | null) => {
     if (!files?.length || bulkUploading) return;
     const selected = Array.from(files);
-    const valid = selected.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 10 * 1024 * 1024);
-    if (valid.length !== selected.length) toast("Only JPG, PNG or WebP images up to 10 MB can be uploaded.", "error");
+    // Photos are shrunk in the browser first, so big phone photos are fine.
+    const valid = selected.filter((file) => ["image/jpeg", "image/png", "image/webp"].includes(file.type) && file.size <= 25 * 1024 * 1024);
+    if (valid.length !== selected.length) toast(t.bulkInvalid(selected.length - valid.length), "error");
+    if (bulkGalleryInputRef.current) bulkGalleryInputRef.current.value = "";
     if (!valid.length) return;
+    // A new batch replaces a finished panel (its previews are released).
+    bulkQueue.forEach((item) => URL.revokeObjectURL(item.preview));
+    const items: GalleryUploadItem[] = valid.map((file, index) => ({
+      key: `${Date.now()}-${index}-${file.name}`,
+      file,
+      name: file.name,
+      preview: URL.createObjectURL(file),
+      status: "pending",
+    }));
+    setBulkQueue(items);
+    await runGalleryQueue(items);
+  };
+
+  const setQueueItem = (key: string, patch: Partial<GalleryUploadItem>) =>
+    setBulkQueue((current) => current.map((item) => (item.key === key ? { ...item, ...patch } : item)));
+
+  /** Uploads the given queue items one by one. A failed photo never stops the
+   * rest: each is retried once (dropped connection / token refresh
+   * mid-batch), then marked failed with the server's reason so only that one
+   * needs retrying. Every photo shows in the gallery as soon as it's saved. */
+  const runGalleryQueue = async (items: GalleryUploadItem[]) => {
     setBulkUploading(true);
-    let added = 0;
-    const appended: WebsiteGalleryPayload[] = [];
+    let nextOrder = Math.max(0, ...gallery.map((item) => item.sort_order ?? 0)) + 1;
+    let failedCount = 0;
     try {
-      let nextOrder = Math.max(0, ...gallery.map((item) => item.sort_order ?? 0)) + 1;
-      for (const file of valid) {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(String(reader.result));
-          reader.onerror = () => reject(new Error(`Could not read ${file.name}`));
-          reader.readAsDataURL(file);
-        });
-        const uploaded = await uploadApi.uploadImage(dataUrl, "gallery");
-        const url = uploaded.data?.data?.url;
-        if (!url) throw new Error(`Could not upload ${file.name}`);
-        const saved = await saveWebsiteGalleryItem({ image_url: url, title: file.name.replace(/\\.[^.]+$/, ""), is_published: 1, sort_order: nextOrder++ });
-        appended.push(saved.data);
-        added++;
+      for (const item of items) {
+        setQueueItem(item.key, { status: "uploading", error: undefined });
+        const title = item.file.name.replace(/\.[^.]+$/, "");
+        let saved: WebsiteGalleryPayload | null = null;
+        let reason = "";
+        for (let attempt = 0; attempt < 2 && !saved; attempt++) {
+          try {
+            const dataUrl = await shrinkGalleryImage(item.file);
+            const uploaded = await uploadApi.uploadImage(dataUrl, "gallery");
+            const url = uploaded.data?.data?.url;
+            if (!url) throw new Error(t.imageSaveFailed);
+            saved = (await saveWebsiteGalleryItem({ image_url: url, title, is_published: 1, sort_order: nextOrder })).data;
+          } catch (err) {
+            reason = (err as { response?: { data?: { message?: string } } })?.response?.data?.message || (err as Error)?.message || t.imageSaveFailed;
+            logger.error(`BULK GALLERY UPLOAD ERROR (${item.name}, try ${attempt + 1}):`, err);
+          }
+        }
+        if (saved) {
+          nextOrder++;
+          setGallery((current) => [...current, saved!]);
+          setQueueItem(item.key, { status: "done" });
+        } else {
+          failedCount++;
+          setQueueItem(item.key, { status: "failed", error: reason });
+        }
       }
-      setGallery((current) => [...current, ...appended]);
-      toast(`${added} image${added === 1 ? "" : "s"} added to the gallery.`, "success");
-    } catch (err) {
-      logger.error("BULK GALLERY UPLOAD ERROR:", err);
-      if (appended.length) setGallery((current) => [...current, ...appended]);
-      toast(added ? `${added} image${added === 1 ? "" : "s"} uploaded; the rest failed.` : t.imageSaveFailed, "error");
+      const added = items.length - failedCount;
+      if (!failedCount) toast(t.bulkAdded(added), "success");
+      else toast(t.bulkPartial(added, failedCount), "error");
     } finally {
       setBulkUploading(false);
-      if (bulkGalleryInputRef.current) bulkGalleryInputRef.current.value = "";
     }
+  };
+
+  const retryFailedGalleryUploads = () => {
+    if (bulkUploading) return;
+    const failed = bulkQueue.filter((item) => item.status === "failed");
+    if (failed.length) void runGalleryQueue(failed);
+  };
+
+  const closeGalleryQueue = () => {
+    if (bulkUploading) return;
+    bulkQueue.forEach((item) => URL.revokeObjectURL(item.preview));
+    setBulkQueue([]);
   };
 
   const startEditGalleryItem = (item: WebsiteGalleryPayload) => {
@@ -1291,8 +1388,8 @@ export default function AdminWebsiteSettingsPage() {
                 step={1}
                 value={form.notice_bar_speed ?? 20}
                 onChange={(e) => setForm((prev) => ({ ...prev, notice_bar_speed: Number(e.target.value) }))}
-                onMouseUp={(e) => saveSettingsField("notice_bar_speed", Number((e.target as HTMLInputElement).value))}
-                onTouchEnd={(e) => saveSettingsField("notice_bar_speed", Number((e.target as HTMLInputElement).value))}
+                onPointerUp={(e) => commitNoticeBarSpeed(Number(e.currentTarget.value))}
+                onKeyUp={(e) => commitNoticeBarSpeed(Number(e.currentTarget.value))}
                 className="mt-2 w-full accent-blue-600"
               />
               <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{t.speedHint}</p>
@@ -1526,6 +1623,9 @@ export default function AdminWebsiteSettingsPage() {
             badge={gallery.length}
           >
               <input ref={bulkGalleryInputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(event) => void uploadGalleryBatch(event.target.files)} />
+              {bulkQueue.length > 0 && (
+                <GalleryUploadQueue items={bulkQueue} running={bulkUploading} onRetryFailed={retryFailedGalleryUploads} onClose={closeGalleryQueue} />
+              )}
               <div className="grid grid-cols-2 items-start gap-3 md:grid-cols-3 xl:grid-cols-4">
                 <button
                   type="button"
@@ -1534,7 +1634,7 @@ export default function AdminWebsiteSettingsPage() {
                   className="flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-blue-200 bg-blue-50/40 p-3 text-center transition hover:border-blue-500 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:border-blue-900 dark:bg-blue-950/20 dark:hover:border-blue-500 dark:hover:bg-blue-950/40"
                 >
                   <span className="flex h-9 w-9 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300">{bulkUploading ? <span className="animate-spin">◌</span> : <Upload size={18} />}</span>
-                  <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{bulkUploading ? t.bulkUploading : t.addImage}</span>
+                  <span className="text-sm font-semibold text-blue-700 dark:text-blue-300">{bulkUploading ? (bulkQueue.length ? t.bulkProgress(bulkDone, bulkQueue.length) : t.bulkUploading) : t.addImage}</span>
                   <span className="text-[11px] text-gray-500 dark:text-slate-400">{t.addImageHint}</span>
                 </button>
                 {gallery.map((item) => (

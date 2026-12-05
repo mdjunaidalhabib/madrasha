@@ -30,6 +30,7 @@ import {
 } from "./website.constants";
 import {
   toMadrasaApiDto,
+  toPublicMadrasaApiDto,
   toWebsiteAdmissionApplicationApiDto,
   toWebsiteCommitteeMemberApiDto,
   toWebsiteGalleryApiDto,
@@ -202,7 +203,7 @@ export class WebsiteService {
     if (websiteOnly) settingsDto.show_admission = 0;
 
     return {
-      madrasa: toMadrasaApiDto(madrasa),
+      madrasa: toPublicMadrasaApiDto(madrasa),
       features: publicWebsiteFeatures(madrasa.servicePackage, settings),
       donation: publicDonationConfig(madrasa.websiteDonations ?? null),
       settings: settingsDto,
@@ -258,7 +259,12 @@ export class WebsiteService {
   }
 
   async upsertWebsiteSettings(madrasaId: number, body: UpsertWebsiteSettingsRequestDto) {
-    const socialResult = body.social_links === undefined ? undefined : websiteSocialLinksSchema.safeParse(body.social_links);
+    // null = "no custom list stored yet" (what GET returns for a fresh row).
+    // Admin pages echo the whole settings object back on every toggle, so
+    // treating null as invalid made every website setting save fail with 400.
+    const socialResult = body.social_links === undefined || body.social_links === null
+      ? undefined
+      : websiteSocialLinksSchema.safeParse(body.social_links);
     if (socialResult && !socialResult.success) {
       throw new BadRequestError(t({ bn: "সোশ্যাল মিডিয়া প্ল্যাটফর্ম বা লিংক সঠিক নয়", en: "Invalid social media platform or link" }));
     }
@@ -314,12 +320,18 @@ export class WebsiteService {
       throw new BadRequestError(t({ bn: "থিম সঠিক নয়", en: "Invalid theme" }));
     }
 
-    await this.repository.updateMadrasaContactInfo(madrasaId, {
+    // Institution contact info is owned by branding settings. Only touch a
+    // field the client actually sent - a website toggle that omits them must
+    // not wipe the institution's phone/email/address.
+    const contactUpdate = {
       ...(name ? { name } : {}),
-      phone: phone || null,
-      email: email || null,
-      address: address || null,
-    });
+      ...(phone !== undefined ? { phone: phone || null } : {}),
+      ...(email !== undefined ? { email: email || null } : {}),
+      ...(address !== undefined ? { address: address || null } : {}),
+    };
+    if (Object.keys(contactUpdate).length) {
+      await this.repository.updateMadrasaContactInfo(madrasaId, contactUpdate);
+    }
 
     const shared = {
       logoUrl: logo_url || null,

@@ -66,7 +66,22 @@ describe("website social links", () => {
     expect(repo.upsertSettings).not.toHaveBeenCalled();
   });
 
-  it.each([null, {}, [{ platform: "unknown", url: "https://example.com" }], Array.from({ length: 21 }, () => ({ platform: "other", url: "https://example.com" }))])("rejects invalid lists", async (social_links) => {
+  it("treats null (fresh row echoed back by the admin page) as 'keep the list', not an error", async () => {
+    const { repo, service } = makeService();
+    await service.upsertWebsiteSettings(42, { social_links: null, show_gallery: 0 } as any);
+    expect(repo.upsertSettings.mock.calls[0][1]).not.toHaveProperty("socialLinks");
+    expect(repo.upsertSettings.mock.calls[0][1].showGallery).toBe(0);
+  });
+
+  it("does not wipe institution contact info when a save omits it", async () => {
+    const { repo, service } = makeService();
+    await service.upsertWebsiteSettings(42, { show_notices: 0 });
+    expect(repo.updateMadrasaContactInfo).not.toHaveBeenCalled();
+    await service.upsertWebsiteSettings(42, { phone: "01712345678" });
+    expect(repo.updateMadrasaContactInfo).toHaveBeenCalledWith(42, { phone: "01712345678" });
+  });
+
+  it.each([{}, [{ platform: "unknown", url: "https://example.com" }], Array.from({ length: 21 }, () => ({ platform: "other", url: "https://example.com" }))])("rejects invalid lists", async (social_links) => {
     const { repo, service } = makeService();
     await expect(service.upsertWebsiteSettings(42, { social_links } as any)).rejects.toThrow();
     expect(repo.upsertSettings).not.toHaveBeenCalled();

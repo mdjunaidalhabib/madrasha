@@ -59,6 +59,9 @@ export const ABSOLUTE_CHILD_PATHS: Record<string, string> = {
 export const MODULE_CHILD_PATHS: Record<string, string> = {
   "students/list": "students",
   "students/new_admission": "students/new",
+  // "সাধারণ সেটিংস" opens the settings hub (its first visible tab) and stays
+  // active on every settings tab; "settings/website" is longer, so it still wins there.
+  "settings/profile": "settings",
 };
 
 // Child paths that only match exactly - "students" is the list page, but every

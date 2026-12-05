@@ -630,7 +630,9 @@ const madrasaAdminChildren = [
     path: "settings",
     element: <Suspense fallback={<SettingsLayoutSkeleton />}><SettingsLayout /></Suspense>,
     children: [
-      { index: true, element: <Navigate to="profile" replace /> },
+      // SettingsLayout redirects /settings to its first visible tab (branding,
+      // or profile for roles without settings.manage).
+      { index: true, element: null },
       { path: "profile", element: withSettingsSuspense(<ProfileSettingsPage />) },
       { path: "display", element: withSettingsSuspense(<DisplaySettingsPage />) },
       { path: "app-install", element: withSettingsSuspense(<AppInstallPage />) },

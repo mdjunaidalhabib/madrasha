@@ -5,14 +5,15 @@ import { LanguageSwitcher, useText } from "@madrasha/shared-ui/src/i18n";
 import { websiteText } from "./website.text";
 
 export default function PublicMobileMenu({
-  open, onClose, name, logo, phone, homeUrl, admissionUrl, guardianLoginUrl,
+  open, onClose, name, logo, phones = [], homeUrl, admissionUrl, guardianLoginUrl,
   accent, onAccent, children,
 }: {
   open: boolean;
   onClose: () => void;
   name: string;
   logo?: string;
-  phone?: string;
+  /** Branding settings numbers (never the super admin's private phone). */
+  phones?: string[];
   homeUrl: string;
   admissionUrl?: string;
   guardianLoginUrl?: string;
@@ -125,7 +126,13 @@ export default function PublicMobileMenu({
             </Link>
           )}
           <div className={`flex flex-wrap items-center justify-between gap-3 ${admissionUrl || guardianLoginUrl ? "pt-3" : ""}`}>
-            {phone && <a href={`tel:${phone}`} onClick={onClose} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-600"><Phone size={15} aria-hidden="true" /><span dir="ltr">{phone}</span></a>}
+            {phones.length > 0 && (
+              <div className="flex flex-col">
+                {phones.map((phone) => (
+                  <a key={phone} href={`tel:${phone}`} onClick={onClose} className="inline-flex min-h-11 items-center gap-2 text-xs font-semibold text-slate-600"><Phone size={15} aria-hidden="true" /><span dir="ltr">{phone}</span></a>
+                ))}
+              </div>
+            )}
             <LanguageSwitcher dropUp className="ms-auto" />
           </div>
         </div>

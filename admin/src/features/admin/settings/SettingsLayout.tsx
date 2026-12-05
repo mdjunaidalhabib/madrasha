@@ -35,12 +35,13 @@ const SETTINGS_NAV_ITEMS: {
   // Absolute override for entries that don't live under /settings/*.
   path?: string;
 }[] = [
-  // "profile" must stay first: /settings and the sidebar's "সাধারণ সেটিংস"
-  // both land here, so the active tab should be the first one in the menu.
-  { key: "profile", label: "profileSettings", icon: UserCog },
+  // Institution branding leads the menu. /settings (and the sidebar's
+  // "সাধারণ সেটিংস") opens the FIRST visible tab, so a role without
+  // settings.manage lands on profile instead of a hidden branding tab.
   { key: "branding", label: "branding", icon: Paintbrush, module: "settings", permission: "settings.manage" },
-  { key: "app-install", label: "appInstaller", icon: Download },
   { key: "report-design", label: "reportDesign", icon: FileText, module: "settings", permission: "settings.manage" },
+  { key: "profile", label: "profileSettings", icon: UserCog },
+  { key: "app-install", label: "appInstaller", icon: Download },
   { key: "payment-methods", label: "paymentMethods", icon: CreditCard, module: "settings" },
   { key: "users", label: "staffManagement", icon: Users, module: "settings", permission: "users.read" },
   { key: "roles", label: "rolesPermissions", icon: ShieldCheck, module: "settings", permission: "roles.manage" },
@@ -82,7 +83,9 @@ export default function SettingsLayout() {
   const blockedKey = websiteOnly
     ? [...WEBSITE_ONLY_HIDDEN_KEYS].find((key) => pathname === `/settings/${key}` || pathname.startsWith(`/settings/${key}/`))
     : undefined;
-  if (blockedKey) return <Navigate to="/settings/profile" replace />;
+  const firstPath = visibleItems[0] ? visibleItems[0].path ?? `/settings/${visibleItems[0].key}` : "/settings/profile";
+  if (blockedKey) return <Navigate to={firstPath} replace />;
+  if (pathname === "/settings" || pathname === "/settings/") return <Navigate to={firstPath} replace />;
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-24">

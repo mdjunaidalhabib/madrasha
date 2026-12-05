@@ -216,6 +216,9 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
         setBrandLayout(nextBrandLayout);
       }
       setBranding({
+        // Keep fields this page doesn't manage (marksheet/admit-card field
+        // lists) - replacing the store wholesale dropped them until reload.
+        ...useBrandingStore.getState().branding,
         name,
         address,
         phones,

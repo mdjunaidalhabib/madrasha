@@ -166,7 +166,7 @@ export class SessionService {
       // Name exactly what is still linked - students deleted from the list
       // sit in the trash and still belong to this session, which is
       // otherwise invisible to the admin ("I deleted everyone, so what's left?").
-      const c = usage.counts;
+      const c: Partial<NonNullable<typeof usage.counts>> = usage.counts ?? {};
       const bn: string[] = [];
       const en: string[] = [];
       if (c.activeStudents) { bn.push(`${c.activeStudents} জন শিক্ষার্থী`); en.push(`${c.activeStudents} student(s)`); }

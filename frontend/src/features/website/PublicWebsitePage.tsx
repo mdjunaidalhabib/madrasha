@@ -634,7 +634,7 @@ export default function PublicWebsitePage({
         onClose={() => setMenuOpen(false)}
         name={madrasa?.name || ""}
         logo={madrasa?.logo_url}
-        phone={madrasa?.phone}
+        phones={phones}
         homeUrl={homePath}
         admissionUrl={canAdmit ? admissionUrl : undefined}
         guardianLoginUrl={canGuardian ? guardianLoginUrl : undefined}

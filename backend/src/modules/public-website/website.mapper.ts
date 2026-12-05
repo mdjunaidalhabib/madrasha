@@ -40,6 +40,16 @@ export const toMadrasaApiDto = (row: Record<string, any> | null | undefined) => 
   };
 };
 
+/** Public website payload: the institution's own phone/email columns are
+ * the super admin's private contact - only branding's lists (phones/emails)
+ * are public, so the single columns are left out of the response entirely. */
+export const toPublicMadrasaApiDto = (row: Record<string, any> | null | undefined) => {
+  const dto = toMadrasaApiDto(row);
+  if (!dto) return null;
+  const { phone: _phone, email: _email, ...rest } = dto;
+  return rest;
+};
+
 // Branding stores WhatsApp numbers and Facebook subtypes; the public site's
 // social renderer uses URLs and a single Facebook platform.
 function toBrandingSocialLinks(value: unknown) {
