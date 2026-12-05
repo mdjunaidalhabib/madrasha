@@ -592,6 +592,40 @@ export class FeeService {
     });
   }
 
+  /** ছাপার ভর্তি ফরমের অফিস অংশ: শিক্ষার্থীর নিজের ভর্তি ফি (ভর্তি-ধরণের সব
+   * ফি-র যোগফল) আর মাসিক ফিগুলো (ফি ধরণের নাম অনুযায়ী), দাঁড়ানো ছাড় বাদ দিয়ে।
+   * বিলিং যে কাঠামো ও নিয়ম (applyBillingRules) মানে, এটাও তাই মানে - তবে
+   * previewStudentFees-এর মতো কিছু লেখে না (ensureSessionFeeStructures নেই),
+   * তাই শুধু students.read দিয়েই প্রিন্ট করা যায়। ফি না থাকলে admission = null। */
+  async admissionFormFees(madrasaId: number, studentId: number) {
+    const student = await studentRepository.findByIdForTenant(studentId, madrasaId);
+    if (!student) throw new NotFoundError(t({ bn: "শিক্ষার্থী পাওয়া যায়নি", en: "Student not found" }));
+
+    const session = await this.repository.findSessionForTenant(madrasaId, student.sessionId);
+    const [structures, admissionNames, discounts] = await Promise.all([
+      this.repository
+        .findActiveStructuresForBilling(madrasaId, student.classId, student.sessionId)
+        .then((rows) => this.applyBillingRules(madrasaId, studentId, session?.name ?? student.academicYear, rows)),
+      this.repository.findAdmissionCategoryNames(madrasaId),
+      this.repository.findDiscountsForStudent(madrasaId, studentId),
+    ]);
+    const admissionTypes = new Set(admissionNames);
+    const waivedById = new Map(discounts.map((d) => [d.feeStructureId, Number(d.waivedAmount)]));
+    const net = (s: { id: number; amount: unknown }) => Math.max(0, Number(s.amount) - (waivedById.get(s.id) ?? 0));
+
+    const admissionRows = structures.filter((s) => admissionTypes.has(s.feeType));
+    const monthly = new Map<string, number>();
+    for (const s of structures) {
+      if (s.frequency !== "MONTHLY" || admissionTypes.has(s.feeType)) continue;
+      monthly.set(s.feeType, (monthly.get(s.feeType) ?? 0) + net(s));
+    }
+
+    return {
+      admission: admissionRows.length ? admissionRows.reduce((sum, s) => sum + net(s), 0) : null,
+      monthly: [...monthly].map(([name, amount]) => ({ name, amount })),
+    };
+  }
+
   /** Sets (amount > 0) or removes (amount 0) a standing discount against one
    * fee structure for a pending applicant - see buildAutoInvoiceRows, which
    * applies it to every invoice generated for that student+structure from

@@ -6,6 +6,8 @@ type Props = {
   breadcrumbs: BreadcrumbItem[];
   /** Extra content on the right of the breadcrumbs (e.g. a date chip). */
   trailing?: ReactNode;
+  /** Content placed right after the breadcrumbs, on the same line (e.g. a page search). */
+  afterBreadcrumbs?: ReactNode;
   className?: string;
 };
 
@@ -15,12 +17,15 @@ type Props = {
  * This row also mounts
  * NavigationController (history trail + unsaved-changes guard) once per shell.
  */
-export default function PageNavBar({ breadcrumbs, trailing, className = "" }: Props) {
+export default function PageNavBar({ breadcrumbs, trailing, afterBreadcrumbs, className = "" }: Props) {
   return (
     <div className={`flex items-center justify-between gap-2 ${className}`}>
       <NavigationController />
-      <div className="min-w-0 flex-1">
-        <Breadcrumbs items={breadcrumbs} />
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        <div className="min-w-0 shrink">
+          <Breadcrumbs items={breadcrumbs} />
+        </div>
+        {afterBreadcrumbs}
       </div>
       {trailing}
     </div>

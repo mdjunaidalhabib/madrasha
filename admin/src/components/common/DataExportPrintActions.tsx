@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { FileDown, FileSpreadsheet, FileText, Printer, Ruler, X } from "lucide-react";
+import { FileDown, FileSpreadsheet, Printer, Ruler, X } from "lucide-react";
 import api from "../../services/api";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import { formatReportValue } from "@madrasha/shared-ui/src/utils/reportUtils";
@@ -86,7 +86,7 @@ type Props<T> = {
   onMarginsChange?: (value: PageMargins) => void;
   /** "ডিফল্ট সেট" বাটনে যে মার্জিনে ফিরবে - না দিলে paperSize অনুযায়ী সাধারণ ডিফল্ট। */
   defaultMargins?: PageMargins;
-  /** A4/A5, Portrait/Landscape ও প্রিন্ট বাটন লুকিয়ে শুধু Excel/CSV এক্সপোর্ট দেখাতে চাইলে true। */
+  /** A4/A5, Portrait/Landscape ও প্রিন্ট বাটন লুকিয়ে শুধু Excel এক্সপোর্ট দেখাতে চাইলে true। */
   hidePrintOptions?: boolean;
   hidePageSetupOptions?: boolean;
   serverPdfExport?: ServerPdfExportConfig;
@@ -222,25 +222,6 @@ const DataExportPrintActions = <T extends Record<string, any>>({
           : formatReportValue(value, key);
       }),
     );
-
-  const downloadCSV = () => {
-    const csvContent = [columns.map((col) => col.header), ...getRows()]
-      .map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
-
-    const blob = new Blob(["\uFEFF" + csvContent], {
-      type: "text/csv;charset=utf-8;",
-    });
-
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-
-    link.href = url;
-    link.download = `${fileName}.csv`;
-    link.click();
-
-    URL.revokeObjectURL(url);
-  };
 
   const downloadExcel = async () => {
     const XLSX = await import("xlsx-js-style");
@@ -733,15 +714,6 @@ const DataExportPrintActions = <T extends Record<string, any>>({
         Excel
       </button>
 
-      <button
-        type="button"
-        onClick={downloadCSV}
-        className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-violet-200 bg-violet-50 px-2 text-[13px] font-semibold text-violet-700 transition hover:bg-violet-100 dark:border-violet-900/50 dark:bg-violet-950/30 dark:text-violet-400 dark:hover:bg-violet-950/50 sm:flex-none"
-      >
-        <FileText className="h-3 w-3" />
-        CSV
-      </button>
-
       {!hidePrintOptions && (
         <>
           <button
@@ -749,7 +721,8 @@ const DataExportPrintActions = <T extends Record<string, any>>({
             onClick={printData}
             disabled={preparingPrint}
             aria-busy={preparingPrint}
-            className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-slate-700 px-3 text-[13px] font-semibold text-white shadow-sm transition hover:bg-slate-800 dark:bg-slate-600 dark:hover:bg-slate-500 sm:flex-none"
+            // মূল কাজ = অ্যাপের primary (indigo) ভরাট বোতাম; Excel/PDF হালকা রঙের পার্শ্ব-বোতাম।
+            className="flex h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md border border-transparent bg-indigo-600 px-3.5 text-[13px] font-semibold text-white shadow-sm shadow-indigo-600/25 transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500/50 focus-visible:ring-offset-1 disabled:cursor-wait disabled:opacity-80 dark:hover:bg-indigo-500 sm:flex-none"
           >
             <Printer className="h-3 w-3" />
             {t.print}
@@ -760,7 +733,7 @@ const DataExportPrintActions = <T extends Record<string, any>>({
             onClick={handlePdfButtonClick}
             disabled={generatingPdf}
             aria-busy={generatingPdf}
-            className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md bg-blue-600 px-3 text-[13px] font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-wait disabled:opacity-80 disabled:hover:bg-blue-600 sm:flex-none"
+            className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-transparent bg-sky-600 px-3 text-[13px] font-semibold text-white shadow-sm shadow-sky-600/25 transition hover:bg-sky-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500/50 focus-visible:ring-offset-1 disabled:cursor-wait disabled:opacity-80 disabled:hover:bg-sky-600 dark:hover:bg-sky-500 sm:flex-none"
           >
             {generatingPdf ? (
               <span

@@ -7,6 +7,7 @@ import { profile360Text } from "./StudentProfile360.text";
 import { BookOpen, CalendarCheck, GraduationCap, Wallet } from "lucide-react";
 import StudentProfileHeader from "../../components/studentProfile/StudentProfileHeader";
 import StudentProfileActions from "./StudentProfileActions";
+import StudentQuickNav from "./StudentQuickNav";
 import StudentProfileOverview from "../../components/studentProfile/StudentProfileOverview";
 import { studentProfilePageClass } from "../../components/studentProfile/profileStyles";
 import StatTile from "@madrasha/shared-ui/src/components/ui/StatTile";
@@ -56,6 +57,12 @@ export default function StudentProfile360() {
   const [fullStudent, setFullStudent] = useState<any>(null);
   const [detailsLoading, setDetailsLoading] = useState(true);
   const [actionRevision, setActionRevision] = useState(0);
+  // সার্চ বক্সের সেশন স্কোপ — শিক্ষার্থী বদলালেও আগের সেশন ধরে রাখে,
+  // যাতে বক্সের তালিকা প্রতিবার নতুন করে লোড না হয়।
+  const [quickNavSession, setQuickNavSession] = useState<string | number | null | undefined>(undefined);
+  useEffect(() => {
+    if (fullStudent) setQuickNavSession(fullStudent.session_id ?? null);
+  }, [fullStudent]);
 
   useEffect(() => {
     let current = true;
@@ -125,11 +132,18 @@ export default function StudentProfile360() {
   const latestPublishedExamId =
     results.find((row: any) => row.resultMaster?.status === "PUBLISHED")?.resultMaster?.examId ?? null;
 
+  // ফলাফলে ক্লিক করলে একই ট্যাবে অন্য শিক্ষার্থীর প্রোফাইল খোলে।
+  const currentSlug = TABS.find((t) => t.key === tab)?.slug;
+  const quickNav = id ? (
+    <StudentQuickNav currentId={id} sessionId={quickNavSession} pathSuffix={currentSlug ? `/${currentSlug}` : ""} />
+  ) : null;
+
   if (!resolved || loading || (id && loadedId !== id)) return <StudentProfileSkeleton />;
 
   if (!student) {
     return (
       <div className={studentProfilePageClass}>
+        {quickNav}
         <EmptyState title={tx.notFound} />
       </div>
     );
@@ -137,6 +151,7 @@ export default function StudentProfile360() {
 
   return (
     <div className={`${studentProfilePageClass} space-y-6`}>
+      {quickNav}
       <StudentProfileHeader
         student={student}
         details={fullStudent}
@@ -146,6 +161,7 @@ export default function StudentProfile360() {
           <StudentProfileActions
         onPrint={() => navigate(documentsLink("student-id-cards"))}
         onMarksheet={() => navigate(documentsLink("student-marksheets", latestPublishedExamId))}
+        onAdmissionPrint={() => navigate(documentsLink("student-admission-forms"))}
         key={id}
         student={fullStudent || { id: student.id, registration_no: student.registrationNo, name_bn: student.nameBn, name_en: student.nameEn, roll: student.roll, is_active: student.isActive }}
         detailsReady={Boolean(fullStudent) && !detailsLoading}

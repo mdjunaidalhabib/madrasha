@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Check, Save } from "lucide-react";
-import { useText, getText, useLang, localizeDigits, commonText } from "@madrasha/shared-ui/src/i18n";
+import { useText, getText, useLang, commonText } from "@madrasha/shared-ui/src/i18n";
 import { studentProfilePageText } from "./StudentProfilePage.text";
 import { useNavigate } from "react-router-dom";
 import { useUnsavedChangesGuard } from "@madrasha/shared-ui/src/navigation/unsavedChanges";
@@ -12,7 +12,7 @@ import StudentInfoProfile from "../../components/studentProfile/StudentInfoProfi
 import ParentInfoProfile from "../../components/studentProfile/ParentInfoProfile";
 import AlternateGuardianInfoProfile from "../../components/studentProfile/AlternateGuardianInfoProfile";
 import AddressInfoProfile from "../../components/studentProfile/AddressInfoProfile";
-import ProfileQuickNav, { type QuickNavRecord } from "../../components/common/ProfileQuickNav";
+import StudentQuickNav from "./StudentQuickNav";
 import "../../components/studentProfile/studentEdit.css";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import StudentProfileSkeleton from "../../components/studentProfile/StudentProfileSkeleton";
@@ -155,55 +155,14 @@ const StudentProfilePage = () => {
     }
   };
 
-  const quickNavPath = useCallback(
-    // রেজি. নং থাকলে সেটাই URL-এ, না থাকলে `a-<id>`।
-    (studentId: string | number, record?: QuickNavRecord) =>
-      studentPath({ id: studentId, registration_no: record?.registration_no }, "/edit"),
-    [],
-  );
-
-  const quickNavMeta = useCallback(
-    (record: QuickNavRecord) => [
-      (record.current_class || record.class_name || record.class) as string,
-      t.roll(record.roll ? localizeDigits(record.roll as number, lang) : t.none),
-      t.reg(record.registration_no ? localizeDigits(record.registration_no as number, lang) : t.none),
-    ],
-    [t, lang],
-  );
-
-  const quickNavSearchFields = useCallback(
-    (record: QuickNavRecord) => [
-      record.current_class as string,
-      record.class_name as string,
-      record.father_name as string,
-    ],
-    [],
-  );
-
-  const quickNavPhoneFields = useCallback(
-    (record: QuickNavRecord) => [record.guardian_phone as string],
-    [],
-  );
-
   // লোডিং অবস্থাতেও কুইক নেভ দেখানো হয় — এক প্রোফাইল থেকে আরেকটায় গেলে
   // সার্চ বক্সটা যেন হঠাৎ উধাও হয়ে না যায়। `student` তখনও আগের রেকর্ড ধরে
   // রাখে, তাই সেশন স্কোপ ঠিক থাকে।
   const quickNav = id ? (
-    <ProfileQuickNav
-      endpoint={
-        student
-          ? student.session_id
-            ? `/students?session_id=${student.session_id}`
-            : "/students"
-          : null
-      }
+    <StudentQuickNav
       currentId={id}
-      profilePath={quickNavPath}
-      placeholder={t.searchOther}
-      ariaLabel={t.searchOtherAria}
-      metaParts={quickNavMeta}
-      extraSearchFields={quickNavSearchFields}
-      phoneFields={quickNavPhoneFields}
+      sessionId={student ? student.session_id ?? null : undefined}
+      pathSuffix="/edit"
     />
   ) : null;
 

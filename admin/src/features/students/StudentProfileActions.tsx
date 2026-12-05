@@ -6,7 +6,6 @@ import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
-import AdmissionFormPrintButton from "../../components/admission/AdmissionFormPrintButton";
 import EnrollCardModal from "../attendance-device/cards/EnrollCardModal";
 import type { CardPerson } from "../attendance-device/types";
 import api from "../../services/api";
@@ -27,6 +26,7 @@ export default function StudentProfileActions({
   onRefresh,
   onPrint,
   onMarksheet,
+  onAdmissionPrint,
   detailsReady = true,
 }: {
   student: any;
@@ -34,6 +34,8 @@ export default function StudentProfileActions({
   onRefresh: () => Promise<void>;
   onPrint: () => void;
   onMarksheet: () => void;
+  /** ভর্তি ফরম - ডকুমেন্ট রিপোর্টের প্রিভিউ পাতায় (A4/A5, portrait/landscape বেছে প্রিন্ট/PDF/Excel)। */
+  onAdmissionPrint: () => void;
   detailsReady?: boolean;
 }) {
   const t = useText(studentProfilePageText);
@@ -216,14 +218,16 @@ export default function StudentProfileActions({
 
   return (
     <section aria-label={t.profileActions} className="col-span-2 grid min-w-0 grid-cols-[minmax(0,1fr)_max-content] items-stretch gap-2 lg:contents">
-      <AdmissionFormPrintButton
-        row={student}
-        label={t.admissionPrint}
-        disabled={!detailsReady}
-        icon={<Printer size={16} className="shrink-0" aria-hidden="true" />}
-        labelClassName="min-w-0 whitespace-nowrap"
+      <button
+        type="button"
+        onClick={onAdmissionPrint}
+        aria-label={t.admissionPrint}
+        title={t.admissionPrint}
         className="inline-flex min-h-9 lg:min-h-11 min-w-0 items-center justify-center gap-1 lg:gap-1.5 rounded-lg border border-slate-200 bg-white px-1.5 py-1.5 lg:px-2 lg:py-2 text-center text-xs font-medium leading-4 text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
-      />
+      >
+        <Printer size={16} className="shrink-0" aria-hidden="true" />
+        <span className="min-w-0 whitespace-nowrap">{t.admissionPrint}</span>
+      </button>
       <details
         className="relative min-w-0"
         onKeyDown={(event) => {

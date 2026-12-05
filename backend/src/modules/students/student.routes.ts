@@ -21,6 +21,7 @@ import {
   permanentlyDeleteRejectedApplication,
   permanentlyDeleteRejectedApplicationsBulk,
   getFeePreview,
+  getAdmissionFormFees,
   setFeeDiscount,
   bulkDeleteStudents,
   expelStudent,
@@ -192,6 +193,15 @@ router.get(
   authMiddleware,
   rbacMiddleware("students.approve_admission"),
   getFeePreview,
+);
+// ছাপার ভর্তি ফরমের ফি (ভর্তি ফি + মাসিক ফি) - read-only, প্রোফাইল দেখার অনুমতিই যথেষ্ট।
+router.get(
+  "/:id/admission-form-fees",
+  tenantMiddleware,
+  authMiddleware,
+  rbacMiddleware("students.read"),
+  validate(studentIdParamSchema),
+  getAdmissionFormFees,
 );
 router.put(
   "/:id/fee-preview/:feeStructureId",

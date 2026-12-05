@@ -27,7 +27,9 @@ import {
   getBuiltinDesign,
   getMatchingBackDesignId,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
-import { getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { getText, localizeDigits, useIsMadrasa, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { admissionFormSheetText } from "../../components/Report/documents/admissionFormSheet.text";
+import { buildAdmissionFormExport } from "../../components/Report/documents/admissionFormExport";
 import { reportsText } from "./reports.text";
 import { reportText } from "../../components/Report/report.text";
 
@@ -95,6 +97,8 @@ const ReportShell = ({
 }: ReportShellProps) => {
   const [searchParams] = useSearchParams();
   const ui = useText(reportsText).shell;
+  const admissionFormT = useText(admissionFormSheetText);
+  const isMadrasa = useIsMadrasa();
   const lang = useLang();
   // In print mode the active report comes from the URL (?key=...) rather
   // than defaulting to the first menu item - set directly in initial state
@@ -180,7 +184,7 @@ const ReportShell = ({
 
   // Reports that offer a "কলাম" menu (ReportMenuItem.columnOptions) get the
   // user's own show/hide/order pick swapped in for `columns` below, so the
-  // preview, print, Excel/CSV and server PDF all read one column list. Print
+  // preview, print, Excel and server PDF all read one column list. Print
   // mode runs in a fresh headless browser with no saved preference, so it
   // reads the pick from the ?columns= param the export builds instead (see
   // serverPdfExport below) and never touches storage.
@@ -756,7 +760,7 @@ const ReportShell = ({
     classes.find((cls) => String(cls.class_id) === String(selectedClass))?.class_name_bn || "";
 
   // When a single subject is picked, narrow every row's `subjects` array down
-  // to just that one before it reaches the print preview or the CSV/Excel
+  // to just that one before it reaches the print preview or the Excel
   // export builder below - students stay in the list, only their subject
   // columns shrink to the one selected.
   const displayRows: Record<string, any>[] =
@@ -805,6 +809,13 @@ const ReportShell = ({
       });
       return flattenedRow;
     });
+  }
+
+  // ভর্তি ফরম: Excel-তে ফরমের সব ঘর (প্রিভিউতে ফরমই দেখায়, কলাম শুধু এক্সপোর্টের জন্য)।
+  if (activeReport.printable === "admission-form") {
+    const built = buildAdmissionFormExport(effectiveReport.columns, displayRows, admissionFormT, isMadrasa);
+    exportColumns = built.columns;
+    exportRows = built.rows;
   }
 
   const clearFilters = () => {

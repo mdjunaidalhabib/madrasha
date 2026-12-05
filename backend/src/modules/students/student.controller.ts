@@ -480,6 +480,18 @@ export const getFeePreview = async (req: Request, res: Response) => {
   }
 };
 
+/** ছাপার ভর্তি ফরমে শিক্ষার্থীর নিজের ভর্তি ফি ও মাসিক ফি - শুধু পড়ে
+ * (see FeeService.admissionFormFees). */
+export const getAdmissionFormFees = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = Number(req.tenant?.madrasa_id);
+    const data = await feeService.admissionFormFees(madrasaId, Number(req.params.id));
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithError(res, error, "GET ADMISSION FORM FEES ERROR:");
+  }
+};
+
 /** Waives/reduces (or, with amount 0, removes) one fee structure's standing
  * discount for a pending applicant - see FeeService.setStudentFeeDiscount. */
 export const setFeeDiscount = async (req: Request, res: Response) => {

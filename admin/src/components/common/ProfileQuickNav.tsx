@@ -35,6 +35,10 @@ type Props = {
   extraSearchFields?: (record: QuickNavRecord) => (string | number | null | undefined)[];
   /** ফোন/মোবাইল ফিল্ড - আলাদা রাখা হয়েছে কারণ এগুলো stricter নিয়মে মেলে (দেখুন personSearch.ts) */
   phoneFields?: (record: QuickNavRecord) => (string | number | null | undefined)[];
+  /** রুট div-এ বাড়তি ক্লাস (যেমন breadcrumb লাইনে বসালে প্রস্থ) */
+  className?: string;
+  /** সার্চ ইনপুটের প্রস্থ — ডিফল্টে বাকি জায়গা নেয় (সর্বোচ্চ max-w-sm) */
+  inputWidthClassName?: string;
 };
 
 const MAX_SUGGESTIONS = 8;
@@ -95,6 +99,8 @@ const ProfileQuickNav = ({
   metaParts,
   extraSearchFields,
   phoneFields,
+  className = "",
+  inputWidthClassName = "flex-1 sm:max-w-sm",
 }: Props) => {
   const navigate = useNavigate();
 
@@ -222,8 +228,8 @@ const ProfileQuickNav = ({
     "dark:hover:text-blue-400 dark:hover:shadow-blue-500/10";
 
   return (
-    <div className="mb-4 flex items-center gap-2">
-      <div ref={wrapperRef} className="relative min-w-0 flex-1 sm:max-w-sm">
+    <div className={`mb-4 flex items-center gap-2 ${className}`}>
+      <div ref={wrapperRef} className={`relative min-w-0 ${inputWidthClassName}`}>
         <input
           ref={inputRef}
           type="text"
@@ -233,6 +239,7 @@ const ProfileQuickNav = ({
           aria-autocomplete="list"
           aria-label={ariaLabel}
           placeholder={placeholder}
+          title={placeholder}
           value={query}
           onChange={(event) => {
             setQuery(event.target.value);

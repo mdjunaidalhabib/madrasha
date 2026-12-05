@@ -7,6 +7,24 @@ section[data-report^="admission-form"] > .report-content-body > div {
   height: 100%;
 }
 
+/* বাইরের বাক্স = পাতার জায়গা (কাটে); ভেতরের শিট নির্দিষ্ট ডিজাইন-মাপে আঁকা হয়ে
+   JS-এ মাপা স্কেলে (A4/A5, portrait/landscape) বাক্সে বসে। */
+.admission-sheet {
+  position: relative;
+  overflow: hidden;
+}
+
+.admission-sheet__inner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: top left;
+  /* মাপার আগে / লুকানো অবস্থায় (প্রোফাইলের প্রিন্ট-এরিয়া) ডিফল্ট: খাড়া A4 ডিজাইন, স্কেল ১।
+     JS মাপতে পারলে inline width/min-height দিয়ে এগুলো বদলে দেয়। */
+  width: 210mm;
+  min-height: 100%;
+}
+
 .admission-sheet--fill {
   height: 100%;
   width: 100%;
@@ -19,9 +37,12 @@ section[data-report^="admission-form"] > .report-content-body > div {
 }
 
 @media print {
-  .admission-sheet {
+  .admission-sheet,
+  .admission-sheet__inner {
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
+  }
+  .admission-sheet {
     break-inside: avoid;
   }
 }

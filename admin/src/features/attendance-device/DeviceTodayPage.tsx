@@ -56,14 +56,9 @@ function DayStatusBadge({ status }: { status: DayStatus | null | undefined }) {
   return <Badge tone={STATUS_TONE[status]}>{t[status]}</Badge>;
 }
 
-/* ---------------- CSV (client side, UTF-8 BOM so Excel shows Bangla) ---------------- */
+/* ---------------- Excel (client side) ---------------- */
 
-const csvCell = (v: unknown) => {
-  const s = v == null ? "" : String(v);
-  return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
-function downloadCsv(report: TodayReport, date: string) {
+async function downloadExcel(report: TodayReport, date: string) {
   const t = getText(attendanceDeviceText).today;
   const isStudents = report.attendee_type === "STUDENT";
   const header = [
@@ -101,16 +96,12 @@ function downloadCsv(report: TodayReport, date: string) {
     ]);
   }
 
-  const csv = "﻿" + lines.map((l) => l.map(csvCell).join(",")).join("\r\n");
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `device-attendance-${report.attendee_type.toLowerCase()}-${date || todayIso()}.csv`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  const XLSX = await import("xlsx-js-style");
+  const sheet = XLSX.utils.aoa_to_sheet(lines.map((l) => l.map((v) => (v == null ? "" : String(v)))));
+  sheet["!cols"] = header.map(() => ({ wch: 18 }));
+  const book = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(book, sheet, "Attendance");
+  XLSX.writeFile(book, `device-attendance-${report.attendee_type.toLowerCase()}-${date || todayIso()}.xlsx`);
 }
 
 /* ---------------- page ---------------- */
@@ -181,7 +172,7 @@ export default function DeviceTodayPage() {
           <>
             <Button
               variant="secondary"
-              onClick={() => report && downloadCsv(report, date)}
+              onClick={() => report && void downloadExcel(report, date)}
               disabled={!report || (rows.length === 0 && notArrived.length === 0)}
               className="gap-1.5"
             >

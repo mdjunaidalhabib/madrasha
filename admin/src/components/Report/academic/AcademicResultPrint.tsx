@@ -156,7 +156,7 @@ const getSubjectKey = (subject: SubjectMark, index: number) =>
 // Per-subject mark columns are slotted in right before মোট; if the user has
 // hidden that, before the next result column (গড়/গ্রেড/স্ট্যাটাস/মেধাক্রম),
 // and after everything else if none of those are shown either. Shared with
-// ReportShell's Excel/CSV export so both place them identically.
+// ReportShell's Excel export so both place them identically.
 const RESULT_SUMMARY_COLUMN_KEYS = new Set([
   "total",
   "average",
