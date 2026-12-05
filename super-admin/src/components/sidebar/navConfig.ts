@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard, School, Trash2, CreditCard, Globe2, FileStack,
   Settings, Layers, Wallet, Send, Mail, Tags, BarChart3,
-  Link2, Megaphone, Activity, Inbox, Users,
+  Link2, Megaphone, Activity, Inbox, Users, Plus,
 } from "lucide-react";
 import type { NavGroupKey, NavLabelKey } from "./shell.text";
 
@@ -24,6 +24,7 @@ export const SUPER_ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/dashboard", label: "dashboard", icon: LayoutDashboard, end: true, group: "main" },
   { to: "/activity", label: "activity", icon: Activity, group: "main" },
   { to: "/madrasas", label: "institutions", icon: School, end: true, group: "institutions" },
+  { to: "/madrasas/new", label: "newInstitution", icon: Plus, end: true, group: "institutions" },
   { to: "/leads", label: "leads", icon: Megaphone, group: "institutions" },
   { to: "/madrasas/trash", label: "trash", icon: Trash2, group: "institutions" },
   { to: "/plans", label: "plans", icon: CreditCard, group: "billing" },
@@ -92,7 +93,8 @@ export const TONE_CLASSES: Record<NavTone, { tile: string; soft: string; ring: s
 };
 
 /** Extra (non-menu) routes that still deserve a page identity. */
-export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "templateEdit"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
+export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "templateEdit" | "newInstitution"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
+  { test: /^\/madrasas\/new$/, label: "newInstitution", icon: Plus, group: "institutions", parent: "/madrasas" },
   { test: /^\/madrasas\/[^/]+\/staff$/, label: "staff", icon: Users, group: "institutions", parent: "/madrasas" },
   { test: /^\/document-templates\/[^/]+\/edit$/, label: "templateEdit", icon: FileStack, group: "content", parent: "/document-templates" },
 ];

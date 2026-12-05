@@ -1,6 +1,8 @@
+import { KeyRound } from "lucide-react";
 import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { createMadrasaText } from "./createMadrasa.text";
+import { FieldError, FormGroup, labelCls } from "./formUi";
 
 type FormData = {
   name: string;
@@ -18,65 +20,69 @@ type Props = {
 
 export default function BasicInfoSection({ data, nextCode, errors, onChange }: Props) {
   const t = useText(createMadrasaText);
-  const fieldClass = (name: keyof FormData) => (errors[name] ? "border-red-500" : "");
+  // 16px text on phones: iOS Safari zooms the page into inputs smaller than that.
+  const inputCls = "text-base sm:text-sm";
 
   return (
-    <div className="space-y-4">
-      <h4 className="font-semibold text-gray-700 dark:text-slate-200">{t.basicInfo}</h4>
-
-      <Field label={t.institutionNameRequired} error={errors.name}>
-        <Input
-          name="name"
-          className={fieldClass("name")}
-          value={data.name}
-          onChange={(e) => onChange("name", e.target.value)}
-        />
-      </Field>
-
-      {/* The login code is assigned by the server (501, 502, ...): shown, not typed. */}
-      <Field label={t.loginCode}>
-        <div className="flex items-center justify-between gap-3 rounded-lg border border-dashed border-emerald-300 bg-emerald-50 px-3 py-2 dark:border-emerald-800 dark:bg-emerald-950/30">
-          <span className="font-mono text-base font-semibold text-emerald-800 dark:text-emerald-300">
-            {nextCode || "…"}
-          </span>
-          <span className="text-xs text-emerald-700 dark:text-emerald-400">{t.loginCodeAuto}</span>
+    <FormGroup>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <div className="sm:col-span-2">
+          <label htmlFor="create-name" className={labelCls}>{t.institutionNameRequired}</label>
+          <Input
+            id="create-name"
+            name="name"
+            autoComplete="organization"
+            placeholder={t.namePlaceholder}
+            invalid={!!errors.name}
+            aria-invalid={!!errors.name}
+            aria-describedby={errors.name ? "create-name-error" : undefined}
+            className={inputCls}
+            value={data.name}
+            onChange={(e) => onChange("name", e.target.value)}
+          />
+          <FieldError id="create-name-error">{errors.name}</FieldError>
         </div>
-      </Field>
 
-      <Field label={t.addressOptional}>
-        <Input
-          name="address"
-          value={data.address}
-          onChange={(e) => onChange("address", e.target.value)}
-        />
-      </Field>
+        <div>
+          <label htmlFor="create-phone" className={labelCls}>{t.contactNumber}</label>
+          <Input
+            id="create-phone"
+            name="phone"
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
+            placeholder={t.phonePlaceholder}
+            className={inputCls}
+            value={data.phone}
+            onChange={(e) => onChange("phone", e.target.value)}
+          />
+        </div>
 
-      <Field label={t.contactNumber}>
-        <Input
-          name="phone"
-          value={data.phone}
-          onChange={(e) => onChange("phone", e.target.value)}
-          autoComplete="tel"
-        />
-      </Field>
-    </div>
-  );
-}
+        {/* The login code is assigned by the server (501, 502, ...): shown, not typed. */}
+        <div>
+          <span className={labelCls}>{t.loginCode}</span>
+          <div className="flex min-h-[46px] items-center gap-3 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/60 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/30">
+            <KeyRound className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
+            <span className="font-mono text-base font-bold tracking-wider text-indigo-800 dark:text-indigo-200">
+              {nextCode || "…"}
+            </span>
+            <span className="ms-auto truncate text-xs text-indigo-700/80 dark:text-indigo-300/80">{t.loginCodeAuto}</span>
+          </div>
+        </div>
 
-type FieldProps = {
-  label: string;
-  children: React.ReactNode;
-  error?: string;
-};
-
-function Field({ label, children, error }: FieldProps) {
-  return (
-    <div>
-      <label className="text-sm font-medium text-gray-600 block mb-1 dark:text-slate-400">{label}</label>
-
-      {children}
-
-      {error && <p className="text-xs text-red-600 mt-1 dark:text-red-400">{error}</p>}
-    </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="create-address" className={labelCls}>{t.addressOptional}</label>
+          <Input
+            id="create-address"
+            name="address"
+            autoComplete="street-address"
+            placeholder={t.addressPlaceholder}
+            className={inputCls}
+            value={data.address}
+            onChange={(e) => onChange("address", e.target.value)}
+          />
+        </div>
+      </div>
+    </FormGroup>
   );
 }

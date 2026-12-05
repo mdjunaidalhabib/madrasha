@@ -10,7 +10,6 @@ import {
   activateMadrasa,
   assignPlan,
   cleanMadrasaData,
-  createMadrasa,
   getMadrasa,
   listMadrasas,
   listPlans,
@@ -28,13 +27,11 @@ import ServicePackageSection, {
 import { plansForPackage, servicePackageText } from "../../../components/super-admin/servicePackage.text";
 import SearchPaginationBar from "../../../components/super-admin/SearchPaginationBar";
 import MadrasasTable from "../../../components/super-admin/MadrasasTable";
-import CreateMadrasaModal from "../../../components/super-admin/create-madrasa/CreateMadrasaModal";
 import CleanMadrasaModal from "../../../components/super-admin/CleanMadrasaModal";
 import DivisionsSection from "../../../components/super-admin/create-madrasa/DivisionsSection";
 import ToggleSection from "../../../components/super-admin/create-madrasa/ToggleSection";
 import MadrasaUsersSection from "../../../components/super-admin/create-madrasa/MadrasaUsersSection";
-import { Link } from "react-router-dom";
-import { CreateMadrasaPayload } from "../../../components/super-admin/create-madrasa/types";
+import { Link, useNavigate } from "react-router-dom";
 import api, { cachedGet } from "../../../services/adminApi";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
@@ -109,6 +106,7 @@ export default function SuperAdminMadrasasPage() {
   const t = useText(madrasasText);
   const c = useText(commonText);
   const lang = useLang();
+  const navigate = useNavigate();
   const [items, setItems] = useState<Madrasa[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
@@ -127,7 +125,6 @@ export default function SuperAdminMadrasasPage() {
   const [total, setTotal] = useState<number>(0);
 
   const [plans, setPlans] = useState<Plan[]>([]);
-  const [openCreate, setOpenCreate] = useState(false);
   const [editing, setEditing] = useState<Madrasa | null>(null);
 
   const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
@@ -215,40 +212,6 @@ export default function SuperAdminMadrasasPage() {
 
     fetchPlans();
   }, []);
-
-  /* ==============================
-     CREATE MADRASA
-  ============================== */
-
-  const onCreate = async (payload: CreateMadrasaPayload) => {
-    const p = getText(madrasasProgressText);
-    try {
-      await progressTask.run(
-        {
-          title: p.createTitle,
-          estimate: { msPerStep: 1300 },
-          steps: [
-            p.createStepValidate,
-            p.createStepInstitution,
-            p.createStepPlan,
-            p.createStepSetup,
-            p.createStepUsers,
-          ],
-        },
-        () => createMadrasa(payload),
-      );
-
-      setOpenCreate(false);
-      if (page === 1) {
-        await fetchAll();
-      } else {
-        // The page effect fetches page 1 so the new institution appears first.
-        setPage(1);
-      }
-    } catch (err) {
-      logger.error("Create madrasa failed:", err);
-    }
-  };
 
   /* ==============================
      ACTIVATE / SUSPEND
@@ -451,7 +414,7 @@ export default function SuperAdminMadrasasPage() {
                 {t.trash}
               </Button>
             </Link>
-            <Button className="flex-1 sm:flex-none" onClick={() => setOpenCreate(true)}>
+            <Button className="flex-1 sm:flex-none" onClick={() => navigate("/madrasas/new")}>
               <Plus size={16} aria-hidden="true" />
               {t.createInstitution}
             </Button>
@@ -624,15 +587,6 @@ export default function SuperAdminMadrasasPage() {
           busy={busyId === editing.id}
           onClose={() => setEditing(null)}
           onSubmit={onEditSave}
-        />
-      )}
-
-      {/* Create Modal */}
-      {openCreate && (
-        <CreateMadrasaModal
-          plans={plans}
-          onClose={() => setOpenCreate(false)}
-          onSubmit={onCreate}
         />
       )}
 

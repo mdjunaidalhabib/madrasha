@@ -7,6 +7,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
   leads: () => import("../features/super-admin/leads/SuperAdminLeadsPage"),
   madrasas: () =>
     import("../features/super-admin/madrasa-management/SuperAdminMadrasasPage"),
+  "madrasas/new": () =>
+    import("../features/super-admin/madrasa-management/SuperAdminCreateMadrasaPage"),
   "madrasas/trash": () =>
     import("../features/super-admin/madrasa-management/SuperAdminMadrasasTrashPage"),
   plans: () =>

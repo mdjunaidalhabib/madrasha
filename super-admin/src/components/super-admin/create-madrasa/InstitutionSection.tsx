@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   INSTITUTION_TYPES,
   INSTITUTION_TYPE_LABELS,
@@ -46,12 +47,14 @@ export default function InstitutionSection({
   const lang = useLang();
   const allowed = languagesForInstitution(institutionType);
   const typeDefault = defaultLanguageForInstitution(institutionType);
+  const id = useId();
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label className={labelClassName}>{t.institutionType}</label>
+        <label htmlFor={`${id}-type`} className={labelClassName}>{t.institutionType}</label>
         <select
+          id={`${id}-type`}
           className={`${selectClassName} disabled:cursor-not-allowed disabled:opacity-70`}
           value={institutionType}
           disabled={!onTypeChange}
@@ -63,14 +66,15 @@ export default function InstitutionSection({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">
+        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">
           {typeHint ?? (onTypeChange ? t.typeHint : t.typeLockedHint)}
         </p>
       </div>
 
       <div>
-        <label className={labelClassName}>{t.defaultLanguage}</label>
+        <label htmlFor={`${id}-lang`} className={labelClassName}>{t.defaultLanguage}</label>
         <select
+          id={`${id}-lang`}
           className={selectClassName}
           value={normalizeDefaultLanguage(institutionType, defaultLanguage)}
           onChange={(e) => onLanguageChange(e.target.value as DefaultLanguageValue)}
@@ -82,7 +86,7 @@ export default function InstitutionSection({
             </option>
           ))}
         </select>
-        <p className="mt-1 text-xs text-gray-400 dark:text-slate-500">{t.languageHint}</p>
+        <p className="mt-1.5 text-xs leading-5 text-slate-500 dark:text-slate-400">{t.languageHint}</p>
       </div>
     </div>
   );

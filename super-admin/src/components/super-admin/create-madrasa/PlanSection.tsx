@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { AlertTriangle, ExternalLink, Lock } from "lucide-react";
+import { AlertTriangle, CalendarDays, Check, ExternalLink, Info, Lock, Star, Users } from "lucide-react";
 import { Plan } from "../../../features/super-admin/madrasa-management/SuperAdminMadrasasPage";
 import { formatNumber, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { createMadrasaText } from "./createMadrasa.text";
@@ -7,7 +7,7 @@ import PlanCard from "@madrasha/shared-ui/src/components/plans/PlanCard";
 import { planToolsText } from "../../../features/super-admin/subscriptions/plan-tools.text";
 import { servicePackageText } from "../servicePackage.text";
 import type { ServicePackage } from "../../../services/superAdminApi";
-import ServicePackageBadge from "../ServicePackageBadge";
+import { controlCls, FormGroup, hintCls, labelCls } from "./formUi";
 
 /** One বিভাগ's share of the registration-number blocks a new madrasa gets. */
 export type RegBlockPreviewRow = {
@@ -24,7 +24,8 @@ type Props = {
   plans: Plan[];
   servicePackage: ServicePackage;
   plan_id: string;
-  student_limit: number;
+  /** Kept for callers; the limit is read from the selected plan itself. */
+  student_limit?: number;
   duration_days: number;
   start_date: string;
   onPlanChange: (id: string) => void;
@@ -36,7 +37,6 @@ export default function PlanSection({
   plans,
   servicePackage,
   plan_id,
-  student_limit,
   duration_days,
   start_date,
   onPlanChange,
@@ -51,138 +51,166 @@ export default function PlanSection({
   const selected = plans.find((plan) => String(plan.id) === plan_id);
   const bn = (n: number) => localizeDigits(n, lang);
   const planName = (p: Plan) => (lang === "bn" ? p.nameBn || p.name : p.name);
+  const tagline = (p: Plan) => (lang === "bn" ? p.taglineBn || p.tagline : p.tagline) || "";
   const money = (value: number | string | null | undefined) => `৳${formatNumber(Number(value ?? 0), lang)}`;
-  const field = "w-full border rounded px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
-  const label = "text-sm font-medium text-gray-600 block mb-1 dark:text-slate-400";
+  const onlyPlan = plans.length === 1;
+
+  if (plans.length === 0) {
+    return (
+      <div role="alert" className="flex gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
+        <div>
+          <p className="font-semibold">{sp.noPlanForPackage}</p>
+          {/* New tab: following the link must not throw away this half-filled form. */}
+          <Link to="/plans" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 font-semibold underline underline-offset-4">
+            {sp.goToPlans}
+            <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h4 className="font-semibold text-gray-700 dark:text-slate-200">{t.planAndLimits}</h4>
-        <ServicePackageBadge value={servicePackage} />
+    // xl: two columns (plans | term + reg blocks) so the step fits one screen.
+    <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5 xl:space-y-0">
+      <div className="space-y-4">
+      {/* Plan tiles: a radio group (the package's only plan is shown pre-selected and locked). */}
+      <div>
+        <div role="radiogroup" aria-label={t.plan} className={`grid grid-cols-1 gap-3 ${onlyPlan ? "" : "sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2"}`}>
+          {plans.map((p) => {
+            const active = String(p.id) === plan_id;
+            const featured = !!p.isFeatured;
+            return (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                onClick={() => !active && onPlanChange(String(p.id))}
+                className={`relative flex flex-col rounded-2xl border bg-white p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:bg-slate-900 ${
+                  active
+                    ? "border-indigo-500 ring-2 ring-indigo-500/25 dark:border-indigo-400"
+                    : "border-slate-200 hover:border-slate-300 hover:shadow-md dark:border-slate-700 dark:hover:border-slate-600"
+                }`}
+              >
+                <span className="flex items-start justify-between gap-3">
+                  <span className="min-w-0">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="break-words text-base font-bold text-slate-900 dark:text-slate-100">{planName(p)}</span>
+                      {featured && <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden="true" />}
+                    </span>
+                    {tagline(p) && <span className="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{tagline(p)}</span>}
+                  </span>
+                  {onlyPlan ? (
+                    <Lock className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 transition ${
+                        active ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 dark:border-slate-600"
+                      }`}
+                    >
+                      {active && <Check size={12} strokeWidth={3.5} />}
+                    </span>
+                  )}
+                </span>
+
+                <span className="mt-3 flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold tabular-nums text-slate-900 dark:text-slate-50">{money(p.price)}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">/ {pt.firstCycle}</span>
+                </span>
+
+                <span className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 border-t border-slate-100 pt-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-300">
+                  <span className="inline-flex items-center gap-1.5">
+                    <CalendarDays className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                    {t.durationDays}: <b className="font-semibold tabular-nums">{bn(p.durationDays)}</b>
+                  </span>
+                  {!websiteOnly && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Users className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />
+                      {t.studentLimit}: <b className="font-semibold tabular-nums">{bn(p.studentLimit)}</b>
+                    </span>
+                  )}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+        {onlyPlan && <p className={hintCls}>{sp.onlyPlanLocked}</p>}
       </div>
 
-      {plans.length === 0 ? (
-        <div role="alert" className="flex gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-          <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />
-          <div>
-            <p className="font-semibold">{sp.noPlanForPackage}</p>
-            {/* New tab: following the link must not throw away this half-filled form. */}
-            <Link to="/plans" target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1.5 font-semibold underline underline-offset-4">
-              {sp.goToPlans}
-              <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      ) : plans.length === 1 && selected ? (
-        // The package's only plan: nothing to choose, show it as a locked summary.
-        <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="break-words text-base font-bold text-slate-900 dark:text-slate-100">{planName(selected)}</p>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{sp.onlyPlanLocked}</p>
-            </div>
-            <Lock className="h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-          </div>
-          <dl className={`mt-3 grid gap-3 text-sm ${websiteOnly ? "grid-cols-2" : "grid-cols-3"}`}>
-            <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">{pt.firstCycle}</dt>
-              <dd className="font-semibold text-slate-800 dark:text-slate-100">{money(selected.price)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-slate-500 dark:text-slate-400">{t.durationDays}</dt>
-              <dd className="font-semibold text-slate-800 dark:text-slate-100">{bn(selected.durationDays)}</dd>
-            </div>
-            {!websiteOnly && (
-              <div>
-                <dt className="text-xs text-slate-500 dark:text-slate-400">{t.studentLimit}</dt>
-                <dd className="font-semibold text-slate-800 dark:text-slate-100">{bn(selected.studentLimit)}</dd>
-              </div>
-            )}
-          </dl>
-        </div>
-      ) : (
-        <div className={`grid grid-cols-1 gap-3 ${websiteOnly ? "" : "sm:grid-cols-3"}`}>
-          <div>
-            <label htmlFor="create-plan" className={label}>{t.plan}</label>
-            <select id="create-plan" className={field} value={plan_id} onChange={(e) => onPlanChange(e.target.value)}>
-              {!selected && <option value="">{sp.selectPlan}</option>}
-              {plans.map((p) => (
-                <option key={p.id} value={String(p.id)}>
-                  {planName(p)}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {!websiteOnly && (
-            <>
-              <div>
-                <label className={label}>{t.studentLimit}</label>
-                <input type="number" value={student_limit} disabled readOnly className={`${field} bg-gray-50`} />
-              </div>
-              <p className="self-end rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-200">{pt.unlimited}</p>
-            </>
-          )}
-        </div>
-      )}
-
-      {websiteOnly && plans.length > 0 && (
-        <p className="rounded-lg bg-cyan-50 px-3 py-2 text-xs text-cyan-800 dark:bg-cyan-950/40 dark:text-cyan-200">{sp.websitePlanNoLimits}</p>
-      )}
+      <p className="flex items-start gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-5 text-slate-600 dark:bg-slate-800/60 dark:text-slate-300">
+        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-indigo-500" aria-hidden="true" />
+        {websiteOnly ? sp.websitePlanNoLimits : pt.unlimited}
+      </p>
 
       {selected && (
-        <details className="rounded-xl border p-3 dark:border-slate-700">
-          <summary className="cursor-pointer text-sm font-medium dark:text-slate-100">{pt.preview}</summary>
-          <div className="mx-auto mt-4 max-w-sm"><PlanCard plan={selected} preview /></div>
+        <details className="group rounded-2xl border border-slate-200 bg-white dark:border-slate-700/80 dark:bg-slate-900">
+          <summary className="cursor-pointer select-none rounded-2xl px-4 py-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800/60">
+            {pt.preview}
+          </summary>
+          <div className="mx-auto max-w-sm px-4 pb-4 pt-1"><PlanCard plan={selected} preview /></div>
         </details>
       )}
+      </div>
 
-      {plans.length > 0 && (
-        <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div>
-              <label htmlFor="create-plan-start" className={label}>{t.planStartDate}</label>
-              <input id="create-plan-start" type="date" className={field} value={start_date} onChange={(e) => onStartDateChange(e.target.value)} />
-            </div>
-            <div>
-              <label className={label}>{t.durationDays}</label>
-              <input type="number" value={duration_days} disabled readOnly className={`${field} bg-gray-50`} />
-            </div>
+      <div className="space-y-5 xl:space-y-4">
+      <FormGroup>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div>
+            <label htmlFor="create-plan-start" className={labelCls}>{t.planStartDate}</label>
+            <input id="create-plan-start" type="date" className={controlCls} value={start_date} onChange={(e) => onStartDateChange(e.target.value)} />
           </div>
-          <p className="-mt-2 text-xs text-gray-400 dark:text-slate-500">{t.startDateHint}</p>
-        </>
-      )}
+          <div>
+            <label htmlFor="create-plan-duration" className={labelCls}>{t.durationDays}</label>
+            <input id="create-plan-duration" type="text" value={bn(duration_days)} disabled readOnly className={controlCls} />
+          </div>
+        </div>
+        <p className={hintCls}>{t.startDateHint}</p>
+      </FormGroup>
 
       {!websiteOnly && regBlockPreview.length > 0 && (
-        <div className="rounded-lg border dark:border-slate-700">
-          <div className="border-b px-3 py-2 dark:border-slate-700">
-            <div className="text-sm font-medium text-gray-700 dark:text-slate-200">{t.regBlockTitle}</div>
-            <p className="text-[11px] text-gray-500 dark:text-slate-400">{t.regBlockHint}</p>
-          </div>
-          <div className="overflow-x-auto">
+        <FormGroup title={t.regBlockTitle} description={t.regBlockHint}>
+          {/* Phones: one compact row per বিভাগ; sm and up: a table. */}
+          <ul className="divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-slate-800 dark:border-slate-700 sm:hidden">
+            {regBlockPreview.map((row) => (
+              <li key={row.label} className="flex items-center justify-between gap-3 px-3 py-2.5 text-sm">
+                <span className="min-w-0">
+                  <span className="block break-words font-medium text-slate-800 dark:text-slate-100">{row.label}</span>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">
+                    {t.colClasses}: {t.classCount(bn(row.classCount))} · {t.colPerClass}: {row.size ? bn(row.size) : "—"}
+                  </span>
+                </span>
+                <span className="shrink-0 text-end text-sm font-semibold tabular-nums text-slate-800 dark:text-slate-100">
+                  {row.start != null && row.end != null ? `${bn(row.start)}–${bn(row.end)}` : <span className="text-xs font-normal text-slate-400">{t.noAutoBlock}</span>}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-hidden rounded-xl border border-slate-200 dark:border-slate-700 sm:block">
             <table className="min-w-full text-start text-sm">
-              <thead className="bg-gray-50 text-xs text-gray-600 dark:bg-slate-800 dark:text-slate-400">
+              <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800 dark:text-slate-400">
                 <tr>
-                  <th className="px-3 py-2 font-medium">{t.colDivision}</th>
-                  <th className="px-3 py-2 font-medium">{t.colPerClass}</th>
-                  <th className="px-3 py-2 font-medium">{t.colClasses}</th>
-                  <th className="px-3 py-2 font-medium">{t.colNumbers}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t.colDivision}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t.colPerClass}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t.colClasses}</th>
+                  <th className="px-3 py-2 text-start font-medium">{t.colNumbers}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y dark:divide-slate-700">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {regBlockPreview.map((row) => (
-                  <tr key={row.label} className="text-gray-700 dark:text-slate-300">
-                    <td className="px-3 py-2">{row.label}</td>
+                  <tr key={row.label} className="text-slate-700 dark:text-slate-300">
+                    <td className="px-3 py-2 font-medium">{row.label}</td>
                     <td className="px-3 py-2 font-semibold tabular-nums">
-                      {row.size ? bn(row.size) : <span className="font-normal text-gray-400">—</span>}
+                      {row.size ? bn(row.size) : <span className="font-normal text-slate-400">—</span>}
                     </td>
                     <td className="px-3 py-2 tabular-nums">{t.classCount(bn(row.classCount))}</td>
                     <td className="px-3 py-2 tabular-nums">
                       {row.start != null && row.end != null ? (
                         `${bn(row.start)}–${bn(row.end)}`
                       ) : (
-                        <span className="text-xs text-gray-400">{t.noAutoBlock}</span>
+                        <span className="text-xs text-slate-400">{t.noAutoBlock}</span>
                       )}
                     </td>
                   </tr>
@@ -190,8 +218,9 @@ export default function PlanSection({
               </tbody>
             </table>
           </div>
-        </div>
+        </FormGroup>
       )}
+      </div>
     </div>
   );
 }

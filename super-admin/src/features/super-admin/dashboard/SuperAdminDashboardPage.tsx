@@ -204,7 +204,7 @@ export default function SuperAdminDashboardPage() {
             <p className="mt-2 max-w-2xl text-sm leading-7 text-slate-300">{t.heroSubtitle}</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Link to="/madrasas" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-teal-500/25 transition hover:brightness-110">
+            <Link to="/madrasas/new" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-500 px-4 py-2.5 text-sm font-semibold text-slate-950 shadow-lg shadow-teal-500/25 transition hover:brightness-110">
               <Plus size={16} aria-hidden="true" />{t.newInstitution}
             </Link>
             <Link to="/billing/requests" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-inset ring-white/15 transition hover:bg-white/15">
