@@ -68,6 +68,7 @@ interface PreviousStudentData {
   alt_guardian_arabic_name: string | null;
   alt_guardian_name_en: string | null;
   alt_guardian_relation: string | null;
+  alt_guardian_nid: string | null;
   alt_guardian_address: string | null;
   alt_guardian_phone: string | null;
   reference_name?: string | null;
@@ -222,6 +223,7 @@ const AdmissionPage = () => {
       altGuardianArabicName: data.alt_guardian_arabic_name || initialState.altGuardianArabicName,
       altGuardianNameEn: data.alt_guardian_name_en || initialState.altGuardianNameEn,
       altGuardianRelation: data.alt_guardian_relation || initialState.altGuardianRelation,
+      altGuardianNid: data.alt_guardian_nid || initialState.altGuardianNid,
       altGuardianAddress: data.alt_guardian_address || initialState.altGuardianAddress,
       altGuardianPhone: data.alt_guardian_phone || initialState.altGuardianPhone,
       referenceName: data.reference_name || initialState.referenceName,
@@ -487,6 +489,7 @@ const AdmissionPage = () => {
       alt_guardian_arabic_name: student.alt_guardian_arabic_name || null,
       alt_guardian_name_en: student.alt_guardian_name_en || null,
       alt_guardian_relation: student.alt_guardian_relation || null,
+      alt_guardian_nid: student.alt_guardian_nid ? String(student.alt_guardian_nid).trim() : null,
       alt_guardian_phone: cleanPhone(student.alt_guardian_phone || "") || null,
       alt_guardian_address: student.alt_guardian_address || null,
       reference_name: String(student.reference_name ?? "").trim() || null,
@@ -550,6 +553,7 @@ const AdmissionPage = () => {
       { key: "alt_guardian_arabic_name", required: false },
       { key: "alt_guardian_name_en", required: false },
       { key: "alt_guardian_relation", required: false },
+      { key: "alt_guardian_nid", required: false },
       { key: "alt_guardian_phone", required: false },
       { key: "alt_guardian_address", required: false },
       { key: "reference_name", required: false },

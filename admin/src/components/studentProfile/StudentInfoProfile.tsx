@@ -8,6 +8,7 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useText, commonText, useIsMadrasa, useLang, formatDate } from "@madrasha/shared-ui/src/i18n";
 import { admissionText } from "../admission/admission.text";
 import { studentProfileText } from "./studentProfile.text";
+import { useAllClassGroups, usePreviousDivision } from "@madrasha/shared-ui/src/components/admission/useAllClassGroups";
 
 /* =============================
    TYPES
@@ -37,6 +38,9 @@ const StudentInfoProfile = ({
   const lang = useLang();
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
+  // পূর্বের শ্রেণি যেকোনো বিভাগের হতে পারে (প্রথম শ্রেণিতে ভর্তির আগেরটা অন্য বিভাগের)।
+  const { groups: allClassGroups, findClassName } = useAllClassGroups(cachedGet, divisions);
+  const prevDivision = usePreviousDivision(allClassGroups, student.previous_class_id || student.previousClass);
   const [sessions, setSessions] = useState<Session[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(false);
   const [sessionsError, setSessionsError] = useState(false);
@@ -182,24 +186,6 @@ const StudentInfoProfile = ({
           scriptLang="bn"
         />
 
-        <Field
-          label={pt.registrationNo}
-          name="registration_no"
-          value={student.registration_no || ""}
-          isEditMode={false}
-        />
-
-        <Field
-          label={pt.rollAuto}
-          name="roll"
-          value={student.roll || ""}
-          onChange={handleChange}
-          editableField={editableField}
-          setEditableField={setEditableField}
-          isEditMode={isEditMode && student.roll != null}
-          numeric
-        />
-
         {isMadrasa && (
           <Field
             label={t.studentNameAr}
@@ -255,23 +241,6 @@ const StudentInfoProfile = ({
           )}
         </div>
 
-        {isEditMode ? <CustomDatePicker
-          label={t.dob}
-          value={student.dob}
-          isEditMode={isEditMode}
-          onChange={(date) =>
-            setStudent((prev: any) => ({
-              ...prev,
-              dob: date,
-            }))
-          }
-        /> : <div className="min-w-0">
-          <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{t.dob}</p>
-          <p className={profileValueClass}>{student.dob ? formatDate(student.dob, lang) : pt.notAvailable}</p>
-        </div>}
-
-        <Field label={t.age} name="age" value={student.age || ""} isEditMode={false} />
-
         {/* DIVISION */}
         <div>
           <label className="text-sm text-gray-500 dark:text-slate-400">{t.division}</label>
@@ -296,6 +265,120 @@ const StudentInfoProfile = ({
             </p>
           )}
         </div>
+
+        {/* CURRENT CLASS */}
+        <div>
+          <label className="text-sm text-gray-500 dark:text-slate-400">{t.currentClass}</label>
+
+          {isEditMode ? (
+            <select
+              name="class_id"
+              value={student.class_id || student.currentClass || ""}
+              onChange={handleChange}
+              className="border p-2 rounded w-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">{t.currentClass}</option>
+              {classes.map((c) => (
+                <option key={c.class_id} value={c.class_id}>
+                  {c.class_name_bn}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className={profileValueClass}>
+              {getClassName(student.class_id || student.currentClass)}
+            </p>
+          )}
+        </div>
+
+        {/* PREVIOUS DIVISION (শুধু UI - পূর্বের শ্রেণির তালিকা ছাঁকতে) */}
+        <div>
+          <label className="text-sm text-gray-500 dark:text-slate-400">{t.previousDivision}</label>
+          {!isEditMode ? (
+            <p className={profileValueClass}>
+              {allClassGroups.find((g) => String(g.division.division_id) === prevDivision.divisionId)?.division.division_name_bn ||
+                pt.notAvailable}
+            </p>
+          ) : (
+            <select
+              value={prevDivision.divisionId}
+              onChange={(e) => {
+                prevDivision.setDivisionId(e.target.value);
+                setStudent((prev: any) => ({ ...prev, previous_class_id: "", previousClass: "" }));
+              }}
+              className="border p-2 rounded w-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">{pt.selectDivision}</option>
+              {allClassGroups.map((g) => (
+                <option key={g.division.division_id} value={g.division.division_id}>
+                  {g.division.division_name_bn}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        {/* PREVIOUS CLASS */}
+        <div>
+          <label className="text-sm text-gray-500 dark:text-slate-400">{t.previousClass}</label>
+
+          {isEditMode ? (
+            <select
+              name="previous_class_id"
+              value={student.previous_class_id || student.previousClass || ""}
+              onChange={handleChange}
+              className="border p-2 rounded w-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            >
+              <option value="">{t.previousClass}</option>
+              {prevDivision.classes.map((cls) => (
+                <option key={cls.class_id} value={cls.class_id}>
+                  {cls.class_name_bn}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <p className={profileValueClass}>
+              {findClassName(student.previous_class_id || student.previousClass) || pt.notAvailable}
+            </p>
+          )}
+        </div>
+
+        <Field
+          label={t.previousInstitution}
+          name="previous_institution"
+          value={student.previous_institution || ""}
+          onChange={handleChange}
+          editableField={editableField}
+          setEditableField={setEditableField}
+          isEditMode={isEditMode}
+        />
+
+        <Field
+          label={t.previousResult}
+          name="previous_result"
+          value={student.previous_result || ""}
+          onChange={handleChange}
+          editableField={editableField}
+          setEditableField={setEditableField}
+          isEditMode={isEditMode}
+        />
+
+        {isEditMode ? <CustomDatePicker
+          label={t.dob}
+          value={student.dob}
+          isEditMode={isEditMode}
+          onChange={(date) =>
+            setStudent((prev: any) => ({
+              ...prev,
+              dob: date,
+            }))
+          }
+        /> : <div className="min-w-0">
+          <p className="mb-1 text-xs font-medium text-slate-500 dark:text-slate-400">{t.dob}</p>
+          <p className={profileValueClass}>{student.dob ? formatDate(student.dob, lang) : pt.notAvailable}</p>
+        </div>}
+
+        <Field label={t.age} name="age" value={student.age || ""} isEditMode={false} />
 
         <div>
           <label htmlFor="student-academic-session" className="text-sm text-gray-500 dark:text-slate-400">{pt.academicYear}</label>
@@ -327,76 +410,6 @@ const StudentInfoProfile = ({
             </>
           ) : <p className={profileValueClass}>{student.academic_year || pt.notAvailable}</p>}
         </div>
-
-        {/* PREVIOUS CLASS */}
-        <div>
-          <label className="text-sm text-gray-500 dark:text-slate-400">{t.previousClass}</label>
-
-          {isEditMode ? (
-            <select
-              name="previous_class_id"
-              value={student.previous_class_id || student.previousClass || ""}
-              onChange={handleChange}
-              className="border p-2 rounded w-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="">{t.previousClass}</option>
-              {classes.map((c) => (
-                <option key={c.class_id} value={c.class_id}>
-                  {c.class_name_bn}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className={profileValueClass}>
-              {getClassName(student.previous_class_id || student.previousClass)}
-            </p>
-          )}
-        </div>
-
-        {/* CURRENT CLASS */}
-        <div>
-          <label className="text-sm text-gray-500 dark:text-slate-400">{t.currentClass}</label>
-
-          {isEditMode ? (
-            <select
-              name="class_id"
-              value={student.class_id || student.currentClass || ""}
-              onChange={handleChange}
-              className="border p-2 rounded w-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="">{t.currentClass}</option>
-              {classes.map((c) => (
-                <option key={c.class_id} value={c.class_id}>
-                  {c.class_name_bn}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <p className={profileValueClass}>
-              {getClassName(student.class_id || student.currentClass)}
-            </p>
-          )}
-        </div>
-
-        <Field
-          label={t.previousInstitution}
-          name="previous_institution"
-          value={student.previous_institution || ""}
-          onChange={handleChange}
-          editableField={editableField}
-          setEditableField={setEditableField}
-          isEditMode={isEditMode}
-        />
-
-        <Field
-          label={t.previousResult}
-          name="previous_result"
-          value={student.previous_result || ""}
-          onChange={handleChange}
-          editableField={editableField}
-          setEditableField={setEditableField}
-          isEditMode={isEditMode}
-        />
 
         {/* BLOOD GROUP */}
         <div>

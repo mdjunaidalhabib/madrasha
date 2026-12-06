@@ -5,8 +5,12 @@ import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { useBrandingStore } from "../../../store/brandingStore";
 import { admissionFormSheetText } from "./admissionFormSheet.text";
 import "./admission-form.css";
+import { useAllClassGroups } from "@madrasha/shared-ui/src/components/admission/useAllClassGroups";
 
 type Row = Record<string, any>;
+
+/** দরকার না হলে useAllClassGroups কোনো request না পাঠিয়ে ফাঁকা তালিকা পায়। */
+const skipLoad = async () => ({ data: [] });
 
 export type AdmissionFormSheetProps = {
   /** শিক্ষার্থীর রো - রিপোর্ট রো (student_name, date_of_birth ...) বা প্রোফাইল রেকর্ড (name_bn, dob ...), দুটোই চলে। */
@@ -226,9 +230,15 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
       alive = false;
     };
   }, [needNames, divisionId]);
+  // পূর্বের শ্রেণি অন্য বিভাগের হতে পারে — চলতি বিভাগের তালিকায় না পেলে সব বিভাগে খোঁজে।
+  const needOtherDivision =
+    needNames && !!row.previous_class_id && !names.classes[String(row.previous_class_id)];
+  const { findClassName } = useAllClassGroups(needOtherDivision ? cachedGet : skipLoad);
   if (!blank) {
     row.division_name ??= names.division;
-    row.previous_class_name ??= row.previous_class_id ? names.classes[String(row.previous_class_id)] : undefined;
+    row.previous_class_name ??= row.previous_class_id
+      ? names.classes[String(row.previous_class_id)] ?? findClassName(row.previous_class_id)
+      : undefined;
     row.class_name ??= names.classes[String(row.class_id)];
   }
 
@@ -427,12 +437,16 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
 
           <PanelColumn wide={wide}>
           <Section title={t.secAltGuardian} lines={wide ? 3 : undefined}>
-            <Cols template="1.5fr 1fr 1fr">
+            {/* সম্পর্ক ছোট করে NID-কে বেশি জায়গা (হাতে লেখার মতো); মোবাইল সবার শেষে */}
+            <Cols template="1.4fr 0.75fr 1.25fr">
               <Field label={t.name} value={d("alt_guardian_name")} />
               <Field label={t.relation} value={d("alt_guardian_relation")} />
+              <Field label={t.nid} value={num("alt_guardian_nid")} />
+            </Cols>
+            <Cols template="1.6fr 1.4fr">
+              <Field label={t.address} value={d("alt_guardian_address")} />
               <Field label={t.mobile} value={num("alt_guardian_phone")} />
             </Cols>
-            <Field label={t.address} value={d("alt_guardian_address")} />
           </Section>
 
           <Section title={t.secAddress} lines={wide ? 3 : undefined}>

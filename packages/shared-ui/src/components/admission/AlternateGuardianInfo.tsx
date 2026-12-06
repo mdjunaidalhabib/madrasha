@@ -70,6 +70,17 @@ const AlternateGuardianInfo: React.FC<Props> = ({ formData, setFormData, errors,
           </div>
 
           <div className="flex flex-col">
+            <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.guardianNid}</label>
+            <NumericInput
+              name="altGuardianNid"
+              value={formData.altGuardianNid || ""}
+              onChange={handleChange}
+              placeholder={t.guardianNidPlaceholder}
+              className={inputClass}
+            />
+          </div>
+
+          <div className="flex flex-col">
             <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">
               {t.relation}
             </label>

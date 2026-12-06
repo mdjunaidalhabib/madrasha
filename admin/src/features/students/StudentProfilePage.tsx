@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, Save } from "lucide-react";
-import { useText, getText, useLang, commonText } from "@madrasha/shared-ui/src/i18n";
+import { Check, GraduationCap, Info, Pencil, Save, UserRound, X } from "lucide-react";
+import { useText, getText, useLang, commonText, localizeDigits, formatDate } from "@madrasha/shared-ui/src/i18n";
 import { studentProfilePageText } from "./StudentProfilePage.text";
+import { profile360Text } from "./StudentProfile360.text";
 import { useNavigate } from "react-router-dom";
 import { useUnsavedChangesGuard } from "@madrasha/shared-ui/src/navigation/unsavedChanges";
 import { studentPath, useStudentRoute } from "./studentRoute";
@@ -53,6 +54,7 @@ const normalizeStudent = (raw: any) => {
 const StudentProfilePage = () => {
   const t = useText(studentProfilePageText);
   const c = useText(commonText);
+  const px = useText(profile360Text);
   const lang = useLang();
   const { id, resolved } = useStudentRoute();
   const navigate = useNavigate();
@@ -68,6 +70,8 @@ const StudentProfilePage = () => {
   const [loadedId, setLoadedId] = useState<string>();
   const fetchSequence = useRef(0);
   const [saving, setSaving] = useState(false);
+  const [imageFailed, setImageFailed] = useState(false);
+  useEffect(() => setImageFailed(false), [student?.image]);
   const fetchStudent = useCallback(async () => {
     const sequence = ++fetchSequence.current;
     if (!id) {
@@ -134,8 +138,9 @@ const StudentProfilePage = () => {
 
     const changed = getChangedData();
 
-    // Registration numbers are managed by the server; admins may adjust rolls.
+    // Registration no and roll are shown read-only in the header card.
     delete changed.registration_no;
+    delete changed.roll;
 
     try {
       setSaving(true);
@@ -169,39 +174,66 @@ const StudentProfilePage = () => {
   if (!resolved || loading || (id && loadedId !== id)) return <StudentProfileSkeleton edit />;
   if (!student) return <p className="p-6">{t.notFound}</p>;
   const status = studentStatus(student.is_active);
+  const displayName = lang === "en" ? student.name_en || student.name_bn : student.name_bn || student.name_en;
 
   return (
     <div className={`${studentProfilePageClass} student-edit-page`}>
       {quickNav}
 
-      <div className="mb-6 mt-4 flex flex-col gap-5 border-b border-slate-200 pb-6 sm:flex-row sm:items-start sm:justify-between dark:border-slate-700">
-        <div className="min-w-0">
-          <p className="mb-2 text-sm font-medium text-slate-500 dark:text-slate-400">{t.editTitle}</p>
-          <div className="flex flex-wrap items-center gap-3">
-          <h1 className="break-words text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">{(lang === "en" ? student.name_en || student.name_bn : student.name_bn || student.name_en) || t.title}</h1>
-          <span
-            className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${STUDENT_STATUS_BADGE_CLASS[status]}`}
-          >
-            {studentStatusLabel(student.is_active)}
-          </span>
+      {/* প্রোফাইল হেডারের মতো কার্ড: রেজিস্ট্রেশন নং, রোল ইত্যাদি এডিট করা যায় না - শুধু দেখানো */}
+      <header className="relative mb-6 mt-4 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+        <div className="absolute inset-y-0 start-0 w-1 rounded-s-2xl bg-teal-600" />
+        <div className="grid items-center gap-5 lg:grid-cols-2 lg:gap-8">
+          <div className="flex items-start gap-4">
+            <div className="flex h-24 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-teal-50 text-teal-600 dark:border-slate-700 dark:bg-teal-950/40 dark:text-teal-400">
+              {student.image && !imageFailed
+                ? <img src={student.image} alt={displayName || t.title} onError={() => setImageFailed(true)} className="h-full w-full object-cover" />
+                : <UserRound size={32} strokeWidth={1.4} aria-hidden="true" />}
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="mb-1 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-teal-700 dark:text-teal-400">
+                <Pencil size={12} aria-hidden="true" />{t.editTitle}
+              </p>
+              <h1 className="break-words text-xl font-bold leading-snug text-slate-900 sm:text-2xl dark:text-slate-50">{displayName || t.title}</h1>
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-2 text-xs text-slate-500 dark:text-slate-400">
+                {student.current_class && <span className="inline-flex items-center gap-1.5"><GraduationCap size={14} aria-hidden="true" />{student.current_class}</span>}
+                <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${STUDENT_STATUS_BADGE_CLASS[status]}`}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-current" />{studentStatusLabel(student.is_active)}
+                </span>
+              </div>
+            </div>
           </div>
-          <p className="mt-2 max-w-lg text-sm leading-6 text-slate-500 dark:text-slate-400">{t.editHint}</p>
+
+          <div className="min-w-0 space-y-4 border-t border-slate-100 pt-4 lg:border-s lg:border-t-0 lg:ps-6 lg:pt-0 dark:border-slate-800">
+            <dl className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-4 lg:grid-cols-4">
+              {[
+                { label: px.registration, value: student.registration_no != null && student.registration_no !== "" ? localizeDigits(student.registration_no, lang) : "—" },
+                { label: px.roll, value: student.roll != null && student.roll !== "" ? localizeDigits(student.roll, lang) : "—" },
+                { label: px.session, value: original?.academic_year || "—" },
+                { label: px.admissionDate, value: original?.admission_date ? formatDate(original.admission_date, lang) : "—" },
+              ].map((item) => (
+                <div key={item.label} className="min-w-0">
+                  <dt className="mb-1 text-xs text-slate-500 dark:text-slate-400">{item.label}</dt>
+                  <dd className="break-words text-sm font-semibold tabular-nums text-slate-900 dark:text-slate-100">{item.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <div className="grid grid-cols-2 gap-2">
+              <button onClick={() => navigate(studentPath(student))} disabled={saving} className="inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:border-slate-300 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">
+                <X size={16} aria-hidden="true" />{c.cancel}
+              </button>
+              <button onClick={handleUpdate} disabled={!isChanged() || saving} className={saveButtonClass}>
+                <Save size={16} aria-hidden="true" />
+                {saving ? c.saving : c.update}
+              </button>
+            </div>
+          </div>
         </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <button onClick={() => navigate(studentPath(student))} disabled={saving} className="min-h-11 rounded-lg border border-slate-200 px-4 text-sm font-medium text-slate-600 hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">{c.cancel}</button>
-          <button
-            onClick={handleUpdate}
-            disabled={!isChanged() || saving}
-            className={saveButtonClass}
-          >
-            <Save size={16} aria-hidden="true" />
-            {saving ? c.saving : c.update}
-          </button>
-
-
-        </div>
-      </div>
+        <p className="mt-4 flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm font-medium leading-5 text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300">
+          <Info size={16} className="mt-0.5 shrink-0" aria-hidden="true" />
+          {t.editHint}
+        </p>
+      </header>
 
       <ImageUploadProfile student={student} setStudent={setStudent} isEditMode={isEditMode} />
 

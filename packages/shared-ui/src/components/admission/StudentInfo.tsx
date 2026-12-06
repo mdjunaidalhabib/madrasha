@@ -6,6 +6,7 @@ import { useText, useIsMadrasa, commonText, useLang, LOCALE_MAP } from "@madrash
 import { admissionText } from "./admission.text";
 import ScriptInput from "@madrasha/shared-ui/src/components/ui/ScriptInput";
 import NumericInput from "@madrasha/shared-ui/src/components/ui/NumericInput";
+import { useAllClassGroups, usePreviousDivision } from "./useAllClassGroups";
 
 export interface StudentInfoProps {
   loadData: (path: string, options?: { signal: AbortSignal }) => Promise<any>;
@@ -57,6 +58,9 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [loadingClasses, setLoadingClasses] = useState(false);
+  // পূর্বের শ্রেণি: সব বিভাগের শ্রেণি (প্রথম শ্রেণিতে ভর্তির আগের শ্রেণি অন্য বিভাগের)।
+  const { groups: allClassGroups, loading: loadingAllClasses } = useAllClassGroups(loadData, divisions);
+  const prevDivision = usePreviousDivision(allClassGroups, formData.previousClass);
   const [sessions, setSessions] = useState<SessionItem[]>([]);
 
   const inputClass = (field: keyof AdmissionFormData) =>
@@ -119,7 +123,6 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
       };
 
       if (name === "academicDivision") {
-        updated.previousClass = "";
         updated.currentClass = "";
       }
 
@@ -296,6 +299,21 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
           />
         </div>
 
+
+        <div className="flex flex-col">
+          <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.gender}</label>
+          <select
+            name="gender"
+            value={formData.gender ?? ""}
+            onChange={handleChange}
+            className={inputClass("gender")}
+          >
+            <option value="">{c.select}</option>
+            <option value={1}>{t.male}</option>
+            <option value={2}>{t.female}</option>
+          </select>
+        </div>
+
         <div className="flex flex-col">
           <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">
             {t.division} <span className="text-red-500 dark:text-red-400">*</span>
@@ -340,18 +358,38 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
         </div>
 
         <div className="flex flex-col">
+          <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.previousDivision}</label>
+          <select
+            value={prevDivision.divisionId}
+            onChange={(e) => {
+              prevDivision.setDivisionId(e.target.value);
+              setFormData((prev) => ({ ...prev, previousClass: "" }));
+            }}
+            disabled={!allClassGroups.length || loadingAllClasses}
+            className={inputClass("previousClass")}
+          >
+            <option value="">{loadingAllClasses ? c.loading : c.select}</option>
+            {allClassGroups.map((g) => (
+              <option key={g.division.division_id} value={g.division.division_id}>
+                {g.division.division_name_bn}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div className="flex flex-col">
           <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.previousClass}</label>
           <select
             name="previousClass"
             value={formData.previousClass || ""}
             onChange={handleChange}
-            disabled={!classes.length || loadingClasses}
+            disabled={!prevDivision.classes.length || loadingAllClasses}
             className={inputClass("previousClass")}
           >
-            <option value="">{loadingClasses ? c.loading : c.select}</option>
-            {classes.map((c) => (
-              <option key={c.class_id} value={c.class_id}>
-                {c.class_name_bn}
+            <option value="">{loadingAllClasses ? c.loading : c.select}</option>
+            {prevDivision.classes.map((cls) => (
+              <option key={cls.class_id} value={cls.class_id}>
+                {cls.class_name_bn}
               </option>
             ))}
           </select>
@@ -379,20 +417,6 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
           />
         </div>
 
-        <div className="flex flex-col">
-          <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.gender}</label>
-          <select
-            name="gender"
-            value={formData.gender ?? ""}
-            onChange={handleChange}
-            className={inputClass("gender")}
-          >
-            <option value="">{c.select}</option>
-            <option value={1}>{t.male}</option>
-            <option value={2}>{t.female}</option>
-          </select>
-        </div>
-
         <div>
           <CustomDatePicker
             label={t.dob}
@@ -406,6 +430,16 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
 
               clearError("dob");
             }}
+          />
+        </div>
+
+        <div className="flex flex-col">
+          <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.age}</label>
+          <input
+            name="age"
+            value={formData.age || ""}
+            readOnly
+            className="border rounded-lg px-3 py-2 bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
           />
         </div>
 
@@ -503,16 +537,6 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
             readOnly
             aria-readonly="true"
             className="border rounded-lg px-3 py-2 bg-gray-100 text-gray-700 cursor-not-allowed dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700"
-          />
-        </div>
-
-        <div className="flex flex-col">
-          <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.age}</label>
-          <input
-            name="age"
-            value={formData.age || ""}
-            readOnly
-            className="border rounded-lg px-3 py-2 bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400 dark:border-slate-700"
           />
         </div>
       </div>

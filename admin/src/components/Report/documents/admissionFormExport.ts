@@ -44,6 +44,7 @@ export const buildAdmissionFormExport = (
     { header: head(t.altMobile), key: "guardian_phone_2" },
     { header: t.xAltGuardianName, key: "alt_guardian_name" },
     { header: t.xAltGuardianRelation, key: "alt_guardian_relation" },
+    { header: t.xAltGuardianNid, key: "alt_guardian_nid" },
     { header: t.xAltGuardianPhone, key: "alt_guardian_phone" },
     { header: t.xAltGuardianAddress, key: "alt_guardian_address" },
     { header: head(t.village), key: "village" },

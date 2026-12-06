@@ -19,7 +19,7 @@ export class GuardianRepository {
         motherNid: true, motherOccupation: true,
         guardianPhone: true, guardianPhone2: true,
         altGuardianName: true, altGuardianNameEn: true, altGuardianArabicName: true,
-        altGuardianRelation: true, altGuardianAddress: true, altGuardianPhone: true,
+        altGuardianRelation: true, altGuardianNid: true, altGuardianAddress: true, altGuardianPhone: true,
         referenceName: true, referencePhone: true,
         division: true, district: true, thana: true, village: true,
         academicYear: true, admissionDate: true, admissionStatus: true,
@@ -27,7 +27,9 @@ export class GuardianRepository {
         previousInstitution: true, previousResult: true,
         classRef: { select: tenantClassNameSelect(madrasaId) },
         divisionRef: { select: tenantDivisionNameSelect(madrasaId) },
-        previousClass: { select: tenantClassNameSelect(madrasaId) },
+        previousClass: {
+          select: { ...tenantClassNameSelect(madrasaId), division: { select: tenantDivisionNameSelect(madrasaId) } },
+        },
         sessionRef: { select: { name: true } },
       },
     });

@@ -19,6 +19,7 @@ export const admissionText = defineText({
     division: "{{division}}",
     currentClass: "বর্তমান {{class}}",
     previousClass: "পূর্বের {{class}}",
+    previousDivision: "পূর্বের {{division}}",
     previousInstitution: "পূর্ববর্তী প্রতিষ্ঠান",
     previousInstitutionPlaceholder: "পূর্ববর্তী প্রতিষ্ঠানের নাম",
     previousResult: "পূর্বের ফলাফল",
@@ -66,6 +67,8 @@ export const admissionText = defineText({
     guardianNameAr: "অভিভাবকের নাম (আরবি)",
     guardianNameEn: "অভিভাবকের নাম (ইংরেজি)",
     enterName: "নাম লিখুন",
+    guardianNid: "অভিভাবকের NID",
+    guardianNidPlaceholder: "অভিভাবকের NID নম্বর",
     relation: "{{student}}র সাথে সম্পর্ক",
     relationPlaceholder: "যেমন: চাচা, দাদা",
 
@@ -150,6 +153,7 @@ export const admissionText = defineText({
     division: "{{division}}",
     currentClass: "Current {{class}}",
     previousClass: "Previous {{class}}",
+    previousDivision: "Previous {{division}}",
     previousInstitution: "Previous Institution",
     previousInstitutionPlaceholder: "Name of previous institution",
     previousResult: "Previous Result",
@@ -195,6 +199,8 @@ export const admissionText = defineText({
     guardianNameAr: "Guardian's Name (Arabic)",
     guardianNameEn: "Guardian's Name (English)",
     enterName: "Enter name",
+    guardianNid: "Guardian's NID",
+    guardianNidPlaceholder: "Guardian's NID number",
     relation: "Relation to {{student}}",
     relationPlaceholder: "e.g. Uncle, Grandfather",
 

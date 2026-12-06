@@ -40,6 +40,7 @@ export interface BulkUpdateExcelRow {
   guardian_phone_2?: string;
   alt_guardian_name?: string;
   alt_guardian_relation?: string;
+  alt_guardian_nid?: string;
   alt_guardian_address?: string;
   alt_guardian_phone?: string;
   reference_name?: string;
@@ -122,6 +123,7 @@ const EDITABLE_FIELDS: { key: BulkUpdateFieldKey }[] = [
   { key: "guardian_phone_2" },
   { key: "alt_guardian_name" },
   { key: "alt_guardian_relation" },
+  { key: "alt_guardian_nid" },
   { key: "alt_guardian_address" },
   { key: "alt_guardian_phone" },
   { key: "reference_name" },

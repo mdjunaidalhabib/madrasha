@@ -90,6 +90,7 @@ export const STUDENT_FIELD_LABELS: Record<string, string> = {
   altGuardianArabicName: "বিকল্প অভিভাবকের নাম (আরবি)",
   altGuardianNameEn: "বিকল্প অভিভাবকের নাম (ইংরেজি)",
   altGuardianRelation: "বিকল্প অভিভাবকের সম্পর্ক",
+  altGuardianNid: "বিকল্প অভিভাবকের NID",
   altGuardianAddress: "বিকল্প অভিভাবকের ঠিকানা",
   altGuardianPhone: "বিকল্প অভিভাবকের মোবাইল",
   referenceName: "তালিমী মুরুব্বি / রেফারেন্স",

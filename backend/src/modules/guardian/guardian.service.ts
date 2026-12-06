@@ -158,6 +158,7 @@ export class GuardianService {
       ...profile,
       className: tenantClassName(classRef),
       divisionName: tenantDivisionName(divisionRef),
+      previousDivisionName: tenantDivisionName(previousClass?.division),
       previousClassName: tenantClassName(previousClass),
       sessionName: sessionRef?.name || student.academicYear,
     };

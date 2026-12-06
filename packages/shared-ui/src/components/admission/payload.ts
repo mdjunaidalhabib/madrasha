@@ -45,6 +45,9 @@ export function buildAdmissionPayload(form: AdmissionFormData) {
     alt_guardian_name_en: form.hasAltGuardian
       ? form.altGuardianNameEn || null
       : null,
+    alt_guardian_nid: form.hasAltGuardian
+      ? form.altGuardianNid || null
+      : null,
     alt_guardian_relation: form.hasAltGuardian
       ? form.altGuardianRelation || null
       : null,

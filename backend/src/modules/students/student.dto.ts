@@ -32,6 +32,7 @@ export interface StudentAdmissionRequestDto {
   alt_guardian_arabic_name?: string;
   alt_guardian_name_en?: string;
   alt_guardian_relation?: string;
+  alt_guardian_nid?: string;
   alt_guardian_address?: string;
   alt_guardian_phone?: string;
   reference_name?: string;

@@ -76,6 +76,7 @@ model Student {
   altGuardianArabicName String? @map("alt_guardian_arabic_name") @db.VarChar(200)
   altGuardianNameEn     String? @map("alt_guardian_name_en") @db.VarChar(200)
   altGuardianRelation   String? @map("alt_guardian_relation") @db.VarChar(100)
+  altGuardianNid        String? @map("alt_guardian_nid") @db.VarChar(50)
   altGuardianAddress    String? @map("alt_guardian_address") @db.VarChar(255)
   altGuardianPhone      String? @map("alt_guardian_phone") @db.VarChar(20)
 

@@ -53,6 +53,16 @@ const AlternateGuardianInfoProfile = ({
           scriptLang="en"
         />
         <Field
+          label={t.guardianNid}
+          name="alt_guardian_nid"
+          value={student.alt_guardian_nid}
+          onChange={handleChange}
+          editableField={editableField}
+          setEditableField={setEditableField}
+          isEditMode={isEditMode}
+          numeric
+        />
+        <Field
           label={t.relation}
           name="alt_guardian_relation"
           value={student.alt_guardian_relation}

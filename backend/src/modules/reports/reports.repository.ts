@@ -2053,6 +2053,7 @@ export class ReportsRepository {
         s.guardian_phone_2,
         s.alt_guardian_name,
         s.alt_guardian_relation,
+        s.alt_guardian_nid,
         s.alt_guardian_phone,
         s.alt_guardian_address,
         s.reference_name,

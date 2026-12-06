@@ -39,6 +39,7 @@ export function createAdmissionFormData(): AdmissionFormData {
     altGuardianArabicName: "",
     altGuardianNameEn: "",
     altGuardianRelation: "",
+    altGuardianNid: "",
     altGuardianAddress: "",
     altGuardianPhone: "",
     referenceName: "",

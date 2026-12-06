@@ -38,6 +38,7 @@ export interface ExcelAdmissionRow {
   alt_guardian_arabic_name?: string;
   alt_guardian_name_en?: string;
   alt_guardian_relation?: string;
+  alt_guardian_nid?: string;
   alt_guardian_phone?: string | number;
   alt_guardian_address?: string;
   /** Madrasa: তালিমী মুরুব্বি; others: রেফারেন্স. */
@@ -208,6 +209,7 @@ const BulkAdmissionModal = ({
     field("guardian_phone_2", t.guardianAltMobile),
     field("alt_guardian_name", t.colAltGuardianName),
     field("alt_guardian_relation", t.relation),
+    field("alt_guardian_nid", t.guardianNid),
     field("alt_guardian_phone", t.colAltGuardianPhone),
     field("alt_guardian_address", t.colAltGuardianAddress),
     field("reference_name", isMadrasa ? t.talimiMurubbi : t.reference),

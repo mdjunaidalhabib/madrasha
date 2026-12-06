@@ -58,6 +58,7 @@ export interface StudentApiDto {
   alt_guardian_arabic_name: string | null;
   alt_guardian_name_en: string | null;
   alt_guardian_relation: string | null;
+  alt_guardian_nid: string | null;
   alt_guardian_address: string | null;
   alt_guardian_phone: string | null;
   reference_name: string | null;

@@ -118,6 +118,7 @@ const makeStudentData = (body: Record<string, any>, madrasaId: number) => ({
   altGuardianArabicName: clean(body.alt_guardian_arabic_name),
   altGuardianNameEn: clean(body.alt_guardian_name_en),
   altGuardianRelation: clean(body.alt_guardian_relation),
+  altGuardianNid: clean(body.alt_guardian_nid),
   altGuardianAddress: clean(body.alt_guardian_address),
   altGuardianPhone: clean(body.alt_guardian_phone),
 

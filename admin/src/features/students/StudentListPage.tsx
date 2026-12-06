@@ -52,6 +52,7 @@ type StudentColumnKey =
   | "motherOccupation"
   | "guardianPhone2"
   | "altGuardianName"
+  | "altGuardianNid"
   | "altGuardianRelation"
   | "altGuardianPhone"
   | "altGuardianAddress"
@@ -106,6 +107,7 @@ const STUDENT_COLUMN_KEYS: StudentColumnKey[] = [
   "motherOccupation",
   "guardianPhone2",
   "altGuardianName",
+  "altGuardianNid",
   "altGuardianRelation",
   "altGuardianPhone",
   "altGuardianAddress",
@@ -190,6 +192,7 @@ type Student = {
   mother_occupation?: string | null;
   guardian_phone_2?: string | null;
   alt_guardian_name?: string | null;
+  alt_guardian_nid?: string | null;
   alt_guardian_relation?: string | null;
   alt_guardian_phone?: string | null;
   alt_guardian_address?: string | null;
@@ -453,6 +456,7 @@ const StudentListPage = () => {
     motherOccupation: (s) => orNone(s.mother_occupation),
     guardianPhone2: (s) => orNone(s.guardian_phone_2),
     altGuardianName: (s) => orNone(s.alt_guardian_name),
+    altGuardianNid: (s) => orNone(s.alt_guardian_nid),
     altGuardianRelation: (s) => orNone(s.alt_guardian_relation),
     altGuardianPhone: (s) => orNone(s.alt_guardian_phone),
     altGuardianAddress: (s) => orNone(s.alt_guardian_address),

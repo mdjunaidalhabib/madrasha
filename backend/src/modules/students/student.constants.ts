@@ -40,6 +40,7 @@ export const STUDENT_FIELD_MAP: Record<string, string> = {
   alt_guardian_arabic_name: "altGuardianArabicName",
   alt_guardian_name_en: "altGuardianNameEn",
   alt_guardian_relation: "altGuardianRelation",
+  alt_guardian_nid: "altGuardianNid",
   alt_guardian_address: "altGuardianAddress",
   alt_guardian_phone: "altGuardianPhone",
   reference_name: "referenceName",

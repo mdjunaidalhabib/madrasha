@@ -59,6 +59,7 @@ type PendingStudent = {
   mother_occupation?: string | null;
   alt_guardian_name?: string | null;
   alt_guardian_relation?: string | null;
+  alt_guardian_nid?: string | null;
   alt_guardian_address?: string | null;
   alt_guardian_phone?: string | null;
   reference_name?: string | null;
@@ -957,6 +958,7 @@ const PendingAdmissionsPage = () => {
             {detailTarget.alt_guardian_name && (
               <DetailSection title={t.altGuardian}>
                 <DetailRow label={t.colName} value={detailTarget.alt_guardian_name} />
+                <DetailRow label={t.altGuardianNid} value={detailTarget.alt_guardian_nid} />
                 <DetailRow label={t.relation} value={detailTarget.alt_guardian_relation} />
                 <DetailRow label={t.mobile} value={detailTarget.alt_guardian_phone} />
                 <DetailRow label={t.address} value={detailTarget.alt_guardian_address} />
