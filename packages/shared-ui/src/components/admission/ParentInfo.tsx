@@ -14,6 +14,10 @@ interface Props {
 const ParentInfo: React.FC<Props> = ({ formData, setFormData, errors, setErrors }) => {
   const t = useText(admissionText);
   const isMadrasa = useIsMadrasa();
+  // Madrasa rows carry an Arabic-name field (5 fields) → 5 columns; other types keep 4.
+  const nameRowGrid = isMadrasa
+    ? "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5"
+    : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5";
   const inputClass = (field: keyof AdmissionFormData) =>
     `border rounded-lg px-3 py-2 outline-none focus:ring-2 dark:bg-slate-800 dark:text-slate-100 ${
       errors[field]
@@ -62,7 +66,7 @@ const ParentInfo: React.FC<Props> = ({ formData, setFormData, errors, setErrors 
 
       {!formData.hasAltGuardian && (
       <>
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+      <div className={nameRowGrid}>
         <div className="flex flex-col">
           <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.fatherNameBn}</label>
           <ScriptInput
@@ -129,7 +133,7 @@ const ParentInfo: React.FC<Props> = ({ formData, setFormData, errors, setErrors 
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mt-5">
+      <div className={`${nameRowGrid} mt-5`}>
         <div className="flex flex-col">
           <label className="text-sm font-medium text-gray-600 mb-1 dark:text-slate-400">{t.motherNameBn}</label>
           <ScriptInput
