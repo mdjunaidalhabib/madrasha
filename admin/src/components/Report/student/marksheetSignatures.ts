@@ -9,6 +9,15 @@ export type SignatureKey = "sig_teacher" | "sig_principal";
 
 export const SIGNATURE_KEYS: SignatureKey[] = ["sig_teacher", "sig_principal"];
 
+/** Watermark on/off lives in the same marksheet_fields list (no extra DB column). */
+export const WATERMARK_KEY = "watermark";
+
+/** Whether the marksheet prints its watermark (missing = shown, the original behaviour). */
+export const isMarksheetWatermarkVisible = (fields: MarksheetFieldItem[] | undefined | null): boolean => {
+  const item = fields?.find((f) => f.key === WATERMARK_KEY);
+  return item ? item.visible : true;
+};
+
 /** Printed caption of a marksheet signature, from the report dictionary
  * (print language on the marksheet, UI language in the settings panel). */
 export const signatureLabel = (t: ReportText, key: SignatureKey) =>

@@ -9,10 +9,11 @@ import { SkeletonTable } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { useColumnVisibility, type ColumnOption } from "../../hooks/useColumnVisibility";
 import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { orNoneText, teacherStaffColumn, teacherStaffColumnLabel, teacherStaffText } from "../teachers/teacherStaff.text";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
 import { UserRound } from "lucide-react";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import SearchInput from "../../components/common/SearchInput";
 
 type StaffColumnKey =
   | "registration"
@@ -222,11 +223,7 @@ const StaffListPage = () => {
   };
 
   const filteredStaff = useMemo(() => {
-    const searched = filterPeopleBySearch(staffList, search, (s) => ({
-      text: [s.name_bn, s.name, s.designation],
-      registrationNo: s.registration_no,
-      phones: [s.phone, s.parent_phone],
-    }));
+    const searched = searchPeople(staffList, search);
 
     return searched.filter((s) => !selectedGender || String(s.gender) === String(selectedGender));
   }, [staffList, search, selectedGender]);
@@ -315,12 +312,10 @@ const StaffListPage = () => {
         <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <input
-                type="text"
-                placeholder={t.listSearchPlaceholder}
+              <SearchInput
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="col-span-full h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-[190px]"
+                onChange={setSearch}
+                className="col-span-full w-full sm:w-[220px]"
               />
 
               <select

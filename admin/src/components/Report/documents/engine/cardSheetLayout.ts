@@ -53,6 +53,29 @@ export const computeSingleScale = (
   cardHeightMm: number,
 ): number => Math.min(contentWidthMm / cardWidthMm, contentHeightMm / cardHeightMm, 1);
 
+/** কার্ডকে টুকরো/কনটেন্ট-বক্সের পুরো জায়গা জুড়ে বসানোর সময় এক দিকে সর্বোচ্চ কতটা বাড়তি টানা চলে।
+ * প্রবেশপত্র (১৯০×১৩২, অনুপাত ১.৪৩৯) আর ISO কাগজ/অর্ধেক (১.৪১৪)-এর তফাত ~১.৮% - চোখে পড়ে না। */
+const MAX_FILL_STRETCH = 0.03;
+
+/**
+ * "পূর্ণ জায়গা" স্কেল (প্রবেশপত্র): কার্ড ছোট-বড় দুই দিকেই স্কেল হয় (১-এ আটকে থাকে না), যাতে মার্জিনের
+ * ভেতরের জায়গা পুরোটা ভরে - মার্জিন ০ হলে কাগজের কিনারা পর্যন্ত। অনুপাতের সামান্য তফাত (≤ MAX_FILL_STRETCH)
+ * অন্য দিকে একটু টেনে মিলিয়ে দেওয়া হয়, যাতে কোনো দিকে সরু ফাঁকা না থাকে; তফাত বেশি হলে সমান স্কেলে মাঝখানে।
+ */
+export const computeFillScale = (
+  areaWidthMm: number,
+  areaHeightMm: number,
+  cardWidthMm: number,
+  cardHeightMm: number,
+): { scaleX: number; scaleY: number } => {
+  const byWidth = areaWidthMm / cardWidthMm;
+  const byHeight = areaHeightMm / cardHeightMm;
+  const scale = Math.max(Math.min(byWidth, byHeight), 0.01);
+  const stretch = Math.max(byWidth, byHeight) / scale - 1;
+  if (stretch > MAX_FILL_STRETCH) return { scaleX: scale, scaleY: scale };
+  return { scaleX: byWidth, scaleY: byHeight };
+};
+
 export type PaperSplit = {
   cols: number;
   rows: number;

@@ -9,7 +9,7 @@ import { reportText } from "../../report.text";
  *   rank_label  → "১ম" / "২য়" ...
  *   class_info  → "শ্রেণি (বিভাগ) • রোল X" (বিভাগ না থাকলে বন্ধনী বাদ)
  *   exam_label  → "পরীক্ষার নাম বছর"
- * ডিজাইনে এগুলো {{rank_label}} ইত্যাদি টোকেনে বসে (দেখুন fieldBindings.ts-এর BOOK_LABEL)।
+ * ডিজাইনে এগুলো {{rank_label}} ইত্যাদি টোকেনে বসে (দেখুন builtin/bookLabelDesigns)।
  */
 export const useBookLabelRows = (rows: Record<string, any>[]) => {
   const t = usePrintText(reportText);

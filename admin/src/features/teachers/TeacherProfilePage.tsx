@@ -170,13 +170,6 @@ const TeacherProfilePage = () => {
     [t, lang],
   );
 
-  const quickNavSearchFields = useCallback(
-    (record: QuickNavRecord) => [record.designation as string, record.qualification as string],
-    [],
-  );
-
-  const quickNavPhoneFields = useCallback((record: QuickNavRecord) => [record.phone as string], []);
-
   // লোডিং অবস্থাতেও দেখানো হয় — এক প্রোফাইল থেকে আরেকটায় গেলে সার্চ বক্সটা
   // যেন হঠাৎ উধাও হয়ে না যায়।
   const quickNav = id ? (
@@ -184,11 +177,8 @@ const TeacherProfilePage = () => {
       endpoint="/teachers"
       currentId={id}
       profilePath={quickNavPath}
-      placeholder={t.searchOtherTeacher}
       ariaLabel={t.searchOtherTeacherAria}
       metaParts={quickNavMeta}
-      extraSearchFields={quickNavSearchFields}
-      phoneFields={quickNavPhoneFields}
     />
   ) : null;
 

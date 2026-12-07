@@ -13,7 +13,6 @@ import {
   Table2,
   ArrowDownUp,
   ArrowLeftRight,
-  X,
 } from "lucide-react";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
 import "./FullResultTable.css";
@@ -30,6 +29,8 @@ import {
 import { ToggleSwitch } from "../settings/ToggleSwitch";
 import { resultStatusBadge } from "./resultStatus";
 import { resultPanelText } from "./resultPanel.text";
+import SearchInput from "../common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 interface SummaryMark {
   book_id: number;
@@ -129,9 +130,6 @@ export default function FullResultTable({
   const [sort, setSort] = useState("original");
   const hasActions = Boolean(onView || onEditStudent);
   const tableColumns = subjectList.length + (isMadrasa ? 9 : 8) + Number(hasActions);
-  const normalize = (value: string) =>
-    value.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))).toLocaleLowerCase();
-  const needle = normalize(query.trim());
   const counts = dataList.reduce<Record<string, number>>(
     (acc, student) => {
       const status = student.status.toUpperCase();
@@ -140,13 +138,9 @@ export default function FullResultTable({
     },
     { ALL: dataList.length },
   );
-  const visibleRows = dataList.filter(
-    (student) =>
-      (statusFilter === "ALL" || student.status.toUpperCase() === statusFilter) &&
-      (!needle ||
-        normalize(`${student.name_bn} ${student.roll ?? ""} ${student.registration_no}`).includes(
-          needle,
-        )),
+  const visibleRows = searchPeople(
+    dataList.filter((student) => statusFilter === "ALL" || student.status.toUpperCase() === statusFilter),
+    query,
   );
   if (sort !== "original")
     visibleRows.sort((a, b) => {
@@ -346,20 +340,11 @@ export default function FullResultTable({
           ))}
         </div>
         <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto">
-          <div className="full-result-search">
-            <Search size={16} aria-hidden="true" />
-            <input
-              aria-label={t.search}
-              placeholder={t.search}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            {query && (
-              <button type="button" onClick={() => setQuery("")} aria-label={t.clearFilters}>
-                <X size={14} />
-              </button>
-            )}
-          </div>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            className="full-result-search"
+          />
           <label className="full-result-sort">
             <ArrowDownUp size={15} aria-hidden="true" />
             <select

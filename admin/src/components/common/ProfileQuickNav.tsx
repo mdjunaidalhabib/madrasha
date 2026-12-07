@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
-import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { cachedGet } from "../../services/api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { normalizeBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { commonUiText } from "./commonUi.text";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
+import SearchInput from "./SearchInput";
 
 export type QuickNavRecord = {
   id: number | string;
@@ -27,14 +28,11 @@ type Props = {
   currentId: string | number;
   /** id থেকে প্রোফাইল রুট বানায় */
   profilePath: (id: string | number, record?: QuickNavRecord) => string;
-  placeholder: string;
+  /** না দিলে সব জায়গার মতো "নাম, রেজি. নং, ফোন দিয়ে খুঁজুন" */
+  placeholder?: string;
   ariaLabel: string;
   /** ড্রপডাউনের দ্বিতীয় লাইন — খালি অংশগুলো বাদ পড়ে */
   metaParts: (record: QuickNavRecord) => (string | null | undefined | false)[];
-  /** নাম/রেজিস্ট্রেশনের বাইরে বাড়তি যেসব টেক্সট ফিল্ডে (designation, class ইত্যাদি) সার্চ মিলবে */
-  extraSearchFields?: (record: QuickNavRecord) => (string | number | null | undefined)[];
-  /** ফোন/মোবাইল ফিল্ড - আলাদা রাখা হয়েছে কারণ এগুলো stricter নিয়মে মেলে (দেখুন personSearch.ts) */
-  phoneFields?: (record: QuickNavRecord) => (string | number | null | undefined)[];
   /** রুট div-এ বাড়তি ক্লাস (যেমন breadcrumb লাইনে বসালে প্রস্থ) */
   className?: string;
   /** সার্চ ইনপুটের প্রস্থ — ডিফল্টে বাকি জায়গা নেয় (সর্বোচ্চ max-w-sm) */
@@ -97,8 +95,6 @@ const ProfileQuickNav = ({
   placeholder,
   ariaLabel,
   metaParts,
-  extraSearchFields,
-  phoneFields,
   className = "",
   inputWidthClassName = "flex-1 sm:max-w-sm",
 }: Props) => {
@@ -157,12 +153,9 @@ const ProfileQuickNav = ({
 
     const candidates = sortedRecords.filter((record) => String(record.id) !== String(currentId));
 
-    return filterPeopleBySearch(candidates, query, (record) => ({
-      text: [recordName(record), ...(extraSearchFields?.(record) ?? [])],
-      registrationNo: record.registration_no,
-      phones: phoneFields?.(record) ?? [],
-    })).slice(0, MAX_SUGGESTIONS);
-  }, [sortedRecords, query, currentId, extraSearchFields, phoneFields]);
+    // নাম, রেজি. নং, ফোন — সব জায়গার একই নিয়ম (utils/personSearch.ts)
+    return searchPeople(candidates, query).slice(0, MAX_SUGGESTIONS);
+  }, [sortedRecords, query, currentId]);
 
   useEffect(() => {
     setHighlight(0);
@@ -229,47 +222,24 @@ const ProfileQuickNav = ({
 
   return (
     <div className={`mb-4 flex items-center gap-2 ${className}`}>
-      <div ref={wrapperRef} className={`relative min-w-0 ${inputWidthClassName}`}>
-        <input
+      <div ref={wrapperRef} className={`min-w-0 ${inputWidthClassName}`}>
+        <SearchInput
           ref={inputRef}
-          type="text"
+          size="sm"
           role="combobox"
           aria-expanded={open && suggestions.length > 0}
           aria-controls="profile-quick-nav-list"
           aria-autocomplete="list"
           aria-label={ariaLabel}
           placeholder={placeholder}
-          title={placeholder}
           value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
+          onChange={(next) => {
+            setQuery(next);
             setOpen(true);
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={handleKeyDown}
-          className="peer h-8 w-full rounded-full border border-gray-200 bg-gray-50/80 ps-8 pe-8 text-[13px] text-gray-800 outline-none transition-all duration-200 ease-out placeholder:text-gray-400 hover:border-gray-300 hover:bg-white focus:border-blue-400 focus:bg-white focus:shadow-sm focus:ring-4 focus:ring-blue-500/10 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:placeholder:text-slate-500 dark:hover:border-slate-600 dark:hover:bg-slate-800 dark:focus:border-blue-500/60 dark:focus:bg-slate-800 dark:focus:ring-blue-500/15"
-        />
-
-        {/* input-এর পরে বসানো, যাতে peer-focus দিয়ে ফোকাসে আইকনটাও রঙ বদলায় */}
-        <Search
-          size={14}
-          className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors duration-200 peer-focus:text-blue-500 dark:text-slate-500 dark:peer-focus:text-blue-400"
-        />
-
-        {query !== "" && (
-          <button
-            type="button"
-            aria-label={t.clearSearch}
-            onClick={() => {
-              setQuery("");
-              inputRef.current?.focus();
-            }}
-            className="absolute end-2 top-1/2 flex h-5 w-5 -translate-y-1/2 items-center justify-center rounded-full text-gray-400 transition-all duration-200 hover:bg-gray-200 hover:text-gray-700 active:scale-90 dark:hover:bg-slate-700 dark:hover:text-slate-200"
-          >
-            <X size={12} />
-          </button>
-        )}
-
+        >
         {open && query.trim() !== "" && (
           <ul
             id="profile-quick-nav-list"
@@ -352,6 +322,7 @@ const ProfileQuickNav = ({
             )}
           </ul>
         )}
+        </SearchInput>
       </div>
 
       <div className="flex shrink-0 items-center gap-1">

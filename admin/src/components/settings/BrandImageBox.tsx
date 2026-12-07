@@ -164,7 +164,7 @@ export default function BrandImageBox({
       <p className="font-semibold text-gray-900 dark:text-slate-100">{label}</p>
       {hint && <p className="mt-0.5 text-xs leading-relaxed text-gray-500 dark:text-slate-400">{hint}</p>}
       <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-        {t.fileLimits(localizeDigits(["students", "teachers", "staff", "profile"].includes(folder) ? 80 : folder === "branding" ? 300 : ["certificates", "document-templates"].includes(folder) ? 1024 : 250, getLang()))}
+        {t.fileLimits(localizeDigits(["students", "teachers", "staff", "profile"].includes(folder) ? 80 : folder === "branding" ? 300 : folder === "certificates" ? 1024 : 250, getLang()))}
       </p>
 
       <div

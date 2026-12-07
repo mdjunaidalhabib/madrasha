@@ -75,6 +75,7 @@ export const DEFAULT_MARKSHEET_FIELDS: MarksheetFieldItem[] = [
   "rank_no",
   "sig_teacher",
   "sig_principal",
+  "watermark",
 ].map((key) => ({ key, visible: true }));
 
 export const MARKSHEET_FIELD_LABELS_BN: Record<string, string> = {
@@ -89,6 +90,7 @@ export const MARKSHEET_FIELD_LABELS_BN: Record<string, string> = {
   rank_no: "মেধাস্থান",
   sig_teacher: "শ্রেণি শিক্ষকের স্বাক্ষর",
   sig_principal: "মুহতামিমের স্বাক্ষর",
+  watermark: "ওয়াটারমার্ক",
 };
 
 // প্রবেশপত্রের "ডিফল্ট (সাধারণ)" ডিজাইনের তথ্য-ফিল্ড গ্রিড (নাম/পিতার নাম/শ্রেণি/

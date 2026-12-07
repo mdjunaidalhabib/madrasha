@@ -24,7 +24,6 @@ const FALLBACK_LABELS: { test: RegExp; labels: CrumbKey[] }[] = [
   { test: /^students\/(?!admissions\/|photos$|names$)[^/]+(\/[^/]+)?$/, labels: ["studentProfile"] },
   { test: /^teacher_staff\/teacher\/[^/]+$/, labels: ["teacherProfile"] },
   { test: /^teacher_staff\/staff\/[^/]+$/, labels: ["staffProfile"] },
-  { test: /^talimat\/settings\/documents\/[^/]+\/[^/]+\/edit$/, labels: ["documentDesigner"] },
   { test: /^unauthorized$/, labels: ["unauthorized"] },
   { test: /^settings\/branding$/, labels: ["settings", "branding"] },
   { test: /^settings\/report-design$/, labels: ["settings", "reportDesign"] },

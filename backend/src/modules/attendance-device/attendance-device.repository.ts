@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { MAX_REPROCESS_LOGS, MAX_TODAY_LOGS, PersonType } from "./attendance-device.constants";
 import { tenantClassNameSelect } from "../../shared/utils/tenant-name.util";
+import { studentSearchOr } from "../../shared/utils/person-search.util";
 import { PersonRef, personIdColumns, studentPersonSelect } from "./attendance-device-people.repository";
 
 export type Db = Prisma.TransactionClient;
@@ -169,17 +170,9 @@ export class AttendanceDeviceRepository {
     if (q.classId) where.classId = q.classId;
     if (q.mapped === true) where.attendanceDeviceMaps = { some: {} };
     if (q.mapped === false) where.attendanceDeviceMaps = { none: {} };
-    if (q.search) {
-      const or: Prisma.StudentWhereInput[] = [
-        { nameBn: { contains: q.search, mode: "insensitive" } },
-        { nameEn: { contains: q.search, mode: "insensitive" } },
-        { attendanceDeviceMaps: { some: { deviceUserId: q.search } } },
-      ];
-      if (/^\d{1,9}$/.test(q.search)) {
-        or.push({ roll: Number(q.search) }, { registrationNo: Number(q.search) });
-      }
-      where.OR = or;
-    }
+    // name / reg no / phone only - the shared admin search rule (person-search.util.ts)
+    const searchOr = studentSearchOr(q.search);
+    if (searchOr) where.OR = searchOr;
 
     const [rows, total] = await Promise.all([
       prisma.student.findMany({

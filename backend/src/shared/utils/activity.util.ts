@@ -2,13 +2,12 @@ import { prisma } from "../database/prisma";
 import { activityContext } from "./activityContext";
 
 export const logActivity = async (args: {
-  // Nullable so platform-level (non-tenant) actions - e.g. Super Admin
-  // managing a SYSTEM-scope DocumentTemplate - can still be logged; the
+  // Nullable so platform-level (non-tenant) Super Admin actions can still
+  // be logged; the
   // ActivityLog.madrasaId column has always allowed null.
   madrasa_id: number | null;
-  // Nullable for system-triggered actions with no acting user (e.g. lazy
-  // legacy-template migration, run on whichever request happens to need
-  // the default first). ActivityLog.userId has no FK, so this is safe.
+  // Nullable for system-triggered actions with no acting user.
+  // ActivityLog.userId has no FK, so this is safe.
   user_id: number | null;
   action: string;
   entity: string;

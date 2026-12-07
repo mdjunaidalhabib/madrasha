@@ -140,6 +140,18 @@ export const createKit = () => {
   const logo = (x: number, y: number, size: number, style?: CSSProperties) =>
     base("logo", x, y, size, size, { field: "madrasa_logo", fit: "contain", alt: "" }, style);
 
+  /**
+   * গোল ব্যাজে লোগো - পিছনে বৃত্ত, লোগোটা বৃত্তের ভিতরের অংশ জুড়ে গোল করে কাটা।
+   * বর্গাকার লোগো-ছবির (সাদা/রঙিন জমিনসহ) চার কোণা আর বৃত্তের বাইরে বেরোয় না।
+   */
+  const logoBadge = (x: number, y: number, size: number, o: { fill?: string; stroke?: string; strokeWidth?: number } = {}) => {
+    const inset = (o.stroke ? (o.strokeWidth ?? 1) : 0) + 1;
+    return [
+      circle(x, y, size, o.fill ?? "#ffffff", { stroke: o.stroke, strokeWidth: o.strokeWidth }),
+      logo(x + inset, y + inset, size - inset * 2, { borderRadius: "50%" }),
+    ];
+  };
+
   /** স্বাক্ষরের ছবি (স্বচ্ছ/সাদা জমিনে) - ছবি না থাকলে ফাঁকা থাকে, কোনো প্লেসহোল্ডার লেখা আসে না। */
   const signature = (field: string, x: number, y: number, w: number, h: number) =>
     base("signature", x, y, w, h, { field, fit: "contain", alt: "" });
@@ -151,7 +163,7 @@ export const createKit = () => {
   const qr = (field: string, x: number, y: number, size: number, style?: CSSProperties) =>
     base("qrcode", x, y, size, size, { field }, style);
 
-  return { text, rect, circle, line, vline, diamond, photo, logo, signature, qr, image };
+  return { text, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, image };
 };
 
 export type Kit = ReturnType<typeof createKit>;

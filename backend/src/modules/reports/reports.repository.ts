@@ -14,7 +14,7 @@ const SUBJECT_PASS_MARK_SQL = `COALESCE(mb.pass_mark,
    WHERE fs.madrasa_id = s.madrasa_id AND fs.name = 'fail_mark' LIMIT 1), ${DEFAULT_FAIL_MARK})`;
 
 /** Optional narrowing filters accepted by roster-shaped queries (id cards,
- * admit cards) so document-templates.service.ts can generate for a single
+ * admit cards) so a caller can narrow to a single
  * class or a hand-picked set of students instead of always the whole
  * active roster. All fields optional and backward compatible - existing
  * callers that pass nothing behave exactly as before. */

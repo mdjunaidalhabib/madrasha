@@ -224,7 +224,6 @@
   background: var(--fr-accent-soft);
   color: var(--fr-accent);
 }
-.full-result-search,
 .full-result-sort {
   display: flex;
   align-items: center;
@@ -239,32 +238,11 @@
     border-color 0.15s,
     box-shadow 0.15s;
 }
+/* box style comes from the shared SearchInput component; only layout here */
 .full-result-search {
   flex: 1;
   min-width: 240px;
 }
-.full-result-search input {
-  width: 100%;
-  min-width: 0;
-  border: 0;
-  outline: none;
-  background: transparent;
-  color: var(--fr-text);
-  font-size: 13px;
-}
-.full-result-search input::placeholder {
-  color: var(--fr-faint);
-}
-.full-result-search button {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-  background: var(--fr-sunken);
-  color: var(--fr-soft);
-}
-.full-result-search:focus-within,
 .full-result-sort:focus-within {
   border-color: #818cf8;
   box-shadow: 0 0 0 4px #6366f11f;

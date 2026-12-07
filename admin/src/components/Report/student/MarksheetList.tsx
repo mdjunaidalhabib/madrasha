@@ -3,13 +3,16 @@ import { FittedCanvas } from "../documents/engine/CardSheet";
 import { useBrandedRows, useDocumentLayout } from "../documents/engine/useDocumentLayout";
 import { useBrandingStore } from "../../../store/brandingStore";
 import { DEFAULT_MARKSHEET_FIELDS } from "../../../services/brandingApi";
-import { getSignatureSettings, signatureLabel } from "./marksheetSignatures";
+import { getSignatureSettings, isMarksheetWatermarkVisible, signatureLabel } from "./marksheetSignatures";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { printCell, printMeritRank, printValue } from "../printFormat";
 import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
 import { reportText, type ReportText } from "../report.text";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
-import { TRANSCRIPT_MARKSHEET_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
+import {
+  PLAIN_MARKSHEET_ID,
+  TRANSCRIPT_MARKSHEET_ID,
+} from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import TranscriptMarksheet from "./TranscriptMarksheet";
 
 type SubjectMark = {
@@ -25,7 +28,7 @@ type MarksheetListProps = {
   rows: Record<string, any>[];
   isFirstPage?: boolean;
   isLastPage?: boolean;
-  // Explicit design chosen from ReportFilterBar (DB template id). Null/undefined = the plain default marksheet below.
+  // Design chosen in ReportFilterBar. Null/undefined = "মডার্ন" transcript; PLAIN_MARKSHEET_ID = the plain marksheet below.
   templateId?: number | null;
 };
 
@@ -135,16 +138,20 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
         }))}
         t={t}
         isMadrasa={isMadrasa}
+        showWatermark={isMarksheetWatermarkVisible(marksheetFields)}
       />
     );
   }
 
-  if (layout) return <FittedCanvas layout={layout} row={brandedRow} />;
+  // "সাধারণ" রেডিমেড ডিজাইন = নিচের সাদামাটা মার্কশিট (registry এন্ট্রিতে লেয়ার নেই, তাই ক্যানভাস নয়)।
+  const isPlainDesign = templateId === PLAIN_MARKSHEET_ID;
+
+  if (!isPlainDesign && layout) return <FittedCanvas layout={layout} row={brandedRow} />;
 
   // Selected DB template still loading - render nothing this pass rather than
   // flashing the fallback layout, PaginatedReportPreview re-measures once
   // it arrives.
-  if (!layoutLoaded) return null;
+  if (!isPlainDesign && !layoutLoaded) return null;
 
   // Total/average have no per-subject serial or full-marks concept of their
   // own, so their row merges the (ক্রম + বিষয়ের নাম) and (প্রাপ্ত নম্বর +

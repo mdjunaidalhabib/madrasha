@@ -1342,6 +1342,10 @@ export class ResultPanelService {
       student_id: number;
       name_bn: string;
       roll: number | null;
+      registration_no: number | null;
+      guardian_phone: string | null;
+      guardian_phone_2: string | null;
+      alt_guardian_phone: string | null;
       class_id: number;
       class_name: string;
       class_order: number;
@@ -1358,6 +1362,10 @@ export class ResultPanelService {
         student_id: inv.student.id,
         name_bn: inv.student.nameBn,
         roll: inv.student.roll,
+        registration_no: inv.student.registrationNo ?? null,
+        guardian_phone: inv.student.guardianPhone ?? null,
+        guardian_phone_2: inv.student.guardianPhone2 ?? null,
+        alt_guardian_phone: inv.student.altGuardianPhone ?? null,
         class_id: inv.student.classId,
         class_name: tenantClassName(inv.student.classRef) || "",
         class_order: inv.student.classRef?.sortOrder ?? 0,

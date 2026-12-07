@@ -14,7 +14,7 @@ import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useText, getText, useLang, useIsMadrasa, localizeDigits, commonText } from "@madrasha/shared-ui/src/i18n";
 import { studentsText } from "./students.text";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
 import {
   STUDENT_STATUS_BADGE_CLASS,
   studentStatus,
@@ -23,6 +23,7 @@ import {
 import { type Session } from "../../services/sessionApi";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
 import { UserRound } from "lucide-react";
+import SearchInput from "../../components/common/SearchInput";
 
 type StudentColumnKey =
   | "roll"
@@ -484,11 +485,7 @@ const StudentListPage = () => {
   );
 
   const filteredStudents = useMemo(() => {
-    const searched = filterPeopleBySearch(students, search, (student) => ({
-      text: [student.name_bn, student.name],
-      registrationNo: student.registration_no,
-      phones: [student.guardian_phone, student.guardian_phone_2, student.alt_guardian_phone, student.reference_phone],
-    }));
+    const searched = searchPeople(students, search);
 
     return searched.filter((student) => {
       const matchDivision =
@@ -680,12 +677,10 @@ const StudentListPage = () => {
         <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <input
-                type="text"
-                placeholder={t.searchPlaceholder}
+              <SearchInput
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="col-span-full h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-[190px]"
+                onChange={setSearch}
+                className="col-span-full w-full sm:w-[220px]"
               />
 
               {/* সেশন ফিল্টার — ডিফল্টে চলমান সেশন নির্বাচিত থাকে */}

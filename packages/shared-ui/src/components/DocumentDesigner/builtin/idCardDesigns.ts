@@ -1,7 +1,6 @@
 import { createKit, type Kit } from "./kit";
 import type { DocumentLayer } from "../types";
 import type { BuiltinDesign } from "./types";
-import { HERITAGE as T, star } from "./heritage";
 
 /**
  * আইডি কার্ড - CR80 পোর্ট্রেট (54 × 85.6 mm = 204 × 324 px), ছাপার পর কেটে
@@ -28,7 +27,7 @@ const plain = (): BuiltinDesign => {
     background: { color: "#ffffff" },
     layers: [
       k.rect(3, 3, W - 6, H - 6, "transparent", { stroke: "#1f2937", strokeWidth: 1, radius: 6 }),
-      k.logo(12, 12, 34),
+      ...k.logoBadge(12, 12, 34),
       k.text("{{madrasa_name}}", 52, 8, 140, 28, { size: 11.5, bold: true, align: "left", wrap: true, lineHeight: 1.12 }),
       k.text("{{madrasa_address}}", 52, 37, 140, 12, { size: 7.5, color: "#4b5563", align: "left" }),
       k.line(12, 54, W - 24, "#1f2937", 1),
@@ -61,8 +60,7 @@ const emerald = (): BuiltinDesign => {
     layers: [
       k.rect(0, 0, W, 96, "linear-gradient(135deg,#0a4d31 0%,#137a4c 100%)"),
       k.rect(0, 96, W, 3, "#c9a24b"),
-      k.circle(14, 14, 40, "#ffffff", { stroke: "#c9a24b", strokeWidth: 2 }),
-      k.logo(19, 19, 30),
+      ...k.logoBadge(14, 14, 40, { stroke: "#c9a24b", strokeWidth: 2 }),
       k.text("{{madrasa_name}}", 60, 14, 136, 30, { size: 12.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
       k.text("{{madrasa_address}}", 60, 46, 136, 22, { size: 7.5, color: "#d7efe2", align: "left", wrap: true, lineHeight: 1.2, valign: "top" }),
       k.rect(52, 74, 100, 18, "#c9a24b", { radius: 9 }),
@@ -101,8 +99,7 @@ const royal = (): BuiltinDesign => {
     layers: [
       k.circle(-58, -214, 320, "linear-gradient(160deg,#0b2a5b 0%,#1d4ed8 100%)"),
       k.circle(W - 40, -34, 84, "rgba(255,255,255,0.08)"),
-      k.circle(82, 8, 40, "#ffffff", { stroke: "#93c5fd", strokeWidth: 2 }),
-      k.logo(87, 13, 30),
+      ...k.logoBadge(82, 8, 40, { stroke: "#93c5fd", strokeWidth: 2 }),
       k.text("{{madrasa_name}}", 8, 49, W - 16, 28, { size: 11.5, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
       k.text("{{madrasa_address}}", 12, 78, W - 24, 11, { size: 7, color: "#c7dcff" }),
       k.photo("image", 58, 92, 88, 88, { borderRadius: 16, border: "4px solid #ffffff", boxShadow: "0 3px 10px rgba(11,42,91,0.35)" }),
@@ -127,40 +124,6 @@ const royal = (): BuiltinDesign => {
   };
 };
 
-/** মেরুন গোল্ড - ক্রিম জমিন, দ্বৈত সোনালি ফ্রেম, বিসমিল্লাহ, ঐতিহ্যবাহী ঢঙ। */
-const maroon = (): BuiltinDesign => {
-  const k = createKit();
-  return {
-    id: -104,
-    key: "id-maroon",
-    type: "ID_CARD",
-    name: "মেরুন গোল্ড",
-    description: "ক্রিম জমিনে দ্বৈত সোনালি ফ্রেম",
-    width: W,
-    height: H,
-    background: { color: "#fbf5e6" },
-    layers: [
-      k.rect(4, 4, W - 8, H - 8, "transparent", { stroke: "#7a1f2b", strokeWidth: 2 }),
-      k.rect(9, 9, W - 18, H - 18, "transparent", { stroke: "#c9a24b", strokeWidth: 1 }),
-      k.text("بسم الله الرحمن الرحيم", 12, 14, W - 24, 14, { size: 9.5, color: "#7a1f2b" }),
-      k.logo(82, 30, 40),
-      k.text("{{madrasa_name}}", 14, 72, W - 28, 28, { size: 11.5, bold: true, color: "#7a1f2b", wrap: true, lineHeight: 1.1 }),
-      k.text("{{madrasa_address}}", 16, 100, W - 32, 11, { size: 7.5, color: "#6b5b45" }),
-      k.line(22, 114, 74, "#c9a24b", 1),
-      k.line(108, 114, 74, "#c9a24b", 1),
-      k.diamond(W / 2, 114, 7, "#7a1f2b"),
-      k.rect(60, 122, 84, 100, "#c9a24b", { radius: 3 }),
-      k.photo("image", 63, 125, 78, 94, { borderRadius: 2 }),
-      k.text("{{student_name}}", 12, 228, W - 24, 28, { size: 14, color: "#7a1f2b", wrap: true, lineHeight: 1.15 }),
-      k.text("শ্রেণি: {{class_name}}   রোল: {{roll}}", 12, 258, W - 24, 14, { size: 9.5, color: "#3b2a1a" }),
-      k.text("রেজি. নং: {{registration_no}}", 12, 272, W - 24, 14, { size: 9.5, color: "#3b2a1a" }),
-      k.text("পিতা: {{father_name}}", 12, 286, W - 24, 14, { size: 9.5, color: "#3b2a1a" }),
-      k.line(22, 304, W - 44, "#c9a24b", 1),
-      k.text("শিক্ষাবর্ষ {{academic_year}}", 12, 306, W - 24, 12, { size: 8.5, color: "#7a1f2b" }),
-    ],
-  };
-};
-
 /** আধুনিক টিল - কোনাকুনি কাটা হেডার, তথ্য-চিপ, নিচে ফুটার স্ট্রিপ। */
 const modern = (): BuiltinDesign => {
   const k = createKit();
@@ -177,8 +140,7 @@ const modern = (): BuiltinDesign => {
       k.rect(0, 0, W, 130, "linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)", {
         style: { clipPath: "polygon(0 0, 100% 0, 100% 62%, 0 100%)" },
       }),
-      k.circle(10, 10, 34, "#ffffff"),
-      k.logo(13, 13, 28),
+      ...k.logoBadge(10, 10, 34),
       k.text("{{madrasa_name}}", 50, 10, 146, 26, { size: 11.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
       k.text("{{madrasa_address}}", 50, 37, 146, 12, { size: 7.5, color: "#d1faf5", align: "left" }),
       k.photo("image", 58, 62, 88, 106, { borderRadius: 12, border: "3px solid #ffffff", boxShadow: "0 3px 10px rgba(15,118,110,0.35)" }),
@@ -198,52 +160,6 @@ const modern = (): BuiltinDesign => {
       k.text("{{father_name}}", 112, 273, 74, 16, { size: 10, align: "left" }),
       k.rect(0, 302, W, 22, "#0f766e"),
       k.text("সেশন {{academic_year}}  |  মোবাইল {{guardian_phone}}", 0, 302, W, 22, { size: 8, color: "#ffffff" }),
-    ],
-  };
-};
-
-/** ঐতিহ্যবাহী ইসলামিক - উপরে খিলান-কাটা সবুজ হেডার, খিলানাকৃতি ছবির ফ্রেম, তারকা-বিভাজক। */
-const heritage = (): BuiltinDesign => {
-  const k = createKit();
-  const rows: [string, string][] = [
-    ["শ্রেণি", "{{class_name}}"],
-    ["রোল নং", "{{roll}}"],
-    ["রেজি. নং", "{{registration_no}}"],
-    ["পিতা", "{{father_name}}"],
-  ];
-  return {
-    id: -106,
-    key: "id-heritage",
-    type: "ID_CARD",
-    name: "ঐতিহ্যবাহী ইসলামিক",
-    description: "খিলান-কাটা সবুজ হেডার, সোনালি ফ্রেম ও তারকা অলংকার",
-    width: W,
-    height: H,
-    background: { color: T.cream },
-    layers: [
-      k.rect(0, 0, W, 112, T.gold, { style: { borderRadius: "0 0 102px 102px / 0 0 26px 26px" } }),
-      k.rect(0, 0, W, 108, `linear-gradient(160deg,${T.green} 0%,${T.greenMid} 100%)`, {
-        style: { borderRadius: "0 0 102px 102px / 0 0 24px 24px" },
-      }),
-      k.text(T.bismillah, 0, 5, W, 14, { size: 9, color: T.goldLight }),
-      k.circle(W / 2 - 20, 20, 40, "#ffffff", { stroke: T.gold, strokeWidth: 1.5 }),
-      k.logo(W / 2 - 15, 25, 30),
-      k.text("{{madrasa_name}}", 10, 62, W - 20, 26, { size: 11.5, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
-      k.text("{{madrasa_address}}", 14, 90, W - 28, 10, { size: 6.5, color: "#cfe3d6" }),
-      k.rect(56, 114, 92, 104, T.gold, { style: { borderRadius: "46px 46px 5px 5px" } }),
-      k.rect(59, 117, 86, 98, "#ffffff", { style: { borderRadius: "43px 43px 3px 3px" } }),
-      k.photo("image", 61, 119, 82, 94, { borderRadius: "41px 41px 2px 2px" }),
-      k.text("{{student_name}}", 8, 220, W - 16, 26, { size: 13.5, bold: true, color: T.green, wrap: true, lineHeight: 1.1 }),
-      k.line(22, 252, 66, T.gold, 1),
-      k.line(116, 252, 66, T.gold, 1),
-      ...star(k, W / 2, 252.5, 7, T.green),
-      ...rows.flatMap(([label, token], i) => [
-        k.text(label, 16, 260 + i * 12.5, 48, 12, { size: 7.5, color: T.muted, align: "left" }),
-        k.text(`: ${token}`, 62, 260 + i * 12.5, 130, 12, { size: 9, bold: true, color: T.ink, align: "left" }),
-      ]),
-      k.rect(0, 312, W, 12, T.green),
-      k.rect(0, 311, W, 1.5, T.gold),
-      k.text("শিক্ষাবর্ষ {{academic_year}}", 0, 312, W, 12, { size: 7.5, color: "#fdf4d8" }),
     ],
   };
 };
@@ -277,8 +193,7 @@ const deepBlue = (): BuiltinDesign => {
       k.rect(0, 0, W, 124, "linear-gradient(135deg,#0b4a7a 0%,#0f7ea6 100%)", {
         style: { clipPath: "polygon(0 0, 100% 0, 100% 80%, 0 100%)" },
       }),
-      k.circle(8, 8, 36, "#ffffff", { stroke: "#f4b400", strokeWidth: 1.5 }),
-      k.logo(11, 11, 30),
+      ...k.logoBadge(8, 8, 36, { stroke: "#f4b400", strokeWidth: 1.5 }),
       k.text("{{madrasa_name}}", 48, 8, 148, 36, { size: 11.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
       k.photo("image", 56, 52, 92, 104, { borderRadius: 14, border: "4px solid #ffffff", boxShadow: "0 3px 10px rgba(11,74,122,0.35)" }),
       k.text("{{student_name}}", 8, 160, W - 16, 26, { size: 13.5, bold: true, color: "#0b4a7a", wrap: true, lineHeight: 1.1 }),
@@ -320,8 +235,7 @@ const plum = (): BuiltinDesign => {
       k.rect(0, 0, W, 108, "linear-gradient(135deg,#7a1536 0%,#4b1a6b 100%)", {
         style: { borderRadius: "0 0 50% 50% / 0 0 22px 22px" },
       }),
-      k.circle(8, 8, 36, "#ffffff", { stroke: "#e0b252", strokeWidth: 1.5 }),
-      k.logo(11, 11, 30),
+      ...k.logoBadge(8, 8, 36, { stroke: "#e0b252", strokeWidth: 1.5 }),
       k.text("{{madrasa_name}}", 48, 8, 148, 36, { size: 11.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
       k.text("পরিচয় পত্র", 48, 48, 148, 14, { size: 8.5, bold: true, color: "#f6d98a", align: "left", spacing: 0.5 }),
       k.circle(53, 66, 98, "#e0b252"),
@@ -342,7 +256,7 @@ const plum = (): BuiltinDesign => {
   };
 };
 
-export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), heritage(), emerald(), royal(), maroon(), modern(), deepBlue(), plum()];
+export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), emerald(), royal(), modern(), deepBlue(), plum()];
 
 /** পিছনের পাতা কিছু না বাছলে (ডিফল্ট) এই ডিজাইনটাই ব্যবহৃত হয়। */
 export const DEFAULT_ID_CARD_BACK_ID = -111;
@@ -387,8 +301,7 @@ const backDesign = (t: BackTheme): BuiltinDesign => {
     if (t.bandBar) layers.push(k.rect(0, 52, W, 3, t.bandBar));
   }
   layers.push(
-    k.circle(10, 9, 34, "#ffffff", { stroke: t.accent, strokeWidth: 1.5 }),
-    k.logo(13, 12, 28),
+    ...k.logoBadge(10, 9, 34, { stroke: t.accent, strokeWidth: 1.5 }),
     k.text("{{madrasa_name}}", 50, 6, 146, 40, { size: 11.5, bold: true, color: t.titleColor, align: "left", wrap: true, lineHeight: 1.15 }),
   );
   if (!t.band) layers.push(k.line(12, 54, W - 24, t.accent, 1));
@@ -462,8 +375,7 @@ const noticeBack = (t: NoticeBackTheme): BuiltinDesign => {
     layers: [
       k.rect(0, 0, W, 8, t.bar),
       k.text("এই কার্ডটি ব্যবহারকারী ব্যতীত অন্য কেউ পেলে মাদরাসায় পৌঁছে দিবেন।", 14, 16, W - 28, 40, { size: 9, bold: true, color: t.ink, wrap: true, lineHeight: 1.45 }),
-      k.circle(W / 2 - 24, 62, 48, "#ffffff", { stroke: t.accent, strokeWidth: 1.5 }),
-      k.logo(W / 2 - 19, 67, 38),
+      ...k.logoBadge(W / 2 - 24, 62, 48, { stroke: t.accent, strokeWidth: 1.5 }),
       k.text("{{madrasa_name}}", 10, 114, W - 20, 28, { size: 11.5, bold: true, color: t.title, wrap: true, lineHeight: 1.15 }),
       k.line(32, 148, W - 64, t.accent, 1.5),
       k.text("যোগাযোগ:", 14, 154, W - 28, 14, { size: 9, bold: true, color: t.title }),
@@ -533,23 +445,6 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     stripText: "#ffffff",
   }),
   backDesign({
-    id: -114,
-    key: "id-back-maroon",
-    chip: "#f3e7c9",
-    name: "মেরুন গোল্ড (পিছন)",
-    description: "ক্রিম জমিনে দ্বৈত সোনালি ফ্রেম",
-    bg: "#fbf5e6",
-    ink: "#3b2a1a",
-    muted: "#6b5b45",
-    accent: "#c9a24b",
-    titleColor: "#7a1f2b",
-    stripText: "#7a1f2b",
-    frames: (k) => [
-      k.rect(4, 4, W - 8, H - 8, "transparent", { stroke: "#7a1f2b", strokeWidth: 2 }),
-      k.rect(9, 9, W - 18, H - 18, "transparent", { stroke: "#c9a24b", strokeWidth: 1 }),
-    ],
-  }),
-  backDesign({
     id: -115,
     key: "id-back-modern",
     chip: "#ecfdf9",
@@ -563,23 +458,6 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     band: "linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)",
     strip: "#0f766e",
     stripText: "#ffffff",
-  }),
-  backDesign({
-    id: -116,
-    key: "id-back-heritage",
-    chip: T.creamDeep,
-    name: "ঐতিহ্যবাহী ইসলামিক (পিছন)",
-    description: "সবুজ ব্যান্ড, সোনালি ফ্রেম ও তারকা অলংকার",
-    bg: T.cream,
-    ink: T.ink,
-    muted: T.muted,
-    accent: T.gold,
-    titleColor: "#ffffff",
-    band: `linear-gradient(160deg,${T.green} 0%,${T.greenMid} 100%)`,
-    bandBar: T.gold,
-    strip: T.green,
-    stripText: "#fdf4d8",
-    frames: (k) => [k.rect(5, 5, W - 10, H - 10, "transparent", { stroke: T.gold, strokeWidth: 1 })],
   }),
   noticeBack({
     id: -117,

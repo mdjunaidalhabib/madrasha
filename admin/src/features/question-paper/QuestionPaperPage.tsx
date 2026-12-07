@@ -18,7 +18,6 @@ import {
   Printer,
   Ruler,
   Save,
-  Search,
   Trash2,
   X,
 } from "lucide-react";
@@ -49,6 +48,7 @@ import { isAxiosError } from "axios";
 import { readQuestionDraft, writeQuestionDraft } from "./questionPaperDraft";
 import PaperTemplateSelector from "./PaperTemplateSelector";
 import "./question-paper.css";
+import SearchInput from "../../components/common/SearchInput";
 
 export default function QuestionPaperPage() {
   const slug = useAuthStore((s) => s.madrasaSlug);
@@ -1522,18 +1522,17 @@ function QuestionPaperWorkspace({ storageKey }: { storageKey: string | null }) {
               {t("তালিকা রিফ্রেশ", "Refresh list")}
             </button>
           </div>
-          <label className="qp-search">
-            <Search size={18} />
-            <input
-              aria-label={t("প্রশ্নপত্র খুঁজুন", "Search papers")}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t(
-                "পরীক্ষা, বিষয় বা শ্রেণি দিয়ে খুঁজুন…",
-                "Search by exam, subject or class…",
-              )}
-            />
-          </label>
+          <SearchInput
+            aria-label={t("প্রশ্নপত্র খুঁজুন", "Search papers")}
+            value={search}
+            onChange={setSearch}
+            placeholder={t(
+              "পরীক্ষা, বিষয় বা শ্রেণি দিয়ে খুঁজুন…",
+              "Search by exam, subject or class…",
+            )}
+            size="lg"
+            className="qp-search"
+          />
           {loading ? (
             <div className="qp-empty" role="status">
               {t("লোড হচ্ছে…", "Loading…")}

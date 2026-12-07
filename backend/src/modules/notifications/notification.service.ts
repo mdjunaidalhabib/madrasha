@@ -176,14 +176,14 @@ export class NotificationService {
     const rows = await studentRepository.findMany(madrasaId, where as any);
     return rows
       .filter((s) => s.guardianPhone)
-      .map((s) => ({ id: s.id, name: s.nameBn, roll: s.roll, phone: s.guardianPhone as string }));
+      .map((s) => ({ id: s.id, name: s.nameBn, roll: s.roll, registration_no: s.registrationNo ?? null, phone: s.guardianPhone as string }));
   }
 
   async getAudienceTeachers(madrasaId: number) {
     const rows = await teacherRepository.findMany(madrasaId);
     return rows
       .filter((t) => t.isActive !== 0 && (t.phone || t.email))
-      .map((t) => ({ id: t.id, name: t.nameBn, phone: t.phone, email: t.email }));
+      .map((t) => ({ id: t.id, name: t.nameBn, registration_no: t.registrationNo, phone: t.phone, email: t.email }));
   }
 
   /** Per-student result data (own roll/GPA/grade) for a personalized "রেজাল্ট

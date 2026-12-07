@@ -41,20 +41,6 @@ export default function StudentQuickNav({ currentId, sessionId, pathSuffix = "" 
     [t, lang],
   );
 
-  const extraSearchFields = useCallback(
-    (record: QuickNavRecord) => [
-      record.current_class as string,
-      record.class_name as string,
-      record.father_name as string,
-    ],
-    [],
-  );
-
-  const phoneFields = useCallback(
-    (record: QuickNavRecord) => [record.guardian_phone as string],
-    [],
-  );
-
   const endpoint =
     sessionId === undefined ? null : sessionId ? `/students?session_id=${sessionId}` : "/students";
 
@@ -63,16 +49,12 @@ export default function StudentQuickNav({ currentId, sessionId, pathSuffix = "" 
     <PageNavPortal>
     <ProfileQuickNav
       className="!mb-0"
-      // ছোট বক্স; placeholder ছোট রাখা হয়েছে যাতে না কাটে।
-      inputWidthClassName="w-52 sm:w-60"
+      inputWidthClassName="w-56 sm:w-64"
       endpoint={endpoint}
       currentId={currentId}
       profilePath={profilePath}
-      placeholder={t.searchOther}
       ariaLabel={t.searchOtherAria}
       metaParts={metaParts}
-      extraSearchFields={extraSearchFields}
-      phoneFields={phoneFields}
     />
     </PageNavPortal>
   );

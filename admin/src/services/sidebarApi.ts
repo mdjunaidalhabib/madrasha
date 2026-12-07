@@ -1,5 +1,5 @@
 import api, { cachedGet } from "./api";
-import { useSidebarStore } from "../store/sidebarStore";
+import { useSidebarStore, writeSidebarCache } from "../store/sidebarStore";
 import { useAuthStore } from "../store/authStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 
@@ -27,6 +27,7 @@ export async function refreshSidebarCounts() {
     const session = useAuthStore.getState();
     if (version === refreshVersion && session.token === token && session.madrasaSlug === madrasaSlug) {
       useSidebarStore.getState().setItems(data);
+      writeSidebarCache(madrasaSlug, session.user?.id, data);
     }
   } catch (error) {
     logger.error("Sidebar refresh failed:", error);

@@ -7,8 +7,8 @@ import { useIdCardBackStore } from "./idCardBackStore";
 import { useLetterDesignStore } from "./letterDesignStore";
 import { useAdmitCardDesignStore } from "./admitCardDesignStore";
 import { useDocumentTemplateStore } from "./documentTemplateStore";
-import { useDocumentTemplateDefaultStore } from "./documentTemplateDefaultStore";
 import { useSectionTogglesStore } from "./sectionTogglesStore";
+import { useSidebarStore } from "./sidebarStore";
 import { useLanguageStore, type InstitutionInfo } from "@madrasha/shared-ui/src/i18n";
 
 export type AuthUser = {
@@ -76,6 +76,7 @@ export const useAuthStore = create<AuthState>()(
 
       setAuth: (data) => {
         usePlanStore.getState().reset();
+        useSidebarStore.getState().reset();
         useLanguageStore.getState().setInstitution(data.institution);
         set({
           token: data.token,
@@ -123,8 +124,8 @@ export const useAuthStore = create<AuthState>()(
         useLetterDesignStore.getState().reset();
         useAdmitCardDesignStore.getState().reset();
         useDocumentTemplateStore.getState().reset();
-        useDocumentTemplateDefaultStore.getState().reset();
         useSectionTogglesStore.getState().reset();
+        useSidebarStore.getState().reset();
       },
     }),
     {

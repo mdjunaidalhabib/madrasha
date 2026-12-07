@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { getNextReservedRoll } from "../../shared/utils/personnel-number.util";
+import { studentSearchOr } from "../../shared/utils/person-search.util";
 import { prisma } from "../../shared/database/prisma";
 import { TransactionClient } from "../../shared/database/transaction";
 import {
@@ -18,17 +19,11 @@ const withTenantClassRef = <T extends { classRef: TenantClassRow | null }>(row: 
 
 export class StudentRepository {
   async searchForAdmission(madrasaId: number, query: string) {
-    const registrationNo = /^\d+$/.test(query) ? Number(query) : null;
+    // name / reg no / phone only - the shared admin search rule (person-search.util.ts)
+    const or = studentSearchOr(query);
+    if (!or) return [];
     const rows = await prisma.student.findMany({
-      where: {
-        madrasaId, deletedAt: null,
-        OR: [
-          { nameBn: { contains: query, mode: "insensitive" } },
-          { nameEn: { contains: query, mode: "insensitive" } },
-          { nid: { contains: query } },
-          ...(registrationNo && Number.isSafeInteger(registrationNo) ? [{ registrationNo }] : []),
-        ],
-      },
+      where: { madrasaId, deletedAt: null, OR: or },
       include: { classRef: { select: tenantClassNameSelect(madrasaId) } },
       orderBy: { id: "desc" },
       take: 20,

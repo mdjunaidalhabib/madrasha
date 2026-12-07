@@ -6,6 +6,8 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { localizeDigits, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { overdueText } from "./fee.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 const PAGE_SIZES = [20, 50, 100];
 
@@ -65,15 +67,7 @@ const OverdueFeesPage = () => {
   }, [loadRows]);
 
   const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return students;
-    return students.filter((row) => {
-      const name = (row.studentName || "").toLowerCase();
-      const roll = String(row.roll ?? "");
-      const regNo = String(row.registrationNo ?? "").toLowerCase();
-      const className = (row.className || "").toLowerCase();
-      return name.includes(q) || roll.includes(q) || regNo.includes(q) || className.includes(q);
-    });
+    return searchPeople(students, search);
   }, [students, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
@@ -112,15 +106,7 @@ const OverdueFeesPage = () => {
         </div>
 
         {/* সার্চবার — নাম, রোল, রেজিস্ট্রেশন নম্বর বা শ্রেণি দিয়ে খোঁজা যায় */}
-        <div className="mb-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3.5 text-sm outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <SearchInput value={search} onChange={setSearch} className="mb-3" />
 
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {loading ? (

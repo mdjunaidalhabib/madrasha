@@ -10,6 +10,10 @@ export type PageGeometry = {
   margins: PageMargins;
   /** পূর্ণ-পাতা ডিজাইন (যেমন মার্কশিট ট্রান্সক্রিপ্ট): ব্র্যান্ড ফুটার আঁকা হয় না, তাই তার জায়গা রাখা হয় না। */
   fullBleed?: boolean;
+  /** আসল পাতার মাপ paperSize-এর মাপ থেকে আলাদা হলে (A4 ল্যান্ডস্কেপ ২-আপের অর্ধেক = ১৪৮.৫ × ২১০, A5 নয়
+   * ১৪৮) - প্রবেশপত্র কার্ড যাতে অর্ধেকের কিনারা পর্যন্ত ভরে, ডানে ০.৫ মিমি সাদা না থাকে। */
+  paperWidthMm?: number;
+  paperHeightMm?: number;
 };
 
 /**
@@ -29,10 +33,10 @@ export const usePageContentBoxMm = (): ContentBoxMm | null => {
 
   const { paperSize, orientation, margins, fullBleed } = geometry;
   return {
-    width: getPaperWidthMm(paperSize, orientation) - margins.left - margins.right,
+    width: (geometry.paperWidthMm ?? getPaperWidthMm(paperSize, orientation)) - margins.left - margins.right,
     // 0.5mm সেফটি: পূর্ণ উচ্চতার বক্স কখনো পাতা ছাপিয়ে বাড়তি ফাঁকা পাতা না বানায়।
     height:
-      getPaperHeightMm(paperSize, orientation) -
+      (geometry.paperHeightMm ?? getPaperHeightMm(paperSize, orientation)) -
       margins.top -
       margins.bottom -
       (fullBleed ? 0 : getFooterBandReserveMm(branding)) -
@@ -49,6 +53,9 @@ export type PageSheetMm = {
   offsetTop: number;
   /** কার্ডের চারপাশে ন্যূনতম ফাঁকা - সবচেয়ে বড় মার্জিন (নিচেরটা ফুটার-ব্যান্ডসহ)। */
   margin: number;
+  /** প্রতিটি দিকের আসল মার্জিন (নিচেরটা ফুটার-ব্যান্ডসহ) - ০.৫ মিমি সেফটি ছাড়া। পূর্ণ-জায়গা (fill) কার্ড
+   * এটা দিয়ে মাপে, যাতে মার্জিন ০ হলে কিনারায় সরু সাদা দাগ না থাকে (পাতা overflow:hidden, বাড়তি পাতা হয় না)। */
+  exact: { top: number; right: number; bottom: number; left: number };
 };
 
 /** কাগজ-ভিত্তিক মাপ (কার্ড শিটের ভাগ করা টুকরোর জন্য)। Provider না থাকলে null। */
@@ -58,12 +65,14 @@ export const usePageSheetMm = (): PageSheetMm | null => {
   if (!geometry) return null;
 
   const { paperSize, orientation, margins } = geometry;
-  const bottom = margins.bottom + getFooterBandReserveMm(branding) + 0.5;
+  const exactBottom = margins.bottom + getFooterBandReserveMm(branding);
+  const bottom = exactBottom + 0.5;
   return {
-    paperWidth: getPaperWidthMm(paperSize, orientation),
-    paperHeight: getPaperHeightMm(paperSize, orientation),
+    paperWidth: geometry.paperWidthMm ?? getPaperWidthMm(paperSize, orientation),
+    paperHeight: geometry.paperHeightMm ?? getPaperHeightMm(paperSize, orientation),
     offsetLeft: margins.left,
     offsetTop: margins.top,
     margin: Math.max(margins.top, margins.right, bottom, margins.left),
+    exact: { top: margins.top, right: margins.right, bottom: exactBottom, left: margins.left },
   };
 };

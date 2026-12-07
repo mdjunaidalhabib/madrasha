@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Briefcase, CreditCard, GraduationCap, IdCard, RefreshCw, Search, Users, X } from "lucide-react";
+import { Briefcase, CreditCard, GraduationCap, IdCard, RefreshCw, Users } from "lucide-react";
 import { useText, getText, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import FilterSelect from "../../components/common/FilterSelect";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
 import { attendanceDeviceApi } from "../../services/attendanceDeviceApi";
 import { ProgressSummary, SegmentedFilter } from "../students/photo-manager/PeopleToolbar";
 import { useClassTree, useDeviceStatus } from "./hooks";
@@ -19,6 +19,7 @@ import { useEnrollDevice } from "./cards/useEnrollDevice";
 import PersonCardTile from "./cards/PersonCardTile";
 import EnrollCardModal, { type EnrollMode } from "./cards/EnrollCardModal";
 import SeriesEnrollModal from "./cards/SeriesEnrollModal";
+import SearchInput from "../../components/common/SearchInput";
 
 type CardFilter = "" | "missing" | "has";
 
@@ -150,11 +151,7 @@ export default function DeviceCardsPage() {
 
   const searched = useMemo(
     () =>
-      filterPeopleBySearch(scoped, search, (p) => ({
-        text: [p.name, p.name_en, p.class_name, p.designation, p.device_user_id, p.card_number],
-        registrationNo: p.registration_no,
-        roll: p.roll,
-      })),
+      searchPeople(scoped, search),
     [scoped, search],
   );
 
@@ -359,26 +356,11 @@ export default function DeviceCardsPage() {
         {/* Filters */}
         <div className="flex flex-col gap-3 rounded-2xl border border-slate-200/70 bg-white p-3 shadow-sm dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between">
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-            <div className="relative col-span-2 sm:w-[240px]">
-              <Search className="pointer-events-none absolute start-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="text"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={tab === "STUDENT" ? t.searchStudents : t.searchOthers}
-                className="h-9 w-full rounded-md border border-gray-300 ps-8 pe-8 text-sm outline-none transition focus:border-indigo-500 focus:ring-1 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-              />
-              {search && (
-                <button
-                  type="button"
-                  onClick={() => setSearch("")}
-                  className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600"
-                  aria-label={t.clearSearch}
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              className="col-span-2 sm:w-[240px]"
+            />
             {tab === "STUDENT" && (
               <>
                 <FilterSelect

@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { CheckCircle2, Search, Wallet, XCircle } from "lucide-react";
+import { CheckCircle2, Wallet, XCircle } from "lucide-react";
 import api from "../../services/api";
 import Card from "@madrasha/shared-ui/src/components/ui/Card";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { examFeeText } from "./talimatMisc.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type FeeStudentRow = {
   student_id: number;
@@ -75,12 +77,10 @@ export default function ExamFeeStatusCard({ exams }: { exams: { examId: number; 
   }, [allRows]);
 
   const rows = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return (tab === "paid" ? data?.paid : data?.unpaid)?.filter(
-      (r) =>
-        (classId === "" || r.class_id === classId) &&
-        (!q || r.name_bn.toLowerCase().includes(q) || String(r.roll ?? "").includes(q)),
-    ) ?? [];
+    const inClass = ((tab === "paid" ? data?.paid : data?.unpaid) ?? []).filter(
+      (r) => classId === "" || r.class_id === classId,
+    );
+    return searchPeople(inClass, query);
   }, [data, tab, classId, query]);
 
   const paidCount = data?.paid.length ?? 0;
@@ -200,16 +200,11 @@ export default function ExamFeeStatusCard({ exams }: { exams: { examId: number; 
           </div>
 
           <div className="flex flex-wrap gap-2 px-5 py-3">
-            <div className="relative min-w-[10rem] flex-1">
-              <Search size={15} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="h-9 w-full rounded-lg border border-slate-200 bg-white ps-8 pe-2.5 text-sm outline-none focus:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-              />
-            </div>
+            <SearchInput
+              value={query}
+              onChange={setQuery}
+              className="min-w-[10rem] flex-1"
+            />
             <select
               value={classId}
               onChange={(e) => setClassId(e.target.value ? Number(e.target.value) : "")}

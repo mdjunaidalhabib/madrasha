@@ -7,6 +7,7 @@ import { getReportDefaultMargins } from "../../components/Report/pagination/page
 import ReportFilterBar from "../../components/Report/ReportFilterBar";
 import { MarksheetSettingsPanel } from "../../components/Report/student/MarksheetSignatureControls";
 import { AdmitCardSettingsPanel } from "../../components/Report/documents/AdmitCardFieldControls";
+import { IdCardSettingsPanel } from "../../components/Report/documents/IdCardBackControls";
 import ReportSidebar from "../../components/Report/ReportSidebar";
 import PageColumnSelector from "../../components/Report/PageColumnSelector";
 import FilterSelect from "../../components/common/FilterSelect";
@@ -17,9 +18,8 @@ import { useAuthStore } from "../../store/authStore";
 import { ClassItem, Division, ExamItem, ReportColumn, ReportShellProps } from "./types";
 import { examCoversDivision, examsForDivision } from "../../components/ExamPanel/examDivisionScope";
 import { getRowClassId, getRowDivisionId } from "@madrasha/shared-ui/src/utils/reportUtils";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
-import { listTemplates, type TemplateListItemDto } from "../../services/documentTemplateLibraryApi";
 import { useIdCardBackStore } from "../../store/idCardBackStore";
 import { useSelectedTemplateOverrideStore, type CardsPerPage } from "../../store/selectedTemplateOverrideStore";
 import {
@@ -151,9 +151,10 @@ const ReportShell = ({
   const [marksheetPanelOpen, setMarksheetPanelOpen] = useState(false);
   // Admit-card report only: docked field-settings panel next to the preview.
   const [admitCardPanelOpen, setAdmitCardPanelOpen] = useState(false);
+  // ID-card report only: docked "কার্ড সেটিং" panel (পিছনের পাতার তথ্য).
+  const [idCardPanelOpen, setIdCardPanelOpen] = useState(false);
   const [pageSize, setPageSize] = useState(100);
   const [totalCount, setTotalCount] = useState(0);
-  const [templates, setTemplates] = useState<TemplateListItemDto[]>([]);
   const selectedTemplateId = useSelectedTemplateOverrideStore((s) => s.templateId);
   const setSelectedTemplateId = useSelectedTemplateOverrideStore((s) => s.setTemplateId);
   const cardsPerPage = useSelectedTemplateOverrideStore((s) => s.cardsPerPage);
@@ -164,7 +165,7 @@ const ReportShell = ({
   const setIdCardPairBackId = useSelectedTemplateOverrideStore((s) => s.setIdCardPairBackId);
   const idCardBackWithFront = useSelectedTemplateOverrideStore((s) => s.idCardBackWithFront);
   const setIdCardBackWithFront = useSelectedTemplateOverrideStore((s) => s.setIdCardBackWithFront);
-  // অ্যাডমিনের সেট করা ডিফল্ট পিছনের ডিজাইন (Talimat → ডকুমেন্টস টেমপ্লেট → আইডি কার্ড ব্যাক)। ব্যবহারকারী
+  // আগে সেভ করা ডিফল্ট পিছনের ডিজাইন (না থাকলে বিল্ট-ইন ডিফল্ট)। ব্যবহারকারী
   // ড্রপডাউনে নিজে বেছে নিলে (বা print URL-এ id_back থাকলে) আর ডিফল্ট দিয়ে ওভাররাইট হয় না।
   const tenantBackDefault = useIdCardBackStore((s) => s.settings?.default_design_id) ?? DEFAULT_ID_CARD_BACK_ID;
   const fetchIdCardBackSettings = useIdCardBackStore((s) => s.fetchSettings);
@@ -293,6 +294,7 @@ const ReportShell = ({
 
   const showMarksheetPanel = effectiveReport.printable === "marksheet" && marksheetPanelOpen;
   const showAdmitCardPanel = effectiveReport.printable === "admit-card" && admitCardPanelOpen;
+  const showIdCardPanel = effectiveReport.printable === "id-card" && idCardPanelOpen;
 
   // The "ফলাফল" / "ফলাফল (মেধাক্রম অনুযায়ী)" reports are the only ones whose
   // endpoint understands page/page_size - every other report keeps loading
@@ -507,8 +509,7 @@ const ReportShell = ({
   };
 
   // ডিজাইন বদলালে কাগজের দিকও সেটার সাথে মিলিয়ে নেয় (ল্যান্ডস্কেপ সনদ → ল্যান্ডস্কেপ পাতা),
-  // যাতে ডিজাইন ছোট হয়ে আঁটার বদলে পুরো পাতা জুড়ে বসে। DB টেমপ্লেটের মাপ তালিকায় নেই,
-  // তাই শুধু বিল্ট-ইন ডিজাইনে প্রযোজ্য।
+  // যাতে ডিজাইন ছোট হয়ে আঁটার বদলে পুরো পাতা জুড়ে বসে।
   const handleTemplateChange = (id: number | null) => {
     setSelectedTemplateId(id);
     // আইডি কার্ড: দুই পাশ বাছা থাকলে সামনের ডিজাইনের সাথে মেলানো পিছনের ডিজাইন বসে (পরে আলাদা করে বদলানো যায়)।
@@ -542,10 +543,13 @@ const ReportShell = ({
       : { top, right, bottom, left };
   });
 
+  // প্রবেশপত্রে ডিফল্ট মার্জিন ডিজাইন অনুযায়ী (সাধারণ = অল্প, অন্যগুলো = ০) - তাই সেখানে ডিজাইন বদলালেও
+  // মার্জিন রিসেট হয়; অন্য রিপোর্টে ডিজাইন বদলালে ইউজারের দেওয়া মার্জিন থাকে।
+  const marginDesignKey = activeReport.printable === "admit-card" ? selectedTemplateId : null;
   useEffect(() => {
-    setMargins(printMargins ?? getReportDefaultMargins(paperSize, activeReport.printable));
+    setMargins(printMargins ?? getReportDefaultMargins(paperSize, activeReport.printable, marginDesignKey));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paperSize, activeReport.printable]);
+  }, [paperSize, activeReport.printable, marginDesignKey]);
 
   // Print-mode only, runs once on mount: hydrates the filter state a headless
   // browser can't set by clicking through the UI, straight from the URL
@@ -667,27 +671,6 @@ const ReportShell = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [loadTrigger, examsLoaded, hydrated]);
 
-  useEffect(() => {
-    const documentType = activeReport.documentType;
-    if (!documentType) {
-      setTemplates([]);
-      return;
-    }
-
-    let cancelled = false;
-    listTemplates(documentType)
-      .then((list) => {
-        if (!cancelled) setTemplates(list);
-      })
-      .catch(() => {
-        if (!cancelled) setTemplates([]);
-      });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [activeReport.documentType]);
-
   // Subjects/books are tied to a class (see reports.repository.ts's
   // `b.class_id = s.class_id` join), so listing every subject across ALL
   // loaded classes at once would jumble together books that don't even
@@ -708,23 +691,7 @@ const ReportShell = ({
     return Array.from(map.entries()).map(([key, name]) => ({ key, name }));
   }, [rows, activeReport.hasSubjectFilter, selectedClass, lang]);
 
-  const searchedRows = filterPeopleBySearch(rows, search, (row) => ({
-    text: [
-      row.name,
-      row.name_bn,
-      row.student_name,
-      row.teacher_name,
-      row.father_name,
-      row.mother_name,
-      row.class_name,
-      row.division_name,
-      row.exam_name,
-      row.status,
-    ],
-    registrationNo: row.registration_no,
-    roll: row.roll,
-    phones: [row.guardian_phone, row.mobile, row.phone],
-  }), { numericQueryIdsOnly: true });
+  const searchedRows = searchPeople(rows, search);
 
   const filteredRows = searchedRows.filter((row) => {
     const rowDivisionId = String(getRowDivisionId(row));
@@ -935,7 +902,7 @@ const ReportShell = ({
 
         <main
           className={`min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 ${
-            showMarksheetPanel ? "overflow-clip" : "overflow-hidden"
+            showMarksheetPanel || showIdCardPanel ? "overflow-clip" : "overflow-hidden"
           }`}
         >
           <div className="no-print border-b border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900 sm:p-4">
@@ -1016,7 +983,6 @@ const ReportShell = ({
               onOrientationChange={setOrientation}
               margins={margins}
               onMarginsChange={setMargins}
-              templates={templates}
               selectedTemplateId={selectedTemplateId}
               onTemplateChange={handleTemplateChange}
               cardsPerPage={cardsPerPage}
@@ -1034,6 +1000,8 @@ const ReportShell = ({
               onMarksheetPanelToggle={() => setMarksheetPanelOpen((prev) => !prev)}
               admitCardPanelOpen={admitCardPanelOpen}
               onAdmitCardPanelToggle={() => setAdmitCardPanelOpen((prev) => !prev)}
+              idCardPanelOpen={idCardPanelOpen}
+              onIdCardPanelToggle={() => setIdCardPanelOpen((prev) => !prev)}
               beforeMargins={
                 supportsPageColumns ? <PageColumnSelector value={pageColumns} onChange={setPageColumns} /> : null
               }
@@ -1171,7 +1139,7 @@ const ReportShell = ({
               exactly as before. */}
           <div
             className={
-              showMarksheetPanel || showAdmitCardPanel
+              showMarksheetPanel || showAdmitCardPanel || showIdCardPanel
                 ? "flex flex-col bg-[#eef2f7] lg:flex-row lg:items-start"
                 : undefined
             }
@@ -1197,6 +1165,12 @@ const ReportShell = ({
             </div>
             {showMarksheetPanel && <MarksheetSettingsPanel onClose={() => setMarksheetPanelOpen(false)} />}
             {showAdmitCardPanel && <AdmitCardSettingsPanel onClose={() => setAdmitCardPanelOpen(false)} />}
+            {showIdCardPanel && (
+              <IdCardSettingsPanel
+                onClose={() => setIdCardPanelOpen(false)}
+                backVisible={!!effectiveReport.backOnly || (cardsPerPage === "1" && idCardPairBackId !== null)}
+              />
+            )}
           </div>
         </main>
       </div>

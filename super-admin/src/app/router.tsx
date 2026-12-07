@@ -28,12 +28,6 @@ const SuperAdminPlansPage = lazy(
 const SuperAdminWebsiteControlPage = lazy(
   () => import("../features/super-admin/website-control/SuperAdminWebsiteControlPage"),
 );
-const SuperAdminDocumentTemplatesPage = lazy(
-  () => import("../features/super-admin/document-templates/SuperAdminDocumentTemplatesPage"),
-);
-const SuperAdminDocumentTemplateEditorPage = lazy(
-  () => import("../features/super-admin/document-templates/SuperAdminDocumentTemplateEditorPage"),
-);
 const SuperAdminSettingsPage = lazy(
   () => import("../features/super-admin/settings/SuperAdminSettingsPage"),
 );
@@ -89,11 +83,6 @@ export const router = createBrowserRouter([
       { path: "madrasas/trash", element: withSuspense(<SuperAdminMadrasasTrashPage />) },
       { path: "madrasas/:id/staff", element: withSuspense(<SuperAdminMadrasaStaffPage />) },
       { path: "plans", element: withSuspense(<SuperAdminPlansPage />) },
-      { path: "document-templates", element: withSuspense(<SuperAdminDocumentTemplatesPage />) },
-      {
-        path: "document-templates/:id/edit",
-        element: withSuspense(<SuperAdminDocumentTemplateEditorPage />),
-      },
       { path: "websites", element: withSuspense(<SuperAdminWebsiteControlPage />) },
       { path: "catalog", element: withSuspense(<SuperAdminCatalogPage />) },
       { path: "fee-structure-templates", element: withSuspense(<SuperAdminDefaultFeeStructuresPage />) },

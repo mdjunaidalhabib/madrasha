@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from "react-router-dom";
-import { Settings2, Layers, ClipboardCheck, BarChart3, FileBadge2, CalendarRange, Megaphone, Hash } from "lucide-react";
+import { Settings2, Layers, ClipboardCheck, BarChart3, CalendarRange, Megaphone, Hash } from "lucide-react";
 import { prefetchAdminRoute } from "../../../app/routePrefetch";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { talimatSettingsText } from "./talimatSettings.text";
@@ -8,7 +8,6 @@ const SETTINGS_NAV_ITEMS = [
   { key: "class-book", labelKey: "navClassBook", icon: Layers },
   { key: "exam", labelKey: "navExam", icon: ClipboardCheck },
   { key: "grade", labelKey: "navGrade", icon: BarChart3 },
-  { key: "documents", labelKey: "navDocuments", icon: FileBadge2 },
   { key: "notices", labelKey: "navNotices", icon: Megaphone },
   { key: "sessions", labelKey: "navSessions", icon: CalendarRange },
   { key: "registration", labelKey: "navRegistration", icon: Hash },

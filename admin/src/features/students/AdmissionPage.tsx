@@ -29,6 +29,7 @@ import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgre
 import { academicExcelId, appendAcademicExcelIds } from "../../utils/academicExcelIds";
 
 import type { AdmissionFormData, AdmissionFormErrors } from "@madrasha/shared-ui/src/components/admission/types";
+import SearchInput from "../../components/common/SearchInput";
 export type { AdmissionFormData, AdmissionFormErrors } from "@madrasha/shared-ui/src/components/admission/types";
 
 interface PreviousStudentData {
@@ -810,7 +811,7 @@ const AdmissionPage = () => {
               ) : (
                 <>
                   <label htmlFor="existing-student-search" className="mb-2 block text-sm font-medium">{t.findStudent}</label>
-                  <input id="existing-student-search" type="search" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} placeholder={t.searchPlaceholder} maxLength={100} className="w-full rounded-lg border border-gray-300 bg-white px-3 py-3 dark:border-slate-600 dark:bg-slate-800" />
+                  <SearchInput id="existing-student-search" size="lg" value={searchQuery} onChange={setSearchQuery} maxLength={100} />
                   <div aria-live="polite" className="mt-2 text-sm">
                     {searchLoading ? t.searching : searchError ? t.searchFailed : !canSearch ? t.searchHint : searchResults.length === 0 ? t.noStudents : t.searchLimit}
                   </div>

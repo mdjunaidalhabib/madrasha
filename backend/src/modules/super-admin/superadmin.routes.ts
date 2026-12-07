@@ -132,21 +132,6 @@ import {
 } from "./vendor-promo.controller";
 
 /* =========================
-   Document template handlers
-========================= */
-import {
-  listSystemTemplates,
-  getSystemTemplate,
-  createSystemTemplate,
-  saveSystemDraft,
-  publishSystemTemplate,
-  updateSystemTemplateMeta,
-  deleteSystemTemplate,
-  setSystemDefaultTemplate,
-  uploadSystemTemplateBackground,
-} from "./document-templates.controller";
-
-/* =========================
    Platform settings handlers
 ========================= */
 import {
@@ -345,21 +330,6 @@ router.post("/vendor-promo/services", superAdminMiddleware, createVendorService)
 router.put("/vendor-promo/services/reorder", superAdminMiddleware, reorderVendorServices);
 router.put("/vendor-promo/services/:id", superAdminMiddleware, updateVendorService);
 router.delete("/vendor-promo/services/:id", superAdminMiddleware, deleteVendorService);
-
-/* =====================================================
-   DOCUMENT TEMPLATES (System Template Library)
-   Base: /api/super/document-templates
-===================================================== */
-
-router.get("/document-templates", superAdminMiddleware, listSystemTemplates);
-router.post("/document-templates", superAdminMiddleware, createSystemTemplate);
-router.post("/document-templates/upload-background", superAdminMiddleware, uploadSystemTemplateBackground);
-router.put("/document-templates/:id/draft", superAdminMiddleware, saveSystemDraft);
-router.post("/document-templates/:id/publish", superAdminMiddleware, publishSystemTemplate);
-router.post("/document-templates/:id/set-system-default", superAdminMiddleware, setSystemDefaultTemplate);
-router.put("/document-templates/:id", superAdminMiddleware, updateSystemTemplateMeta);
-router.delete("/document-templates/:id", superAdminMiddleware, deleteSystemTemplate);
-router.get("/document-templates/:id", superAdminMiddleware, getSystemTemplate);
 
 /* =====================================================
    PLATFORM SETTINGS (Super Admin's own account-level config)

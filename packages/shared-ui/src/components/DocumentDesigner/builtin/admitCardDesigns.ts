@@ -5,9 +5,9 @@ import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, titleRibb
 /**
  * প্রবেশপত্র - ল্যান্ডস্কেপ 190 × 132 mm (718 × 499 px)।
  *
- * এই মাপে বানানোর কারণ: A4 পোর্ট্রেটে (১০ মিমি মার্জিন, কনটেন্ট 190 × 277) ঠিক
- * ২টি উপর-নিচে বসে - প্রতিটি A4-এর অর্ধেক - আবার A5 ল্যান্ডস্কেপে (৭ মিমি
- * মার্জিন, কনটেন্ট 196 × 134) একটি ১০০% মাপে ঠিকঠাক বসে, স্কেল ছোট করা লাগে না।
+ * এই মাপে বানানোর কারণ: A4 পোর্ট্রেটে ঠিক ২টি উপর-নিচে বসে - প্রতিটি A4-এর
+ * অর্ধেক - আবার A5 ল্যান্ডস্কেপে একটি ১০০% মাপে বসে। পাতার ডিফল্ট মার্জিন:
+ * সাধারণ ডিজাইনে চার পাশে ৫ মিমি, বাকি ডিজাইনে ০ (দেখুন getReportDefaultMargins)।
  */
 export const ADMIT_CARD_WIDTH = 718;
 export const ADMIT_CARD_HEIGHT = 499;
@@ -421,20 +421,20 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
 /** id অনুযায়ী চারটা বিল্ট-ইন প্রবেশপত্র ডিজাইনের যেকোনোটা লাইভ ফিল্ড-সেটিংসসহ বানায় -
  * useDocumentLayout এটাই কল করে ADMIT_CARD-এ কোনো DB টেমপ্লেট বাছা না থাকলে (id
  * null/undefined বা এই চারটার কোনো একটার ঋণাত্মক id)। */
+const COLOURED_ADMIT_CARD_BUILDERS: Record<number, (fields: AdmitCardFieldSetting[]) => BuiltinDesign> = {
+  [-202]: formalBlue,
+  [-204]: modernSidebar,
+  [-206]: tealSemester,
+};
+
+/** id-টা "সাধারণ (ডিফল্ট)" ডিজাইনে গিয়ে পড়ে কি না (null/অচেনা id-ও সাধারণ) - পাতার
+ * ডিফল্ট মার্জিন এটার ওপর নির্ভর করে (দেখুন getReportDefaultMargins)। */
+export const isPlainAdmitCardDesign = (id: number | null | undefined): boolean =>
+  id == null || !COLOURED_ADMIT_CARD_BUILDERS[id];
+
 export const buildAdmitCardDesign = (
   id: number | null | undefined,
   fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS,
-): BuiltinDesign => {
-  switch (id) {
-    case -202:
-      return formalBlue(fields);
-    case -204:
-      return modernSidebar(fields);
-    case -206:
-      return tealSemester(fields);
-    default:
-      return plain(fields);
-  }
-};
+): BuiltinDesign => (isPlainAdmitCardDesign(id) ? plain : COLOURED_ADMIT_CARD_BUILDERS[id as number])(fields);
 
 export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), tealSemester(), formalBlue(), modernSidebar()];

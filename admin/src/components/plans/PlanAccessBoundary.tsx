@@ -12,6 +12,7 @@ import PlanBadge from "../topbar/PlanBadge";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
 import type { MyPlan } from "../../services/planApi";
 import PlanUnavailableScreen from "./PlanUnavailableScreen";
+import AdminShellSkeleton from "../common/AdminShellSkeleton";
 import { probeConnection } from "@madrasha/shared-ui/src/pwa/NetworkStatus";
 
 /* Last good plan per tenant+user, so a reload while offline opens the app
@@ -154,7 +155,9 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
     useAuthStore.getState().logout();
   };
 
-  if (!plan && !block && !failed) return <PageLoader />;
+  // Same layout as the panel itself, so plan check -> shell is seamless
+  // (a full white spinner here was the "white screen" between skeletons).
+  if (!plan && !block && !failed) return <AdminShellSkeleton />;
   if (!plan && !block && failed) {
     return (
       <PlanUnavailableScreen

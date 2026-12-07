@@ -14,12 +14,8 @@
  *    `ShapeElement`) — one shared prop interface (`DocumentElementProps`)
  *  - `renderLayer` — the single engine function that maps a layer to its
  *    element, shared by every consumer (designer, preview, future exports)
- *  - `DocumentDesigner` — reusable shell for a concrete per-document designer
  *  - `DocumentPreview` — read-only render of a layout for one record
  */
-
-export { default as DocumentDesigner } from "./DocumentDesigner";
-export type { DocumentDesignerProps } from "./DocumentDesigner";
 
 export { default as DocumentPreview } from "./DocumentPreview";
 export type { DocumentPreviewProps } from "./DocumentPreview";

@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Clock3,
   Plus,
-  Search,
   Users,
   X,
 } from "lucide-react";
@@ -22,6 +21,7 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import api, { cachedGet } from "../../services/api";
 import { teacherAssignmentText } from "./teacherAssignment.text";
 import TeacherAssignmentCard, { type Assignment } from "./TeacherAssignmentCard";
+import SearchInput from "../../components/common/SearchInput";
 
 type Teacher = { id: number; name_bn: string };
 type Division = { division_id: number; division_name_bn: string };
@@ -305,19 +305,7 @@ export default function TeacherAssignmentPanel() {
           </div>
           <Card padding="sm">
             <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_200px_200px]">
-              <div className="relative">
-                <Search
-                  size={17}
-                  className="pointer-events-none absolute start-3 top-3 text-slate-400"
-                />
-                <Input
-                  aria-label={t.search}
-                  placeholder={t.search}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  className="ps-10"
-                />
-              </div>
+              <SearchInput placeholder={t.search} value={query} onChange={setQuery} />
               <select
                 aria-label={t.division}
                 className={selectStyle}

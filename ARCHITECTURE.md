@@ -256,17 +256,19 @@ institutions without a logo have no preview image. Metadata responses are
 not cached by the frontend. Social networks may retain previews already
 scraped before deployment and require their preview cache to be refreshed.
 
-## Document designer
+## Printable document designs
 
 ```txt
-packages/shared-ui/src/components/DocumentDesigner/   Canvas-based layout editor
-  (layers, elements, render engine) — used by both the admin app's template
-  library (talimat/reports) and the super-admin app's system-template editor.
+packages/shared-ui/src/components/DocumentDesigner/   Read-only render engine
+  (layers, elements, DocumentPreview) + builtin/ code-defined designs
 ```
 
-Reachable at Talimat -> Settings -> Documents (`talimat/settings/documents`,
-editor at `talimat/settings/documents/:type/:id/edit`) in the admin app, and
-at `/document-templates` in the super-admin app.
+Every printable document (ID card, admit card, certificate, marksheet, book
+label, ...) uses built-in designs defined in code (`builtin/registry.ts`,
+negative ids). The old editable "Document Templates" library/designer (admin
+Talimat -> Settings -> Documents and super-admin `/document-templates`) was
+removed; old links redirect to Reports -> Documents. The `document_templates`
+tables still exist in the schema but nothing reads or writes them.
 
 ## Global Back & Refresh (`packages/shared-ui/src/navigation/`)
 

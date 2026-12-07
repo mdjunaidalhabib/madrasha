@@ -610,7 +610,18 @@ export class FeeRepository {
         paidAmount: true,
         waivedAmount: true,
         status: true,
-        student: { select: { id: true, nameBn: true, roll: true } },
+        // registrationNo + guardian phones: the admin search box matches name / reg no / phone
+        student: {
+          select: {
+            id: true,
+            nameBn: true,
+            roll: true,
+            registrationNo: true,
+            guardianPhone: true,
+            guardianPhone2: true,
+            altGuardianPhone: true,
+          },
+        },
       },
     });
   }

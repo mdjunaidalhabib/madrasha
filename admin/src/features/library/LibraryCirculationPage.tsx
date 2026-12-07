@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Search, X, BookPlus, Undo2, AlertTriangle, ShieldAlert } from "lucide-react";
+import { X, BookPlus, Undo2, AlertTriangle, ShieldAlert } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import { libraryBookApi, libraryBorrowApi } from "../../services/phase2Api";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -8,6 +8,8 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { commonText, formatCurrency, formatDate, formatNumber, getLang, getText, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { libraryText } from "./library.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type PersonOption = { id: number; name_bn?: string; roll?: number; registration_no?: number | string | null };
 
@@ -107,17 +109,9 @@ const LibraryCirculationPage = () => {
   }, []);
 
   const borrowerSuggestions = useMemo(() => {
-    const q = borrowerQuery.trim().toLowerCase();
-    if (!q) return [];
+    if (!borrowerQuery.trim()) return [];
     const pool = borrowerType === "student" ? allStudents : allTeachers;
-    return pool
-      .filter((p) => {
-        const name = (p.name_bn || "").toLowerCase();
-        const roll = String(p.roll ?? "");
-        const regNo = String(p.registration_no ?? "");
-        return name.includes(q) || roll.includes(q) || regNo.includes(q) || String(p.id) === q;
-      })
-      .slice(0, 8);
+    return searchPeople(pool, borrowerQuery).slice(0, 8);
   }, [allStudents, allTeachers, borrowerType, borrowerQuery]);
 
   const openIssueModal = async () => {
@@ -290,19 +284,14 @@ const LibraryCirculationPage = () => {
                 </button>
               </div>
             ) : (
-              <div className="relative">
-                <Search size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-                <input
-                  type="text"
-                  value={borrowerQuery}
-                  onChange={(e) => {
-                    setBorrowerQuery(e.target.value);
-                    setShowSuggestions(true);
-                  }}
-                  onFocus={() => setShowSuggestions(true)}
-                  placeholder={t.searchPlaceholder}
-                  className="h-9 w-full rounded-md border border-gray-300 ps-8 pe-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
+              <SearchInput
+                value={borrowerQuery}
+                onChange={(next) => {
+                  setBorrowerQuery(next);
+                  setShowSuggestions(true);
+                }}
+                onFocus={() => setShowSuggestions(true)}
+              >
                 {showSuggestions && borrowerQuery.trim() && (
                   <div className="absolute start-0 end-0 top-full z-10 mt-1 max-h-56 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
                     {borrowerSuggestions.length === 0 ? (
@@ -326,7 +315,7 @@ const LibraryCirculationPage = () => {
                     )}
                   </div>
                 )}
-              </div>
+              </SearchInput>
             )}
           </div>
 

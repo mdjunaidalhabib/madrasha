@@ -247,8 +247,6 @@ model Madrasa {
   notificationLogs             NotificationLog[]
   notificationSettings         NotificationSetting[]
   guardians                    Guardian[]
-  documentTemplates            DocumentTemplate[]
-  tenantDocumentDefaults       TenantDocumentDefault[]
   printableNotices             PrintableNotice[]
   questionPapers               QuestionPaper[]
   questionPaperClosingTemplates QuestionPaperClosingTemplate[]

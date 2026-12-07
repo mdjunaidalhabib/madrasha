@@ -19,6 +19,8 @@ import { transcriptBorderUri } from "./transcriptBorder";
  */
 const STAGE_W = 794;
 const STAGE_H = 1123;
+// লোগো-ওয়াটারমার্কের মাপ (px) - ভেতরের লেখার অংশ (৬৫৪px চওড়া) ছাড়িয়ে যায় না।
+const WATERMARK_SIZE = 540;
 
 const INK = "#111827";
 const MUTED = "#475569";
@@ -49,6 +51,8 @@ type Props = {
   signatures: SignatureItem[];
   t: ReportText;
   isMadrasa: boolean;
+  // মার্কশিট সেটিং-এর "ওয়াটারমার্ক দেখাবে" সুইচ।
+  showWatermark?: boolean;
 };
 
 const gradeRange = (grade: any) => ({
@@ -67,7 +71,7 @@ const IdentityRow = ({ label, value }: { label: string; value: ReactNode }) => (
   </div>
 );
 
-const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadrasa }: Props) => {
+const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadrasa, showWatermark = true }: Props) => {
   const box = usePageContentBoxMm();
   const branding = useBrandingStore((s) => s.branding);
   const { generalGrades, madrasaGrades } = useDivisionGradeScales<any>(row?.class_id, row?.division_id);
@@ -134,16 +138,17 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     >
       <img src={border} alt="" style={{ position: "absolute", inset: 0, width: STAGE_W, height: STAGE_H }} />
 
-      {logo && (
+      {/* লোগো-ওয়াটারমার্ক: পাতার ঠিক মাঝখানে (আড়াআড়ি ও লম্বালম্বি)। */}
+      {showWatermark && logo && (
         <img
           src={logo}
           alt=""
           style={{
             position: "absolute",
-            left: (STAGE_W - 420) / 2,
-            top: 560,
-            width: 420,
-            height: 420,
+            left: (STAGE_W - WATERMARK_SIZE) / 2,
+            top: (STAGE_H - WATERMARK_SIZE) / 2,
+            width: WATERMARK_SIZE,
+            height: WATERMARK_SIZE,
             objectFit: "contain",
             opacity: 0.07,
           }}

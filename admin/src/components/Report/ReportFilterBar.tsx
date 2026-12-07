@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-import { Link } from "react-router-dom";
-import { Search, Settings2, X } from "lucide-react";
+import { X } from "lucide-react";
 import DataExportPrintActions, {
   Orientation,
   PaperSize,
@@ -16,7 +15,6 @@ import {
   ReportColumn,
   ReportMenuItem,
 } from "../../../src/features/reports/types";
-import type { TemplateListItemDto } from "../../services/documentTemplateLibraryApi";
 import {
   DEFAULT_ID_CARD_BACK_ID,
   getDefaultBuiltinBackDesign,
@@ -26,9 +24,11 @@ import {
 import type { CardsPerPage } from "../../store/selectedTemplateOverrideStore";
 import { MarksheetSettingsToggleButton } from "./student/MarksheetSignatureControls";
 import { AdmitCardSettingsToggleButton } from "./documents/AdmitCardFieldControls";
+import { IdCardSettingsToggleButton } from "./documents/IdCardBackControls";
 import NoticeBoardPicker from "./documents/NoticeBoardPicker";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { reportUiText } from "./reportUi.text";
+import SearchInput from "../common/SearchInput";
 
 const fieldClass =
   "h-8 w-full rounded-md border border-slate-200 bg-white px-2 text-[13px] text-slate-700 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus:ring-blue-900/40 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500";
@@ -66,7 +66,6 @@ type ReportFilterBarProps = {
   onOrientationChange: (value: Orientation) => void;
   margins: PageMargins;
   onMarginsChange: (value: PageMargins) => void;
-  templates: TemplateListItemDto[];
   selectedTemplateId: number | null;
   onTemplateChange: (value: number | null) => void;
   cardsPerPage: CardsPerPage;
@@ -87,6 +86,9 @@ type ReportFilterBarProps = {
   /** Admit-card report only: whether the docked field-settings panel is open, and how to toggle it. */
   admitCardPanelOpen?: boolean;
   onAdmitCardPanelToggle?: () => void;
+  /** ID-card report only: docked "কার্ড সেটিং" panel (back-side details) open state + toggle. */
+  idCardPanelOpen?: boolean;
+  onIdCardPanelToggle?: () => void;
   /** টুলবারের ২য় লাইনে পেজ সেটআপের পাশে বসে (যেমন কলাম মেনু, প্রতি পেজে হেডার টগল)। */
   setupExtras?: ReactNode;
   beforeMargins?: ReactNode;
@@ -138,7 +140,6 @@ const ReportFilterBar = ({
   onOrientationChange,
   margins,
   onMarginsChange,
-  templates,
   selectedTemplateId,
   onTemplateChange,
   cardsPerPage,
@@ -153,6 +154,8 @@ const ReportFilterBar = ({
   onMarksheetPanelToggle,
   admitCardPanelOpen = false,
   onAdmitCardPanelToggle,
+  idCardPanelOpen = false,
+  onIdCardPanelToggle,
   setupExtras,
   beforeMargins,
   summary,
@@ -166,16 +169,12 @@ const ReportFilterBar = ({
       {/* লাইন ১: কী দেখব - ডেটা ফিল্টার ও ডিজাইন বাছাই */}
       <div className="flex flex-wrap items-center gap-1.5">
         {showSearch && (
-          <div className="relative w-full min-w-[150px] flex-1 sm:w-auto sm:flex-none sm:basis-[170px]">
-            <Search className="pointer-events-none absolute start-2 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              placeholder={ui.searchPlaceholder}
-              value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              className={`${fieldClass} ps-6`}
-            />
-          </div>
+          <SearchInput
+            size="sm"
+            value={search}
+            onChange={onSearchChange}
+            className="w-full min-w-[150px] flex-1 sm:w-auto sm:flex-none sm:basis-[170px]"
+          />
         )}
 
         {activeReport.printable === "notice-board" && (
@@ -284,15 +283,6 @@ const ReportFilterBar = ({
                 ))}
               </optgroup>
             )}
-            {templates.length > 0 && (
-              <optgroup label={ui.myTemplates}>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
           </FilterSelect>
         )}
 
@@ -313,15 +303,6 @@ const ReportFilterBar = ({
                 </option>
               ))}
             </optgroup>
-            {templates.length > 0 && (
-              <optgroup label={ui.myTemplates}>
-                {templates.map((tpl) => (
-                  <option key={tpl.id} value={tpl.id}>
-                    {tpl.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
           </FilterSelect>
         )}
 
@@ -365,14 +346,8 @@ const ReportFilterBar = ({
           <AdmitCardSettingsToggleButton open={admitCardPanelOpen} onToggle={onAdmitCardPanelToggle} />
         )}
 
-        {activeReport.documentType && (
-          <Link
-            to={`/talimat/settings/documents`}
-            className="flex h-8 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-blue-200 bg-blue-50 px-2 text-[13px] font-semibold text-blue-700 transition hover:bg-blue-100 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-400 dark:hover:bg-blue-950/50"
-          >
-            <Settings2 className="h-3 w-3" />
-            {ui.templates}
-          </Link>
+        {activeReport.printable === "id-card" && onIdCardPanelToggle && (
+          <IdCardSettingsToggleButton open={idCardPanelOpen} onToggle={onIdCardPanelToggle} />
         )}
 
         {(search || selectedDivision || selectedClass || selectedSubject) && (
@@ -404,7 +379,7 @@ const ReportFilterBar = ({
           onOrientationChange={onOrientationChange}
           margins={margins}
           onMarginsChange={onMarginsChange}
-          defaultMargins={getReportDefaultMargins(paperSize, activeReport.printable)}
+          defaultMargins={getReportDefaultMargins(paperSize, activeReport.printable, selectedTemplateId)}
           serverPdfExport={serverPdfExport}
         />
       </div>

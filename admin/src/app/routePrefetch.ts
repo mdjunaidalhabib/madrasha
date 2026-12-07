@@ -22,7 +22,6 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "talimat/settings/class-book": () => import("../features/talimat/settings/ClassBookSettingsPage"),
   "talimat/settings/exam": () => import("../features/talimat/settings/ExamSettingsPage"),
   "talimat/settings/grade": () => import("../features/talimat/settings/GradeSettingsPage"),
-  "talimat/settings/documents": () => import("../features/talimat/TalimatDocumentsPage"),
   "talimat/settings/sessions": () => import("../features/session/SessionPage"),
   "talimat/settings/registration": () =>
     import("../features/talimat/settings/RegistrationBlockSettingsPage"),

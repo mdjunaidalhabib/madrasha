@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, RotateCcw, Search } from "lucide-react";
+import { RefreshCw, RotateCcw } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import TableSkeleton from "@madrasha/shared-ui/src/components/ui/TableSkeleton";
@@ -17,6 +17,7 @@ import {
   translateActivityAction,
   translateEntityName,
 } from "./activity.text";
+import SearchInput from "../../components/common/SearchInput";
 
 const RETENTION_DAYS = 90;
 const DEFAULT_DAYS = 3;
@@ -316,22 +317,14 @@ export default function ActivityPage() {
           setPage(1);
         }}
       >
-        <label className="relative min-w-[220px] flex-[1_1_260px]">
-          <span className="sr-only">{t.searchLabel}</span>
-          <Search
-            size={16}
-            className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400"
-            aria-hidden
-          />
-          <input
-            type="search"
-            maxLength={200}
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-            placeholder={t.searchPlaceholder}
-            className={`${CONTROL} w-full ps-8`}
-          />
-        </label>
+        <SearchInput
+          aria-label={t.searchLabel}
+          maxLength={200}
+          value={searchInput}
+          onChange={setSearchInput}
+          placeholder={t.searchPlaceholder}
+          className="min-w-[220px] flex-[1_1_260px]"
+        />
 
         <select
           aria-label={t.moduleLabel}

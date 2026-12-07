@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import api, { cachedGet } from "../../../services/api";
 import { useAuthStore } from "../../../store/authStore";
 import { hasPermission } from "../../../utils/permissions";
-import { filterPeopleBySearch } from "../../../utils/personSearch";
+import { searchPeople } from "../../../utils/personSearch";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useText, getText } from "@madrasha/shared-ui/src/i18n";
 import { peopleToolsText } from "./peopleTools.text";
@@ -141,12 +141,7 @@ export function usePeopleDirectory(extraParams: Record<string, string> = {}) {
 
   const searched = useMemo(
     () =>
-      filterPeopleBySearch(
-        scoped,
-        search,
-        (p) => ({ text: [p.name, p.subtitle], registrationNo: p.regNo, roll: p.roll }),
-        { numericQueryIdsOnly: true },
-      ),
+      searchPeople(scoped, search, (p) => p.raw),
     [scoped, search],
   );
 

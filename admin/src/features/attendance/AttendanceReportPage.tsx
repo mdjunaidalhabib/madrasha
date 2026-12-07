@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { History, LayoutDashboard, Search, Settings2 } from "lucide-react";
+import { History, LayoutDashboard, Settings2 } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import DataExportPrintActions from "../../components/common/DataExportPrintActions";
 import {
@@ -18,6 +18,8 @@ import StatTile from "@madrasha/shared-ui/src/components/ui/StatTile";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { formatDate, formatNumber, getText, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import { attendanceText } from "./attendance.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type Division = { division_id: number; division_name_bn: string };
 type ClassItem = { class_id: number; class_name_bn: string; division_id?: number };
@@ -224,9 +226,9 @@ const AttendanceReportPage = () => {
   }, [selectedClass, studentsInClass, allStudents, academicYear]);
 
   const studentNameById = useMemo(() => {
-    const map = new Map<string, { name: string; roll: number | string }>();
+    const map = new Map<string, { name: string; roll: number | string; raw: object }>();
     for (const student of reportStudents) {
-      map.set(String(student.id), { name: student.name_bn || tx.common.noName, roll: student.roll ?? "-" });
+      map.set(String(student.id), { name: student.name_bn || tx.common.noName, roll: student.roll ?? "-", raw: student });
     }
     return map;
   }, [reportStudents, tx]);
@@ -327,15 +329,8 @@ const AttendanceReportPage = () => {
   }, [stats]);
 
   const statsRows = useMemo(() => {
-    const query = studentSearch.trim().toLowerCase();
-    return stats
-      .map((row) => ({ ...row, info: studentNameById.get(String(row.attendee_id)) }))
-      .filter(
-        (row) =>
-          !query ||
-          String(row.info?.name ?? "").toLowerCase().includes(query) ||
-          String(row.info?.roll ?? "") === query,
-      )
+    const withInfo = stats.map((row) => ({ ...row, info: studentNameById.get(String(row.attendee_id)) }));
+    return searchPeople(withInfo, studentSearch, (row) => row.info?.raw)
       .sort((a, b) => {
         const byRoll = Number(a.info?.roll ?? 0) - Number(b.info?.roll ?? 0);
         if (studentSort === "roll") return byRoll;
@@ -736,17 +731,12 @@ const AttendanceReportPage = () => {
                     <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{t.studentWiseHint}</p>
                   </div>
                   <div className="flex w-full flex-wrap gap-2 sm:w-auto">
-                    <label className="relative flex-1 sm:w-[200px] sm:flex-none">
-                      <Search size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-                      <input
-                        type="search"
-                        value={studentSearch}
-                        onChange={(event) => setStudentSearch(event.target.value)}
-                        placeholder={t.search}
-                        aria-label={t.search}
-                        className="h-8 w-full rounded-md border border-gray-300 ps-8 pe-2 text-xs outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                      />
-                    </label>
+                    <SearchInput
+                      size="sm"
+                      value={studentSearch}
+                      onChange={setStudentSearch}
+                      className="flex-1 sm:w-[200px] sm:flex-none"
+                    />
                     <select
                       value={studentSort}
                       onChange={(event) => setStudentSort(event.target.value as StudentSort)}

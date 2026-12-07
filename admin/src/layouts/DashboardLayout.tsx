@@ -1,7 +1,7 @@
 import PlanAccessBoundary from "../components/plans/PlanAccessBoundary";
 import PlanRenewalBanner from "../components/plans/PlanRenewalBanner";
 import { Outlet, useLocation } from "react-router-dom";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
 import Sidebar from "../components/sidebar/Sidebar";
 import Topbar from "../components/topbar/Topbar";
@@ -50,9 +50,19 @@ function DashboardShell() {
     };
   }, [mobileSidebar]);
 
+  // Last known menu before the first paint (layout effect), so a reload never
+  // flashes skeleton -> blank -> menu while /sidebar is still in flight.
+  const slug = useAuthStore((s) => s.madrasaSlug);
+  const userId = useAuthStore((s) => s.user?.id);
+  useLayoutEffect(() => {
+    useSidebarStore.getState().hydrateFromCache(slug, userId);
+  }, [slug, userId]);
+
   const loadSidebarData = useCallback(async () => {
     await refreshSidebarCounts();
-    if (!useSidebarStore.getState().loaded) useSidebarStore.getState().setItems([]);
+    // Request failed: keep the cached menu (if any) instead of an empty one.
+    const sidebarState = useSidebarStore.getState();
+    if (!sidebarState.loaded) sidebarState.setItems(sidebarState.items);
   }, []);
 
   // Re-syncs permissions/modules against the backend on every app load, not

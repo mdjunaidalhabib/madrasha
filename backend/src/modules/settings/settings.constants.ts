@@ -120,6 +120,8 @@ export const MARKSHEET_FIELD_KEYS = [
   // end, visible by default, for tenants that saved their list before these existed.
   "sig_teacher",
   "sig_principal",
+  // Watermark on/off (same list, no extra column) - missing = shown.
+  "watermark",
 ] as const;
 
 export const DEFAULT_MARKSHEET_FIELDS: { key: string; visible: boolean }[] = MARKSHEET_FIELD_KEYS.map(

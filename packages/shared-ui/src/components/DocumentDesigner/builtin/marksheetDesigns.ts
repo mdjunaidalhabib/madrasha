@@ -7,6 +7,13 @@ import type { BuiltinDesign } from "./types";
  */
 export const TRANSCRIPT_MARKSHEET_ID = -401;
 
+/**
+ * আগের সাদামাটা মার্কশিট (শিরোনাম, তথ্য-গ্রিড, বিষয়ের টেবিল, স্বাক্ষর) - MarksheetList-এর
+ * নিজস্ব JSX দিয়ে আঁকা, ব্র্যান্ড হেডার/প্যাড ও সাধারণ মার্জিনসহ। "মডার্ন" ডিফল্ট হওয়ার পর
+ * এটা রেডিমেড তালিকা থেকে বেছে নেওয়া যায়।
+ */
+export const PLAIN_MARKSHEET_ID = -402;
+
 export const MARKSHEET_DESIGNS: BuiltinDesign[] = [
   {
     id: TRANSCRIPT_MARKSHEET_ID,
@@ -18,6 +25,17 @@ export const MARKSHEET_DESIGNS: BuiltinDesign[] = [
     width: 794,
     height: 1123,
     background: { color: "#fdfcf6" },
+    layers: [],
+  },
+  {
+    id: PLAIN_MARKSHEET_ID,
+    key: "marksheet-plain",
+    type: "MARKSHEET",
+    name: "সাধারণ",
+    description: "শিরোনাম, তথ্য, বিষয়ভিত্তিক নম্বরের টেবিল ও স্বাক্ষরসহ সাদামাটা মার্কশিট (প্যাড/হেডারসহ)",
+    width: 794,
+    height: 1123,
+    background: { color: "#ffffff" },
     layers: [],
   },
 ];

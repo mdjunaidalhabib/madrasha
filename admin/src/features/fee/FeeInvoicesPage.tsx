@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Search, Wallet, CircleCheck, X, Pencil, Check, Users } from "lucide-react";
+import { Wallet, CircleCheck, X, Pencil, Check, Users } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import {
   invoiceApi,
@@ -24,6 +24,8 @@ import { feeInvoicesText } from "./FeeInvoicesPage.text";
 import { invoicePrintText, invoiceStatusText } from "./fee.text";
 import PreviousSessionDuesCard from "./PreviousSessionDuesCard";
 import { previousDuesText } from "./PreviousSessionDues.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type StudentOption = {
   id: number;
@@ -236,17 +238,8 @@ const FeeInvoicesPage = () => {
   }, []);
 
   const studentSuggestions = useMemo(() => {
-    const q = studentQuery.trim().toLowerCase();
-    if (!q) return [];
-    return allStudents
-      .filter((s) => {
-        const name = (s.name_bn || "").toLowerCase();
-        const roll = String(s.roll ?? "");
-        const regNo = String(s.registration_no ?? "");
-        const id = String(s.id);
-        return name.includes(q) || roll.includes(q) || regNo.includes(q) || id === q;
-      })
-      .slice(0, 8);
+    if (!studentQuery.trim()) return [];
+    return searchPeople(allStudents, studentQuery).slice(0, 8);
   }, [allStudents, studentQuery]);
 
   const selectStudent = (student: StudentOption) => {
@@ -600,19 +593,15 @@ const FeeInvoicesPage = () => {
               </button>
             </div>
           )}
-          <div className="relative">
-            <Search size={15} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-            <input
-              type="text"
-              value={studentQuery}
-              onChange={(e) => {
-                setStudentQuery(e.target.value);
-                setShowSuggestions(true);
-              }}
-              onFocus={() => setShowSuggestions(true)}
-              placeholder={t.searchPlaceholder}
-              className="h-11 w-full rounded-md border border-gray-300 ps-8 pe-3 text-base outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            />
+          <SearchInput
+            size="lg"
+            value={studentQuery}
+            onChange={(next) => {
+              setStudentQuery(next);
+              setShowSuggestions(true);
+            }}
+            onFocus={() => setShowSuggestions(true)}
+          >
             {showSuggestions && studentQuery.trim() && (
               <div className="absolute start-0 end-0 top-full z-10 mt-1 max-h-72 overflow-y-auto rounded-lg border border-gray-200 bg-white shadow-lg dark:border-slate-700 dark:bg-slate-800">
                 {studentSuggestions.length === 0 ? (
@@ -638,7 +627,7 @@ const FeeInvoicesPage = () => {
                 )}
               </div>
             )}
-          </div>
+          </SearchInput>
         </div>
 
         {/* Student info card — always visible, dashes until a student is

@@ -439,6 +439,8 @@ export interface PersonOption {
   roll?: string | number | null;
   class_id?: number | null;
   extra?: string | null;
+  /** মূল রেকর্ড — সার্চ এখান থেকে নাম/রেজি. নং/ফোন নেয় (utils/personSearch.ts) */
+  raw?: object;
 }
 
 const listOf = (res: AxiosResponse<any>) => {
@@ -476,6 +478,7 @@ export async function loadPeople(type: AttendeeType): Promise<PersonOption[]> {
     roll: p.roll ?? null,
     class_id: p.class_id != null ? Number(p.class_id) : null,
     extra: p.designation ?? p.phone ?? p.mobile ?? null,
+    raw: p,
   }));
 }
 

@@ -14,7 +14,6 @@ const ALLOWED_FOLDERS = [
   "branding",
   "gallery",
   "certificates",
-  "document-templates",
   "misc",
 ];
 

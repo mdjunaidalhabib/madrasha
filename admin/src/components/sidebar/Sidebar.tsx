@@ -7,7 +7,7 @@ import { useBrandingStore } from "../../store/brandingStore";
 import { logoutSession } from "../../services/profileApi";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
 import AdminSidebarShell from "@madrasha/shared-ui/src/components/shell/AdminSidebarShell";
-import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
+import { SidebarNavSkeleton } from "../common/AdminShellSkeleton";
 import ThemeToggle from "@madrasha/shared-ui/src/components/ui/ThemeToggle";
 import { LanguageSwitcher, commonText, useText, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
 import { sidebarText, sidebarModuleLabel, sidebarChildLabel, pickCustomLabel } from "./sidebar.text";
@@ -205,17 +205,12 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
     </div>
   );
 
-  if (!sidebarLoaded) {
+  // The last known menu (sidebarStore cache) shows at once on reload; the
+  // skeleton is only for a first-ever visit with nothing cached yet.
+  if (!sidebarLoaded && sidebarItems.length === 0) {
     return (
       <AdminSidebarShell className="admin-sidebar" collapsed={collapsed} expandedWidth="w-64" header={header} footer={footer}>
-        <div className="space-y-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <div key={i} className="flex items-center gap-2 px-3 py-2">
-              <Skeleton className="h-[18px] w-[18px] shrink-0 rounded-md" />
-              {!collapsed && <Skeleton className="h-4 flex-1" />}
-            </div>
-          ))}
-        </div>
+        <SidebarNavSkeleton collapsed={collapsed} />
       </AdminSidebarShell>
     );
   }

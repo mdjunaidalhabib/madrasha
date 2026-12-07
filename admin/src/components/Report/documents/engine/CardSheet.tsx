@@ -1,7 +1,7 @@
 import DocumentPreview from "@madrasha/shared-ui/src/components/DocumentDesigner/DocumentPreview";
 import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { usePageContentBoxMm, usePageSheetMm } from "../../pagination/PageGeometryContext";
-import { PX_TO_MM, computeContentGrid, computePaperSplit, computeSingleScale } from "./cardSheetLayout";
+import { PX_TO_MM, computeContentGrid, computeFillScale, computePaperSplit, computeSingleScale } from "./cardSheetLayout";
 
 type Row = Record<string, any>;
 
@@ -10,18 +10,28 @@ export const ScaledCanvas = ({
   layout,
   row,
   scale,
+  scaleY = scale,
   className,
 }: {
   layout: DocumentLayout;
   row: Row;
+  /** অনুভূমিক স্কেল (আর `scaleY` না দিলে উল্লম্বও)। */
   scale: number;
+  /** উল্লম্ব স্কেল - পূর্ণ-জায়গা মোডে সামান্য আলাদা হতে পারে (দেখুন computeFillScale)। */
+  scaleY?: number;
   className?: string;
 }) => (
   <div
     className={className}
-    style={{ width: layout.width * scale, height: layout.height * scale, overflow: "hidden", flex: "none" }}
+    style={{ width: layout.width * scale, height: layout.height * scaleY, overflow: "hidden", flex: "none" }}
   >
-    <DocumentPreview layout={layout} row={row} zoom={scale} />
+    {Math.abs(scaleY - scale) < 1e-6 ? (
+      <DocumentPreview layout={layout} row={row} zoom={scale} />
+    ) : (
+      <div style={{ transform: `scaleY(${scaleY / scale})`, transformOrigin: "top left" }}>
+        <DocumentPreview layout={layout} row={row} zoom={scale} />
+      </div>
+    )}
   </div>
 );
 
@@ -50,9 +60,16 @@ type CardSheetProps = {
   perPage: number;
   /** আইডি কার্ডের পিছনের পাতা - থাকলে (একক শিক্ষার্থী, "দুই পাশ") প্রথম row-র সামনে + পিছন জোড়া বেঁধে মাঝখানে বসে, পাতা ভাগ হয় না। */
   backLayout?: DocumentLayout | null;
+  /** প্রবেশপত্র: কার্ড মার্জিনের ভেতরের পুরো জায়গা জুড়ে বসে (আসল মাপের চেয়ে বড়ও হয়) - মার্জিন ০ হলে
+   * কাগজ/অর্ধেকের কিনারা পর্যন্ত, চারপাশে কোনো ফাঁকা থাকে না। না দিলে আগের মতো (≤ ১০০%, মাঝখানে)। */
+  fill?: boolean;
 };
 
 const GUIDE = "0.25mm dashed #b8b8b8";
+
+/** পূর্ণ-জায়গা (fill) কার্ড মার্জিন-০ কিনারায় এতটা বাইরে যায় ("bleed") - কার্ড আর পাতা হুবহু সমান মাপে হলে
+ * স্কেল/রাউন্ডিংয়ে কিনারায় আধা-পিক্সেলের হালকা সাদা দাগ থাকে; বাড়তিটুকু পাতার overflow:hidden কেটে দেয়। */
+const FILL_BLEED_MM = 0.5;
 
 /** সামনে ও পিছনের মাঝের ফাঁক (mm) - কাছাকাছি, কিন্তু ছাঁটার মতো যথেষ্ট জায়গা রেখে। A5 পোর্ট্রেট
  * (কাগজের প্রস্থ ≤ ১৫০ মিমি; A4 ল্যান্ডস্কেপের ২-আপ অর্ধেকও) জায়গা কম, তাই ফাঁক ছোট। */
@@ -117,7 +134,7 @@ const CardPairSheet = ({
  * মাঝখানে বসে - চার পাশে অন্তত পাতার মার্জিন পরিমাণ ফাঁকা, আর মাঝ বরাবর কাগজ-জোড়া
  * ডটেড কাটার-রেখা; ফলে কাটলে চার পাশে (প্রায়) সমান জায়গা থাকে, যেকোনো কাগজে।
  */
-export const CardSheet = ({ layout, rows, perPage, backLayout }: CardSheetProps) => {
+export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: CardSheetProps) => {
   const box = usePageContentBoxMm();
   const sheet = usePageSheetMm();
   if (!box || !sheet) return null;
@@ -127,6 +144,39 @@ export const CardSheet = ({ layout, rows, perPage, backLayout }: CardSheetProps)
   const cardWidthMm = layout.width * PX_TO_MM;
   const cardHeightMm = layout.height * PX_TO_MM;
   const guide = GUIDE;
+
+  if (perPage <= 1 && fill) {
+    // পূর্ণ-জায়গা: কাগজ − আসল মার্জিন (০.৫ মিমি সেফটি ছাড়া) পুরোটা কার্ড। র‍্যাপার কনটেন্ট-বক্সের মাপেই
+    // থাকে (পাতার উচ্চতা বাড়ে না), কার্ড absolute বসে - সেফটির ০.৫ মিমি পাতার overflow:hidden-এ আঁটে।
+    // মার্জিন ০ যে দিকে, সেদিকে FILL_BLEED_MM বাইরে - পাতার overflow:hidden কেটে দেয়, কিনারায় সাব-পিক্সেল সাদা দাগ থাকে না।
+    const bleed = (side: number) => (side <= 0 ? FILL_BLEED_MM : 0);
+    const originLeftMm = -bleed(sheet.exact.left);
+    const originTopMm = -bleed(sheet.exact.top);
+    const areaWidthMm =
+      sheet.paperWidth - sheet.exact.left - sheet.exact.right + bleed(sheet.exact.left) + bleed(sheet.exact.right);
+    const areaHeightMm =
+      sheet.paperHeight - sheet.exact.top - sheet.exact.bottom + bleed(sheet.exact.top) + bleed(sheet.exact.bottom);
+    const { scaleX, scaleY } = computeFillScale(areaWidthMm, areaHeightMm, cardWidthMm, cardHeightMm);
+    return (
+      <div
+        className="report-card-sheet"
+        style={{ position: "relative", width: `${box.width}mm`, height: `${box.height}mm` }}
+      >
+        {rows[0] && (
+          <div
+            className="print-page-break"
+            style={{
+              position: "absolute",
+              left: `${originLeftMm + (areaWidthMm - cardWidthMm * scaleX) / 2}mm`,
+              top: `${originTopMm + (areaHeightMm - cardHeightMm * scaleY) / 2}mm`,
+            }}
+          >
+            <ScaledCanvas layout={layout} row={rows[0]} scale={scaleX} scaleY={scaleY} />
+          </div>
+        )}
+      </div>
+    );
+  }
 
   if (perPage <= 1) {
     const scale = computeSingleScale(box.width, box.height, cardWidthMm, cardHeightMm);
@@ -211,8 +261,19 @@ export const CardSheet = ({ layout, rows, perPage, backLayout }: CardSheetProps)
   }
 
   const split = computePaperSplit(sheet.paperWidth, sheet.paperHeight, cardWidthMm, cardHeightMm, perPage, sheet.margin);
-  const scaledWidthMm = cardWidthMm * split.scale;
-  const scaledHeightMm = cardHeightMm * split.scale;
+  // পূর্ণ-জায়গা মোড: টুকরো − চার পাশে আসল মার্জিন (০.৫ মিমি সেফটি ছাড়া) - পুরোটা কার্ড (ছোট/বড় দুই দিকেই)।
+  const fillMarginMm = Math.max(sheet.exact.top, sheet.exact.right, sheet.exact.bottom, sheet.exact.left);
+  const fillScale = fill
+    ? computeFillScale(
+        // মার্জিন ০ হলে চার পাশে bleed - কাগজের কিনারায় সাদা দাগ নেই, মাঝের কাটার-রেখায় দুই কার্ড সামান্য মিশে যায়।
+        split.pieceWidthMm - 2 * fillMarginMm + (fillMarginMm <= 0 ? 2 * FILL_BLEED_MM : 0),
+        split.pieceHeightMm - 2 * fillMarginMm + (fillMarginMm <= 0 ? 2 * FILL_BLEED_MM : 0),
+        cardWidthMm,
+        cardHeightMm,
+      )
+    : { scaleX: split.scale, scaleY: split.scale };
+  const scaledWidthMm = cardWidthMm * fillScale.scaleX;
+  const scaledHeightMm = cardHeightMm * fillScale.scaleY;
 
   return (
     <div
@@ -233,7 +294,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout }: CardSheetProps)
             className="print-page-break"
             style={{ position: "absolute", left: `${left}mm`, top: `${top}mm` }}
           >
-            <ScaledCanvas layout={layout} row={row} scale={split.scale} />
+            <ScaledCanvas layout={layout} row={row} scale={fillScale.scaleX} scaleY={fillScale.scaleY} />
           </div>
         );
       })}

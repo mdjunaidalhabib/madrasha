@@ -1435,24 +1435,10 @@
 .qp-import input {
   display: none;
 }
+/* box style comes from the shared SearchInput component; only layout here */
 .qp-search {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  border: 1px solid var(--qp-border);
-  border-radius: 9px;
   max-width: 440px;
   margin: 24px 0;
-  color: var(--qp-muted);
-  padding: 0 13px;
-}
-.qp-search input {
-  background: none;
-  border: 0;
-  padding: 12px 0;
-  width: 100%;
-  color: var(--qp-ink);
-  font-size: 0.9rem !important;
 }
 .qp-library-grid {
   display: grid;

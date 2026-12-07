@@ -13,8 +13,6 @@ const loaders: Record<string, () => Promise<unknown>> = {
     import("../features/super-admin/madrasa-management/SuperAdminMadrasasTrashPage"),
   plans: () =>
     import("../features/super-admin/subscriptions/SuperAdminPlansPage"),
-  "document-templates": () =>
-    import("../features/super-admin/document-templates/SuperAdminDocumentTemplatesPage"),
   websites: () =>
     import("../features/super-admin/website-control/SuperAdminWebsiteControlPage"),
   catalog: () =>

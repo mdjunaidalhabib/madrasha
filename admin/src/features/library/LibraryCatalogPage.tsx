@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Search, Plus, Pencil, Trash2, BookOpen, X } from "lucide-react";
+import { Plus, Pencil, Trash2, BookOpen, X } from "lucide-react";
 import { libraryBookApi, libraryCategoryApi } from "../../services/phase2Api";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
@@ -7,6 +7,7 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { commonText, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { libraryText } from "./library.text";
+import SearchInput from "../../components/common/SearchInput";
 
 type LibraryCategory = { id: number; name: string };
 
@@ -305,16 +306,7 @@ const LibraryCatalogPage = () => {
           {/* Books panel */}
           <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <div className="relative w-full sm:w-64">
-                <Search size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500" />
-                <input
-                  type="text"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="h-9 w-full rounded-md border border-gray-300 ps-8 pe-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
-              </div>
+              <SearchInput value={query} onChange={setQuery} placeholder={t.searchPlaceholder} className="w-full sm:w-64" />
               <button
                 type="button"
                 onClick={openCreateBookModal}

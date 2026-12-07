@@ -11,6 +11,8 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import NotificationComposeForm from "./NotificationComposeForm";
 import MessageCreditNotice from "../billing/MessageCreditNotice";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type AudienceType = "student" | "teacher" | "custom";
 type SelectedRecipient = { label: string; to: string } | null;
@@ -66,13 +68,11 @@ const SingleSendPage = () => {
 
   const filteredStudents = useMemo(
     () =>
-      students.filter(
-        (s) => !search.trim() || s.name.includes(search) || String(s.roll).includes(search),
-      ),
+      searchPeople(students, search),
     [students, search],
   );
   const filteredTeachers = useMemo(
-    () => teachers.filter((t) => !search.trim() || t.name.includes(search)),
+    () => searchPeople(teachers, search),
     [teachers, search],
   );
 
@@ -191,13 +191,7 @@ const SingleSendPage = () => {
               </div>
             ) : (
               <>
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="mb-2 h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                />
+                <SearchInput value={search} onChange={setSearch} className="mb-2" />
                 <div className="max-h-48 overflow-y-auto rounded-md border border-gray-200 dark:border-slate-700">
                   {loadingAudience ? (
                     <div className="p-3 text-center text-xs text-gray-400">{t.loading}</div>

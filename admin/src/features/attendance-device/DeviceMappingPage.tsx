@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronLeft, ChevronRight, CreditCard, IdCard, Link2, RefreshCw, Search, X } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, CreditCard, IdCard, Link2, RefreshCw, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
@@ -20,6 +20,7 @@ import type { StudentMapping, UnmappedDeviceUser } from "./types";
 import { formatDateTime, relativeTime, toBnNumber } from "./utils";
 import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { attendanceDeviceText } from "./attendanceDevice.text";
+import SearchInput from "../../components/common/SearchInput";
 
 const PAGE_SIZE = 20;
 
@@ -238,21 +239,14 @@ export default function DeviceMappingPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <SectionCard title={t.studentList} badge={t.count(toBnNumber(total))}>
           <div className="mb-4 flex flex-col gap-2 sm:flex-row">
-            <div className="relative flex-1">
-              <Search
-                size={15}
-                className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <Input
-                value={searchInput}
-                onChange={(e) => {
-                  setSearchInput(e.target.value);
-                  setPage(1);
-                }}
-                placeholder={t.searchPlaceholder}
-                className="ps-9"
-              />
-            </div>
+            <SearchInput
+              value={searchInput}
+              onChange={(next) => {
+                setSearchInput(next);
+                setPage(1);
+              }}
+              className="flex-1"
+            />
             <select
               className={`${selectClass} sm:w-52`}
               value={classId}
@@ -549,23 +543,15 @@ function AssignModal({
       onClose={onClose}
     >
       <div className="flex flex-col gap-3">
-        <div className="relative">
-          <Search
-            size={15}
-            className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400"
-          />
-          <Input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setSelected(null);
-              setError("");
-            }}
-            placeholder={t.assignSearch}
-            className="ps-9"
-            autoFocus
-          />
-        </div>
+        <SearchInput
+          value={query}
+          onChange={(next) => {
+            setQuery(next);
+            setSelected(null);
+            setError("");
+          }}
+          autoFocus
+        />
 
         <div className="max-h-64 overflow-y-auto rounded-xl border border-slate-100 dark:border-slate-800">
           {searching ? (

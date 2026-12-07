@@ -3,6 +3,7 @@ import { resolveAdminDomain, useAdminDomainStore, type AdminDomain } from "../st
 import { useAuthStore } from "../store/authStore";
 import { setupBrandIcons } from "../utils/brandIcons";
 import { useText } from "@madrasha/shared-ui/src/i18n";
+import AdminShellSkeleton from "../components/common/AdminShellSkeleton";
 
 const text = {
   bn: {
@@ -12,6 +13,15 @@ const text = {
   },
   en: { loading: "Loading…", failed: "Could not connect. Please try again.", retry: "Try again" },
 };
+/** Only where the dashboard shell will actually appear (not login, password
+ * reset or the chrome-less print routes). */
+function showsShellSkeleton() {
+  const { token, madrasaSlug } = useAuthStore.getState();
+  if (!token || !madrasaSlug) return false;
+  const path = window.location.pathname;
+  return !/^\/(login|forgot-password|reset-password)\b/.test(path) && !/\/print\//.test(path);
+}
+
 let bootstrap: Promise<void> | null = null;
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
 /** A momentary network/DNS blip should not block the admin: retry briefly,
@@ -93,6 +103,9 @@ export default function AdminDomainGate({ children }: { children: ReactNode }) {
     };
   }, [attempt]);
   if (ready) return children;
+  // A logged-in reload of the panel: show the panel's own skeleton from the
+  // very first frame, so the boot reads as one continuous loading state.
+  if (!failed && showsShellSkeleton()) return <AdminShellSkeleton />;
   return (
     <div className="flex min-h-screen items-center justify-center p-6 text-center">
       <div role="status">

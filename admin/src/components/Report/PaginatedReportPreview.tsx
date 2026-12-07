@@ -17,7 +17,6 @@ import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins 
 import { paginateBlocks, type MeasuredBlock } from "./pagination/paginateBlocks";
 import { splitTextToFit } from "./pagination/splitTextToFit";
 import { getPrintableConfig } from "./pagination/printableConfig";
-import { useDocumentTemplateDetailStore } from "../../store/documentTemplateDetailStore";
 import { useSelectedTemplateOverrideStore } from "../../store/selectedTemplateOverrideStore";
 import { PageGeometryContext } from "./pagination/PageGeometryContext";
 import { PX_TO_MM, computeContentGrid, resolveCardsPerSheet } from "./documents/engine/cardSheetLayout";
@@ -28,6 +27,7 @@ import {
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
 import { useNoticeBoardReportStore } from "../../store/noticeBoardReportStore";
+import { isMarksheetWatermarkVisible } from "./student/marksheetSignatures";
 
 type PaginatedReportPreviewProps = {
   loading: boolean;
@@ -647,14 +647,17 @@ const PaginatedReportPreview = ({
   const selectedDesignId = useSelectedTemplateOverrideStore((s) => s.templateId);
   const fullBleedMarksheet =
     report.printable === "marksheet" && (selectedDesignId == null || selectedDesignId === TRANSCRIPT_MARKSHEET_ID);
+  // প্রবেশপত্র ২-আপেও ইউজার/ডিজাইনের মার্জিন মানে (রেডিমেড ডিজাইনে ০ = প্রতিটি অর্ধেকের কিনারা পর্যন্ত কার্ড) -
+  // অর্ধেকের জোর-করা ১২/১০ মিমি প্যাডিং CSS-এ .report-own-margins দিয়ে বাতিল হয়।
+  const twoUpOwnMargins = marksheetTwoUp && report.printable === "admit-card";
   const margins = useMemo(
     () =>
       fullBleedMarksheet
         ? { top: 0, right: 0, bottom: 0, left: 0 }
-        : marksheetTwoUp
+        : marksheetTwoUp && !twoUpOwnMargins
           ? getDefaultPageMargins("a5")
           : marginsProp ?? getDefaultPageMargins(paperSize),
-    [fullBleedMarksheet, marksheetTwoUp, marginsProp, paperSize],
+    [fullBleedMarksheet, marksheetTwoUp, twoUpOwnMargins, marginsProp, paperSize],
   );
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRefs = useRef<Map<string, HTMLDivElement>>(new Map());
@@ -703,20 +706,14 @@ const PaginatedReportPreview = ({
     [rawRows, report.printable],
   );
 
-  // IdCardGrid resolves its template asynchronously (from
-  // documentTemplateDefaultStore), so the very first off-screen measurement
-  // pass below can run before that data arrives and see an empty grid.
-  // Subscribing here and including it in the measurement effect's deps
-  // makes that effect re-run (and correctly re-measure) the moment the
-  // template finishes loading - same pattern as the document.fonts.ready
-  // re-measurement a few lines down. AdmitCardGrid is a plain fixed layout
-  // (no async template), so it needs no such subscription.
-  const templateLoadVersion = useDocumentTemplateDetailStore((s) => s.version);
   const cardsPerPageOption = useSelectedTemplateOverrideStore((s) => s.cardsPerPage);
   // আইডি কার্ডের পিছনের পাতা বাছা থাকলে গ্রিডের ঘর/শিটের বিন্যাস বদলায় - পুনঃমাপের জন্য নিচের deps-এ আছে।
   const idCardBackId = useSelectedTemplateOverrideStore((s) => s.idCardBackId);
 
   const branding = useBrandingStore((s) => s.branding);
+  // মার্কশিট সেটিং-এ "ওয়াটারমার্ক দেখাবে" বন্ধ থাকলে সাধারণ মার্কশিটেও ওয়াটারমার্ক নয়।
+  const hideMarksheetWatermark =
+    report.printable === "marksheet" && !isMarksheetWatermarkVisible(branding?.marksheet_fields);
   // "লেটারহেড" print mode: the physical paper is already pre-printed at a
   // press, so nothing decorative (logo/background/watermark/header/footer)
   // should print - only the main content text.
@@ -1140,7 +1137,6 @@ const PaginatedReportPreview = ({
     showBrandAtAll,
     brandOnEveryRecord,
     measureTargets,
-    templateLoadVersion,
     cardsPerSheet,
     idCardBackId,
     branding,
@@ -1189,9 +1185,19 @@ const PaginatedReportPreview = ({
   }, [sheetPaperSize, sheetOrientation]);
 
   const scaleStyle = { "--report-preview-scale": previewScale } as CSSProperties;
+  // প্রবেশপত্র ২-আপ: প্রতিটি অর্ধেকের আসল মাপ টাইলের (A4 ল্যান্ডস্কেপে ১৪৮.৫ × ২১০), A5-এর ১৪৮ নয় - কার্ড
+  // যাতে অর্ধেকের কিনারা পর্যন্ত ভরে।
   const pageGeometry = useMemo(
-    () => ({ paperSize, orientation, margins, fullBleed: fullBleedMarksheet }),
-    [paperSize, orientation, margins, fullBleedMarksheet],
+    () => ({
+      paperSize,
+      orientation,
+      margins,
+      fullBleed: fullBleedMarksheet,
+      ...(twoUpOwnMargins
+        ? { paperWidthMm: twoUpTile.widthMm / twoUpTile.scale, paperHeightMm: twoUpTile.heightMm / twoUpTile.scale }
+        : {}),
+    }),
+    [paperSize, orientation, margins, fullBleedMarksheet, twoUpOwnMargins, twoUpTile],
   );
 
   const statusPage: ResolvedPage = {
@@ -1258,17 +1264,28 @@ const PaginatedReportPreview = ({
     return (
       <section
         key={page.key}
-        className={className}
+        className={
+          fullBleedMarksheet
+            ? `${className} report-full-bleed`
+            : twoUpOwnMargins
+              ? `${className} report-own-margins`
+              : className
+        }
         data-report={report.printable || "table"}
         data-paper-size={typePaperSize}
         data-orientation={typeOrientation}
         data-density={page.density}
-        style={{ padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm` }}
+        style={
+          {
+            padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+            "--report-page-padding": `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+          } as CSSProperties
+        }
       >
         {!isLetterhead && !usesNoticePad && !fullBleedMarksheet && (
           <>
             <ReportBackground />
-            <ReportWatermark />
+            {!hideMarksheetWatermark && <ReportWatermark />}
           </>
         )}
         {!usesNoticePad && !fullBleedMarksheet && <ReportBrandFooter />}

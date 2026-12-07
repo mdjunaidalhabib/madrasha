@@ -1,4 +1,5 @@
 import { PaperSize, Orientation, PageMargins } from "../../common/DataExportPrintActions";
+import { isPlainAdmitCardDesign } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
 
 export const MM_TO_CSS_PX = 96 / 25.4;
 
@@ -25,11 +26,24 @@ export const getDefaultPageMargins = (paperSize: PaperSize): PageMargins => {
   return { top: paperSize === "a5" ? 12 : 14, right: 10, bottom: 10, left: 10 };
 };
 
+// প্রবেশপত্রের "সাধারণ" ডিজাইনের চার পাশের ডিফল্ট মার্জিন (mm) - সাধারণ রিপোর্টের ১০-১৪ মিমির চেয়ে কম,
+// যাতে A4 পোর্ট্রেটের অর্ধেকে কার্ড পুরো ১০০% মাপে বসে (১০/১৪ মিমিতে ~৯১%-এ ছোট হয়ে যেত)।
+const ADMIT_CARD_PLAIN_MARGIN_MM = 5;
+
 // Per-report default margins (what ReportShell starts with and "ডিফল্ট সেট" resets to).
-export const getReportDefaultMargins = (paperSize: PaperSize, printable?: string): PageMargins => {
+export const getReportDefaultMargins = (
+  paperSize: PaperSize,
+  printable?: string,
+  templateId?: number | null,
+): PageMargins => {
   // ভর্তি ফরমের নিজস্ব ডিজাইন পুরো পাতা জুড়ে (হেডার ব্যান্ডসহ) - তাই ডিফল্ট মার্জিন ০।
   // সনদ (certificate) - একই কারণে পূর্ণ-পাতা ডিজাইন, মার্জিন ০।
   if (printable?.startsWith("admission-form") || printable === "certificate") return { top: 0, right: 0, bottom: 0, left: 0 };
+  // প্রবেশপত্র: সাধারণ ডিজাইনে চার পাশে অল্প মার্জিন, বাকি (রঙিন) ডিজাইনগুলোতে কোনো মার্জিন নেই।
+  if (printable === "admit-card") {
+    const m = isPlainAdmitCardDesign(templateId) ? ADMIT_CARD_PLAIN_MARGIN_MM : 0;
+    return { top: m, right: m, bottom: m, left: m };
+  }
   const margins = getDefaultPageMargins(paperSize);
   return margins;
 };

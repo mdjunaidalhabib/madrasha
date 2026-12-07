@@ -6,7 +6,6 @@ import {
   ClipboardList,
   Info,
   Loader2,
-  Search,
   Users,
   Wallet,
 } from "lucide-react";
@@ -25,6 +24,8 @@ import { commonText, formatDate, formatNumber, getLang, getText, useLang, useTex
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { examFeeBulkText } from "./ExamFeeBulkCollectModal.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type Props = {
   open: boolean;
@@ -50,10 +51,6 @@ const localToday = () => {
 // switch because it subscribes via useText).
 const bn = (n: number) => formatNumber(n, getLang());
 const taka = (n: number) => `৳${bn(n)}`;
-
-// Bangla-digit roll searches ("১২") should match roll 12 too.
-const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
-const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String(BN_DIGITS.indexOf(d)));
 
 const errMessage = (err: any, fallback: string) => err?.response?.data?.message || fallback;
 
@@ -219,11 +216,7 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
   const rows = useMemo(() => sheet?.rows ?? [], [sheet]);
 
   const filteredRows = useMemo(() => {
-    const q = toAsciiDigits(search.trim().toLowerCase());
-    if (!q) return rows;
-    return rows.filter(
-      (r) => (r.name_bn || "").toLowerCase().includes(q) || String(r.roll ?? "").includes(q),
-    );
+    return searchPeople(rows, search);
   }, [rows, search]);
 
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r.invoice_id)), [rows, selected]);
@@ -456,19 +449,7 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
               {t.paidBadge(bn(sheet.paid_count))}
             </span>
           </div>
-          <div className="relative sm:w-64">
-            <Search
-              size={14}
-              className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-gray-400 dark:text-slate-500"
-            />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.searchPlaceholder}
-              className={`${inputCls} ps-8`}
-            />
-          </div>
+          <SearchInput value={search} onChange={setSearch} className="sm:w-64" />
         </div>
 
         <div className="max-h-[42vh] overflow-auto rounded-lg border border-gray-200 dark:border-slate-700">

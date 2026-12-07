@@ -20,6 +20,8 @@ import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgre
 import { pendingAdmissionFeeText } from "./PendingAdmissionFeePage.text";
 import { overdueText } from "./fee.text";
 import { feeInvoicesText } from "./FeeInvoicesPage.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 // Backend caps a single page at 200 (see PendingInvoicesQueryDto handling in
 // fee.service.ts) - fetched once here and then searched/paginated client
@@ -143,14 +145,7 @@ const PendingAdmissionFeePage = () => {
   };
 
   const filteredRows = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return rows;
-    return rows.filter((row) => {
-      const name = (row.student?.nameBn || "").toLowerCase();
-      const roll = String(row.student?.roll ?? "");
-      const regNo = String(row.student?.registrationNo ?? "").toLowerCase();
-      return name.includes(q) || roll.includes(q) || regNo.includes(q);
-    });
+    return searchPeople(rows, search, (row) => row.student);
   }, [rows, search]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRows.length / pageSize));
@@ -365,15 +360,7 @@ const PendingAdmissionFeePage = () => {
         </div>
 
         {/* সার্চবার — নাম, রোল বা রেজিস্ট্রেশন নম্বর দিয়ে খোঁজা যায় */}
-        <div className="mb-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder={t.searchPlaceholder}
-            className="h-10 w-full rounded-lg border border-gray-300 bg-white px-3.5 text-sm outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
+        <SearchInput value={search} onChange={setSearch} className="mb-3" />
 
         {selectedIds.size > 0 && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-200 bg-blue-50 p-3 dark:border-blue-900/50 dark:bg-blue-950/20">

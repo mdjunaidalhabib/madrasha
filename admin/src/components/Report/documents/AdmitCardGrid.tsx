@@ -23,7 +23,8 @@ const AdmitCardGrid = ({ rows, templateId, cardsPerSheet }: AdmitCardGridProps) 
 
   if (!layout || !loaded) return null;
 
-  return <CardSheet layout={layout} rows={brandedRows} perPage={cardsPerSheet || 1} />;
+  // fill: কার্ড মার্জিনের ভেতরের পুরো জায়গা জুড়ে - রেডিমেড ডিজাইনে (মার্জিন ০) কাগজের কিনারা পর্যন্ত।
+  return <CardSheet layout={layout} rows={brandedRows} perPage={cardsPerSheet || 1} fill />;
 };
 
 export default AdmitCardGrid;

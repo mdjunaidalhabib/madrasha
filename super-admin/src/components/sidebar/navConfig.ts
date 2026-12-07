@@ -1,6 +1,6 @@
 import type { LucideIcon } from "lucide-react";
 import {
-  LayoutDashboard, School, Trash2, CreditCard, Globe2, FileStack,
+  LayoutDashboard, School, Trash2, CreditCard, Globe2,
   Settings, Layers, Wallet, Send, Mail, Tags, BarChart3,
   Link2, Megaphone, Activity, Inbox, Users, Plus,
 } from "lucide-react";
@@ -34,7 +34,6 @@ export const SUPER_ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/billing/pricing", label: "billingPricing", icon: Tags, group: "billing" },
   { to: "/billing/reports", label: "billingReports", icon: BarChart3, group: "billing" },
   { to: "/catalog", label: "catalog", icon: Layers, group: "content" },
-  { to: "/document-templates", label: "documentTemplates", icon: FileStack, group: "content" },
   { to: "/fee-structure-templates", label: "feeTemplates", icon: Wallet, group: "content" },
   { to: "/websites", label: "websites", icon: Globe2, group: "websites" },
   { to: "/important-links", label: "importantLinks", icon: Link2, group: "websites" },
@@ -93,10 +92,9 @@ export const TONE_CLASSES: Record<NavTone, { tile: string; soft: string; ring: s
 };
 
 /** Extra (non-menu) routes that still deserve a page identity. */
-export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "templateEdit" | "newInstitution"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
+export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "newInstitution"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
   { test: /^\/madrasas\/new$/, label: "newInstitution", icon: Plus, group: "institutions", parent: "/madrasas" },
   { test: /^\/madrasas\/[^/]+\/staff$/, label: "staff", icon: Users, group: "institutions", parent: "/madrasas" },
-  { test: /^\/document-templates\/[^/]+\/edit$/, label: "templateEdit", icon: FileStack, group: "content", parent: "/document-templates" },
 ];
 
 export function groupNavItems(items: NavItem[] = SUPER_ADMIN_NAV_ITEMS) {

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { RotateCcw, Save, Search } from "lucide-react";
+import { RotateCcw, Save } from "lucide-react";
 import SectionCard from "../../../components/settings/SectionCard";
 import SettingsPageSkeleton from "../../../components/settings/SettingsPageSkeleton";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
@@ -10,6 +10,7 @@ import { useSidebarStore, type CustomMenuLabel } from "../../../store/sidebarSto
 import { sidebarText, sidebarModuleLabel, sidebarChildLabel } from "../../../components/sidebar/sidebar.text";
 import { getMenuLabels, saveMenuLabels, type MenuLabels } from "../../../services/menuLabelsApi";
 import { refreshSidebarCounts } from "../../../services/sidebarApi";
+import SearchInput from "../../../components/common/SearchInput";
 
 const MAX_LENGTH = 60;
 const LANGS: Lang[] = ["bn", "en"];
@@ -250,16 +251,7 @@ export default function MenuLabelsPage() {
         badge={customCount ? t.customCount.replace("{{n}}", String(customCount)) : undefined}
       >
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="relative min-w-0 flex-1">
-            <Search size={15} className="pointer-events-none absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="search"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t.search}
-              className={`${inputClass} ps-9`}
-            />
-          </label>
+          <SearchInput value={query} onChange={setQuery} placeholder={t.search} className="flex-1" />
           <button
             type="button"
             onClick={resetAll}

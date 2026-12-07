@@ -56,63 +56,6 @@ export const examFeeText = defineText({
   },
 });
 
-/** ID card back settings form. Print-side defaults use usePrintText. */
-export const idCardBackText = defineText({
-  bn: {
-    phone: (p: string) => `ফোন: ${p}`,
-    principal: "অধ্যক্ষ",
-    expiryBeforeIssue: "মেয়াদ শেষের তারিখ ইস্যু তারিখের আগে হতে পারে না",
-    saved: "আইডি কার্ডের পিছনের তথ্য সেভ হয়েছে",
-    title: "আইডি কার্ড ব্যাক",
-    subtitle:
-      "আইডি কার্ডের পিছনের পাতায় ছাপা হবে এমন তথ্য - ইস্যু ও মেয়াদের তারিখ, অধ্যক্ষের স্বাক্ষর, হারিয়ে গেলে ফেরতের ঠিকানা",
-    saving: "সেভ হচ্ছে...",
-    save: "সেভ করুন",
-    defaultDesign: "ডিফল্ট পিছনের ডিজাইন",
-    defaultDesignHint: "রিপোর্টে আইডি কার্ড খুললে এই ডিজাইন দিয়ে শুরু হয় - সেখান থেকে চাইলে অন্য ডিজাইনও বাছা যায়",
-    readyDesigns: "রেডিমেড ডিজাইন",
-    institutionName: "{{institution}}র নাম",
-    institutionNameHint: "প্রতিষ্ঠান ব্র্যান্ডিং সেটিং থেকে আসে - সেখানেই বদলাতে হবে",
-    issueDate: "কার্ড ইস্যুর তারিখ",
-    expiryDate: "মেয়াদ শেষের তারিখ",
-    principalTitle: "অধ্যক্ষের পদবি",
-    principalTitleHint: "স্বাক্ষরের নিচে ছাপা হয় - ফাঁকা রাখলে “অধ্যক্ষ”",
-    principalSignature: "অধ্যক্ষের স্বাক্ষর",
-    signatureHint: "সাদা বা স্বচ্ছ জমিনে স্বাক্ষরের স্পষ্ট ছবি (PNG/JPG, সর্বোচ্চ ২MB)",
-    ratio: "অনুপাত ২:১",
-    returnAddress: "কার্ড হারিয়ে গেলে ফেরত দেওয়ার ঠিকানা",
-    returnAddressHint: "ফাঁকা রাখলে {{institution}}র ঠিকানা ও ফোন নম্বর ছাপা হবে",
-    previewSample: "প্রিভিউ (নমুনা)",
-    printHint: "ছাপতে রিপোর্ট → ডকুমেন্ট → আইডি কার্ড (সামনে-পিছনে) বা আইডি কার্ড ব্যাক (শুধু পিছন)।",
-  },
-  en: {
-    phone: (p) => `Phone: ${p}`,
-    principal: "Principal",
-    expiryBeforeIssue: "The expiry date cannot be before the issue date",
-    saved: "ID card back details saved",
-    title: "ID Card Back",
-    subtitle: "Details printed on the back of the ID card - issue and expiry dates, principal's signature, return address if lost",
-    saving: "Saving...",
-    save: "Save",
-    defaultDesign: "Default back design",
-    defaultDesignHint: "ID cards in reports start with this design - another design can be chosen there",
-    readyDesigns: "Ready-made designs",
-    institutionName: "{{institution}} name",
-    institutionNameHint: "Comes from the branding settings - change it there",
-    issueDate: "Card issue date",
-    expiryDate: "Expiry date",
-    principalTitle: "Principal's title",
-    principalTitleHint: "Printed under the signature - “Principal” if left empty",
-    principalSignature: "Principal's signature",
-    signatureHint: "A clear image of the signature on a white or transparent background (PNG/JPG, max 2MB)",
-    ratio: "Ratio 2:1",
-    returnAddress: "Return address if the card is lost",
-    returnAddressHint: "If empty, the {{institution}}'s address and phone number are printed",
-    previewSample: "Preview (sample)",
-    printHint: "To print: Reports → Documents → ID Card (front & back) or ID Card Back (back only).",
-  },
-});
-
 /** Notice board. The printed notice uses usePrintText. */
 export const noticeText = defineText({
   bn: {

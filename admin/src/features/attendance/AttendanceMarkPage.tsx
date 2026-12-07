@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CalendarOff, CheckCheck, Clock, History, Info, Lock, MessageSquare, Save, Search, WifiOff } from "lucide-react";
+import { AlertTriangle, CalendarOff, CheckCheck, Clock, History, Info, Lock, MessageSquare, Save, WifiOff } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import {
   attendanceApi,
@@ -29,6 +29,8 @@ import {
   localIsoDate,
   useAttendancePermissions,
 } from "./attendanceUtils";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type Division = { division_id: number; division_name_bn: string };
 type ClassItem = { class_id: number; class_name_bn: string };
@@ -41,7 +43,7 @@ type PersonRaw = {
   academic_year?: string;
   designation?: string;
 };
-type Person = { id: number; name: string; roll?: number | string; sub?: string };
+type Person = { id: number; name: string; roll?: number | string; sub?: string; raw?: object };
 type Draft = { status: AttendanceStatus | null; remarks: string };
 
 /* ---------- offline draft (per viewer, per sheet) ---------- */
@@ -263,12 +265,12 @@ const AttendanceMarkPage = () => {
         .filter(
           (s) => String(s.class_id) === String(selectedClass) && String(s.academic_year) === academicYear,
         )
-        .map((s) => ({ id: Number(s.id), name: s.name_bn || s.name || tx.common.noName, roll: s.roll }))
+        .map((s) => ({ id: Number(s.id), name: s.name_bn || s.name || tx.common.noName, roll: s.roll, raw: s }))
         .sort((a, b) => Number(a.roll || 0) - Number(b.roll || 0));
     }
     const list = attendeeType === "TEACHER" ? teachers : staff;
     return list
-      .map((p) => ({ id: Number(p.id), name: p.name_bn || p.name || tx.common.noName, sub: p.designation }))
+      .map((p) => ({ id: Number(p.id), name: p.name_bn || p.name || tx.common.noName, sub: p.designation, raw: p }))
       .sort((a, b) => a.name.localeCompare(b.name, "bn"));
   }, [attendeeType, selectedClass, allStudents, academicYear, teachers, staff, tx]);
 
@@ -420,9 +422,7 @@ const AttendanceMarkPage = () => {
   );
 
   const visiblePeople = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return people;
-    return people.filter((p) => p.name.toLowerCase().includes(q) || String(p.roll ?? "").includes(q));
+    return searchPeople(people, search, (p) => p.raw ?? p);
   }, [people, search]);
 
   /* ---------- actions ---------- */
@@ -704,16 +704,7 @@ const AttendanceMarkPage = () => {
       ) : (
         <div className="rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
           <div className="flex flex-col gap-2 border-b border-slate-100 p-3 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative sm:w-64">
-              <Search size={14} className="pointer-events-none absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder={t.search}
-                className={`${selectCls} ps-8`}
-              />
-            </div>
+            <SearchInput value={search} onChange={setSearch} className="sm:w-64" />
             {!sheetLocked && (
               <Button variant="secondary" onClick={markAllPresent} className="h-9 gap-1.5 py-0">
                 <CheckCheck size={15} />

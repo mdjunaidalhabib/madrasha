@@ -140,23 +140,13 @@ const StaffProfilePage = () => {
     [t, lang],
   );
 
-  const quickNavSearchFields = useCallback(
-    (record: QuickNavRecord) => [record.designation as string, record.qualification as string],
-    [],
-  );
-
-  const quickNavPhoneFields = useCallback((record: QuickNavRecord) => [record.phone as string], []);
-
   const quickNav = id ? (
     <ProfileQuickNav
       endpoint="/staff"
       currentId={id}
       profilePath={quickNavPath}
-      placeholder={t.searchOtherStaff}
       ariaLabel={t.searchOtherStaffAria}
       metaParts={quickNavMeta}
-      extraSearchFields={quickNavSearchFields}
-      phoneFields={quickNavPhoneFields}
     />
   ) : null;
 

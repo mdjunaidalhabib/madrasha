@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ListChecks, PenLine, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Droplet, ListChecks, PenLine, RotateCcw, X } from "lucide-react";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { ToggleSwitch } from "../../settings/ToggleSwitch";
 import { useBrandingStore } from "../../../store/brandingStore";
@@ -15,6 +15,8 @@ import {
   signatureLabel,
   applySignatureChange,
   getSignatureSettings,
+  isMarksheetWatermarkVisible,
+  WATERMARK_KEY,
   type SignatureKey,
 } from "./marksheetSignatures";
 import { getText, useIsMadrasa, useText } from "@madrasha/shared-ui/src/i18n";
@@ -48,6 +50,8 @@ const useMarksheetFieldSettings = () => {
 };
 
 const isSignatureKey = (key: string) => (SIGNATURE_KEYS as string[]).includes(key);
+// স্বাক্ষর ও ওয়াটারমার্ক একই তালিকায় থাকে, কিন্তু তথ্য-গ্রিডের ক্রমে পড়ে না।
+const isInfoFieldKey = (key: string) => !isSignatureKey(key) && key !== WATERMARK_KEY;
 
 const rowClass = (visible: boolean) =>
   `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition ${
@@ -64,8 +68,8 @@ export const MarksheetFieldRows = () => {
   const ui = useText(reportUiText);
   const isMadrasa = useIsMadrasa();
   const { fields, save } = useMarksheetFieldSettings();
-  const infoFields = fields.filter((f) => !isSignatureKey(f.key));
-  const signatureFields = fields.filter((f) => isSignatureKey(f.key));
+  const infoFields = fields.filter((f) => isInfoFieldKey(f.key));
+  const otherFields = fields.filter((f) => !isInfoFieldKey(f.key));
 
   const toggle = (key: string, visible: boolean) => save(fields.map((f) => (f.key === key ? { ...f, visible } : f)));
 
@@ -74,7 +78,7 @@ export const MarksheetFieldRows = () => {
     if (target < 0 || target >= infoFields.length) return;
     const next = [...infoFields];
     [next[index], next[target]] = [next[target], next[index]];
-    save([...next, ...signatureFields]);
+    save([...next, ...otherFields]);
   };
 
   return (
@@ -169,9 +173,35 @@ export const MarksheetSignatureRows = () => {
   );
 };
 
+/** Watermark on/off switch (মডার্ন: the faint centred logo; সাধারণ: the branding watermark). */
+export const MarksheetWatermarkRow = () => {
+  const ui = useText(reportUiText);
+  const { fields, save } = useMarksheetFieldSettings();
+  const visible = isMarksheetWatermarkVisible(fields);
+
+  const toggle = (next: boolean) => {
+    const hasItem = fields.some((f) => f.key === WATERMARK_KEY);
+    save(
+      hasItem
+        ? fields.map((f) => (f.key === WATERMARK_KEY ? { ...f, visible: next } : f))
+        : [...fields, { key: WATERMARK_KEY, visible: next }],
+    );
+  };
+
+  return (
+    <div className={rowClass(visible)}>
+      <div className="flex items-center gap-2">
+        <Droplet size={14} className="shrink-0 text-gray-400 dark:text-slate-500" />
+        <span className="text-sm font-medium text-gray-700 dark:text-slate-300">{ui.watermarkLabel}</span>
+      </div>
+      <ToggleSwitch checked={visible} onChange={toggle} />
+    </div>
+  );
+};
+
 /** Every marksheet control in one stack: info fields (show/hide + order), the two
- * signatures (show/hide + side) and a reset. Shared by the সেটিংস page and the
- * report preview toolbar. */
+ * signatures (show/hide + side), the watermark switch and a reset. Shared by the
+ * সেটিংস page and the report preview toolbar. */
 export const MarksheetControlsPanel = () => {
   const ui = useText(reportUiText);
   const { save } = useMarksheetFieldSettings();
@@ -187,6 +217,11 @@ export const MarksheetControlsPanel = () => {
         {ui.signaturesHint}
       </p>
       <MarksheetSignatureRows />
+
+      <p className="mb-1 mt-3 text-xs font-semibold text-gray-500 dark:text-slate-400">
+        {ui.watermarkHint}
+      </p>
+      <MarksheetWatermarkRow />
 
       <button
         type="button"

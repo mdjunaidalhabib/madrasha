@@ -851,6 +851,24 @@ html[data-print-size][data-print-orientation] .print-page-preview.marksheet-half
   box-shadow: none !important;
 }
 
+/* Full-bleed designs (the "একাডেমিক ট্রান্সক্রিপ্ট" marksheet) size themselves to
+   the whole paper with zero margin (PageGeometryContext fullBleed). The page
+   carries an inline padding of 0, but the landscape 2-up half rule above and
+   the print-time margin override (DataExportPrintActions, @media print) both
+   force padding with !important - which pushed the sheet 12mm down / 10mm in
+   and clipped its right/bottom border on A4/A5 landscape. Same specificity as
+   the half rule and placed after it, so it wins there too. */
+html[data-print-size][data-print-orientation] .print-page-preview.report-full-bleed {
+  padding: 0 !important;
+}
+
+/* প্রবেশপত্র (A4 ল্যান্ডস্কেপ ২-আপ): অর্ধেকের জোর-করা 12/10mm প্যাডিং নয়, ইউজার/ডিজাইনের মার্জিন
+   (রেডিমেড ডিজাইনে ০) - PaginatedReportPreview ইনলাইন --report-page-padding বসায়। একই কারণে এখানে
+   রাখা: half রুল ও প্রিন্ট-টাইম ওভাররাইড দুটোকেই হারায়। */
+html[data-print-size][data-print-orientation] .print-page-preview.report-own-margins {
+  padding: var(--report-page-padding) !important;
+}
+
 .marksheet-cut-line {
   position: absolute;
   top: 0;

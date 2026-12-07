@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, Check, Plus, RefreshCw, Search, X, Ban } from "lucide-react";
+import { CalendarDays, Check, Plus, RefreshCw, X, Ban } from "lucide-react";
 
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
@@ -29,6 +29,8 @@ import {
 } from "../../services/attendanceV3Api";
 import { EmptyRow, Field, Tabs, cardClass, fieldClass } from "../attendance-analytics/shared";
 import { attendanceLeaveText } from "./attendanceLeave.text";
+import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 type TabKey = LeaveStatus | "ALL";
 type ActionKind = "approve" | "reject" | "cancel";
@@ -507,17 +509,8 @@ function CreateLeaveModal({ onClose, onCreated }: { onClose: () => void; onCreat
   const classNameById = useMemo(() => new Map(classes.map((cl) => [cl.class_id, cl.class_name])), [classes]);
 
   const matches = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return people.filter((p) => {
-      if (type === "STUDENT" && classId && String(p.class_id) !== classId) return false;
-      if (!q) return true;
-      return (
-        p.name.toLowerCase().includes(q) ||
-        String(p.id) === q ||
-        (p.roll != null && String(p.roll) === q) ||
-        (p.extra ? String(p.extra).toLowerCase().includes(q) : false)
-      );
-    });
+    const scoped = people.filter((p) => !(type === "STUDENT" && classId && String(p.class_id) !== classId));
+    return searchPeople(scoped, query, (p) => p.raw ?? p);
   }, [people, query, classId, type]);
 
   const describe = (p: PersonOption) => {
@@ -604,15 +597,11 @@ function CreateLeaveModal({ onClose, onCreated }: { onClose: () => void; onCreat
                   ))}
                 </select>
               )}
-              <div className={`relative ${type === "STUDENT" ? "sm:col-span-2" : "sm:col-span-3"}`}>
-                <Search size={16} className="pointer-events-none absolute start-3 top-3 text-slate-400" />
-                <input
-                  className={`${fieldClass} ps-9`}
-                  placeholder={c.search}
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                />
-              </div>
+              <SearchInput
+                value={query}
+                onChange={setQuery}
+                className={type === "STUDENT" ? "sm:col-span-2" : "sm:col-span-3"}
+              />
             </div>
             <div className="max-h-60 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700">
               {peopleLoading ? (

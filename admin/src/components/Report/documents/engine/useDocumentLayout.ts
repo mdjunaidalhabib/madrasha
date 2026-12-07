@@ -9,7 +9,6 @@ import {
   isBuiltinDesignId,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { buildAdmitCardDesign } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
-import { useDocumentTemplateDetailStore } from "../../../../store/documentTemplateDetailStore";
 import { useBrandingStore } from "../../../../store/brandingStore";
 import { DEFAULT_ADMIT_CARD_FIELDS } from "../../../../services/brandingApi";
 
@@ -18,36 +17,26 @@ const DEFAULT_CERTIFICATE_DESIGN_ID = -304;
 
 export type ResolvedDocumentLayout = {
   layout: DocumentLayout | null;
-  /** false = নির্বাচিত DB টেমপ্লেট এখনো আসছে - এই পাসে কিছু রেন্ডার না করাই ভালো। */
+  /** সবসময় true - ডিজাইন কোডে লেখা, কিছু লোড হওয়ার অপেক্ষা নেই (পুরোনো কলারদের জন্য রাখা)। */
   loaded: boolean;
 };
 
 /**
- * একটি ডকুমেন্টের ডিজাইন ঠিক করে:
- *   - templateId নেই (null)  → ডিফল্ট "সাধারণ" বিল্ট-ইন ডিজাইন (আইডি কার্ড/প্রবেশপত্র);
- *                              লেটার-ধাঁচের ডকুমেন্টে layout = null, মানে কলার সাধারণ
- *                              রিপোর্ট-ধাঁচের ফলব্যাক দেখাবে।
- *   - templateId < 0         → বিল্ট-ইন ডিজাইন (কোডে লেখা)।
- *   - templateId > 0         → DB টেমপ্লেট (নিজস্ব/সিস্টেম), একবার এনে ক্যাশ।
- *
- * আগে "ডিফল্ট" মানে ছিল ট্যানেন্টের auto-migrate হওয়া DB ডিফল্ট টেমপ্লেট;
- * এখন ডিফল্ট সবসময় সাধারণ ডিজাইন, আর অন্য ডিজাইন ব্যবহারকারী নিজে বেছে নেয়।
+ * একটি ডকুমেন্টের ডিজাইন ঠিক করে - সব ডিজাইন কোডে লেখা বিল্ট-ইন (ডকুমেন্ট টেমপ্লেট/ডিজাইনার
+ * ফিচার বাদ দেওয়া হয়েছে):
+ *   - templateId < 0  → সেই বিল্ট-ইন ডিজাইন।
+ *   - অন্য যেকোনো মান (null, বা পুরোনো লিংকের DB টেমপ্লেট id > 0) → ডিফল্ট বিল্ট-ইন ডিজাইন।
+ *     লেটার-ধাঁচের ডকুমেন্টে ডিফল্ট না থাকলে layout = null, মানে কলার সাধারণ
+ *     রিপোর্ট-ধাঁচের ফলব্যাক দেখাবে।
  */
 export const useDocumentLayout = (
   type: BackendDocumentType,
-  templateId: number | null | undefined,
+  rawTemplateId: number | null | undefined,
 ): ResolvedDocumentLayout => {
-  const dbId = typeof templateId === "number" && templateId > 0 ? templateId : 0;
-  const isDbTemplate = dbId > 0;
-  const detail = useDocumentTemplateDetailStore((s) => (dbId ? s.details[dbId] : undefined));
-  const ensure = useDocumentTemplateDetailStore((s) => s.ensure);
+  const templateId = isBuiltinDesignId(rawTemplateId) ? rawTemplateId : null;
   // ADMIT_CARD-এর চারটা বিল্ট-ইন ডিজাইনেই লাগে - কোন তথ্য-ফিল্ড দেখাবে/কোন ক্রমে
   // (দেখুন brandingApi.ts-এর admit_card_fields)।
   const admitCardFields = useBrandingStore((s) => s.branding?.admit_card_fields);
-
-  useEffect(() => {
-    if (dbId) ensure(dbId);
-  }, [dbId, ensure]);
 
   return useMemo(() => {
     // ADMIT_CARD-এ templateId null/undefined (ডিফল্ট) অথবা কোনো বিল্ট-ইন id (ঋণাত্মক)
@@ -80,33 +69,16 @@ export const useDocumentLayout = (
       };
     }
 
-    if (!isDbTemplate) return { layout: null, loaded: true };
-    if (detail === undefined) return { layout: null, loaded: false };
-
-    const version = detail?.published || detail?.draft;
-    if (!detail || !version) return { layout: null, loaded: true };
-
-    return {
-      loaded: true,
-      layout: {
-        id: String(detail.id),
-        kind: DOCUMENT_TYPE_TO_KIND[type],
-        width: version.width,
-        height: version.height,
-        background: version.background || undefined,
-        layers: version.layers,
-      },
-    };
-  }, [type, templateId, isDbTemplate, detail, admitCardFields]);
+    return { layout: null, loaded: true };
+  }, [type, templateId, admitCardFields]);
 };
 
 /**
- * আইডি কার্ডের পিছনের পাতার লেআউট: ঋণাত্মক id = বিল্ট-ইন (ডিফল্ট/রেডিমেড), ধনাত্মক id = নিজস্ব/সিস্টেম
- * টেমপ্লেট (ID_CARD টাইপের যেকোনো টেমপ্লেট পিছনের পাতা হিসেবে বাছা যায়)। অজানা id → ডিফল্ট পিছন।
+ * আইডি কার্ডের পিছনের পাতার লেআউট: বিল্ট-ইন পিছনের ডিজাইন (ডিফল্ট/রেডিমেড)। অজানা id → ডিফল্ট পিছন।
  * backId = null → পিছনের পাতা নেই (null)।
  */
 export const useBackLayout = (backId: number | null): DocumentLayout | null => {
-  const known = backId !== null && (backId > 0 || getBuiltinDesign(backId)?.side === "back");
+  const known = backId !== null && getBuiltinDesign(backId)?.side === "back";
   const { layout } = useDocumentLayout("ID_CARD", known ? backId : DEFAULT_ID_CARD_BACK_ID);
   return backId === null ? null : layout;
 };

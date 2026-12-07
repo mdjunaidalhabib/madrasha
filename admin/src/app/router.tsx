@@ -6,6 +6,7 @@ import AuthGuard from "../components/guards/AuthGuard";
 import ModuleGuard from "../components/guards/ModuleGuard";
 import PermissionGuard from "../components/guards/PermissionGuard";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
+import { PageContentSkeleton } from "../components/common/AdminShellSkeleton";
 import WebsiteSettingsSkeleton from "../features/admin/website-builder/WebsiteSettingsSkeleton";
 import { SettingsLayoutSkeleton, SettingsRouteSkeleton } from "../components/settings/SettingsPageSkeleton";
 import StudentProfileSkeleton from "../components/studentProfile/StudentProfileSkeleton";
@@ -108,9 +109,7 @@ const QuestionPaperPage = lazy(() => import("../features/question-paper/Question
 const TeacherAssignmentPanel = lazy(() => import("../features/talimat/TeacherAssignmentPanel"));
 const ResultPreviewPage = lazy(() => import("../features/talimat/ResultPreviewPage"));
 const ResultEntryPage = lazy(() => import("../features/talimat/ResultEntryPage"));
-const TalimatDocumentsPage = lazy(() => import("../features/talimat/TalimatDocumentsPage"));
 const NoticeBoardPage = lazy(() => import("../features/talimat/NoticeBoardPage"));
-const TenantDocumentDesignerPage = lazy(() => import("../features/talimat/TenantDocumentDesignerPage"));
 const TalimatSettingsLayout = lazy(() => import("../features/talimat/settings/TalimatSettingsLayout"));
 const ClassBookSettingsPage = lazy(
   () => import("../features/talimat/settings/ClassBookSettingsPage"),
@@ -145,7 +144,14 @@ const withSettingsSuspense = (element: JSX.Element) => (
   <Suspense fallback={<SettingsRouteSkeleton />}>{element}</Suspense>
 );
 
+// Pages inside the dashboard shell: a skeleton in the content area only, so
+// the sidebar/topbar stay put (a full-height spinner here read as a white screen).
 const withSuspense = (element: JSX.Element) => (
+  <Suspense fallback={<PageContentSkeleton />}>{element}</Suspense>
+);
+
+// Stand-alone routes outside the shell (password reset, print, top-level 404).
+const withPageSuspense = (element: JSX.Element) => (
   <Suspense fallback={<PageLoader />}>{element}</Suspense>
 );
 
@@ -320,16 +326,10 @@ const madrasaAdminChildren = [
       { path: "class-book", element: withSuspense(<ClassBookSettingsPage />) },
       { path: "exam", element: withSuspense(<ExamSettingsPage />) },
       { path: "grade", element: withSuspense(<GradeSettingsPage />) },
-      // আইডি কার্ড ব্যাক এখন "ডকুমেন্টস টেমপ্লেট" পেজের একটি ট্যাব।
-      { path: "id-card-back", element: <Navigate to="../documents" replace /> },
-      {
-        path: "documents",
-        element: (
-          <PermissionGuard permission="document_templates.read">
-            {withSuspense(<TalimatDocumentsPage />)}
-          </PermissionGuard>
-        ),
-      },
+      // "ডকুমেন্টস টেমপ্লেট" পেজ বাদ দেওয়া হয়েছে - ডকুমেন্ট এখন শুধু বিল্ট-ইন ডিজাইনে
+      // রিপোর্ট → ডকুমেন্ট সমূহ থেকে ছাপা হয়। পুরোনো লিংক সেখানেই যায়।
+      { path: "id-card-back", element: <Navigate to="/reports/documents" replace /> },
+      { path: "documents/*", element: <Navigate to="/reports/documents" replace /> },
       {
         path: "notices",
         element: (
@@ -342,33 +342,21 @@ const madrasaAdminChildren = [
       { path: "registration", element: withSuspense(<RegistrationBlockSettingsPage />) },
     ],
   },
-  {
-    path: "talimat/settings/documents/:type/:id/edit",
-    element: (
-      <ModuleGuard module="talimat">
-        <PermissionGuard permission="document_templates.read">
-          {withSuspense(<TenantDocumentDesignerPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
-  },
   // NOTE: class_panel / exam_panel / documents were 4 separate তালিমাত
   // sidebar entries (plus students/sessions). They're now sub-pages of the
   // single "সেটিং" hub above. Old links redirect there, same pattern as the
   // id_card/admit_card/certificate/testimonial/transfer_letter redirects below.
   { path: "talimat/class_panel", element: <Navigate to="../talimat/settings/class-book" replace /> },
   { path: "talimat/exam_panel", element: <Navigate to="../talimat/settings/exam" replace /> },
-  { path: "talimat/documents", element: <Navigate to="../talimat/settings/documents" replace /> },
-  // NOTE: id_card / admit_card / certificate / testimonial / transfer_letter
-  // used to be 5 separate routes that all rendered the exact same page.
-  // They are now consolidated into the single "talimat/settings/documents"
-  // route above (with tabs inside the page for each document type). Old
-  // links redirect there.
-  { path: "talimat/id_card", element: <Navigate to="../talimat/settings/documents" replace /> },
-  { path: "talimat/admit_card", element: <Navigate to="../talimat/settings/documents" replace /> },
-  { path: "talimat/certificate", element: <Navigate to="../talimat/settings/documents" replace /> },
-  { path: "talimat/testimonial", element: <Navigate to="../talimat/settings/documents" replace /> },
-  { path: "talimat/transfer_letter", element: <Navigate to="../talimat/settings/documents" replace /> },
+  // NOTE: documents / id_card / admit_card / certificate / testimonial /
+  // transfer_letter were old document-template pages (removed). Old links
+  // go to the printable documents page instead.
+  { path: "talimat/documents", element: <Navigate to="/reports/documents" replace /> },
+  { path: "talimat/id_card", element: <Navigate to="/reports/documents" replace /> },
+  { path: "talimat/admit_card", element: <Navigate to="/reports/documents" replace /> },
+  { path: "talimat/certificate", element: <Navigate to="/reports/documents" replace /> },
+  { path: "talimat/testimonial", element: <Navigate to="/reports/documents" replace /> },
+  { path: "talimat/transfer_letter", element: <Navigate to="/reports/documents" replace /> },
 
   {
     path: "students/dashboard",
@@ -768,8 +756,8 @@ export const router = createBrowserRouter([
     children: madrasaAdminChildren,
   },
   { path: "/login", element: <LoginPage /> },
-  { path: "/forgot-password", element: withSuspense(<ForgotPasswordPage />) },
-  { path: "/reset-password", element: withSuspense(<ResetPasswordPage />) },
+  { path: "/forgot-password", element: withPageSuspense(<ForgotPasswordPage />) },
+  { path: "/reset-password", element: withPageSuspense(<ResetPasswordPage />) },
   // Old bookmarks from before the URL flattening.
   { path: "/admin/login", element: <Navigate to="/login" replace /> },
   { path: "/admin/*", element: <Navigate to="/dashboard" replace /> },
@@ -787,11 +775,11 @@ export const router = createBrowserRouter([
   // its own auth state directly via localStorage before navigating here, see
   // ReportShell's printMode prop for how the filter state is hydrated from
   // this URL's query params instead of user interaction.
-  { path: "/:madrasaSlug/print/reports/academic", element: withSuspense(<AcademicReportPage printMode />) },
-  { path: "/:madrasaSlug/print/reports/student", element: withSuspense(<StudentReportPage printMode />) },
-  { path: "/:madrasaSlug/print/reports/exam", element: withSuspense(<ExamReportPage printMode />) },
-  { path: "/:madrasaSlug/print/reports/teacher", element: withSuspense(<TeacherReportPage printMode />) },
-  { path: "/:madrasaSlug/print/reports/documents", element: withSuspense(<DocumentsReportPage printMode />) },
+  { path: "/:madrasaSlug/print/reports/academic", element: withPageSuspense(<AcademicReportPage printMode />) },
+  { path: "/:madrasaSlug/print/reports/student", element: withPageSuspense(<StudentReportPage printMode />) },
+  { path: "/:madrasaSlug/print/reports/exam", element: withPageSuspense(<ExamReportPage printMode />) },
+  { path: "/:madrasaSlug/print/reports/teacher", element: withPageSuspense(<TeacherReportPage printMode />) },
+  { path: "/:madrasaSlug/print/reports/documents", element: withPageSuspense(<DocumentsReportPage printMode />) },
 
-  { path: "*", element: withSuspense(<NotFoundPage />) },
+  { path: "*", element: withPageSuspense(<NotFoundPage />) },
 ]);

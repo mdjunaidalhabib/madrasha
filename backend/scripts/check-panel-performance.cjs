@@ -116,15 +116,6 @@ async function startServer(directory, app) {
   const events = [];
   let blocked = false;
   let unavailable = false;
-  const list = Array.from({ length: 30 }, (_, index) => ({
-    id: index + 1,
-    type: "ID_CARD",
-    name: `Template ${index + 1}`,
-    scope: "SYSTEM",
-    is_published: true,
-    is_active: true,
-    updated_at: "2026-01-01",
-  }));
   const server = http.createServer(async (req, res) => {
     if (unavailable) {
       req.socket.destroy();
@@ -194,21 +185,6 @@ async function startServer(directory, app) {
             recent: [],
           },
         };
-      else if (endpoint === "/super/document-templates") body = { data: list };
-      else if (/^\/super\/document-templates\/\d+$/.test(endpoint)) {
-        const id = Number(endpoint.split("/").pop());
-        body = {
-          data: {
-            ...list[id - 1],
-            published: {
-              width: 320,
-              height: 200,
-              layers: [],
-              background: null,
-            },
-          },
-        };
-      }
       res.end(JSON.stringify(body));
       return;
     }
@@ -373,32 +349,10 @@ async function browserCheck(browser, app, directory) {
         !events.some((event) => event.path === "/api/dashboard"),
         "Suspended plan mounted dashboard data effects",
       );
-    } else {
-      events.length = 0;
-      const firstPreview = page.waitForResponse((res) =>
-        /\/api\/super\/document-templates\/1$/.test(res.url()),
-      );
-      await page.goto(`${origin}/document-templates`);
-      await page.getByText("Template 1", { exact: true }).waitFor();
-      await firstPreview;
-      const count = events.filter((event) =>
-        /\/api\/super\/document-templates\/\d+$/.test(event.path),
-      ).length;
-      assert(
-        count > 0 && count < 30,
-        `All ${count} template previews loaded up front`,
-      );
-      const lastPreview = page.waitForResponse((res) =>
-        /\/api\/super\/document-templates\/30$/.test(res.url()),
-      );
-      await page.locator("main").evaluate((el) => {
-        el.scrollTop = el.scrollHeight;
-      });
-      await lastPreview;
     }
     assert.deepEqual(errors, [], "Browser runtime errors");
     console.log(
-      `${app}: login, offline shell, API cache isolation, dashboard${app === "admin" ? ", plan gate + parallel chunk" : ", visible template previews"} passed`,
+      `${app}: login, offline shell, API cache isolation, dashboard${app === "admin" ? ", plan gate + parallel chunk" : ""} passed`,
     );
   } catch (error) {
     console.error(app, {

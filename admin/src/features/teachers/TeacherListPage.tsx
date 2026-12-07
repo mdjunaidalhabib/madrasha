@@ -8,13 +8,14 @@ import { useAuthStore } from "../../store/authStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonTable } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { TeacherFullRecord } from "../../types/teacher";
-import { filterPeopleBySearch } from "../../utils/personSearch";
+import { searchPeople } from "../../utils/personSearch";
 import { useColumnVisibility, type ColumnOption } from "../../hooks/useColumnVisibility";
 import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { orNoneText, teacherStaffColumn, teacherStaffColumnLabel, teacherStaffText } from "./teacherStaff.text";
 import { UserRound } from "lucide-react";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import SearchInput from "../../components/common/SearchInput";
 
 type TeacherColumnKey =
   | "registration"
@@ -271,11 +272,7 @@ const TeacherListPage = () => {
   };
 
   const filteredTeachers = useMemo(() => {
-    const searched = filterPeopleBySearch(teachers, search, (teacher) => ({
-      text: [teacher.name_bn, teacher.name, teacher.designation],
-      registrationNo: teacher.registration_no,
-      phones: [teacher.phone, teacher.parent_phone],
-    }));
+    const searched = searchPeople(teachers, search);
 
     return searched.filter((teacher) => {
       const matchGender = !selectedGender || String(teacher.gender) === String(selectedGender);
@@ -370,12 +367,10 @@ const TeacherListPage = () => {
         <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
             <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:items-center">
-              <input
-                type="text"
-                placeholder={t.listSearchPlaceholder}
+              <SearchInput
                 value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                className="col-span-full h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-[190px]"
+                onChange={setSearch}
+                className="col-span-full w-full sm:w-[220px]"
               />
 
               <select
