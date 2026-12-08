@@ -37,6 +37,9 @@ const SuperAdminCatalogPage = lazy(
 const SuperAdminImportantLinksPage = lazy(
   () => import("../features/super-admin/important-links/SuperAdminImportantLinksPage"),
 );
+const SuperAdminTutorialVideosPage = lazy(
+  () => import("../features/super-admin/tutorial-videos/SuperAdminTutorialVideosPage"),
+);
 const SuperAdminVendorPromoPage = lazy(
   () => import("../features/super-admin/vendor-promo/SuperAdminVendorPromoPage"),
 );
@@ -87,6 +90,7 @@ export const router = createBrowserRouter([
       { path: "catalog", element: withSuspense(<SuperAdminCatalogPage />) },
       { path: "fee-structure-templates", element: withSuspense(<SuperAdminDefaultFeeStructuresPage />) },
       { path: "important-links", element: withSuspense(<SuperAdminImportantLinksPage />) },
+      { path: "tutorial-videos", element: withSuspense(<SuperAdminTutorialVideosPage />) },
       { path: "vendor-promo", element: withSuspense(<SuperAdminVendorPromoPage />) },
       { path: "billing/sms-packages", element: withSuspense(<SuperAdminSmsPackagesPage />) },
       { path: "billing/email-packages", element: withSuspense(<SuperAdminEmailPackagesPage />) },

@@ -297,6 +297,67 @@ export const extendedSnapshotLoaders: Record<
         isActive: "সক্রিয়",
       },
     ),
+  // অনলাইন ক্লাস edits (PATCH /online-classes/:id, /recording) - the meeting
+  // password is deliberately left out of the snapshot.
+  "online-classes": async (id) => {
+    const row = await prisma.onlineClass.findUnique({
+      where: { id },
+      select: {
+        madrasaId: true,
+        title: true,
+        platform: true,
+        meetingUrl: true,
+        startsAt: true,
+        durationMinutes: true,
+        status: true,
+        recordingUrl: true,
+        smsReminder: true,
+        autoAttendance: true,
+        purdahNotice: true,
+        book: { select: { nameBn: true, name: true } },
+        teacher: { select: { nameBn: true } },
+        class: { select: { nameBn: true, name: true } },
+      },
+    });
+    const startsAt = row
+      ? new Intl.DateTimeFormat("en-GB", {
+          timeZone: "Asia/Dhaka",
+          day: "2-digit",
+          month: "2-digit",
+          year: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        }).format(row.startsAt)
+      : null;
+    return snapshot(
+      row
+        ? {
+            ...row,
+            startsAt,
+            subject: row.title || row.book?.nameBn || row.book?.name || row.class.nameBn || row.class.name,
+            bookName: row.book?.nameBn || row.book?.name || null,
+            teacherName: row.teacher?.nameBn ?? null,
+          }
+        : null,
+      "অনলাইন ক্লাস",
+      "subject",
+      {
+        title: "বিষয়/টপিক",
+        bookName: "কিতাব",
+        teacherName: "শিক্ষক",
+        platform: "প্ল্যাটফর্ম",
+        meetingUrl: "মিটিং লিংক",
+        startsAt: "শুরুর সময়",
+        durationMinutes: "সময় (মিনিট)",
+        status: "অবস্থা",
+        recordingUrl: "রেকর্ডিং লিংক",
+        smsReminder: "SMS রিমাইন্ডার",
+        autoAttendance: "অটো হাজিরা",
+        purdahNotice: "পর্দা নোটিশ",
+      },
+    );
+  },
   "library/categories": async (id) =>
     snapshot(
       await prisma.libraryBookCategory.findUnique({

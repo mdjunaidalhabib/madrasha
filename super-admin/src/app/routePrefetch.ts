@@ -21,6 +21,8 @@ const loaders: Record<string, () => Promise<unknown>> = {
     import("../features/super-admin/fee/SuperAdminDefaultFeeStructuresPage"),
   "important-links": () =>
     import("../features/super-admin/important-links/SuperAdminImportantLinksPage"),
+  "tutorial-videos": () =>
+    import("../features/super-admin/tutorial-videos/SuperAdminTutorialVideosPage"),
   "vendor-promo": () =>
     import("../features/super-admin/vendor-promo/SuperAdminVendorPromoPage"),
   "billing/sms-packages": () =>

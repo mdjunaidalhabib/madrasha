@@ -67,6 +67,7 @@ const ENTITY_NOUNS: Record<"bn" | "en", Record<string, string>> = {
     user: "ইউজার",
     documenttemplate: "ডকুমেন্ট টেমপ্লেট",
     library: "লাইব্রেরি",
+    "online-classes": "অনলাইন ক্লাস",
     website: "ওয়েবসাইট",
     madrasa: "{{institution}}",
     "fee-carry-forward": "আগের সেশনের বকেয়া",
@@ -130,6 +131,7 @@ const ENTITY_NOUNS: Record<"bn" | "en", Record<string, string>> = {
     user: "User",
     documenttemplate: "Document Template",
     library: "Library",
+    "online-classes": "Online class",
     website: "Website",
     madrasa: "{{institution}}",
     "fee-carry-forward": "Previous session dues",
@@ -167,6 +169,11 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
     en: "Invoices backfilled",
   },
   { key: "exams/reorder|UPDATE", bn: "পরীক্ষার ক্রম পরিবর্তন করা হয়েছে", en: "Exam order changed" },
+  {
+    key: "fee-structures/copy|CREATE",
+    bn: "এক {{class}}র ফি অন্য {{class}}তে কপি করা হয়েছে",
+    en: "{{class}} fees copied to other {{class}}es",
+  },
   {
     key: "fee-structures/exam-fees|UPDATE",
     bn: "পরীক্ষার ফি-এর পরিমাণ হালনাগাদ করা হয়েছে",
@@ -296,6 +303,19 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "library/borrow-records/mark-lost|CREATE", bn: "বই হারানো হিসেবে চিহ্নিত করা হয়েছে", en: "Book marked as lost" },
   { key: "library/borrow-records/settle-fine|CREATE", bn: "লাইব্রেরির জরিমানা পরিশোধ করা হয়েছে", en: "Library fine settled" },
   { key: "library/settings/fine-per-day|CREATE", bn: "লাইব্রেরির প্রতিদিনের জরিমানার হার নির্ধারণ করা হয়েছে", en: "Library fine-per-day rate set" },
+
+  // Online class (অনলাইন ক্লাস)
+  { key: "online-classes|CREATE", bn: "অনলাইন ক্লাস তৈরি করা হয়েছে", en: "Online class scheduled" },
+  { key: "online-classes|UPDATE", bn: "অনলাইন ক্লাস হালনাগাদ করা হয়েছে", en: "Online class updated" },
+  { key: "online-classes|DELETE", bn: "অনলাইন ক্লাস মুছে ফেলা হয়েছে", en: "Online class deleted" },
+  { key: "online-classes/preview|CREATE", bn: "অনলাইন ক্লাসের সময়সূচি প্রিভিউ দেখা হয়েছে", en: "Online class schedule previewed" },
+  { key: "online-classes/cancel|CREATE", bn: "অনলাইন ক্লাস বাতিল করা হয়েছে", en: "Online class cancelled" },
+  { key: "online-classes/restore|CREATE", bn: "বাতিল অনলাইন ক্লাস আবার চালু করা হয়েছে", en: "Online class restored" },
+  { key: "online-classes/attendance|UPDATE", bn: "অনলাইন ক্লাসের হাজিরা হালনাগাদ করা হয়েছে", en: "Online class attendance updated" },
+  { key: "online-classes/notify-absent|CREATE", bn: "অনলাইন ক্লাসে অনুপস্থিতদের অভিভাবককে SMS পাঠানো হয়েছে", en: "Absent guardians notified (online class)" },
+  { key: "online-classes/recording|UPDATE", bn: "অনলাইন ক্লাসের রেকর্ডিং লিংক হালনাগাদ করা হয়েছে", en: "Online class recording updated" },
+  { key: "online-classes/materials|CREATE", bn: "অনলাইন ক্লাসে উপকরণ যোগ করা হয়েছে", en: "Online class material added" },
+  { key: "online-classes/materials|DELETE", bn: "অনলাইন ক্লাসের উপকরণ মুছে ফেলা হয়েছে", en: "Online class material deleted" },
 
   // Settings
   { key: "settings/branding|UPDATE", bn: "ব্র্যান্ডিং সেটিংস হালনাগাদ করা হয়েছে", en: "Branding settings updated" },

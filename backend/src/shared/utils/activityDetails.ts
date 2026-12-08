@@ -353,7 +353,8 @@ const loadExamFee: SnapshotLoader = async (examId) => {
 
 /* ================= FEE ================= */
 
-const FREQUENCY_LABELS: Record<string, string> = { ONE_TIME: "এককালীন", MONTHLY: "মাসিক", YEARLY: "বাৎসরিক" };
+// ONE_TIME and YEARLY bill identically (once per session), so both read the same.
+const FREQUENCY_LABELS: Record<string, string> = { ONE_TIME: "সেশনে একবার", MONTHLY: "মাসিক", YEARLY: "সেশনে একবার" };
 
 const loadFeeStructure: SnapshotLoader = async (id) => {
   const fee = await prisma.feeStructure.findUnique({
@@ -810,6 +811,7 @@ export const findSnapshotLoader = (entity: string): SnapshotLoader | null => {
   if (entity === "sessions/set-current") return extendedSnapshotLoaders.sessions;
   if (entity === "payroll/pay") return extendedSnapshotLoaders.payroll;
   if (entity.startsWith("library/borrow-records/")) return extendedSnapshotLoaders["library/borrow-records"];
+  if (entity.startsWith("online-classes/")) return extendedSnapshotLoaders["online-classes"];
   if (entity.startsWith("attendance-devices/devices/")) return extendedSnapshotLoaders["attendance-devices/devices"];
   if (entity === "roles/permissions") return extendedSnapshotLoaders.roles;
   return null;

@@ -90,6 +90,7 @@ async function snapshot(path: string, id: number | null) {
   if (/^super\/classes(?:\/toggle)?$/.test(entity)) return prisma.class.findUnique({ where: { id }, select: { id: true, nameBn: true, isActive: true, sortOrder: true } });
   if (entity === "super/books") return prisma.book.findUnique({ where: { id }, select: { id: true, nameBn: true, sortOrder: true } });
   if (entity === "super/important-links") return prisma.importantLink.findUnique({ where: { id }, select: { id: true, label: true, subLabel: true, url: true, isActive: true, sortOrder: true } });
+  if (entity === "super/tutorial-videos") return prisma.tutorialVideo.findUnique({ where: { id }, select: { id: true, title: true, youtubeId: true, module: true, pageKeys: true, isActive: true, sortOrder: true } });
   if (entity === "super/default-fee-structures") return prisma.defaultFeeStructure.findUnique({ where: { id }, select: { id: true, name: true, amount: true, frequency: true, feeType: true, isActive: true } });
   if (/^super\/message-billing\/packages(?:\/toggle)?$/.test(entity)) return prisma.messagePackage.findUnique({ where: { id }, select: { id: true, name: true, channel: true, price: true, credit: true, validityDays: true, isActive: true } });
   return null;

@@ -11,6 +11,27 @@ export const isManagedImageKey = (key: string) =>
     key,
   );
 
+const LOCAL_DB_HOST = /@(?:localhost|127\.0\.0\.1|\[?::1\]?|0\.0\.0\.0|host\.docker\.internal)(?::\d+)?\//i;
+
+/**
+ * The R2 bucket is ONE platform-wide bucket shared by every environment that
+ * has the R2_* env vars, but "is this image still used?" is answered by
+ * whatever database THIS process is connected to. A dev/test server on a
+ * local or throwaway DB therefore sees every production image as unused, and
+ * the sweep would wipe the live bucket (this happened on 2026-12-07: a local
+ * embedded-postgres run deleted nearly every logo/photo/gallery image).
+ *
+ * So automatic deletion runs only in production against a non-local DB.
+ * IMAGE_CLEANUP_DISABLED=1 switches it off everywhere (e.g. a staging copy).
+ * Returns null when allowed, otherwise the reason it is blocked.
+ */
+export function imageCleanupBlockReason(): string | null {
+  if (/^(1|true|yes)$/i.test(process.env.IMAGE_CLEANUP_DISABLED || "")) return "IMAGE_CLEANUP_DISABLED is set";
+  if (process.env.NODE_ENV !== "production") return `NODE_ENV is "${process.env.NODE_ENV || "development"}", not production`;
+  if (LOCAL_DB_HOST.test(process.env.DATABASE_URL || "")) return "DATABASE_URL points at a local database";
+  return null;
+}
+
 let running = false;
 const pending = new Set<string>();
 let pendingTimer: NodeJS.Timeout | undefined;
@@ -20,6 +41,7 @@ let immediateRunning = false;
  * A failed operation is retried by the durable bucket sweep after the grace period.
  */
 export function queueImageCleanup(keys: string[]) {
+  if (imageCleanupBlockReason()) return;
   for (const key of keys) if (isManagedImageKey(key)) pending.add(key);
   if (pendingTimer || immediateRunning || !pending.size) return;
   pendingTimer = setTimeout(() => {
@@ -52,6 +74,7 @@ export function queueImageCleanup(keys: string[]) {
  * sweep's 24h grace. Each key is still re-checked for references before it
  * is deleted, and anything missed is picked up by the sweep. */
 export async function queueTenantImageCleanup(prefix: string) {
+  if (imageCleanupBlockReason()) return;
   const credentials = r2CredentialsFromEnv();
   if (!credentials || !prefix.startsWith("madrasas/")) return;
   let token: string | undefined;
@@ -67,7 +90,7 @@ export async function queueTenantImageCleanup(prefix: string) {
  * historic template versions remain protected until their last reference is gone.
  */
 export async function cleanupUnusedImages(now = Date.now()) {
-  if (running) return;
+  if (running || imageCleanupBlockReason()) return;
   const credentials = r2CredentialsFromEnv();
   if (!credentials) return;
   running = true;
@@ -107,6 +130,11 @@ export async function cleanupUnusedImages(now = Date.now()) {
 }
 
 export function startImageCleanupScheduler() {
+  const blocked = imageCleanupBlockReason();
+  if (blocked) {
+    logger.info(`[STORAGE:cleanup] automatic image deletion disabled: ${blocked}`);
+    return;
+  }
   const run = () => {
     void cleanupUnusedImages().catch((error) =>
       logger.error("[STORAGE:cleanup] retry on next sweep", error),

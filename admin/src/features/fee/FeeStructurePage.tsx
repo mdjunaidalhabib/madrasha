@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { ClipboardList, Layers, Pencil, Plus, Tags, Trash2 } from "lucide-react";
+import { Ban, ClipboardList, Copy, Info, Layers, List, Pencil, Plus, ScrollText, Tags, Trash2 } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import {
   feeStructureApi,
@@ -12,6 +12,7 @@ import {
 } from "../../services/phase2Api";
 import { type Session } from "../../services/sessionApi";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { ToggleSwitch } from "../../components/settings/ToggleSwitch";
@@ -21,42 +22,25 @@ import ExamFeeTable from "./ExamFeeTable";
 import { commonText, formatNumber, getLang, getText, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { feeStructureText } from "./FeeStructurePage.text";
 
-type Division = { division_id: number; division_name_bn: string };
-type ClassItem = { class_id: number; class_name_bn: string };
-
-type FeeStructureRow = {
-  id: number;
-  name: string;
-  amount: string | number;
-  frequency: FeeFrequency;
-  feeType?: FeeType;
-  academicYear: string;
-  sessionId?: number | null;
-  isActive: boolean;
-  classId?: number | null;
-  class?: {
-    nameBn?: string;
-    sortOrder?: number;
-    divisionId?: number | null;
-    division?: { id?: number; nameBn?: string } | null;
-  } | null;
-  examId?: number | null;
-  exam?: { id: number; name: string; year: string } | null;
-};
-
-const FREQUENCIES: FeeFrequency[] = ["ONE_TIME", "MONTHLY", "YEARLY"];
-
-// Matches backend EXAM_FEE_CATEGORY_NAME (fee.constants.ts). পরীক্ষার ফি is
-// not created from the generic form anymore - every exam gets one row per
-// class of its বিভাগ automatically, edited in <ExamFeeTable /> (see backend
-// ExamFeeService) - so this category is hidden from the form's picklist.
-const EXAM_FEE_TYPE_NAME = "পরীক্ষার ফি";
-
-// Create-form field styles - one grid of equal-width fields instead of a
-// flex-wrap row whose auto widths broke unevenly on laptop screens.
-const FIELD_LABEL = "mb-1.5 block text-xs font-medium text-gray-600 dark:text-slate-400";
-const FIELD_INPUT =
-  "h-10 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 disabled:cursor-not-allowed disabled:bg-gray-100 disabled:text-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:border-blue-500 dark:disabled:bg-slate-800/60 dark:disabled:text-slate-500";
+import {
+  EXAM_FEE_TYPE_NAME,
+  FIELD_INPUT,
+  FIELD_LABEL,
+  FREQUENCIES,
+  normalizeFrequency,
+  SECTION_TITLE,
+  feeKey,
+  normalizeArray,
+  type ClassItem,
+  type Division,
+  type FeeStructureRow,
+} from "./feeStructure.types";
+import FeeSummaryView from "./FeeSummaryView";
+import CopyClassFeesModal from "./CopyClassFeesModal";
+import { useDivisionClasses } from "./useDivisionClasses";
+import InvoiceSyncFields from "./InvoiceSyncFields";
+import { defaultSyncValue, savedMessage, syncPayload, type InvoiceSyncValue } from "./feeSync";
+import { feeSummaryText } from "./FeeSummary.text";
 
 // পেজের নিজস্ব সাইড মেনু - সেটিংস পেজের (SettingsLayout.tsx) মতো একই স্টাইল।
 // "link" থাকা আইটেম অন্য পেজে যায়, বাকিগুলো ?tab= দিয়ে এই পেজেরই অংশ বদলায়।
@@ -68,11 +52,6 @@ const FEE_SETUP_MENU: { key: "general" | "exam" | "categories"; icon: typeof Lay
 ];
 
 const num = (n: number | string) => formatNumber(n, getLang());
-
-const normalizeArray = (payload: any) => {
-  const data = payload?.data?.data || payload?.data || [];
-  return Array.isArray(data) ? data : [];
-};
 
 const emptyStructureForm = {
   amount: "",
@@ -89,6 +68,25 @@ const FeeStructurePage = () => {
   const localizeCount = (n: number) => formatNumber(n, lang);
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab: FeeSetupTab = searchParams.get("tab") === "exam" ? "exam" : "general";
+  // তালিকা (ডিফল্ট) না শ্রেণিভিত্তিক সারাংশ - ?view=summary দিয়ে মনে থাকে।
+  const view: "list" | "summary" = searchParams.get("view") === "summary" ? "summary" : "list";
+  const selectView = (next: "list" | "summary") =>
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next === "list") params.delete("view");
+        else params.set("view", "summary");
+        return params;
+      },
+      { replace: true },
+    );
+  const tm = useText(feeSummaryText);
+  const [copyOpen, setCopyOpen] = useState(false);
+  const [copySource, setCopySource] = useState<number | null>(null);
+  const openCopy = (classId: number | null) => {
+    setCopySource(classId);
+    setCopyOpen(true);
+  };
   const selectTab = (tab: FeeSetupTab) =>
     setSearchParams(
       (prev) => {
@@ -101,6 +99,7 @@ const FeeStructurePage = () => {
     );
 
   const [divisions, setDivisions] = useState<Division[]>([]);
+  const { divisionClasses, loading: divisionClassesLoading } = useDivisionClasses(divisions);
   const [division, setDivision] = useState("");
   const [classes, setClasses] = useState<ClassItem[]>([]);
   const [classId, setClassId] = useState("");
@@ -113,10 +112,17 @@ const FeeStructurePage = () => {
   const [structuresLoading, setStructuresLoading] = useState(true);
   const [structureForm, setStructureForm] = useState(emptyStructureForm);
   const [saving, setSaving] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
 
   const [editTarget, setEditTarget] = useState<FeeStructureRow | null>(null);
   const [editForm, setEditForm] = useState(emptyStructureForm);
   const [editSaving, setEditSaving] = useState(false);
+  // মাঝ-সেশনে পরিবর্তন: আগের অপরিশোধিত ইনভয়েসও নতুন পরিমাণে আনা হবে কি না।
+  // "প্রযোজ্য নয়": এই শ্রেণিতে সাধারণ ফি নেওয়া হবে না (৳০ নিজস্ব সারি)।
+  const [createExempt, setCreateExempt] = useState(false);
+  const [editExempt, setEditExempt] = useState(false);
+  const [createSync, setCreateSync] = useState<InvoiceSyncValue>({ apply: false, fromMonth: "" });
+  const [editSync, setEditSync] = useState<InvoiceSyncValue>({ apply: false, fromMonth: "" });
 
   const loadDivisions = useCallback(async () => {
     try {
@@ -150,15 +156,22 @@ const FeeStructurePage = () => {
   // সেটা, নাহলে "সাধারণ" (divisionId null) চলমান সেশন। ফিল্ড আগে থেকে খালি
   // থাকলেই কেবল বসানো হয় (existing prev.session_id ? prev : ... ধরন), যাতে
   // ব্যবহারকারীর ম্যানুয়াল বাছাই মুছে না যায়।
+  const defaultSessionId = useCallback(
+    (divisionValue: string) => {
+      const divisionIdNum = divisionValue ? Number(divisionValue) : null;
+      const current =
+        (divisionIdNum !== null && sessions.find((s) => s.isActive && s.divisionId === divisionIdNum)) ||
+        sessions.find((s) => s.isActive && s.divisionId === null);
+      return current ? String(current.id) : "";
+    },
+    [sessions],
+  );
+
   useEffect(() => {
-    if (sessions.length === 0) return;
-    const divisionIdNum = division ? Number(division) : null;
-    const current =
-      (divisionIdNum !== null && sessions.find((s) => s.isActive && s.divisionId === divisionIdNum)) ||
-      sessions.find((s) => s.isActive && s.divisionId === null);
-    if (!current) return;
-    setStructureForm((prev) => (prev.session_id ? prev : { ...prev, session_id: String(current.id) }));
-  }, [division, sessions]);
+    const id = defaultSessionId(division);
+    if (!id) return;
+    setStructureForm((prev) => (prev.session_id ? prev : { ...prev, session_id: id }));
+  }, [division, defaultSessionId]);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -213,7 +226,7 @@ const FeeStructurePage = () => {
   }, [loadStructures]);
 
   const handleCreateStructure = async () => {
-    if (!structureForm.fee_type || !structureForm.amount || !structureForm.session_id) {
+    if (!structureForm.fee_type || (!structureForm.amount && !(createExempt && createReplacesGeneral)) || !structureForm.session_id) {
       useToastStore.getState().show(getText(feeStructureText).requiredFields, "error");
       return;
     }
@@ -221,15 +234,18 @@ const FeeStructurePage = () => {
     const structureSessionId = Number(structureForm.session_id);
     try {
       setSaving(true);
-      await feeStructureApi.create({
+      const created = await feeStructureApi.create({
         class_id: structureClassId,
         name: structureForm.fee_type,
-        amount: Number(structureForm.amount),
+        amount: createExempt && createReplacesGeneral ? 0 : Number(structureForm.amount),
         frequency: structureForm.frequency,
         fee_type: structureForm.fee_type,
         session_id: structureSessionId,
+        ...syncPayload(createSync, structureForm.frequency === "MONTHLY"),
       });
+      const createdSync = created.data?.data?.sync;
       setStructureForm(emptyStructureForm);
+      setCreateOpen(false);
       loadStructures();
 
       // Immediately bill every already-enrolled student this structure
@@ -252,7 +268,9 @@ const FeeStructurePage = () => {
         useToastStore
           .getState()
           .show(
-            getText(feeStructureText).createdWithInvoices(num(data?.invoicesCreated ?? 0), num(data?.studentsProcessed ?? 0)),
+            createdSync
+              ? savedMessage(createdSync, Number(data?.invoicesCreated ?? 0))
+              : getText(feeStructureText).createdWithInvoices(num(data?.invoicesCreated ?? 0), num(data?.studentsProcessed ?? 0)),
             "success",
           );
       } catch (err) {
@@ -273,15 +291,19 @@ const FeeStructurePage = () => {
     setEditTarget(structure);
     setEditForm({
       amount: String(structure.amount),
-      frequency: structure.frequency,
+      frequency: normalizeFrequency(structure.frequency),
       fee_type: structure.feeType || "",
       session_id: structure.sessionId ? String(structure.sessionId) : "",
     });
+    setEditSync(defaultSyncValue(sessions.find((s) => s.id === structure.sessionId)));
+    const exempt = structure.classId != null && Number(structure.amount) === 0;
+    setEditExempt(exempt);
+    if (exempt) setEditForm((p) => ({ ...p, amount: "" }));
   };
 
   const handleUpdateStructure = async () => {
     if (!editTarget) return;
-    if (!editForm.fee_type || !editForm.amount || !editForm.session_id) {
+    if (!editForm.fee_type || (!editForm.amount && !editIsExempt) || !editForm.session_id) {
       useToastStore.getState().show(getText(feeStructureText).requiredFields, "error");
       return;
     }
@@ -289,13 +311,15 @@ const FeeStructurePage = () => {
     const targetSessionId = Number(editForm.session_id);
     try {
       setEditSaving(true);
-      await feeStructureApi.update(editTarget.id, {
+      const updated = await feeStructureApi.update(editTarget.id, {
         name: editForm.fee_type,
-        amount: Number(editForm.amount),
+        amount: editIsExempt ? 0 : Number(editForm.amount),
         frequency: editForm.frequency,
         fee_type: editForm.fee_type,
         session_id: targetSessionId,
+        ...syncPayload(editSync, editForm.frequency === "MONTHLY"),
       });
+      const updatedSync = updated.data?.data?.sync;
       setEditTarget(null);
       loadStructures();
 
@@ -311,7 +335,9 @@ const FeeStructurePage = () => {
         useToastStore
           .getState()
           .show(
-            getText(feeStructureText).updatedWithInvoices(num(data?.invoicesCreated ?? 0), num(data?.studentsProcessed ?? 0)),
+            updatedSync
+              ? savedMessage(updatedSync, Number(data?.invoicesCreated ?? 0))
+              : getText(feeStructureText).updatedWithInvoices(num(data?.invoicesCreated ?? 0), num(data?.studentsProcessed ?? 0)),
             "success",
           );
       } catch (err) {
@@ -328,15 +354,26 @@ const FeeStructurePage = () => {
     }
   };
 
-  const handleDeleteStructure = async (id: number) => {
-    try {
-      await feeStructureApi.remove(id);
-      useToastStore.getState().show(getText(feeStructureText).deleted, "success");
-      setStructures((prev) => prev.filter((row) => row.id !== id));
-    } catch (err: any) {
-      const msg = err?.response?.data?.message || getText(feeStructureText).deleteFailed;
-      useToastStore.getState().show(msg, "error");
-    }
+  // মুছলে আগের ইনভয়েস থেকে যায় (feeStructureId → NULL), কিন্তু এই ফি-তে দেয়া
+  // ছাত্রভিত্তিক ছাড় cascade-এ মুছে যায় - তাই সরাসরি না মুছে আগে নিশ্চিত করা হয়।
+  const handleDeleteStructure = (row: FeeStructureRow) => {
+    const tx = getText(feeStructureText);
+    useConfirmStore.getState().show({
+      title: tx.deleteTitle,
+      message: tx.deleteMessage(row.name, formatNumber(row.amount, getLang())),
+      confirmText: tx.deleteConfirm,
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await feeStructureApi.remove(row.id);
+          useToastStore.getState().show(getText(feeStructureText).deleted, "success");
+          setStructures((prev) => prev.filter((s) => s.id !== row.id));
+        } catch (err: any) {
+          const msg = err?.response?.data?.message || getText(feeStructureText).deleteFailed;
+          useToastStore.getState().show(msg, "error");
+        }
+      },
+    });
   };
 
   // ফি কাঠামো নিজে বন্ধ থাকলে ভর্তি-অনুমোদন/মাসিক অটো-বিলিং কোনোটাতেই এটা বিল
@@ -457,24 +494,87 @@ const FeeStructurePage = () => {
   }, [structures, divisions, t]);
 
   const [activeDivisionTab, setActiveDivisionTab] = useState("all");
-  const formRef = useRef<HTMLDivElement>(null);
 
   const visibleGroups =
     activeDivisionTab === "all" ? groupedStructures : groupedStructures.filter((g) => g.key === activeDivisionTab);
 
-  // কোনো বিভাগের সেকশন থেকে "ফি যোগ করুন" চাপলে তৈরির ফর্মে সেই বিভাগ আগে
-  // থেকেই বাছাই হয়ে যায় - আবার উপরে গিয়ে বিভাগ খুঁজতে হয় না।
-  const startAddForDivision = (divisionId: number | null) => {
+  // তৈরির ফর্ম মোডালে খোলে, প্রতিবার পরিষ্কার অবস্থায়। হেডারের বাটন থেকে খুললে
+  // "সাধারণ" (সব বিভাগ), কোনো বিভাগের সেকশনের "ফি যোগ করুন" থেকে খুললে সেই
+  // বিভাগ আগে থেকেই বাছাই করা থাকে - সেশনও সেই বিভাগের চলমান সেশনে বসে যায়।
+  const openCreateModal = (divisionId: number | null = null) => {
     const value = divisionId != null ? String(divisionId) : "";
     setDivision(value);
     loadClasses(value);
-    formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const sessionId = defaultSessionId(value);
+    setStructureForm({ ...emptyStructureForm, session_id: sessionId });
+    setCreateExempt(false);
+    setCreateSync(defaultSyncValue(sessions.find((s) => String(s.id) === sessionId)));
+    setCreateOpen(true);
   };
 
-  const isCreateFormValid =
-    structureForm.fee_type !== "" && structureForm.amount !== "" && structureForm.session_id !== "";
+  // সাধারণ বনাম নির্দিষ্ট শ্রেণি - backend-এর pickMostSpecificStructures-এর
+  // হুবহু নিয়ম: একই সেশনে একই ফি-র (নাম + ফি ধরণ) চালু নির্দিষ্ট-শ্রেণি ফি
+  // থাকলে সেই শ্রেণিতে সাধারণ ফি বিল হয় না। এখান থেকে তালিকার ব্যাজ ও মোডালের সতর্কতা।
+  const overrideKey = (row: { name: string; feeType?: string | null }, sessionId: number | null | undefined) =>
+    `${feeKey(row)}|${sessionId ?? ""}`;
+  const overrideInfo = useMemo(() => {
+    const generalByKey = new Map<string, FeeStructureRow>();
+    const specificByKey = new Map<string, FeeStructureRow[]>();
+    for (const row of structures) {
+      if (!row.isActive) continue;
+      const key = overrideKey(row, row.sessionId);
+      if (row.classId == null) generalByKey.set(key, row);
+      else specificByKey.set(key, [...(specificByKey.get(key) ?? []), row]);
+    }
+    return { generalByKey, specificByKey };
+  }, [structures]);
+  const classNameOf = (row: FeeStructureRow) => row.class?.nameBn || t.classFallback(String(row.classId));
 
-  const isEditFormValid = editForm.fee_type !== "" && editForm.amount !== "" && editForm.session_id !== "";
+  const createKey = overrideKey(
+    { name: structureForm.fee_type, feeType: structureForm.fee_type },
+    structureForm.session_id ? Number(structureForm.session_id) : null,
+  );
+  const createClassIdNum = classId ? Number(classId) : null;
+  // একই জায়গায় (একই শ্রেণি/সাধারণ, একই সেশন, একই ফি ধরণ) আগেই থাকলে নতুন
+  // তৈরি করলে দুবার বিল হতো - তাই তৈরি বন্ধ, বিদ্যমানটা এডিট করতে বলা হয়।
+  const duplicateOfCreate =
+    structureForm.fee_type && structureForm.session_id
+      ? structures.find(
+          (row) =>
+            (row.classId ?? null) === createClassIdNum &&
+            overrideKey(row, row.sessionId) === createKey,
+        )
+      : undefined;
+  const createReplacesGeneral = createClassIdNum != null ? overrideInfo.generalByKey.get(createKey) : undefined;
+  const createKeepsSpecific = createClassIdNum == null ? (overrideInfo.specificByKey.get(createKey) ?? []) : [];
+
+  const isCreateFormValid =
+    structureForm.fee_type !== "" &&
+    (structureForm.amount !== "" || (createExempt && !!createReplacesGeneral)) &&
+    structureForm.session_id !== "" &&
+    !duplicateOfCreate;
+
+  const selectedDivisionName = divisions.find((d) => String(d.division_id) === division)?.division_name_bn;
+  const selectedClassName = classes.find((cl) => String(cl.class_id) === classId)?.class_name_bn;
+  const createScopeLabel = selectedClassName
+    ? t.scopeClass(selectedClassName, selectedDivisionName || "")
+    : selectedDivisionName
+      ? t.scopeDivision(selectedDivisionName)
+      : t.scopeAll;
+
+  // এডিটে "প্রযোজ্য নয়" শুধু শ্রেণির সারিতে, আর একই ফি-র চালু সাধারণ সারি থাকলেই।
+  const editGeneral =
+    editTarget?.classId != null
+      ? overrideInfo.generalByKey.get(
+          overrideKey(
+            { name: editForm.fee_type, feeType: editForm.fee_type },
+            editForm.session_id ? Number(editForm.session_id) : null,
+          ),
+        )
+      : undefined;
+  const editIsExempt = editExempt && !!editGeneral;
+  const isEditFormValid =
+    editForm.fee_type !== "" && (editForm.amount !== "" || editIsExempt) && editForm.session_id !== "";
 
   return (
     <div>
@@ -533,146 +633,84 @@ const FeeStructurePage = () => {
           </aside>
 
           <div className="min-w-0">
-            <div className="mb-4">
-              <h1 className="text-xl font-bold text-gray-800 dark:text-slate-100 sm:text-2xl">{t.title}</h1>
-              <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">
-                {t.subtitle}
-              </p>
+            <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <h1 className="text-xl font-bold text-gray-800 dark:text-slate-100 sm:text-2xl">{t.title}</h1>
+                <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{t.subtitle}</p>
+              </div>
+              {activeTab === "general" && (
+                <div className="flex shrink-0 items-center gap-2">
+                  <div
+                    role="tablist"
+                    aria-label={tm.viewSummary}
+                    className="inline-flex h-10 items-center rounded-lg border border-gray-200 bg-gray-50 p-1 dark:border-slate-700 dark:bg-slate-800"
+                  >
+                    {(
+                      [
+                        ["list", List, tm.viewList],
+                        ["summary", ScrollText, tm.viewSummary],
+                      ] as const
+                    ).map(([key, Icon, label]) => (
+                      <button
+                        key={key}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === key}
+                        onClick={() => selectView(key)}
+                        className={`inline-flex h-full items-center gap-1.5 rounded-md px-3 text-sm font-medium transition ${
+                          view === key
+                            ? "bg-white text-blue-700 shadow-sm dark:bg-slate-900 dark:text-blue-300"
+                            : "text-gray-500 hover:text-gray-800 dark:text-slate-400 dark:hover:text-slate-200"
+                        }`}
+                      >
+                        <Icon size={15} />
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openCreateModal()}
+                    className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-blue-600 px-4 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+                  >
+                    <Plus size={16} />
+                    {t.newFee}
+                  </button>
+                </div>
+              )}
             </div>
             {activeTab === "exam" ? (
               <ExamFeeTable />
+            ) : view === "summary" ? (
+              <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
+                <FeeSummaryView
+                  rows={structures}
+                  loading={structuresLoading}
+                  sessions={sessions}
+                  divisionClasses={divisionClasses}
+                  classesLoading={divisionClassesLoading}
+                  categories={categories}
+                />
+              </div>
             ) : (
               <>
-                <div
-                  ref={formRef}
-                  className="mb-4 scroll-mt-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4"
-                >
-                  <h2 className="mb-3 text-sm font-semibold text-gray-700 dark:text-slate-300">
-                    {t.createTitle} {classId ? t.forSelectedClass : t.forAllClasses}
-                  </h2>
-                  <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
-                    <div>
-                      <label className={FIELD_LABEL}>
-                        {t.feeType} <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={structureForm.fee_type}
-                        onChange={(e) => setStructureForm((p) => ({ ...p, fee_type: e.target.value as FeeType }))}
-                        className={FIELD_INPUT}
-                      >
-                        <option value="">{c.select}</option>
-                        {categories
-                          .filter((c) => c.isActive && c.name !== EXAM_FEE_TYPE_NAME)
-                          .map((c) => (
-                            <option key={c.id} value={c.name}>
-                              {c.name}
-                            </option>
-                          ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={FIELD_LABEL}>
-                        {t.frequencyLabel}
-                      </label>
-                      <select
-                        value={structureForm.frequency}
-                        onChange={(e) => setStructureForm((p) => ({ ...p, frequency: e.target.value as FeeFrequency }))}
-                        className={FIELD_INPUT}
-                      >
-                        {FREQUENCIES.map((f) => (
-                          <option key={f} value={f}>
-                            {FREQUENCY_LABELS[f]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={FIELD_LABEL}>
-                        {t.amountTaka} <span className="text-rose-500">*</span>
-                      </label>
-                      <input
-                        type="text"
-                        inputMode="decimal"
-                        placeholder={t.amount}
-                        value={structureForm.amount}
-                        onChange={(e) =>
-                          setStructureForm((p) => ({ ...p, amount: normalizeBanglaDigits(e.target.value) }))
-                        }
-                        className={FIELD_INPUT}
-                      />
-                    </div>
-                    <div>
-                      <label className={FIELD_LABEL}>{t.division}</label>
-                      <select
-                        value={division}
-                        onChange={(event) => {
-                          const value = event.target.value;
-                          setDivision(value);
-                          loadClasses(value);
-                        }}
-                        className={FIELD_INPUT}
-                      >
-                        <option value="">{t.generalAllDivisions}</option>
-                        {divisions.map((d) => (
-                          <option key={d.division_id} value={d.division_id}>
-                            {d.division_name_bn}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={FIELD_LABEL}>{t.classLabel}</label>
-                      <select
-                        value={classId}
-                        onChange={(event) => setClassId(event.target.value)}
-                        disabled={!division || classLoading}
-                        className={FIELD_INPUT}
-                      >
-                        <option value="">{classLoading ? c.loading : t.generalAllClasses}</option>
-                        {classes.map((c) => (
-                          <option key={c.class_id} value={c.class_id}>
-                            {c.class_name_bn}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label className={FIELD_LABEL}>
-                        {t.session} <span className="text-rose-500">*</span>
-                      </label>
-                      <select
-                        value={structureForm.session_id}
-                        onChange={(e) => setStructureForm((p) => ({ ...p, session_id: e.target.value }))}
-                        className={FIELD_INPUT}
-                      >
-                        <option value="">{t.selectSession}</option>
-                        {sessions.map((s) => (
-                          <option key={s.id} value={s.id}>
-                            {s.name}
-                            {s.isActive ? t.activeSuffix : s.isAdmissionOpen ? t.admissionSuffix : ""}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div className="mt-4 flex justify-end border-t border-gray-100 pt-3 dark:border-slate-800">
-                    <button
-                      type="button"
-                      disabled={saving || !isCreateFormValid}
-                      onClick={handleCreateStructure}
-                      className="h-10 w-full rounded-lg bg-blue-600 px-6 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-[140px]"
-                    >
-                      {saving ? t.creating : c.create}
-                    </button>
-                  </div>
-                </div>
-
                 <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
-                  <div className="mb-4 flex items-center gap-2">
-                    <Layers size={16} className="shrink-0 text-gray-400 dark:text-slate-500" />
-                    <h2 className="text-sm font-semibold text-gray-700 dark:text-slate-300">
-                      {t.byDivisionTitle}
-                    </h2>
+                  <div className="mb-4">
+                    <div className="flex items-center gap-2">
+                      <Layers size={16} className="shrink-0 text-gray-400 dark:text-slate-500" />
+                      <h2 className="text-sm font-semibold text-gray-700 dark:text-slate-300">
+                        {t.byDivisionTitle}
+                      </h2>
+                      <button
+                        type="button"
+                        onClick={() => openCopy(null)}
+                        className="ms-auto inline-flex h-8 items-center gap-1.5 rounded-lg border border-gray-300 px-3 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      >
+                        <Copy size={13} />
+                        {tm.copyFees}
+                      </button>
+                    </div>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{t.overrideRule}</p>
                   </div>
                   {!structuresLoading && (
                     <div className="-mx-3 mb-4 overflow-x-auto px-3 sm:mx-0 sm:px-0">
@@ -769,7 +807,7 @@ const FeeStructurePage = () => {
                             </div>
                             <button
                               type="button"
-                              onClick={() => startAddForDivision(division.divisionId)}
+                              onClick={() => openCreateModal(division.divisionId)}
                               className="flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-blue-600 transition hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-950/40"
                             >
                               <Plus size={14} />
@@ -791,8 +829,21 @@ const FeeStructurePage = () => {
                                     <h4 className="truncate text-sm font-semibold text-gray-800 dark:text-slate-200">
                                       {group.label}
                                     </h4>
-                                    <span className="shrink-0 rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-slate-800 dark:text-slate-400">
-                                      {t.count(localizeCount(group.items.length))}
+                                    <span className="flex shrink-0 items-center gap-1">
+                                      {group.key !== "generic-items" && (
+                                        <button
+                                          type="button"
+                                          title={tm.copyClassFees(group.label)}
+                                          aria-label={tm.copyClassFees(group.label)}
+                                          onClick={() => openCopy(Number(group.key))}
+                                          className="rounded-md p-1 text-gray-400 transition hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-slate-800"
+                                        >
+                                          <Copy size={13} />
+                                        </button>
+                                      )}
+                                      <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-slate-800 dark:text-slate-400">
+                                        {t.count(localizeCount(group.items.length))}
+                                      </span>
                                     </span>
                                   </div>
                                   <div className="flex flex-col gap-1.5">
@@ -804,9 +855,16 @@ const FeeStructurePage = () => {
                                         <div className="min-w-0 flex-1">
                                           <div className="truncate font-medium text-gray-800 dark:text-slate-200">
                                             {row.name}{" "}
-                                            <span className="font-normal text-gray-500 dark:text-slate-400">
-                                              ৳{formatNumber(row.amount, lang)}
-                                            </span>
+                                            {Number(row.amount) > 0 ? (
+                                              <span className="font-normal text-gray-500 dark:text-slate-400">
+                                                ৳{formatNumber(row.amount, lang)}
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 align-middle text-[10px] font-normal text-slate-500 dark:bg-slate-800 dark:text-slate-400">
+                                                <Ban size={10} />
+                                                {tm.exempt}
+                                              </span>
+                                            )}
                                           </div>
                                           <div className="mt-1 flex flex-wrap gap-1">
                                             {row.feeType && (
@@ -833,6 +891,30 @@ const FeeStructurePage = () => {
                                                 {c.inactive}
                                               </span>
                                             )}
+                                            {row.isActive &&
+                                              (() => {
+                                                const key = overrideKey(row, row.sessionId);
+                                                if (row.classId != null) {
+                                                  const general = overrideInfo.generalByKey.get(key);
+                                                  return general ? (
+                                                    <span
+                                                      title={t.replacesGeneralHint(formatNumber(general.amount, lang))}
+                                                      className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                                    >
+                                                      {t.replacesGeneral}
+                                                    </span>
+                                                  ) : null;
+                                                }
+                                                const specific = overrideInfo.specificByKey.get(key) ?? [];
+                                                return specific.length ? (
+                                                  <span
+                                                    title={t.overriddenInHint(specific.map(classNameOf).join(", "))}
+                                                    className="cursor-help rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                                  >
+                                                    {t.overriddenIn(localizeCount(specific.length))}
+                                                  </span>
+                                                ) : null;
+                                              })()}
                                           </div>
                                         </div>
                                         <div className="flex shrink-0 items-center gap-1">
@@ -857,7 +939,7 @@ const FeeStructurePage = () => {
                                           <button
                                             type="button"
                                             title={c.delete}
-                                            onClick={() => handleDeleteStructure(row.id)}
+                                            onClick={() => handleDeleteStructure(row)}
                                             className="rounded-md p-1.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                                           >
                                             <Trash2 size={14} />
@@ -881,21 +963,240 @@ const FeeStructurePage = () => {
         </div>
       </div>
 
+      {/* Create fee structure modal */}
+      <Modal
+        open={createOpen}
+        title={t.createTitle}
+        onClose={() => !saving && setCreateOpen(false)}
+        maxWidthClassName="max-w-2xl"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!saving && isCreateFormValid) handleCreateStructure();
+          }}
+        >
+          <div className="space-y-5">
+            <section>
+              <h3 className={SECTION_TITLE}>{t.scopeSection}</h3>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
+                <div>
+                  <label className={FIELD_LABEL}>{t.division}</label>
+                  <select
+                    value={division}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setDivision(value);
+                      loadClasses(value);
+                    }}
+                    className={FIELD_INPUT}
+                  >
+                    <option value="">{t.generalAllDivisions}</option>
+                    {divisions.map((d) => (
+                      <option key={d.division_id} value={d.division_id}>
+                        {d.division_name_bn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={FIELD_LABEL}>{t.classLabel}</label>
+                  <select
+                    value={classId}
+                    onChange={(event) => setClassId(event.target.value)}
+                    disabled={!division || classLoading}
+                    className={FIELD_INPUT}
+                  >
+                    <option value="">{classLoading ? c.loading : t.generalAllClasses}</option>
+                    {classes.map((cl) => (
+                      <option key={cl.class_id} value={cl.class_id}>
+                        {cl.class_name_bn}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={FIELD_LABEL}>
+                    {t.session} <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={structureForm.session_id}
+                    onChange={(e) => setStructureForm((p) => ({ ...p, session_id: e.target.value }))}
+                    className={FIELD_INPUT}
+                  >
+                    <option value="">{t.selectSession}</option>
+                    {sessions.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                        {s.isActive ? t.activeSuffix : s.isAdmissionOpen ? t.admissionSuffix : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h3 className={SECTION_TITLE}>{t.feeSection}</h3>
+              <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-3">
+                <div>
+                  <label className={FIELD_LABEL}>
+                    {t.feeType} <span className="text-rose-500">*</span>
+                  </label>
+                  <select
+                    value={structureForm.fee_type}
+                    onChange={(e) => setStructureForm((p) => ({ ...p, fee_type: e.target.value as FeeType }))}
+                    className={FIELD_INPUT}
+                  >
+                    <option value="">{c.select}</option>
+                    {categories
+                      .filter((cat) => cat.isActive && cat.name !== EXAM_FEE_TYPE_NAME)
+                      .map((cat) => (
+                        <option key={cat.id} value={cat.name}>
+                          {cat.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={FIELD_LABEL}>{t.frequencyLabel}</label>
+                  <select
+                    value={structureForm.frequency}
+                    onChange={(e) => setStructureForm((p) => ({ ...p, frequency: e.target.value as FeeFrequency }))}
+                    className={FIELD_INPUT}
+                  >
+                    {FREQUENCIES.map((f) => (
+                      <option key={f} value={f}>
+                        {FREQUENCY_LABELS[f]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className={FIELD_LABEL}>
+                    {t.amountTaka} <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    placeholder={t.amount}
+                    value={createExempt && createReplacesGeneral ? "" : structureForm.amount}
+                    disabled={createExempt && !!createReplacesGeneral}
+                    onChange={(e) => setStructureForm((p) => ({ ...p, amount: normalizeBanglaDigits(e.target.value) }))}
+                    className={FIELD_INPUT}
+                  />
+                </div>
+              </div>
+              {createReplacesGeneral && !duplicateOfCreate && (
+                <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 dark:border-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    checked={createExempt}
+                    onChange={(e) => setCreateExempt(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600"
+                  />
+                  <span>
+                    {tm.exemptOption}
+                    <span className="block text-xs text-gray-500 dark:text-slate-400">
+                      {tm.exemptOptionHint(formatNumber(createReplacesGeneral.amount, lang))}
+                    </span>
+                  </span>
+                </label>
+              )}
+            </section>
+
+            <div className="flex items-start gap-2 rounded-lg border border-blue-100 bg-blue-50/70 px-3 py-2.5 text-xs text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/30 dark:text-blue-200">
+              <Info size={15} className="mt-px shrink-0" />
+              <div className="space-y-0.5">
+                <p>
+                  <span className="font-semibold">{t.appliesTo}</span> {createScopeLabel}
+                </p>
+                {createReplacesGeneral && !duplicateOfCreate && (
+                  <p>{t.willReplaceGeneral(formatNumber(createReplacesGeneral.amount, lang))}</p>
+                )}
+                {createKeepsSpecific.length > 0 && !duplicateOfCreate && (
+                  <p>{t.willKeepSpecific(createKeepsSpecific.map(classNameOf).join(", "))}</p>
+                )}
+                <p className="text-blue-700/80 dark:text-blue-300/80">{t.autoInvoiceNote}</p>
+              </div>
+            </div>
+
+            {createReplacesGeneral && !duplicateOfCreate && (
+              <InvoiceSyncFields
+                value={createSync}
+                onChange={setCreateSync}
+                session={sessions.find((s) => String(s.id) === structureForm.session_id)}
+                monthly={structureForm.frequency === "MONTHLY"}
+                removing={createExempt}
+              />
+            )}
+
+            {duplicateOfCreate && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
+                <span>
+                  {t.duplicateExists(formatNumber(duplicateOfCreate.amount, lang))}
+                  {!duplicateOfCreate.isActive && ` ${t.duplicateInactive}`}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCreateOpen(false);
+                    openEditModal(duplicateOfCreate);
+                  }}
+                  className="shrink-0 rounded-md border border-amber-300 bg-white px-2.5 py-1 font-medium text-amber-800 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-transparent dark:text-amber-200 dark:hover:bg-amber-900/40"
+                >
+                  {t.editExisting}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="mt-5 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setCreateOpen(false)}
+              disabled={saving}
+              className="h-10 rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            >
+              {c.cancel}
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !isCreateFormValid}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-[140px]"
+            >
+              {!saving && <Plus size={16} />}
+              {saving ? t.creating : c.create}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <CopyClassFeesModal
+        open={copyOpen}
+        onClose={() => setCopyOpen(false)}
+        onDone={loadStructures}
+        sessions={sessions}
+        divisionClasses={divisionClasses}
+        rows={structures}
+        initialSourceClassId={copySource}
+      />
+
       {/* Edit fee structure modal */}
       <Modal
         open={!!editTarget}
         title={t.editTitle(editTarget?.name || "")}
-        onClose={() => setEditTarget(null)}
+        onClose={() => !editSaving && setEditTarget(null)}
       >
-        <div className="flex flex-col gap-3">
+        <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">
+            <label className={FIELD_LABEL}>
               {t.feeType} <span className="text-rose-500">*</span>
             </label>
             <select
               value={editForm.fee_type}
               onChange={(e) => setEditForm((p) => ({ ...p, fee_type: e.target.value as FeeType }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className={FIELD_INPUT}
             >
               <option value="">{c.select}</option>
               {categories
@@ -908,11 +1209,11 @@ const FeeStructurePage = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.frequencyLabel}</label>
+            <label className={FIELD_LABEL}>{t.frequencyLabel}</label>
             <select
               value={editForm.frequency}
               onChange={(e) => setEditForm((p) => ({ ...p, frequency: e.target.value as FeeFrequency }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className={FIELD_INPUT}
             >
               {FREQUENCIES.map((f) => (
                 <option key={f} value={f}>
@@ -922,21 +1223,24 @@ const FeeStructurePage = () => {
             </select>
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.amountTaka}</label>
+            <label className={FIELD_LABEL}>{t.amountTaka} <span className="text-rose-500">*</span>
+            </label>
             <input
               type="text"
               inputMode="decimal"
-              value={editForm.amount}
+              value={editIsExempt ? "" : editForm.amount}
+              disabled={editIsExempt}
               onChange={(e) => setEditForm((p) => ({ ...p, amount: normalizeBanglaDigits(e.target.value) }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className={FIELD_INPUT}
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.session}</label>
+            <label className={FIELD_LABEL}>{t.session} <span className="text-rose-500">*</span>
+            </label>
             <select
               value={editForm.session_id}
               onChange={(e) => setEditForm((p) => ({ ...p, session_id: e.target.value }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              className={FIELD_INPUT}
             >
               <option value="">{t.selectSession}</option>
               {sessions.map((s) => (
@@ -948,11 +1252,36 @@ const FeeStructurePage = () => {
             </select>
           </div>
         </div>
-        <div className="mt-4 flex justify-end gap-2">
+        {editGeneral && (
+          <label className="mt-3 flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 px-3 py-2.5 text-sm text-gray-800 dark:border-slate-700 dark:text-slate-200">
+            <input
+              type="checkbox"
+              checked={editExempt}
+              onChange={(e) => setEditExempt(e.target.checked)}
+              className="mt-0.5 h-4 w-4 shrink-0 rounded border-gray-300 text-blue-600"
+            />
+            <span>
+              {tm.exemptOption}
+              <span className="block text-xs text-gray-500 dark:text-slate-400">
+                {tm.exemptOptionHint(formatNumber(editGeneral.amount, lang))}
+              </span>
+            </span>
+          </label>
+        )}
+        <div className="mt-4">
+          <InvoiceSyncFields
+            value={editSync}
+            onChange={setEditSync}
+            session={sessions.find((s) => String(s.id) === editForm.session_id)}
+            monthly={editForm.frequency === "MONTHLY"}
+            removing={editIsExempt}
+          />
+        </div>
+        <div className="mt-5 flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 dark:border-slate-800 sm:flex-row sm:justify-end">
           <button
             type="button"
             onClick={() => setEditTarget(null)}
-            className="h-9 rounded-md border border-gray-300 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+            className="h-10 rounded-lg border border-gray-300 px-5 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             {c.cancel}
           </button>
@@ -960,7 +1289,7 @@ const FeeStructurePage = () => {
             type="button"
             disabled={editSaving || !isEditFormValid}
             onClick={handleUpdateStructure}
-            className="h-9 rounded-md bg-blue-600 px-4 text-sm font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+            className="h-10 rounded-lg bg-blue-600 px-5 text-sm font-medium text-white shadow-sm transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 sm:min-w-[120px]"
           >
             {editSaving ? c.saving : c.save}
           </button>

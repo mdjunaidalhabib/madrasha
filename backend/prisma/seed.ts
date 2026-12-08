@@ -615,7 +615,16 @@ async function main() {
       groupName: "core",
       sortOrder: 11,
     },
-    { keyName: "settings", name: "Settings", nameBn: "সেটিং", groupName: "core", sortOrder: 12 },
+    // অনলাইন ক্লাস (Google Meet/Zoom link-based live classes) - FULL package
+    // only; WEBSITE_ONLY never shows it (WEBSITE_ONLY_MODULES allowlist).
+    {
+      keyName: "online_class",
+      name: "Online Classes",
+      nameBn: "অনলাইন ক্লাস",
+      groupName: "education",
+      sortOrder: 12,
+    },
+    { keyName: "settings", name: "Settings", nameBn: "সেটিং", groupName: "core", sortOrder: 13 },
     {
       keyName: "website",
       name: "Website Settings",
@@ -848,6 +857,12 @@ async function main() {
       },
       { keyName: "settings", name: "Library Settings", nameBn: "লাইব্রেরি সেটিংস", sortOrder: 4 },
     ],
+    online_class: [
+      { keyName: "list", name: "Class List", nameBn: "ক্লাস তালিকা", sortOrder: 1 },
+      { keyName: "create", name: "New Class", nameBn: "নতুন ক্লাস", sortOrder: 2 },
+      { keyName: "recordings", name: "Recordings & Materials", nameBn: "রেকর্ডিং ও উপকরণ", sortOrder: 3 },
+      { keyName: "report", name: "Report", nameBn: "রিপোর্ট", sortOrder: 4 },
+    ],
   };
 
   const featureIds: number[] = [];
@@ -984,6 +999,10 @@ async function main() {
     { keyName: "library.read", name: "লাইব্রেরি দেখুন" },
     { keyName: "library.manage", name: "লাইব্রেরি ক্যাটালগ ও সেটিং ব্যবস্থাপনা" },
     { keyName: "library.issue", name: "বই ইস্যু/ফেরত" },
+
+    { keyName: "online_class.read", name: "অনলাইন ক্লাস দেখুন" },
+    { keyName: "online_class.manage", name: "অনলাইন ক্লাস তৈরি ও ব্যবস্থাপনা" },
+    { keyName: "online_class.attendance", name: "অনলাইন ক্লাসের হাজিরা" },
   ];
   const permissionIds: number[] = [];
   for (const p of permissions) {

@@ -3,6 +3,7 @@ import { prisma } from "../../shared/database/prisma";
 import { TransactionClient } from "../../shared/database/transaction";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
 import { FEE_CATEGORY_DEFAULTS } from "./fee.constants";
+import { pickMostSpecificStructures } from "./fee-override.util";
 import { tenantClassNameSelect, tenantDivisionNameSelect, withTenantClassName, withTenantDivisionName, tenantClassName } from "../../shared/utils/tenant-name.util";
 
 export class FeeRepository {
@@ -145,6 +146,80 @@ export class FeeRepository {
     return prisma.feeStructure.deleteMany({ where: { id, madrasaId } });
   }
 
+  /* ---------- সাধারণ বনাম নির্দিষ্ট: invoice sync & copy helpers ---------- */
+
+  /** Every row of one override key (ফি ধরণ + exam) in a session - general
+   * and class-specific, active or not. */
+  findStructuresForKey(
+    madrasaId: number,
+    sessionId: number,
+    key: { name: string; feeType: string; examId: number | null },
+  ) {
+    return prisma.feeStructure.findMany({
+      where: { madrasaId, sessionId, name: key.name, feeType: key.feeType, examId: key.examId },
+      select: { id: true, classId: true, isActive: true, amount: true, name: true, frequency: true },
+    });
+  }
+
+  /** Fully unpaid invoices (no money in, not carried forward) of the given
+   * structures - the only ones safe to re-price or remove. */
+  findSyncableInvoices(
+    madrasaId: number,
+    structureIds: number[],
+    opts: { classId?: number; excludeClassIds?: number[]; fromMonth?: string },
+  ) {
+    const studentWhere: Prisma.StudentWhereInput = {};
+    if (opts.classId != null) studentWhere.classId = opts.classId;
+    else if (opts.excludeClassIds?.length) studentWhere.classId = { notIn: opts.excludeClassIds };
+    return prisma.invoice.findMany({
+      where: {
+        madrasaId,
+        feeStructureId: { in: structureIds },
+        // UNPAID only: a fully মওকুফ (WAIVED) invoice is a decision someone
+        // made and must not reappear as due after a re-price.
+        status: "UNPAID",
+        paidAmount: 0,
+        carryForwardId: null,
+        payments: { none: {} },
+        ...(opts.fromMonth ? { OR: [{ month: null }, { month: { gte: opts.fromMonth } }] } : {}),
+        ...(Object.keys(studentWhere).length ? { student: studentWhere } : {}),
+      },
+      select: { id: true, studentId: true, feeStructureId: true, month: true, waivedAmount: true },
+    });
+  }
+
+  /** Applies one syncUnpaidInvoices plan atomically. Re-checks "still
+   * untouched" in each write's where, so a payment landing in between is
+   * never overwritten. */
+  async applyInvoiceSyncOnTx(
+    tx: TransactionClient,
+    updates: Array<{ id: number; data: Prisma.InvoiceUncheckedUpdateInput }>,
+    deleteIds: number[],
+  ) {
+    const untouched = { status: "UNPAID" as const, paidAmount: 0, payments: { none: {} } };
+    let updated = 0;
+    for (const u of updates) {
+      updated += (await tx.invoice.updateMany({ where: { id: u.id, ...untouched }, data: u.data as any })).count;
+    }
+    const removed = deleteIds.length
+      ? (await tx.invoice.deleteMany({ where: { id: { in: deleteIds }, ...untouched } })).count
+      : 0;
+    return { updated, removed };
+  }
+
+  findClassIdsForTenant(madrasaId: number, classIds: number[]) {
+    return prisma.madrasaClass
+      .findMany({ where: { madrasaId, classId: { in: classIds } }, select: { classId: true } })
+      .then((rows) => rows.map((r) => r.classId));
+  }
+
+  /** Own (class-specific, non-exam) fee rows of one class in a session. */
+  findOwnStructures(madrasaId: number, classId: number, sessionId: number) {
+    return prisma.feeStructure.findMany({
+      where: { madrasaId, classId, sessionId, examId: null },
+    });
+  }
+
   /** Every FeeStructure linked to one specific Exam - drives
    * ExamFeeService.setFeeActive (which classes/
    * sessions to backfill invoices for). */
@@ -206,18 +281,23 @@ export class FeeRepository {
    * here - isActive already separates a dormant exam fee (not yet linked
    * to a scheduled exam) from an activated one, so a student admitted
    * after activation is billed for it automatically, same as any other
-   * active fee. */
-  findActiveStructuresForBilling(
+   * active fee.
+   *
+   * সাধারণ বনাম নির্দিষ্ট: a class-specific row replaces the general row of
+   * the same fee for this class (see pickMostSpecificStructures) - every
+   * billing path goes through here, so none of them bills both. Inactive
+   * rows are fetched too, only so they count as siblings for the
+   * already-billed guard; they never bill. */
+  async findActiveStructuresForBilling(
     madrasaId: number,
     classId: number,
     sessionId: number,
     feeTypes?: string[],
   ) {
-    return prisma.feeStructure.findMany({
+    const rows = await prisma.feeStructure.findMany({
       where: {
         madrasaId,
         sessionId,
-        isActive: true,
         AND: [
           { OR: [{ classId }, { classId: null }] },
           // বিভাগভিত্তিক পরীক্ষা: an exam-linked fee bills only students whose
@@ -234,6 +314,9 @@ export class FeeRepository {
         ...(feeTypes && feeTypes.length ? { feeType: { in: feeTypes as any } } : {}),
       },
     });
+    // "প্রযোজ্য নয়" = a class-specific row with amount 0: it still replaces
+    // the general row above, then bills nothing itself.
+    return pickMostSpecificStructures(rows).filter((row) => Number(row.amount) > 0);
   }
 
   /** Guardian phone/name for every currently-enrolled student in one
@@ -407,7 +490,12 @@ export class FeeRepository {
    * YEARLY fees (e.g. ভর্তি ফি) always store month: null, so that constraint
    * silently lets duplicates through for them (caused real double-billing:
    * admission fee billed once at submission, then again unfiltered at
-   * approval). */
+   * approval).
+   *
+   * `siblingIds`: the other rows of the same fee (general + class-specific,
+   * see pickMostSpecificStructures). A student already billed by one of
+   * those for the same month/one-time slot is skipped too, so changing which
+   * row applies never double-bills a period already billed. */
   async generateInvoicesOnTx(
     tx: TransactionClient,
     rows: Array<{
@@ -418,12 +506,17 @@ export class FeeRepository {
       amount: Prisma.Decimal | number;
       dueDate: Date;
       month: string | null;
+      siblingIds?: number[];
     }>,
   ) {
     let created = 0;
-    for (const row of rows) {
+    for (const { siblingIds, ...row } of rows) {
       const existing = await tx.invoice.findFirst({
-        where: { studentId: row.studentId, feeStructureId: row.feeStructureId, month: row.month },
+        where: {
+          studentId: row.studentId,
+          feeStructureId: siblingIds?.length ? { in: [row.feeStructureId, ...siblingIds] } : row.feeStructureId,
+          month: row.month,
+        },
         select: { id: true },
       });
       if (existing) continue;

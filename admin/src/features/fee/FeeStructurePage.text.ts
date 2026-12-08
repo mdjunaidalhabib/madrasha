@@ -2,9 +2,9 @@ import { defineText } from "@madrasha/shared-ui/src/i18n";
 
 export const feeStructureText = defineText({
   bn: {
-    frequency: { ONE_TIME: "একবার", MONTHLY: "মাসিক", YEARLY: "বাৎসরিক" },
+    frequency: { ONE_TIME: "সেশনে একবার", MONTHLY: "মাসিক", YEARLY: "সেশনে একবার" },
     menu: {
-      general: { label: "নিয়মিত ও অন্যান্য ফি", hint: "মাসিক, বাৎসরিক ও এককালীন ফি" },
+      general: { label: "নিয়মিত ও অন্যান্য ফি", hint: "মাসিক ও সেশনে একবারের ফি" },
       exam: { label: "পরীক্ষার ফি", hint: "পরীক্ষা × {{class}} অনুযায়ী ফি" },
       categories: { label: "ফি ধরণ সেটিংস", hint: "ফি-র ধরণ যোগ/বদল" },
     },
@@ -19,6 +19,10 @@ export const feeStructureText = defineText({
     updateFailed: "ফি কাঠামো আপডেট করতে সমস্যা হয়েছে",
     deleted: "ফি কাঠামো মুছে ফেলা হয়েছে",
     deleteFailed: "মুছতে সমস্যা হয়েছে",
+    deleteTitle: "ফি কাঠামো মুছবেন?",
+    deleteMessage: (name: string, amount: string) =>
+      `"${name}" (৳${amount}) ফি কাঠামোটি স্থায়ীভাবে মুছে যাবে। আগে তৈরি হওয়া ইনভয়েস থেকে যাবে, কিন্তু এই ফি-তে দেয়া {{student}}ভিত্তিক ছাড় মুছে যাবে। শুধু সাময়িকভাবে বিল বন্ধ রাখতে চাইলে মোছার বদলে টগল বন্ধ করুন।`,
+    deleteConfirm: "হ্যাঁ, মুছুন",
     toggleFailed: "আপডেট করতে সমস্যা হয়েছে",
     activatedWithInvoices: (inv: string, students: string) =>
       `ফি কাঠামো চালু হয়েছে — ${inv}টি ইনভয়েস তৈরি হয়েছে (${students} জন {{student}}র জন্য)`,
@@ -30,8 +34,27 @@ export const feeStructureText = defineText({
     title: "ফি সেটাপ",
     subtitle: "ফি নির্ধারণ করুন — নতুন ভর্তি হওয়া {{student}}দের পাশাপাশি বিদ্যমান সব যোগ্য {{student}}র জন্যও ইনভয়েস অটোমেটিক তৈরি হয়ে যায়",
     createTitle: "নতুন ফি কাঠামো তৈরি করুন",
-    forSelectedClass: "(নির্বাচিত {{class}}র জন্য)",
-    forAllClasses: "(সব {{class}}র জন্য)",
+    newFee: "নতুন ফি",
+    scopeSection: "কাদের জন্য প্রযোজ্য",
+    feeSection: "ফি-র বিবরণ",
+    appliesTo: "প্রযোজ্য হবে:",
+    scopeAll: "সব {{division}} ও সব {{class}}র {{student}}দের জন্য",
+    scopeDivision: (division: string) => `${division}-এর সব {{class}}র {{student}}দের জন্য`,
+    scopeClass: (cls: string, division: string) =>
+      `${division ? `${division} → ` : ""}${cls}-এর {{student}}দের জন্য`,
+    autoInvoiceNote: "তৈরি করার সাথে সাথে যোগ্য সব বিদ্যমান {{student}}র ইনভয়েস অটোমেটিক তৈরি হয়ে যাবে।",
+    overrideRule:
+      "কোনো {{class}}র নিজস্ব ফি থাকলে সেই {{class}}তে একই ধরণের সাধারণ (সব {{class}}র) ফি নেওয়া হয় না — নিজস্ব ফি-টাই বিল হয়। বাকি {{class}}গুলো সাধারণ ফি-ই পায়।",
+    replacesGeneral: "সাধারণ ফি-র বদলে",
+    replacesGeneralHint: (amount: string) => `এই {{class}}তে সব {{class}}র ৳${amount}-এর বদলে এই ফি বিল হয়`,
+    overriddenIn: (n: string) => `${n}টি {{class}}তে আলাদা`,
+    overriddenInHint: (names: string) => `এই {{class}}গুলোতে নিজস্ব ফি বিল হয়, এটা না: ${names}`,
+    willReplaceGeneral: (amount: string) =>
+      `এই ফি ধরণে সব {{class}}র জন্য ৳${amount} আছে — এই {{class}}তে সেটার বদলে এই ফি বিল হবে (দুটো একসাথে না)।`,
+    willKeepSpecific: (names: string) => `এই {{class}}গুলোর নিজস্ব ফি আছে, সেখানে সেটাই থাকবে: ${names}`,
+    duplicateExists: (amount: string) => `এই ফি এখানে আগেই আছে (৳${amount}) — নতুন না করে সেটাই এডিট করুন।`,
+    duplicateInactive: "(এখন বন্ধ আছে)",
+    editExisting: "বিদ্যমানটা এডিট করুন",
     feeType: "ফি ধরণ",
     frequencyLabel: "ফ্রিকোয়েন্সি",
     amountTaka: "পরিমাণ (৳)",
@@ -60,7 +83,7 @@ export const feeStructureText = defineText({
     editTitle: (name: string) => `ফি কাঠামো এডিট করুন — ${name}`,
   },
   en: {
-    frequency: { ONE_TIME: "One-time", MONTHLY: "Monthly", YEARLY: "Yearly" },
+    frequency: { ONE_TIME: "Once per session", MONTHLY: "Monthly", YEARLY: "Once per session" },
     menu: {
       general: { label: "Regular & Other Fees", hint: "Monthly, yearly and one-time fees" },
       exam: { label: "Exam Fees", hint: "Fees by exam × {{class}}" },
@@ -75,6 +98,10 @@ export const feeStructureText = defineText({
     updateFailed: "Could not update the fee structure",
     deleted: "Fee structure deleted",
     deleteFailed: "Could not delete",
+    deleteTitle: "Delete fee structure?",
+    deleteMessage: (name, amount) =>
+      `"${name}" (৳${amount}) will be permanently deleted. Invoices already created are kept, but {{student}}-wise discounts on this fee will be removed. To just pause billing, turn the toggle off instead of deleting.`,
+    deleteConfirm: "Yes, delete",
     toggleFailed: "Could not update",
     activatedWithInvoices: (inv, students) => `Fee structure enabled — ${inv} invoices created (for ${students} {{student}}s)`,
     other: "Other",
@@ -85,8 +112,26 @@ export const feeStructureText = defineText({
     title: "Fee Setup",
     subtitle: "Set fees — invoices are created automatically for newly admitted {{student}}s as well as all eligible existing ones",
     createTitle: "Create a New Fee Structure",
-    forSelectedClass: "(for the selected {{class}})",
-    forAllClasses: "(for all {{class}}es)",
+    newFee: "New fee",
+    scopeSection: "Applies to",
+    feeSection: "Fee details",
+    appliesTo: "Applies to:",
+    scopeAll: "{{student}}s of every {{division}} and {{class}}",
+    scopeDivision: (division) => `{{student}}s of every {{class}} in ${division}`,
+    scopeClass: (cls, division) => `{{student}}s of ${division ? `${division} → ` : ""}${cls}`,
+    autoInvoiceNote: "Invoices for all eligible existing {{student}}s are created automatically as soon as you save.",
+    overrideRule:
+      "When a {{class}} has its own fee, the general (all-{{class}}) fee of the same type is not billed there — only its own fee is. Other {{class}}es keep the general fee.",
+    replacesGeneral: "Replaces general",
+    replacesGeneralHint: (amount) => `Billed in this {{class}} instead of the all-{{class}} ৳${amount}`,
+    overriddenIn: (n) => `Own fee in ${n} {{class}}es`,
+    overriddenInHint: (names) => `These {{class}}es are billed their own fee instead: ${names}`,
+    willReplaceGeneral: (amount) =>
+      `This fee type is ৳${amount} for all {{class}}es — in this {{class}} this fee is billed instead (never both).`,
+    willKeepSpecific: (names) => `These {{class}}es have their own fee and keep it: ${names}`,
+    duplicateExists: (amount) => `This fee already exists here (৳${amount}) — edit it instead of adding a new one.`,
+    duplicateInactive: "(currently off)",
+    editExisting: "Edit existing",
     feeType: "Fee type",
     frequencyLabel: "Frequency",
     amountTaka: "Amount (৳)",

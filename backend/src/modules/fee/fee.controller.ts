@@ -31,13 +31,18 @@ export const getFeeStructureExams = asyncHandler(async (req: Request, res: Respo
 });
 
 export const createFeeStructure = asyncHandler(async (req: Request, res: Response) => {
-  await feeService.createStructure(getMadrasaId(req), req.body);
-  return ApiResponse.message(res, t({ bn: "ফি কাঠামো তৈরি হয়েছে", en: "Fee structure created successfully" }));
+  const data = await feeService.createStructure(getMadrasaId(req), req.body);
+  return ApiResponse.success(res, { message: t({ bn: "ফি কাঠামো তৈরি হয়েছে", en: "Fee structure created successfully" }), data });
 });
 
 export const updateFeeStructure = asyncHandler(async (req: Request, res: Response) => {
-  await feeService.updateStructure(Number(req.params.id), getMadrasaId(req), req.body);
-  return ApiResponse.message(res, t({ bn: "ফি কাঠামো আপডেট হয়েছে", en: "Fee structure updated successfully" }));
+  const data = await feeService.updateStructure(Number(req.params.id), getMadrasaId(req), req.body);
+  return ApiResponse.success(res, { message: t({ bn: "ফি কাঠামো আপডেট হয়েছে", en: "Fee structure updated successfully" }), data });
+});
+
+export const copyClassFees = asyncHandler(async (req: Request, res: Response) => {
+  const data = await feeService.copyClassStructures(getMadrasaId(req), req.body);
+  return ApiResponse.success(res, { message: t({ bn: "ফি কপি করা হয়েছে", en: "Fees copied" }), data });
 });
 
 export const deleteFeeStructure = asyncHandler(async (req: Request, res: Response) => {

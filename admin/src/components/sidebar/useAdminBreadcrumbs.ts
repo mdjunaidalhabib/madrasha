@@ -36,6 +36,14 @@ const FALLBACK_LABELS: { test: RegExp; labels: CrumbKey[] }[] = [
   { test: /^settings\/display$/, labels: ["settings", "displayLanguage"] },
   { test: /^settings\/trash$/, labels: ["settings", "trash"] },
   { test: /^settings\/about$/, labels: ["settings", "about"] },
+  { test: /^tutorials$/, labels: ["tutorials"] },
+  // অনলাইন ক্লাস - only used until the sidebar API lists the module.
+  { test: /^online-classes$/, labels: ["onlineClasses"] },
+  { test: /^online-classes\/new$/, labels: ["onlineClasses", "onlineClassNew"] },
+  { test: /^online-classes\/recordings$/, labels: ["onlineClasses", "onlineClassRecordings"] },
+  { test: /^online-classes\/report$/, labels: ["onlineClasses", "onlineClassReport"] },
+  { test: /^online-classes\/\d+\/edit$/, labels: ["onlineClasses", "edit"] },
+  { test: /^online-classes\/\d+$/, labels: ["onlineClasses", "onlineClassDetail"] },
 ];
 
 /**

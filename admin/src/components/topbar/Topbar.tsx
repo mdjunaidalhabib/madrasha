@@ -8,6 +8,7 @@ import { shellText } from "./shell.text";
 import PlanBadge from "./PlanBadge";
 import ProfileMenu from "./ProfileMenu";
 import SessionSwitcher from "./SessionSwitcher";
+import TutorialsButton from "./TutorialsButton";
 import { Calendar, Clock, Menu } from "lucide-react";
 
 type TopbarProps = {
@@ -92,6 +93,7 @@ export default function Topbar({ openSidebar }: TopbarProps) {
           <SessionSwitcher />
           <PlanBadge />
           <LanguageSwitcher />
+          <TutorialsButton className={actionBorderClass} />
           <ThemeToggle className={actionBorderClass} />
           <LockButton className={actionBorderClass} />
           <ProfileMenu className={actionBorderClass} />

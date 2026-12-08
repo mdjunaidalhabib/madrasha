@@ -52,6 +52,7 @@ const MODULES = [
   "payroll",
   "promotion",
   "library",
+  "online-classes",
   "roles",
   "teacher-assignments",
   "talimat",

@@ -8,6 +8,7 @@ export const MODULE_PATHS: Record<string, string> = {
   report: "reports",
   website: "settings/website",
   website_settings: "settings/website",
+  online_class: "online-classes",
 };
 
 export const FEATURE_PATHS: Record<string, string> = {
@@ -59,6 +60,10 @@ export const ABSOLUTE_CHILD_PATHS: Record<string, string> = {
 export const MODULE_CHILD_PATHS: Record<string, string> = {
   "students/list": "students",
   "students/new_admission": "students/new",
+  // অনলাইন ক্লাস: list = /online-classes (its prefix also covers /online-classes/:id),
+  // create = /online-classes/new; recordings/report follow module/childKey.
+  "online_class/list": "online-classes",
+  "online_class/create": "online-classes/new",
   // "সাধারণ সেটিংস" opens the settings hub (its first visible tab) and stays
   // active on every settings tab; "settings/website" is longer, so it still wins there.
   "settings/profile": "settings",

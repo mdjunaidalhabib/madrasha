@@ -65,6 +65,10 @@ export const TALIMAT_DEFAULT_PERMISSION_KEYS = [
   "notifications.settings",
   "document_templates.read",
   "document_templates.manage",
+  // অনলাইন ক্লাস - তালিমাত runs the academic schedule.
+  "online_class.read",
+  "online_class.manage",
+  "online_class.attendance",
 ];
 
 export const ACCOUNTANT_DEFAULT_PERMISSION_KEYS = [

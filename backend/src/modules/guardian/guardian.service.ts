@@ -7,6 +7,7 @@ import { attendanceLeaveService, LeaveItem } from "../attendance-leave/attendanc
 import type { GuardianCreateLeaveDto } from "../attendance-leave/attendance-leave.dto";
 import { feeService } from "../fee/fee.service";
 import { libraryService } from "../library/library.service";
+import { onlineClassGuardianService } from "../online-class/online-class-guardian.service";
 import { promotionRepository } from "../promotion/promotion.repository";
 import { routineRepository } from "../routine/routine.repository";
 import { resultPanelRepository } from "../ResultPanel/result-panel.repository";
@@ -302,6 +303,24 @@ export class GuardianService {
   async getChildPromotion(guardianId: number, madrasaId: number, studentId: number) {
     await this.assertOwnsStudent(guardianId, studentId);
     return promotionRepository.getHistoryForStudent(studentId, madrasaId);
+  }
+
+  /* ================= ONLINE CLASS ================= */
+
+  async getChildOnlineClasses(guardianId: number, madrasaId: number, studentId: number) {
+    await this.assertOwnsStudent(guardianId, studentId);
+    return onlineClassGuardianService.list(madrasaId, studentId);
+  }
+
+  /** Reveals the meeting link only inside the join window; records AUTO attendance. */
+  async joinChildOnlineClass(guardianId: number, madrasaId: number, studentId: number, onlineClassId: number) {
+    await this.assertOwnsStudent(guardianId, studentId);
+    return onlineClassGuardianService.join(madrasaId, studentId, onlineClassId);
+  }
+
+  async getChildOnlineRecordings(guardianId: number, madrasaId: number, studentId: number, page: number, limit: number) {
+    await this.assertOwnsStudent(guardianId, studentId);
+    return onlineClassGuardianService.recordings(madrasaId, studentId, page, limit);
   }
 
   /** Combined read-only 360 view for the guardian's own child. Reuses each

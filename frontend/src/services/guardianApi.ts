@@ -6,6 +6,14 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import { getTenantSlugFromPath, getTenantGuardianBase } from "../utils/tenantSlug";
 
+declare module "axios" {
+  interface AxiosRequestConfig {
+    /** Skip the generic error toast below - for calls whose caller shows the
+     * error inline itself, or hides an optional feature on 403/404. */
+    silent?: boolean;
+  }
+}
+
 // Separate axios instance from services/api.ts on purpose: that instance's
 // interceptors are hard-wired to the tenant-admin auth store, so reusing it
 // here would attach the admin's token (or none) to guardian requests, and a
@@ -68,6 +76,8 @@ guardianApi.interceptors.response.use(
         return Promise.reject(err);
       }
     }
+
+    if (err?.config?.silent) return Promise.reject(err);
 
     // 429 = rate-limited (see backend/src/core/app.ts's global limiter, or
     // guardian.routes.ts's own loginLimiter). express-rate-limit always sets

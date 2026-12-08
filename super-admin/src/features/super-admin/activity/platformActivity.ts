@@ -8,7 +8,7 @@ const nouns: Record<string, string> = {
   super: "প্ল্যাটফর্ম", madrasa: "প্রতিষ্ঠান", madrasas: "প্রতিষ্ঠান", plans: "প্ল্যান", plan: "প্ল্যান",
   user: "ইউজার", users: "ইউজার", admins: "সুপার অ্যাডমিন অ্যাকাউন্ট", roles: "রোল",
   "role-permissions": "রোল ও পারমিশন", divisions: "বিভাগ", classes: "শ্রেণি", books: "বই",
-  modules: "মডিউল", "default-fee-structures": "ফি টেমপ্লেট", "important-links": "গুরুত্বপূর্ণ লিংক",
+  modules: "মডিউল", "default-fee-structures": "ফি টেমপ্লেট", "important-links": "গুরুত্বপূর্ণ লিংক", "tutorial-videos": "টিউটোরিয়াল ভিডিও",
   "vendor-promo": "প্রচার সেটিংস", services: "সেবা", "document-templates": "ডকুমেন্ট টেমপ্লেট",
   documenttemplate: "ডকুমেন্ট টেমপ্লেট", "platform-settings": "প্ল্যাটফর্ম সেটিংস", storage: "স্টোরেজ",
   sms: "এসএমএস", email: "ইমেইল", logo: "লোগো", leads: "লিড", "message-billing": "বার্তা বিলিং",

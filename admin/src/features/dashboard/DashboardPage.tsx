@@ -118,15 +118,25 @@ export default function DashboardPage() {
   const publicUrl = getPublicSiteUrl(madrasaSlug);
 
   useEffect(() => {
-    let controller: AbortController;
-    const loadDashboard = async () => {
+    let controller: AbortController | undefined;
+    let inFlight = false;
+    let lastLoadedAt = 0;
+    // silent = উইন্ডোতে ফিরে আসার পর ব্যাকগ্রাউন্ড রিফ্রেশ: পুরনো সংখ্যা স্ক্রিনে
+    // থাকে, নতুন এলে নীরবে বদলায়। আগে প্রতিবার focus-এ setData(null) হতো - তাই
+    // Google Translate বাবল বন্ধ করা, অন্য ট্যাব/অ্যাপ থেকে ফেরা ইত্যাদিতে পুরো
+    // ড্যাশবোর্ড আবার স্কেলেটনে চলে যেত (ঝাঁকি / "আবার লোড হচ্ছে" দেখাত)।
+    const loadDashboard = async (silent = false) => {
+      if (silent && (inFlight || Date.now() - lastLoadedAt < 30_000)) return;
       controller?.abort();
       controller = new AbortController();
       const { signal } = controller;
-      setData(null);
-      setTrends(null);
-      setTrendsLoading(true);
-      setError(false);
+      inFlight = true;
+      if (!silent) {
+        setData(null);
+        setTrends(null);
+        setTrendsLoading(true);
+        setError(false);
+      }
       try {
         // Commit summary and charts together; cancelled requests can never
         // replace the currently selected session with an older response.
@@ -142,14 +152,19 @@ export default function DashboardPage() {
         setSessions(summary.data.sessionContext.sessions);
         setData(summary.data);
         setTrends(trend.data);
+        lastLoadedAt = Date.now();
       } catch {
-        if (!signal.aborted) setError(true);
+        // A failed background refresh keeps the numbers already on screen.
+        if (!signal.aborted && !silent) setError(true);
       } finally {
-        if (!signal.aborted) setTrendsLoading(false);
+        if (!signal.aborted) {
+          inFlight = false;
+          setTrendsLoading(false);
+        }
       }
     };
     void loadDashboard();
-    const onFocus = () => loadDashboard();
+    const onFocus = () => void loadDashboard(true);
     window.addEventListener("focus", onFocus);
     return () => {
       controller?.abort();

@@ -43,6 +43,9 @@ const pngDataUri = async (width: number, height: number) => {
 const tenant = { madrasaId: 7, slug: "darul-uloom" };
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("DATABASE_URL", "postgresql://u:p@db.example.com:5432/app");
+  vi.stubEnv("IMAGE_CLEANUP_DISABLED", "");
   putObject.mockClear();
   deleteObject.mockClear();
   resolveStorageCredentials.mockResolvedValue(creds);

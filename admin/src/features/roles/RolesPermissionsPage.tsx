@@ -57,6 +57,7 @@ const MODULE_GROUPS: { key: string; label: string; prefixes: string[] }[] = [
   { key: "attendance", label: "উপস্থিতি", prefixes: ["attendance.", "attendance_device."] },
   { key: "communication", label: "SMS/ইমেইল", prefixes: ["notifications."] },
   { key: "library", label: "লাইব্রেরি", prefixes: ["library."] },
+  { key: "online_class", label: "অনলাইন ক্লাস", prefixes: ["online_class."] },
   { key: "settings", label: "সেটিং", prefixes: ["settings.", "roles.manage", "users.", "website.manage"] },
   { key: "website", label: "ওয়েবসাইট সেটিংস", prefixes: ["website.manage"] },
 ];

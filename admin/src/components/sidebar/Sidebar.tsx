@@ -15,6 +15,7 @@ import { modulePath, childPath, matchSidebarPath } from "./sidebarPaths";
 import PlanBadge from "../topbar/PlanBadge";
 import SessionSwitcher from "../topbar/SessionSwitcher";
 import LockButton from "../lock/LockButton";
+import TutorialsButton from "../topbar/TutorialsButton";
 
 import {
   LayoutDashboard,
@@ -33,6 +34,7 @@ import {
   CalendarCheck,
   GraduationCap,
   Receipt,
+  Video,
   X,
 } from "lucide-react";
 
@@ -56,6 +58,7 @@ const ICONS: Record<string, any> = {
   website_settings: Settings,
   settings: Settings,
   library: Library,
+  online_class: Video,
 };
 
 // Kalpurush has one weight; a light stroke gives menu labels a semibold appearance.
@@ -191,6 +194,7 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
       </div>
       <div className="flex items-center justify-center gap-2">
         <ThemeToggle className="shrink-0 !rounded-full !border-teal-200 hover:!border-teal-400 dark:!border-teal-800 dark:hover:!border-teal-600" />
+        <TutorialsButton onNavigate={closeSidebar} className="!h-9 !w-9 !border-teal-200 !text-teal-600 hover:!border-teal-400 dark:!border-teal-800 dark:!text-teal-300 dark:hover:!border-teal-600" />
         <LockButton className="!h-9 !w-9 !border-teal-200 hover:!border-teal-400 dark:!border-teal-800 dark:hover:!border-teal-600" />
         <button
           type="button"

@@ -117,6 +117,53 @@ export const importantLinkApi = {
   reorder: (linkIds: number[]) => api.put("/super/important-links/reorder", { link_ids: linkIds }),
 };
 
+/* ================= TUTORIAL VIDEOS (admin panel "টিউটোরিয়াল ভিডিও", YouTube) ================= */
+
+export interface TutorialVideoDto {
+  id: number;
+  youtube_id: string;
+  title: string;
+  title_en: string | null;
+  description: string | null;
+  description_en: string | null;
+  module: string;
+  page_keys: string[];
+  institution_types: InstitutionType[];
+  duration_sec: number | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TutorialVideoPayload {
+  youtube_url: string;
+  title: string;
+  title_en: string | null;
+  description: string | null;
+  description_en: string | null;
+  module: string;
+  page_keys: string[];
+  institution_types: InstitutionType[];
+  duration_sec: number | null;
+  is_active: boolean;
+}
+
+export interface TutorialVideoLookupDto {
+  youtube_id: string;
+  title: string | null;
+  channel: string | null;
+  duration_sec: number | null;
+}
+
+export const tutorialVideoApi = {
+  list: () => cachedGet<{ data: TutorialVideoDto[] }>("/super/tutorial-videos"),
+  create: (payload: TutorialVideoPayload) => api.post("/super/tutorial-videos", payload),
+  update: (id: number, payload: Partial<TutorialVideoPayload>) => api.put(`/super/tutorial-videos/${id}`, payload),
+  remove: (id: number) => api.delete(`/super/tutorial-videos/${id}`),
+  reorder: (videoIds: number[]) => api.put("/super/tutorial-videos/reorder", { video_ids: videoIds }),
+  lookup: (url: string) => api.post<{ data: TutorialVideoLookupDto }>("/super/tutorial-videos/lookup", { url }),
+};
+
 /* ================= VENDOR PROMO SERVICES (Hikmah IT card/page "সেবাসমূহ") ================= */
 
 export interface VendorServiceDto {

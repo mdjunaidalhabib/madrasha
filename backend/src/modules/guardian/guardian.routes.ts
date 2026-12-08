@@ -17,6 +17,9 @@ import {
   getLeaves,
   createLeave,
   cancelLeave,
+  getChildOnlineClasses,
+  joinChildOnlineClass,
+  getChildOnlineRecordings,
 } from "./guardian.controller";
 import { tenantMiddleware } from "../../shared/middleware/tenant.middleware";
 import { guardianAuthMiddleware } from "../../shared/middleware/guardianAuth.middleware";
@@ -80,5 +83,21 @@ router.get("/notices", tenantMiddleware, guardianAuthMiddleware, getNotices);
 router.get("/leaves", tenantMiddleware, guardianAuthMiddleware, getLeaves);
 router.post("/leaves", tenantMiddleware, guardianAuthMiddleware, createLeave);
 router.post("/leaves/:id/cancel", tenantMiddleware, guardianAuthMiddleware, cancelLeave);
+
+// অনলাইন ক্লাস (own child's class only; the meeting link is revealed by /join
+// alone, inside the join window). "/recordings" is registered before ":id".
+router.get("/students/:studentId/online-classes", tenantMiddleware, guardianAuthMiddleware, getChildOnlineClasses);
+router.get(
+  "/students/:studentId/online-classes/recordings",
+  tenantMiddleware,
+  guardianAuthMiddleware,
+  getChildOnlineRecordings,
+);
+router.post(
+  "/students/:studentId/online-classes/:id/join",
+  tenantMiddleware,
+  guardianAuthMiddleware,
+  joinChildOnlineClass,
+);
 
 export default router;

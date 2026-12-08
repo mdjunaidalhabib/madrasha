@@ -1,0 +1,145 @@
+// ============================================================
+// ONLINE CLASS (অনলাইন ক্লাস)
+// Link-based live classes: the video itself runs on Google Meet / Zoom /
+// any other platform. We only schedule, notify guardians, track join-click
+// attendance and keep recording links + class materials. Students join
+// through the guardian portal (no student login yet).
+// All instants are stored in UTC; day boundaries / start_time are
+// interpreted in Asia/Dhaka (see online-class.time.ts).
+// ============================================================
+
+enum OnlineClassPlatform {
+  GOOGLE_MEET
+  ZOOM
+  OTHER
+}
+
+/// Only the stored lifecycle flag. The display state (LIVE/SOON/SCHEDULED/
+/// ENDED/CANCELLED) is always computed from startsAt/endsAt at read time.
+enum OnlineClassStatus {
+  SCHEDULED
+  CANCELLED
+}
+
+enum OnlineClassAttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+enum OnlineClassAttendanceSource {
+  /// Recorded by the guardian-portal join endpoint.
+  AUTO
+  /// Marked/edited by a teacher or admin.
+  MANUAL
+}
+
+enum OnlineClassMaterialKind {
+  FILE
+  LINK
+  TEXT
+}
+
+model OnlineClass {
+  id        Int  @id @default(autoincrement())
+  madrasaId Int  @map("madrasa_id")
+  /// Session the class belongs to (the class's current session at creation
+  /// time). Roster = active students of classId in this session.
+  sessionId Int? @map("session_id")
+  /// Shared by every class created in one WEEKLY batch (series edit/cancel).
+  seriesId  String? @map("series_id") @db.Uuid
+
+  classId   Int  @map("class_id")
+  /// Reserved: the academic structure has no section table yet, so this is
+  /// always null for now (kept so the API contract stays stable).
+  sectionId Int? @map("section_id")
+  bookId    Int? @map("book_id")
+  teacherId Int? @map("teacher_id")
+
+  title           String?             @db.VarChar(200)
+  platform        OnlineClassPlatform
+  meetingUrl      String              @map("meeting_url") @db.VarChar(500)
+  meetingPassword String?             @map("meeting_password") @db.VarChar(100)
+
+  startsAt        DateTime @map("starts_at")
+  endsAt          DateTime @map("ends_at")
+  durationMinutes Int      @map("duration_minutes")
+
+  status       OnlineClassStatus @default(SCHEDULED)
+  recordingUrl String?           @map("recording_url") @db.VarChar(500)
+
+  smsReminder    Boolean @default(false) @map("sms_reminder")
+  pushReminder   Boolean @default(false) @map("push_reminder")
+  autoAttendance Boolean @default(true) @map("auto_attendance")
+  purdahNotice   Boolean @default(false) @map("purdah_notice")
+
+  /// Set (atomically, WHERE reminder_sent_at IS NULL) by the reminder job
+  /// that claims this class - so several backend instances never double-send.
+  reminderSentAt DateTime? @map("reminder_sent_at")
+  cancelledAt    DateTime? @map("cancelled_at")
+  cancelledById  Int?      @map("cancelled_by")
+  createdById    Int?      @map("created_by")
+  /// Soft delete - never shown again anywhere once set.
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  madrasa     Madrasa                 @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  session     Session?                @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  class       Class                   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  book        Book?                   @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  teacher     Teacher?                @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  attendances OnlineClassAttendance[]
+  materials   OnlineClassMaterial[]
+
+  @@index([madrasaId, deletedAt, startsAt], map: "idx_online_class_madrasa_start")
+  @@index([madrasaId, classId, startsAt], map: "idx_online_class_madrasa_class_start")
+  @@index([madrasaId, teacherId, startsAt], map: "idx_online_class_madrasa_teacher_start")
+  @@index([madrasaId, seriesId], map: "idx_online_class_madrasa_series")
+  @@index([status, startsAt], map: "idx_online_class_status_start")
+  @@map("online_classes")
+}
+
+/// One row per (class, student) once anything is known: the guardian joined
+/// (AUTO, PRESENT/LATE) or a teacher marked it (MANUAL). No row + class not
+/// ended = PENDING; no row + class ended = ABSENT (computed, never stored).
+model OnlineClassAttendance {
+  id            Int                         @id @default(autoincrement())
+  madrasaId     Int                         @map("madrasa_id")
+  onlineClassId Int                         @map("online_class_id")
+  studentId     Int                         @map("student_id")
+  status        OnlineClassAttendanceStatus
+  source        OnlineClassAttendanceSource
+  joinedAt      DateTime?                   @map("joined_at")
+  markedById    Int?                        @map("marked_by")
+  createdAt     DateTime                    @default(now()) @map("created_at")
+  updatedAt     DateTime                    @default(now()) @updatedAt @map("updated_at")
+
+  madrasa     Madrasa     @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  onlineClass OnlineClass @relation(fields: [onlineClassId], references: [id], onDelete: Cascade)
+  student     Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([onlineClassId, studentId], map: "uniq_online_class_attendance_student")
+  @@index([madrasaId, studentId], map: "idx_online_class_attendance_madrasa_student")
+  @@map("online_class_attendances")
+}
+
+model OnlineClassMaterial {
+  id            Int                     @id @default(autoincrement())
+  madrasaId     Int                     @map("madrasa_id")
+  onlineClassId Int                     @map("online_class_id")
+  kind          OnlineClassMaterialKind
+  title         String                  @db.VarChar(200)
+  /// FILE: URL returned by the uploads endpoint. LINK: any http(s) URL.
+  url           String?                 @db.VarChar(1000)
+  body          String?                 @db.Text
+  fileSize      Int?                    @map("file_size")
+  createdById   Int?                    @map("created_by")
+  createdAt     DateTime                @default(now()) @map("created_at")
+
+  madrasa     Madrasa     @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  onlineClass OnlineClass @relation(fields: [onlineClassId], references: [id], onDelete: Cascade)
+
+  @@index([madrasaId, onlineClassId], map: "idx_online_class_material_class")
+  @@map("online_class_materials")
+}

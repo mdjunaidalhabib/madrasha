@@ -12,11 +12,28 @@ export interface CreateFeeStructureRequestDto {
   /** Links this structure to one specific Exam (পরীক্ষার ফি only) - see
    * FeeStructure.examId. Pass "" or 0 on update to clear it. */
   exam_id?: number | string | null;
+  /** মাঝ-সেশনে পরিবর্তন: also bring already-created, still fully unpaid
+   * invoices in line with this structure (new amount, or removed when the
+   * fee became "প্রযোজ্য নয়") - see FeeService.syncUnpaidInvoices. */
+  apply_to_unpaid?: boolean;
+  /** "YYYY-MM": with apply_to_unpaid, only MONTHLY invoices of this month
+   * or later are touched (ignored for ONE_TIME/YEARLY). */
+  from_month?: string;
 }
 
 export type UpdateFeeStructureRequestDto = Partial<CreateFeeStructureRequestDto> & {
   is_active?: boolean;
 };
+
+/** এক শ্রেণির নিজস্ব ফি অন্য শ্রেণিতে কপি - see FeeService.copyClassStructures. */
+export interface CopyClassFeesRequestDto {
+  source_class_id: number | string;
+  target_class_ids: Array<number | string>;
+  session_id: number | string;
+  /** true = a target's existing own fee of the same ফি ধরণ is overwritten;
+   * false = it is kept and that fee is skipped for that target. */
+  overwrite?: boolean;
+}
 
 export interface InvoiceQueryDto {
   student_id?: string;

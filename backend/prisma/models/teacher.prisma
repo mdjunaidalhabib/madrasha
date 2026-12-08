@@ -73,6 +73,7 @@ model Teacher {
   payrollRecords       PayrollRecord[]
   libraryBorrowRecords LibraryBorrowRecord[]
   attendanceDeviceMaps AttendanceDeviceUserMap[]
+  onlineClasses        OnlineClass[]
 
   @@unique([madrasaId, email], map: "uniq_teacher_email")
   @@unique([madrasaId, registrationNo], map: "uniq_teacher_registration_no")

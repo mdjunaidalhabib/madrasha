@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X } from "lucide-react";
+import { UserRound, X } from "lucide-react";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { getSavedAccounts, removeSavedAccount, type SavedAccount } from "../../services/savedAccounts";
@@ -7,21 +7,24 @@ import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
 import { authText } from "./auth.text";
 
 /** Small circular avatar for a saved account - its photo when there is one,
- * otherwise a letter badge (Facebook-style). */
+ * otherwise a generic user icon. */
 export function AccountAvatar({ account }: { account: SavedAccount }) {
-  if (account.photoUrl) {
+  // A saved photo URL can go stale (file removed/replaced since that login):
+  // fall back to the icon instead of a broken image.
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (account.photoUrl && failedSrc !== account.photoUrl) {
     return (
       <img
         src={account.photoUrl}
         alt=""
+        onError={() => setFailedSrc(account.photoUrl)}
         className="h-11 w-11 shrink-0 rounded-full object-cover"
       />
     );
   }
-  const letter = (account.name || account.email || "?").trim().charAt(0).toUpperCase();
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-base font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-400">
-      {letter}
+    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+      <UserRound size={22} strokeWidth={1.75} aria-hidden="true" />
     </div>
   );
 }

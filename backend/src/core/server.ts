@@ -14,6 +14,7 @@ import {
   startCurrentMonthInvoiceScheduler,
   startSmsQueueWorker,
   startAttendanceDeviceJobs,
+  startOnlineClassReminderJob,
 } from "./bootstrap";
 
 async function start() {
@@ -34,6 +35,7 @@ async function start() {
   startCurrentMonthInvoiceScheduler();
   startSmsQueueWorker();
   startAttendanceDeviceJobs();
+  startOnlineClassReminderJob();
 }
 
 start();

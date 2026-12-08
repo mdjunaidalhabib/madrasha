@@ -12,6 +12,7 @@ import {
   Megaphone,
   ShieldCheck,
   UserRound,
+  Video,
   Wallet,
   X,
   ChevronDown,
@@ -31,10 +32,15 @@ import { guardianText } from "../features/guardian/guardian.text";
 import { useGuardianBrand } from "../features/guardian/useGuardianBrand";
 import { useGuardianLightTheme } from "../features/guardian/useGuardianLightTheme";
 import GuardianAppInstall from "../features/guardian/GuardianAppInstall";
+import {
+  fetchGuardianClasses,
+  useOnlineClassAvailable,
+} from "../features/guardian/onlineClass/onlineClassApi";
 import "../features/guardian/guardian.css";
 
 const NAV_ITEMS = [
   { to: "dashboard", icon: LayoutDashboard },
+  { to: "online-classes", icon: Video },
   { to: "profile", icon: UserRound },
   { to: "attendance", icon: CalendarCheck },
   { to: "leave", icon: ClipboardList },
@@ -63,6 +69,15 @@ export default function GuardianLayout() {
   const selectStudent = useGuardianAuthStore((s) => s.selectStudent);
   const logout = useGuardianAuthStore((s) => s.logout);
   const child = children.find((item) => item.id === selectedStudentId);
+  // Online classes are plan-gated: probe once per child and hide the menu
+  // entries only after the backend said 403/404 (shared with the dashboard).
+  const onlineClassAvailable = useOnlineClassAvailable();
+  useEffect(() => {
+    if (selectedStudentId) void fetchGuardianClasses(selectedStudentId).catch(() => {});
+  }, [selectedStudentId]);
+  const navItems = NAV_ITEMS.filter(
+    (item) => item.to !== "online-classes" || onlineClassAvailable !== false,
+  );
   const loadChildren = useCallback(async () => {
     const res = await guardianApi.get("/guardian/me/children");
     setChildren(res.data?.data || []);
@@ -161,7 +176,7 @@ export default function GuardianLayout() {
         </div>
         <p className="guardian-nav-label">{t.workspace}</p>
         <nav className="guardian-nav" aria-label={t.workspace}>
-          {NAV_ITEMS.map(({ to, icon: Icon }) => (
+          {navItems.map(({ to, icon: Icon }) => (
             <NavLink
               key={to}
               to={`${base}/${to}`}
@@ -268,8 +283,8 @@ export default function GuardianLayout() {
         </footer>
       </div>
       <nav className="guardian-mobile-nav" aria-label={t.workspace}>
-        {NAV_ITEMS.filter((item) =>
-          ["dashboard", "attendance", "results", "fees"].includes(item.to),
+        {navItems.filter((item) =>
+          ["dashboard", "online-classes", "attendance", "results", "fees"].includes(item.to),
         ).map(({ to, icon: Icon }) => (
           <NavLink
             key={to}
@@ -277,7 +292,7 @@ export default function GuardianLayout() {
             className={({ isActive }) => (isActive ? "is-active" : "")}
           >
             <Icon size={21} />
-            <span>{t.nav[to]}</span>
+            <span>{to === "online-classes" ? t.onlineClassesShort : t.nav[to]}</span>
           </NavLink>
         ))}
       </nav>

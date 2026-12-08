@@ -119,6 +119,18 @@ import {
 } from "./important-link.controller";
 
 /* =========================
+   Tutorial video handlers (admin panel "টিউটোরিয়াল ভিডিও")
+========================= */
+import {
+  listTutorialVideos,
+  createTutorialVideo,
+  updateTutorialVideo,
+  deleteTutorialVideo,
+  reorderTutorialVideos,
+  lookupTutorialVideo,
+} from "./tutorial-video.controller";
+
+/* =========================
    Vendor promo handlers (Dashboard "Hikmah IT" card + detail page)
 ========================= */
 import {
@@ -319,6 +331,18 @@ router.post("/important-links", superAdminMiddleware, createImportantLink);
 router.put("/important-links/reorder", superAdminMiddleware, reorderImportantLinks);
 router.put("/important-links/:id", superAdminMiddleware, updateImportantLink);
 router.delete("/important-links/:id", superAdminMiddleware, deleteImportantLink);
+
+/* =====================================================
+   TUTORIAL VIDEOS (YouTube, shown in every tenant's admin panel)
+   Base: /api/super/tutorial-videos
+===================================================== */
+
+router.get("/tutorial-videos", superAdminMiddleware, listTutorialVideos);
+router.post("/tutorial-videos", superAdminMiddleware, createTutorialVideo);
+router.post("/tutorial-videos/lookup", superAdminMiddleware, lookupTutorialVideo);
+router.put("/tutorial-videos/reorder", superAdminMiddleware, reorderTutorialVideos);
+router.put("/tutorial-videos/:id", superAdminMiddleware, updateTutorialVideo);
+router.delete("/tutorial-videos/:id", superAdminMiddleware, deleteTutorialVideo);
 
 /* =====================================================
    Base: /api/super/vendor-promo

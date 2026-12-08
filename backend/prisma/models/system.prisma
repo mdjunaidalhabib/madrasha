@@ -325,6 +325,31 @@ model ImportantLink {
   @@map("important_links")
 }
 
+/// Platform-wide tutorial videos (YouTube) shown in every institution's admin
+/// panel - the "টিউটোরিয়াল ভিডিও" page and each page's "ভিডিও গাইড" button.
+/// Super-admin managed and read live (not copied per tenant). `module` and
+/// `pageKeys` are keys from shared-ui tutorials/tutorialCatalog.ts.
+model TutorialVideo {
+  id               Int      @id @default(autoincrement())
+  title            String   @db.VarChar(200)
+  titleEn          String?  @map("title_en") @db.VarChar(200)
+  description      String?  @db.Text
+  descriptionEn    String?  @map("description_en") @db.Text
+  youtubeId        String   @map("youtube_id") @db.VarChar(20)
+  module           String   @db.VarChar(40)
+  pageKeys         String[] @default([]) @map("page_keys")
+  /// Empty = every institution type (MADRASA/SCHOOL/COLLEGE/KINDERGARTEN).
+  institutionTypes String[] @default([]) @map("institution_types")
+  durationSec      Int?     @map("duration_sec")
+  sortOrder        Int      @default(0) @map("sort_order")
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@index([isActive, sortOrder])
+  @@map("tutorial_videos")
+}
+
 /// Global fee-structure template, managed by Super Admin (unlike the other
 /// Default* templates above, this one also gets a full CRUD UI - see
 /// meta.* vs default-fee-structure.* modules). Active rows are copied into

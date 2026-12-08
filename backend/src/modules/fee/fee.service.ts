@@ -11,6 +11,7 @@ import { autoRegisterOnInvoicePaid } from "../exam-candidate/exam-candidate.hook
 import {
   BulkExamFeePaymentRequestDto,
   CreateFeeCategoryRequestDto,
+  CopyClassFeesRequestDto,
   CreateFeeStructureRequestDto,
   CreatePaymentMethodSettingRequestDto,
   InvoiceQueryDto,
@@ -30,6 +31,7 @@ import {
   PAYMENT_METHOD_TYPES,
 } from "./fee.constants";
 import { t } from "../../shared/i18n";
+import { planInvoiceSync } from "./fee-override.util";
 import { resolveInvoiceSessionId } from "./carry-forward.util";
 
 const isEmpty = (value: unknown) =>
@@ -40,11 +42,23 @@ const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string):
   throw new ApiError(friendlyMessage, 500);
 };
 
-const toAmount = (value: unknown, label: string): number => {
+/** allowZero: a class-specific fee may be ৳0 = "এই শ্রেণিতে প্রযোজ্য নয়" (it
+ * replaces the general fee there and bills nothing - see
+ * FeeRepository.findActiveStructuresForBilling). A general fee never may. */
+const toAmount = (value: unknown, label: string, allowZero = false): number => {
   const amount = Number(value);
-  if (Number.isNaN(amount) || amount <= 0)
+  if (Number.isNaN(amount) || amount < 0 || (!allowZero && amount === 0))
     throw new BadRequestError(t({ bn: `${label} অবশ্যই ধনাত্মক সংখ্যা হতে হবে`, en: `${label} must be a positive number` }));
   return amount;
+};
+
+const parseFromMonth = (value: unknown): string | undefined => {
+  if (isEmpty(value)) return undefined;
+  const month = String(value).trim();
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
+    throw new BadRequestError(t({ bn: "মাস YYYY-MM আকারে দিন", en: "Month must be in YYYY-MM format" }));
+  }
+  return month;
 };
 
 const deriveStatus = (
@@ -123,7 +137,7 @@ const applyDiscount = (
 const buildAutoInvoiceRows = (
   madrasaId: number,
   studentId: number,
-  structures: Array<{ id: number; name: string; amount: any; frequency: string }>,
+  structures: Array<{ id: number; name: string; amount: any; frequency: string; siblingIds?: number[] }>,
   session: { startDate: Date; endDate: Date },
   admissionDate: Date,
   today: Date = new Date(),
@@ -142,6 +156,7 @@ const buildAutoInvoiceRows = (
     waivedById: number | null;
     waivedAt: Date | null;
     status: ReturnType<typeof deriveStatus>;
+    siblingIds?: number[];
   }> = [];
 
   const effectiveStart = admissionDate > session.startDate ? admissionDate : session.startDate;
@@ -170,6 +185,7 @@ const buildAutoInvoiceRows = (
         amount: structure.amount,
         dueDate: oneTimeDueDate,
         month: null,
+        siblingIds: structure.siblingIds,
         ...applyDiscount({ amount: structure.amount }, discount),
       });
       continue;
@@ -191,6 +207,7 @@ const buildAutoInvoiceRows = (
         amount: structure.amount,
         dueDate,
         month: monthStr,
+        siblingIds: structure.siblingIds,
         ...applyDiscount({ amount: structure.amount }, discount),
       });
     }
@@ -291,12 +308,14 @@ export class FeeService {
     if (!FEE_FREQUENCIES.includes(dto.frequency as any)) {
       throw new BadRequestError(t({ bn: "frequency অবশ্যই ONE_TIME, MONTHLY অথবা YEARLY হতে হবে", en: "frequency must be ONE_TIME, MONTHLY or YEARLY" }));
     }
-    const amount = toAmount(dto.amount, "amount");
+    const amount = toAmount(dto.amount, "amount", !isEmpty(dto.class_id) && Number(dto.class_id) > 0);
+    const fromMonth = parseFromMonth(dto.from_month);
     const session = await this.resolveSession(madrasaId, dto);
     const examId = await this.resolveExamId(madrasaId, dto.exam_id);
 
+    let created: { id: number };
     try {
-      await this.repository.createStructure(madrasaId, {
+      created = await this.repository.createStructure(madrasaId, {
         classId: dto.class_id ? Number(dto.class_id) : null,
         name: String(dto.name).trim(),
         amount,
@@ -309,13 +328,22 @@ export class FeeService {
     } catch (err) {
       return friendlyFailure("createFeeStructure error:", err, t({ bn: "ফি কাঠামো তৈরি করা যায়নি", en: "Failed to create fee structure" }));
     }
+    const sync = dto.apply_to_unpaid ? await this.syncUnpaidInvoices(madrasaId, created.id, fromMonth) : null;
+    return { id: created.id, sync };
   }
 
   async updateStructure(id: number, madrasaId: number, dto: UpdateFeeStructureRequestDto) {
+    const current = await this.repository.findStructureForTenant(id, madrasaId);
+    if (!current) throw new NotFoundError(t({ bn: "ফি কাঠামো পাওয়া যায়নি", en: "Fee structure not found" }));
+    const fromMonth = parseFromMonth(dto.from_month);
+
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = String(dto.name).trim();
-    if (dto.amount !== undefined) data.amount = toAmount(dto.amount, "amount");
     if (dto.class_id !== undefined) data.classId = dto.class_id ? Number(dto.class_id) : null;
+    if (dto.amount !== undefined) {
+      const classId = data.classId !== undefined ? data.classId : current.classId;
+      data.amount = toAmount(dto.amount, "amount", classId != null);
+    }
     if (dto.is_active !== undefined) data.isActive = Boolean(dto.is_active);
     if (dto.frequency !== undefined) {
       if (!FEE_FREQUENCIES.includes(dto.frequency as any)) {
@@ -339,7 +367,7 @@ export class FeeService {
     // A পরীক্ষার ফি row is switched on only through ইহতেমাম's per-exam
     // switch (ExamFeeService.setFeeActive), which checks the exam is on.
     if (data.isActive === true) {
-      const existing = await this.repository.findStructureForTenant(id, madrasaId);
+      const existing = current;
       if (existing?.examId) {
         throw new BadRequestError(t({ bn: "পরীক্ষার ফি 'পরীক্ষার ফি' টেবিলের চালু/বন্ধ সুইচ থেকে চালু করুন", en: "Enable exam fees from the on/off switch in the 'Exam fee' table" }));
       }
@@ -352,6 +380,135 @@ export class FeeService {
       if (err instanceof NotFoundError) throw err;
       return friendlyFailure("updateFeeStructure error:", err, t({ bn: "ফি কাঠামো আপডেট করা যায়নি", en: "Failed to update fee structure" }));
     }
+    const sync = dto.apply_to_unpaid ? await this.syncUnpaidInvoices(madrasaId, id, fromMonth) : null;
+    return { id, sync };
+  }
+
+  /** মাঝ-সেশনে পরিবর্তন: brings already-created, still fully unpaid invoices
+   * (no payment, not মওকুফ, not carried forward) of one fee in line with
+   * what now applies. Every row of the same fee (name + ফি ধরণ + exam, same
+   * session) is a source, so an invoice billed under the general row is
+   * moved to the class row and vice versa.
+   *
+   *  - Class-specific row, active: that class's unpaid invoices take its
+   *    amount (৳0 = "প্রযোজ্য নয়" removes them).
+   *  - Class-specific row, switched off (= back to the general fee): that
+   *    class's unpaid invoices take the active general row's amount, or are
+   *    removed when there is no general fee.
+   *  - General row, active: its unpaid invoices are re-priced, except in
+   *    classes that have their own active fee. A general row switched off
+   *    touches nothing.
+   *
+   * fromMonth limits MONTHLY invoices to that month onward; one-time/yearly
+   * invoices are always included. Paid/partly-paid invoices are never
+   * touched - collected money and receipts stay exactly as they were. */
+  async syncUnpaidInvoices(madrasaId: number, structureId: number, fromMonth?: string) {
+    const none = { updated: 0, removed: 0 };
+    const structure = await this.repository.findStructureForTenant(structureId, madrasaId);
+    if (!structure) return none;
+    const isSpecific = structure.classId != null;
+    if (!isSpecific && !structure.isActive) return none;
+
+    const keyRows = await this.repository.findStructuresForKey(madrasaId, structure.sessionId, structure);
+    const target = structure.isActive
+      ? structure
+      : (keyRows.find((r) => r.classId == null && r.isActive) ?? null);
+
+    const invoices = await this.repository.findSyncableInvoices(
+      madrasaId,
+      keyRows.map((r) => r.id),
+      {
+        classId: structure.classId ?? undefined,
+        excludeClassIds: isSpecific
+          ? undefined
+          : keyRows.filter((r) => r.classId != null && r.isActive).map((r) => r.classId as number),
+        fromMonth: structure.frequency === "MONTHLY" ? fromMonth : undefined,
+      },
+    );
+    if (!invoices.length) return none;
+
+    const plan = planInvoiceSync(
+      invoices.map((i) => ({ ...i, waivedAmount: Number(i.waivedAmount) })),
+      target ? { id: target.id, name: target.name, amount: Number(target.amount) } : null,
+    );
+    const updates = plan.updates.map((u) => ({
+      id: u.id,
+      data: { ...u.data, status: deriveStatus(u.data.amount, 0, u.data.waivedAmount) },
+    }));
+    return this.repository.runTransaction((tx) => this.repository.applyInvoiceSyncOnTx(tx, updates, plan.deleteIds));
+  }
+
+  /** এক শ্রেণির নিজস্ব ফি অন্য শ্রেণিতে কপি: every own (class-specific,
+   * non-exam) fee of the source class in this session is created - or, with
+   * overwrite, updated - on each target class, then each target is billed
+   * the usual way (backfill). Fees the source only inherits from "সাধারণ"
+   * need no copy: the targets inherit them too. */
+  async copyClassStructures(madrasaId: number, dto: CopyClassFeesRequestDto) {
+    const sourceClassId = Number(dto.source_class_id);
+    const targetIds = [...new Set((dto.target_class_ids ?? []).map(Number))].filter(
+      (id) => Number.isInteger(id) && id > 0 && id !== sourceClassId,
+    );
+    if (!sourceClassId || !targetIds.length) {
+      throw new BadRequestError(t({ bn: "উৎস ও লক্ষ্য শ্রেণি বাছাই করুন", en: "Choose the source and target classes" }));
+    }
+    const session = await this.resolveSession(madrasaId, { session_id: dto.session_id });
+    const validTargets = await this.repository.findClassIdsForTenant(madrasaId, targetIds);
+    if (validTargets.length !== targetIds.length) {
+      throw new BadRequestError(t({ bn: "নির্বাচিত শ্রেণি খুঁজে পাওয়া যায়নি", en: "A selected class was not found" }));
+    }
+
+    const sourceRows = await this.repository.findOwnStructures(madrasaId, sourceClassId, session.id);
+    if (!sourceRows.length) {
+      throw new BadRequestError(t({ bn: "উৎস শ্রেণির নিজস্ব কোনো ফি নেই", en: "The source class has no own fees" }));
+    }
+
+    let created = 0;
+    let updated = 0;
+    let skipped = 0;
+    try {
+      for (const targetId of targetIds) {
+        const existing = await this.repository.findOwnStructures(madrasaId, targetId, session.id);
+        for (const src of sourceRows) {
+          const match = existing.find((e) => e.name === src.name && e.feeType === src.feeType);
+          if (match && !dto.overwrite) {
+            skipped += 1;
+            continue;
+          }
+          const data = {
+            name: src.name,
+            amount: src.amount,
+            frequency: src.frequency,
+            feeType: src.feeType,
+            isActive: src.isActive,
+          };
+          if (match) {
+            await this.repository.updateStructure(match.id, madrasaId, data);
+            updated += 1;
+          } else {
+            await this.repository.createStructure(madrasaId, {
+              ...data,
+              classId: targetId,
+              sessionId: session.id,
+              academicYear: session.name,
+              examId: null,
+            });
+            created += 1;
+          }
+        }
+      }
+    } catch (err) {
+      return friendlyFailure("copyClassFees error:", err, t({ bn: "ফি কপি করা যায়নি", en: "Failed to copy fees" }));
+    }
+
+    let invoicesCreated = 0;
+    for (const targetId of targetIds) {
+      try {
+        invoicesCreated += (await this.backfillInvoicesForAllStudents(madrasaId, targetId, session.id)).invoicesCreated;
+      } catch (err) {
+        logger.error("COPY CLASS FEES BACKFILL ERROR:", err);
+      }
+    }
+    return { created, updated, skipped, invoicesCreated };
   }
 
   async deleteStructure(id: number, madrasaId: number) {
@@ -902,7 +1059,7 @@ export class FeeService {
 
     for (const group of groups.values()) {
       let session: Awaited<ReturnType<FeeRepository["findSessionForTenant"]>>;
-      let structures: Array<{ id: number; name: string; amount: any; frequency: string }>;
+      let structures: Array<{ id: number; name: string; amount: any; frequency: string; siblingIds?: number[] }>;
       try {
         session = await this.repository.findSessionForTenant(group.madrasaId, group.sessionId);
         if (!session) continue;

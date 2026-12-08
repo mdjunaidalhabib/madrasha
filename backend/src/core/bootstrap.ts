@@ -10,6 +10,7 @@ import { feeService } from "../modules/fee/fee.service";
 import { smsQueueService } from "../modules/attendance-device/sms-queue.service";
 import { attendanceDeviceJobsService } from "../modules/attendance-device/attendance-device-jobs.service";
 import { attendanceAlertsService } from "../modules/attendance-leave/attendance-alerts.service";
+import { onlineClassReminderJob } from "../modules/online-class/online-class-reminder.job";
 import { createDatabaseMaintenanceJob } from "../shared/database/maintenance-job";
 
 /**
@@ -181,6 +182,15 @@ export const startAttendanceDeviceJobs = (): void => {
 };
 
 /**
+ * অনলাইন ক্লাস SMS reminders (every minute, same setInterval + unref
+ * pattern). Each class is claimed atomically (reminder_sent_at IS NULL), so
+ * several backend instances are safe.
+ */
+export const startOnlineClassReminderJob = (): void => {
+  onlineClassReminderJob.start();
+};
+
+/**
  * Last line of defence against a single stray failure taking the whole
  * server down. Node terminates the process on any unhandled promise
  * rejection / uncaught exception by default - so one dropped network
@@ -210,6 +220,7 @@ export const registerGracefulShutdown = (server: Server): void => {
     smsQueueService.stop();
     attendanceDeviceJobsService.stop();
     attendanceAlertsService.stop();
+    onlineClassReminderJob.stop();
     server.close(async () => {
       await prisma.$disconnect();
       logger.info("Shutdown complete");

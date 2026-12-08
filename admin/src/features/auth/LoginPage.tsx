@@ -32,7 +32,13 @@ export default function LoginPage() {
   const [showManualForm, setShowManualForm] = useState(false);
 
   const [madrasaCode, setMadrasaCode] = useState("");
-  const [email, setEmail] = useState("");
+  // On an institution's own domain: the email of the last login on this
+  // device, so only the password needs typing.
+  const [email, setEmail] = useState(() =>
+    institution
+      ? getSavedAccounts().find((account) => account.madrasaSlug === institution.slug)?.email ?? ""
+      : "",
+  );
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -56,7 +62,10 @@ export default function LoginPage() {
   const t = useText(authText);
 
   useEffect(() => {
-    setSavedAccounts(getSavedAccounts().filter((account) => !institution || account.madrasaSlug === institution.slug));
+    // An institution's own domain serves exactly one institution, so the
+    // multi-account switcher has nothing to switch between: it shows the
+    // plain email + password form (its email pre-filled, see useState above).
+    if (!institution) setSavedAccounts(getSavedAccounts());
 
     try {
       const stashed = window.sessionStorage.getItem(TENANT_BLOCK_STORAGE_KEY);
@@ -88,7 +97,8 @@ export default function LoginPage() {
     setAuth({ ...res.data, madrasaSlug: slug });
 
     // Remember this device: save (or refresh) this madrasa+email so next
-    // time it shows up in the switcher and only needs a password.
+    // time it shows up in the switcher (or, on an own domain, its email is
+    // pre-filled) and only needs a password.
     upsertSavedAccount({
       madrasaSlug: slug,
       madrasaCode: displayCode || slug,
@@ -210,7 +220,7 @@ export default function LoginPage() {
 
             <SavedAccountsList
               accounts={savedAccounts}
-              onAccountsChange={(accounts) => setSavedAccounts(accounts.filter((account) => !institution || account.madrasaSlug === institution.slug))}
+              onAccountsChange={setSavedAccounts}
               onSelect={pickAccount}
             />
 
@@ -219,7 +229,7 @@ export default function LoginPage() {
               onClick={openManualForm}
               className="w-full text-center text-xs text-blue-600 hover:underline"
             >
-              {institution ? t.otherAccount : t.loginWithOther}
+              {t.loginWithOther}
             </button>
           </div>
         )}
@@ -327,6 +337,7 @@ export default function LoginPage() {
               type="email"
               autoComplete="username"
               placeholder={t.email}
+              autoFocus={!!institution && !email}
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               invalid={attempted && !email.trim()}
@@ -337,6 +348,7 @@ export default function LoginPage() {
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 placeholder={t.password}
+                autoFocus={!!institution && !!email}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="pe-10"

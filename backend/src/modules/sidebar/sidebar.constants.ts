@@ -35,6 +35,7 @@ export const MODULE_PERMISSION_PREFIXES: Record<string, string[]> = {
   attendance: ["attendance.", "attendance_device."],
   communication: ["notifications.", "billing."],
   library: ["library."],
+  online_class: ["online_class."],
   settings: ["settings.", "roles.manage", "users.", "website.manage"],
   website: ["website.manage"],
 };

@@ -14,6 +14,7 @@ vi.mock("../image-references", () => ({ findReferencedImageKeys: mocks.reference
 import {
   cleanupUnusedImages,
   IMAGE_UPLOAD_GRACE_MS,
+  imageCleanupBlockReason,
   isManagedImageKey,
   queueImageCleanup,
   queueTenantImageCleanup,
@@ -28,6 +29,9 @@ const object = (Key: string, age = IMAGE_UPLOAD_GRACE_MS + 1) => ({
 });
 
 beforeEach(() => {
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("DATABASE_URL", "postgresql://u:p@db.example.com:5432/app");
+  vi.stubEnv("IMAGE_CLEANUP_DISABLED", "");
   vi.useRealTimers();
   vi.clearAllMocks();
   mocks.listImages.mockResolvedValue({ objects: [] });
@@ -117,6 +121,30 @@ describe("durable image cleanup", () => {
     await queueTenantImageCleanup("platform/");
     await queueTenantImageCleanup("");
     expect(mocks.listImages).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["dev server", { NODE_ENV: "development" }],
+    ["test run", { NODE_ENV: "test" }],
+    ["local DB in production mode", { DATABASE_URL: "postgresql://postgres:postgres@localhost:54329/verify" }],
+    ["loopback DB", { DATABASE_URL: "postgresql://u:p@127.0.0.1:5432/app" }],
+    ["explicit kill switch", { IMAGE_CLEANUP_DISABLED: "1" }],
+  ])("never deletes from the shared bucket on a %s", async (_label, env) => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+    vi.useFakeTimers();
+    mocks.listImages.mockResolvedValue({ objects: [object(key("branding", 9))] });
+    expect(imageCleanupBlockReason()).not.toBeNull();
+    await cleanupUnusedImages(now);
+    queueImageCleanup([key("branding", 9)]);
+    await queueTenantImageCleanup("madrasas/demo/");
+    await vi.advanceTimersByTimeAsync(1600);
+    expect(mocks.listImages).not.toHaveBeenCalled();
+    expect(mocks.deleteObject).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it("allows cleanup in production against a remote DB", () => {
+    expect(imageCleanupBlockReason()).toBeNull();
   });
 
   it("only manages generated image keys", () => {

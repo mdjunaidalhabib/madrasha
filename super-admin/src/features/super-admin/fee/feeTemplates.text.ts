@@ -5,7 +5,7 @@ export const feeTemplatesText = defineBilingualText({
   bn: {
     title: "ফি টেমপ্লেট",
     subtitle: "নতুন প্রতিষ্ঠান তৈরির সময় এই ফি কাঠামোগুলো স্বয়ংক্রিয়ভাবে কপি হয়ে যায়",
-    frequency: { ONE_TIME: "একবার", MONTHLY: "মাসিক", YEARLY: "বাৎসরিক" },
+    frequency: { ONE_TIME: "সেশনে একবার", MONTHLY: "মাসিক", YEARLY: "সেশনে একবার" },
     divisionsLoadFailed: "বিভাগ লোড করা যায়নি",
     classesLoadFailed: "শ্রেণি লোড করা যায়নি",
     itemsLoadFailed: "ফি টেমপ্লেট লোড করা যায়নি",
@@ -37,7 +37,7 @@ export const feeTemplatesText = defineBilingualText({
   en: {
     title: "Fee Templates",
     subtitle: "These fee structures are copied automatically when a new institution is created",
-    frequency: { ONE_TIME: "One time", MONTHLY: "Monthly", YEARLY: "Yearly" },
+    frequency: { ONE_TIME: "Once per session", MONTHLY: "Monthly", YEARLY: "Once per session" },
     divisionsLoadFailed: "Could not load divisions",
     classesLoadFailed: "Could not load classes",
     itemsLoadFailed: "Could not load fee templates",

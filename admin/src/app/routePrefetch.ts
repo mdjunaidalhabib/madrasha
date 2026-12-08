@@ -69,6 +69,11 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "settings/trash": () => import("../features/admin/TrashPage"),
   "ihtemam/activity": () => import("../features/activity/ActivityPage"),
   "settings/about": () => import("../features/vendor/HikmahItPage"),
+  tutorials: () => import("../features/tutorials/TutorialsPage"),
+  "online-classes": () => import("../features/online-class/OnlineClassListPage"),
+  "online-classes/new": () => import("../features/online-class/OnlineClassFormPage"),
+  "online-classes/recordings": () => import("../features/online-class/OnlineClassRecordingsPage"),
+  "online-classes/report": () => import("../features/online-class/OnlineClassReportPage"),
 };
 
 const prefetchedRoutes = new Set<string>();

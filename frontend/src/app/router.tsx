@@ -23,6 +23,9 @@ const GuardianFeesPage = lazy(() => import("../features/guardian/GuardianFeesPag
 const MyChildProfile = lazy(() => import("../features/guardian/MyChildProfile"));
 const GuardianNoticesPage = lazy(() => import("../features/guardian/GuardianNoticesPage"));
 const GuardianLeavePage = lazy(() => import("../features/guardian/GuardianLeavePage"));
+const GuardianOnlineClassesPage = lazy(
+  () => import("../features/guardian/GuardianOnlineClassesPage"),
+);
 
 const NotFoundPage = lazy(() => import("../features/common/NotFoundPage"));
 
@@ -45,6 +48,7 @@ const guardianPortalChildren = () => [
   { path: "fees", element: withSuspense(<GuardianFeesPage />) },
   { path: "notices", element: withSuspense(<GuardianNoticesPage />) },
   { path: "leave", element: withSuspense(<GuardianLeavePage />) },
+  { path: "online-classes", element: withSuspense(<GuardianOnlineClassesPage />) },
   { path: "*", element: withSuspense(<NotFoundPage />) },
 ];
 

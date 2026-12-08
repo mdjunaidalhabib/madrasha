@@ -8,6 +8,7 @@ import {
   guardianListLeavesQuerySchema,
   parseDto,
 } from "../attendance-leave/attendance-leave.dto";
+import { guardianRecordingsQuerySchema } from "../online-class/online-class.dto";
 
 const respondWithError = (res: Response, error: unknown, logTag: string) => {
   if (error instanceof ApiError) {
@@ -225,5 +226,51 @@ export const cancelLeave = async (req: Request, res: Response) => {
     res.json({ success: true, message: t({ bn: "ছুটির আবেদন বাতিল করা হয়েছে", en: "Leave request cancelled" }), data });
   } catch (err) {
     respondWithError(res, err, "GUARDIAN CANCEL LEAVE ERROR:");
+  }
+};
+
+/* ================= ONLINE CLASS ================= */
+
+const positiveParam = (value: unknown) => {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n <= 0) throw new ValidationError(t({ bn: "id সঠিক নয়", en: "id is invalid" }));
+  return n;
+};
+
+export const getChildOnlineClasses = async (req: Request, res: Response) => {
+  try {
+    const data = await guardianService.getChildOnlineClasses(
+      req.guardian!.guardianId, req.tenant!.madrasa_id, positiveParam(req.params.studentId),
+    );
+    res.json({ success: true, data });
+  } catch (err) {
+    respondWithError(res, err, "GUARDIAN ONLINE CLASSES ERROR:");
+  }
+};
+
+export const joinChildOnlineClass = async (req: Request, res: Response) => {
+  try {
+    const data = await guardianService.joinChildOnlineClass(
+      req.guardian!.guardianId, req.tenant!.madrasa_id, positiveParam(req.params.studentId), positiveParam(req.params.id),
+    );
+    res.json({ success: true, data });
+  } catch (err) {
+    // Not-yet-open joins carry the opening time so the portal can show a countdown.
+    if (err instanceof ApiError && (err.details as any)?.code === "ONLINE_CLASS_NOT_OPEN") {
+      return res.status(err.statusCode).json({ success: false, message: err.message, ...(err.details as object) });
+    }
+    respondWithError(res, err, "GUARDIAN ONLINE CLASS JOIN ERROR:");
+  }
+};
+
+export const getChildOnlineRecordings = async (req: Request, res: Response) => {
+  try {
+    const q = parseDto(guardianRecordingsQuerySchema, req.query);
+    const data = await guardianService.getChildOnlineRecordings(
+      req.guardian!.guardianId, req.tenant!.madrasa_id, positiveParam(req.params.studentId), q.page, q.limit,
+    );
+    res.json({ success: true, data });
+  } catch (err) {
+    respondWithError(res, err, "GUARDIAN ONLINE RECORDINGS ERROR:");
   }
 };

@@ -13,6 +13,7 @@ import userRoutes from "../modules/users/user.routes";
 import settingsRoutes from "../modules/settings/settings.routes";
 import noticeRoutes from "../modules/notices/notice.routes";
 import questionPaperRoutes from "../modules/question-paper/question-paper.routes";
+import onlineClassRoutes from "../modules/online-class/online-class.routes";
 import activityRoutes from "../modules/activity/activity.routes";
 import sidebarRoutes from "../modules/sidebar/sidebar.routes";
 
@@ -191,6 +192,9 @@ router.use("/users", userRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/notices", noticeRoutes);
 router.use("/question-papers", questionPaperRoutes);
+// অনলাইন ক্লাস - prefixed mount before the "/"-root routers below, so their
+// blanket tenant/auth middleware never runs twice for these requests.
+router.use("/online-classes", onlineClassRoutes);
 router.use("/activity", activityRoutes);
 
 /* =========================

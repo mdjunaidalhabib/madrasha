@@ -35,6 +35,10 @@ const IGNORED_PATHS = new Set([
   "promotion/target-preview",
   "billing/sms/preview",
   "settings/branding/icon-preview",
+  // অনলাইন ক্লাস: preview only computes dates/conflicts; a guardian's join
+  // click is attendance, not an institution action.
+  "online-classes/preview",
+  "guardian/students/online-classes/join",
 ]);
 
 function deriveEntity(originalUrl: string): { entity: string; entityId: number | null } {

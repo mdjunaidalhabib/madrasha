@@ -30,6 +30,7 @@ const DashboardEntry = () => {
   return websiteOnly ? withSuspense(<WebsiteOnlyDashboard />) : withSuspense(<DashboardPage />);
 };
 const HikmahItPage = lazy(() => import("../features/vendor/HikmahItPage"));
+const TutorialsPage = lazy(() => import("../features/tutorials/TutorialsPage"));
 const StudentsDashboardPage = lazy(() => import("../features/students/StudentsDashboardPage"));
 const StudentListPage = lazy(() => import("../features/students/StudentListPage"));
 const StudentProfilePage = lazy(() => import("../features/students/StudentProfilePage"));
@@ -82,6 +83,14 @@ const LibraryCatalogPage = lazy(() => import("../features/library/LibraryCatalog
 const LibraryCirculationPage = lazy(() => import("../features/library/LibraryCirculationPage"));
 const LibraryOverdueFinesPage = lazy(() => import("../features/library/LibraryOverdueFinesPage"));
 const LibrarySettingsPage = lazy(() => import("../features/library/LibrarySettingsPage"));
+
+// Holding any online-class permission is enough to open the read-only pages.
+const ONLINE_CLASS_VIEW = ["online_class.read", "online_class.manage", "online_class.attendance"];
+const OnlineClassListPage = lazy(() => import("../features/online-class/OnlineClassListPage"));
+const OnlineClassFormPage = lazy(() => import("../features/online-class/OnlineClassFormPage"));
+const OnlineClassDetailPage = lazy(() => import("../features/online-class/OnlineClassDetailPage"));
+const OnlineClassRecordingsPage = lazy(() => import("../features/online-class/OnlineClassRecordingsPage"));
+const OnlineClassReportPage = lazy(() => import("../features/online-class/OnlineClassReportPage"));
 
 const TeacherStaffDashboardPage = lazy(() => import("../features/teachers/TeacherStaffDashboardPage"));
 const TeacherAdmissionPage = lazy(() => import("../features/teachers/TeacherPage"));
@@ -185,6 +194,8 @@ const madrasaAdminChildren = [
   },
   // পুরনো URL — ডেভেলপার তথ্য এখন সেটিংসের ভেতরে (/settings/about)।
   { path: "hikmah-it", element: <Navigate to="/settings/about" replace /> },
+  // Super-admin managed YouTube tutorials - open to every tenant user.
+  { path: "tutorials", element: withSuspense(<TutorialsPage />) },
 
   {
     path: "ihtemam/pending",
@@ -735,6 +746,56 @@ const madrasaAdminChildren = [
   {
     path: "library/settings",
     element: <ModuleGuard module="library">{withSuspense(<LibrarySettingsPage />)}</ModuleGuard>,
+  },
+
+  // অনলাইন ক্লাস - static segments (new/recordings/report) outrank ":id".
+  {
+    path: "online-classes",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission={ONLINE_CLASS_VIEW}>{withSuspense(<OnlineClassListPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "online-classes/new",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission="online_class.manage">{withSuspense(<OnlineClassFormPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "online-classes/recordings",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission={ONLINE_CLASS_VIEW}>{withSuspense(<OnlineClassRecordingsPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "online-classes/report",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission={ONLINE_CLASS_VIEW}>{withSuspense(<OnlineClassReportPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "online-classes/:id",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission={ONLINE_CLASS_VIEW}>{withSuspense(<OnlineClassDetailPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "online-classes/:id/edit",
+    element: (
+      <ModuleGuard module="online_class">
+        <PermissionGuard permission="online_class.manage">{withSuspense(<OnlineClassFormPage key="edit" />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
   },
 
   { path: "*", element: withSuspense(<NotFoundPage />) },

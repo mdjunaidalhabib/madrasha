@@ -31,11 +31,30 @@ export const feeStructureApi = {
     session_id: number;
     // নির্দিষ্ট কোনো পরীক্ষার সাথে যুক্ত করলে - দেখুন FeeStructure.examId।
     exam_id?: number;
-  }) => api.post("/fee-structures", payload),
-  update: (id: number, payload: Record<string, unknown>) =>
-    api.put(`/fee-structures/${id}`, payload),
+    is_active?: boolean;
+  } & FeeInvoiceSyncOptions) =>
+    api.post<{ success: boolean; data: FeeStructureSaveResult }>("/fee-structures", payload),
+  update: (id: number, payload: Record<string, unknown> & FeeInvoiceSyncOptions) =>
+    api.put<{ success: boolean; data: FeeStructureSaveResult }>(`/fee-structures/${id}`, payload),
   remove: (id: number) => api.delete(`/fee-structures/${id}`),
+  // এক শ্রেণির নিজস্ব ফি অন্য শ্রেণিগুলোতে কপি (ফি ম্যাট্রিক্স)।
+  copyClassFees: (payload: {
+    source_class_id: number;
+    target_class_ids: number[];
+    session_id: number;
+    overwrite: boolean;
+  }) =>
+    api.post<{
+      success: boolean;
+      data: { created: number; updated: number; skipped: number; invoicesCreated: number };
+    }>("/fee-structures/copy", payload),
 };
+
+/** মাঝ-সেশনে পরিবর্তন: আগে তৈরি, এখনো পুরো অপরিশোধিত ইনভয়েসও নতুন অবস্থায়
+ * আনা (দেখুন backend FeeService.syncUnpaidInvoices)। from_month = "YYYY-MM",
+ * শুধু মাসিক ফি-র জন্য। */
+export type FeeInvoiceSyncOptions = { apply_to_unpaid?: boolean; from_month?: string };
+export type FeeStructureSaveResult = { id: number; sync: { updated: number; removed: number } | null };
 
 /* ================= পরীক্ষার ফি (exam × class table) ================= */
 // পরীক্ষার ফি আর হাতে পরীক্ষা বাছাই করে তৈরি করতে হয় না - প্রতিটি পরীক্ষা তার
@@ -157,7 +176,7 @@ export interface FeeCategoryItem {
 
 export const feeCategoryApi = {
   list: () => api.get("/fee-categories"),
-  create: (payload: { name: string; is_admission_type?: boolean }) =>
+  create: (payload: { name: string; is_admission_type?: boolean; is_session_charge?: boolean }) =>
     api.post("/fee-categories", payload),
   update: (
     id: number,

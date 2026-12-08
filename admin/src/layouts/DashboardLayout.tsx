@@ -23,6 +23,7 @@ import { useSidebarStore } from "../store/sidebarStore";
 import { useAuthStore } from "../store/authStore";
 import { useAdminBreadcrumbs } from "../components/sidebar/useAdminBreadcrumbs";
 import { PageNavSlot } from "../components/common/PageNavSlot";
+import PageTutorialButton from "../features/tutorials/PageTutorialButton";
 import { useNowLabels } from "../hooks/useNowLabels";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useLanguageStore } from "@madrasha/shared-ui/src/i18n";
@@ -137,7 +138,16 @@ function DashboardShell() {
         <Topbar openSidebar={() => setMobileSidebar(true)} />
 
         <main className="flex flex-1 flex-col overflow-y-auto bg-gradient-to-br from-slate-50 via-slate-50 to-indigo-50/30 px-4 pb-4 pt-2 text-slate-900 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:text-slate-100 md:px-6 md:pb-6 md:pt-4">
-          <PageNavBar breadcrumbs={breadcrumbs} afterBreadcrumbs={<PageNavSlot />} trailing={<DashboardClock />} />
+          <PageNavBar
+            breadcrumbs={breadcrumbs}
+            afterBreadcrumbs={<PageNavSlot />}
+            trailing={
+              <div className="flex shrink-0 items-center">
+                <PageTutorialButton />
+                <DashboardClock />
+              </div>
+            }
+          />
           {/* min-h-0 এখানে জরুরি — নাহলে flex আইটেম হিসেবে এই div ডিফল্টে
               নিজের কন্টেন্টের সমান height claim করবে, ফলে ভেতরের পেজ (যেমন
               ছাত্র তালিকা) main-এর প্রকৃত খালি জায়গা জানতে পারবে না। */}

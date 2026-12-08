@@ -27,6 +27,7 @@ import {
   useText,
 } from "@madrasha/shared-ui/src/i18n";
 import { guardianText } from "./guardian.text";
+import OnlineClassDashboardCard from "./onlineClass/OnlineClassDashboardCard";
 
 type Attendance = {
   summary?: {
@@ -222,6 +223,7 @@ export default function GuardianDashboardPage() {
           </button>
         </div>
       )}
+      <OnlineClassDashboardCard studentId={selectedStudentId} base={base} />
       <div className="guardian-stats">
         {stats.map(({ label, value, icon: Icon, tone, to, hint }) => (
           <Link to={`${base}/${to}`} className={`guardian-stat guardian-tone-${tone}`} key={to}>

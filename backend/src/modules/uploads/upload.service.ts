@@ -5,6 +5,7 @@ import { platformSettingsService } from "../super-admin/platform-settings.servic
 import { UploadImageRequestDto, DeleteImageRequestDto } from "./upload.dto";
 import { t } from "../../shared/i18n";
 import { findReferencedImageKeys } from "../../shared/storage/image-references";
+import { imageCleanupBlockReason } from "../../shared/storage/image-cleanup";
 
 const ALLOWED_FOLDERS = [
   "students",
@@ -60,6 +61,10 @@ export class UploadService {
     if (!dto.public_id.startsWith(tenantPrefix(tenant.slug)) || dto.public_id.includes("..")) {
       throw new ForbiddenError(t({ bn: "এই ছবি মুছার অনুমতি নেই", en: "Not allowed to delete this image" }));
     }
+
+    // A dev/test server judges "in use" against its own DB, not production's:
+    // it must never delete from the shared bucket (see image-cleanup.ts).
+    if (imageCleanupBlockReason()) return { deleted: false, reason: "cleanup_disabled" };
 
     const credentials = await platformSettingsService.resolveStorageCredentials();
     if (!credentials) return { deleted: false };

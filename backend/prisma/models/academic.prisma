@@ -112,6 +112,7 @@ model Class {
   feeStructures        FeeStructure[]
   defaultFeeStructures DefaultFeeStructure[]
   examCandidates       ExamCandidate[]
+  onlineClasses        OnlineClass[]
 
   @@unique([divisionId, name], map: "uniq_division_class")
   @@index([ownerMadrasaId], map: "idx_classes_owner")
@@ -141,6 +142,7 @@ model Book {
   marks                Mark[]
   markSubmissions      MarkSubmission[]
   markComponentConfigs MarkComponentConfig[]
+  onlineClasses        OnlineClass[]
 
   @@unique([classId, name], map: "uniq_class_book")
   @@index([ownerMadrasaId], map: "idx_books_owner")

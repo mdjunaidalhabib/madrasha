@@ -50,6 +50,7 @@ model Session {
   historyFrom    StudentSessionHistory[] @relation("SessionHistoryFrom")
   historyTo      StudentSessionHistory[] @relation("SessionHistoryTo")
   examCandidates ExamCandidate[]
+  onlineClasses  OnlineClass[]
   feeCarryForwardsFrom FeeCarryForward[] @relation("FeeCarryForwardFrom")
   feeCarryForwardsTo   FeeCarryForward[] @relation("FeeCarryForwardTo")
 

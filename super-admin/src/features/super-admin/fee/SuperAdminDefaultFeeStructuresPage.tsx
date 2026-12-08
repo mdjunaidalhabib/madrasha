@@ -17,7 +17,9 @@ import { INSTITUTION_TYPE_LABELS, commonText, formatCurrency, formatNumber, getT
 import { feeTemplatesText } from "./feeTemplates.text";
 import SaPageHeader from "../../../components/ui/SaPageHeader";
 
-const FREQUENCIES: DefaultFeeFrequency[] = ["ONE_TIME", "MONTHLY", "YEARLY"];
+// বিলিং-এ ONE_TIME আর YEARLY এক (প্রতি সেশনে একবার) - তাই দুটো অপশন:
+// "মাসিক" ও "সেশনে একবার"; পুরোনো YEARLY এডিটে ONE_TIME হিসেবে বসে।
+const FREQUENCIES: DefaultFeeFrequency[] = ["MONTHLY", "ONE_TIME"];
 
 type FeeFormValues = { name: string; amount: string; frequency: DefaultFeeFrequency };
 const emptyFeeForm: FeeFormValues = { name: "", amount: "", frequency: "MONTHLY" };
@@ -121,7 +123,11 @@ export default function SuperAdminDefaultFeeStructuresPage() {
 
   const openEditModal = (item: DefaultFeeStructureDto) => {
     setEditTarget(item);
-    setEditForm({ name: item.name, amount: String(item.amount), frequency: item.frequency });
+    setEditForm({
+      name: item.name,
+      amount: String(item.amount),
+      frequency: item.frequency === "YEARLY" ? "ONE_TIME" : item.frequency,
+    });
   };
 
   const handleUpdate = async () => {
