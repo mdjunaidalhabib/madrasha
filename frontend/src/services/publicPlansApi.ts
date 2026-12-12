@@ -1,15 +1,20 @@
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import type { PlanCardData } from "@madrasha/shared-ui/src/components/plans/PlanCard";
+import type { PlanGroupInfo } from "@madrasha/shared-ui/src/components/plans/planGroups";
 
 export interface PublicPlan extends PlanCardData {
   id: number;
   price: number | null;
   renewalPrice: number | null;
   durationDays: number | null;
+  /** Display group (Starter … Max); null = ungrouped. */
+  groupId: number | null;
 }
 export type PricingLabel = { bn: string; en: string };
 export interface PublicPricing {
   plans: PublicPlan[];
+  /** Groups holding a visible plan, in display order (empty on older APIs). */
+  groups: PlanGroupInfo[];
   refundDays: number;
   maxPlanStudents: number;
   customDomain: { firstYear: number; renewal: number };
@@ -85,12 +90,28 @@ export function parsePublicPricing(response: unknown): PublicPricing {
       sortOrder: plan.sortOrder == null ? index + 1 : number(plan.sortOrder),
       // Older API responses have no package: every plan was a FULL tier.
       servicePackage: plan.servicePackage === "WEBSITE_ONLY" ? "WEBSITE_ONLY" : "FULL",
+      groupId: plan.groupId == null ? null : positiveInteger(plan.groupId),
+    };
+  });
+  // Older API responses have no groups: the page falls back to plain tiers.
+  const groups = (Array.isArray(data.groups) ? data.groups : []).map((entry): PlanGroupInfo => {
+    const group = record(entry);
+    if (typeof group.name !== "string" || !group.name.trim()) throw new Error("Missing group name");
+    return {
+      id: positiveInteger(group.id),
+      name: group.name,
+      nameBn: optionalText(group.nameBn),
+      tagline: optionalText(group.tagline),
+      taglineBn: optionalText(group.taglineBn),
+      accentColor: optionalText(group.accentColor),
+      sortOrder: group.sortOrder == null ? 0 : integer(group.sortOrder),
     };
   });
   if (new Set(plans.map((plan) => plan.id)).size !== plans.length)
     throw new Error("Duplicate plan IDs");
   return {
     plans,
+    groups,
     refundDays: positiveInteger(data.refundDays),
     maxPlanStudents: positiveInteger(data.maxPlanStudents),
     customDomain: { firstYear: number(domain.firstYear), renewal: number(domain.renewal) },

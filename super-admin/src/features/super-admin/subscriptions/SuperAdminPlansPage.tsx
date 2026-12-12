@@ -6,7 +6,12 @@ import {
   CheckCircle2,
   Sparkles,
   Globe2,
+  Pencil,
 } from "lucide-react";
+import PlanGroupsPanel from "./PlanGroupsPanel";
+import { planGroupsText } from "./planGroups.text";
+import { groupPlans } from "@madrasha/shared-ui/src/components/plans/planGroups";
+import { planAccent } from "@madrasha/shared-ui/src/components/plans/plan-colors";
 import PlanCard from "@madrasha/shared-ui/src/components/plans/PlanCard";
 import PlanEditorFields, {
   displayDraft,
@@ -37,6 +42,8 @@ import {
   permanentDeletePlan,
   normalizeServicePackage,
   SERVICE_PACKAGES,
+  listPlanGroups,
+  type PlanGroup,
   type ServicePackage,
 } from "../../../services/superAdminApi";
 import { servicePackageText } from "../../../components/super-admin/servicePackage.text";
@@ -67,6 +74,8 @@ type Plan = Partial<PlanDisplayFields> & {
   deletedAt?: string | null;
   regBlocks?: { divisionId: number; blockSize: number }[];
   servicePackage?: string | null;
+  groupId?: number | null;
+  group?: { id: number; name: string; nameBn?: string | null; sortOrder?: number; accentColor?: string | null } | null;
 };
 
 type PlanForm = PlanDisplayDraft & {
@@ -78,6 +87,8 @@ type PlanForm = PlanDisplayDraft & {
   duration_days: number;
   price: number;
   is_active: 0 | 1;
+  /** Display group (plan_groups.id); null = ungrouped. */
+  group_id: number | null;
 };
 
 /** divisionId -> block size text, as typed (empty = no automatic block). */
@@ -105,6 +116,7 @@ const emptyForm: PlanForm = {
   price: 0,
   is_active: 1,
   service_package: "FULL",
+  group_id: null,
 };
 
 function fmtMoney(v: number | string | null | undefined) {
@@ -128,13 +140,18 @@ export default function SuperAdminPlansPage() {
   const c = useText(commonText);
   const pt = useText(planToolsText);
   const sp = useText(servicePackageText);
+  const gt = useText(planGroupsText);
+  const [groups, setGroups] = useState<PlanGroup[]>([]);
+  const [groupsLoading, setGroupsLoading] = useState(false);
+  /** Main group whose plans are shown (group id, "none" = ungrouped). */
+  const [activeGroupKey, setActiveGroupKey] = useState<string | null>(null);
   const [displayBusy, setDisplayBusy] = useState<number | null>(null);
   const [resetDraft, setResetDraft] = useState<PlanDefaults | null>(null);
   const lang = useLang();
   const n = (v: number) => formatNumber(v, lang);
 
   // tabs: "plans" | "trash"
-  const [tab, setTab] = useState<"plans" | "trash">("plans");
+  const [tab, setTab] = useState<"plans" | "groups" | "trash">("plans");
 
   const [rows, setRows] = useState<Plan[]>([]);
   const [orderCount, setOrderCount] = useState(0);
@@ -206,10 +223,27 @@ export default function SuperAdminPlansPage() {
     }
   }
 
+  async function loadGroups() {
+    setGroupsLoading(true);
+    try {
+      setGroups(await listPlanGroups());
+    } catch (e: any) {
+      show(e?.response?.data?.message || gt.loadFailed, "error");
+    } finally {
+      setGroupsLoading(false);
+    }
+  }
+
   async function load() {
     if (tab === "plans") await loadPlans();
+    else if (tab === "groups") await loadGroups();
     else await loadTrash();
   }
+
+  useEffect(() => {
+    void loadGroups();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     catalogDivisionApi
@@ -253,6 +287,7 @@ export default function SuperAdminPlansPage() {
       price: Number(p.price ?? 0),
       is_active: p.isActive ? 1 : 0,
       service_package: normalizeServicePackage(p.servicePackage),
+      group_id: p.groupId ?? null,
     };
     const price = String(Number(p.price ?? 0));
     const blocks = Object.fromEntries(
@@ -460,6 +495,7 @@ export default function SuperAdminPlansPage() {
           onChange={setTab}
           items={[
             { value: "plans" as typeof tab, label: t.tabPlans },
+            { value: "groups" as typeof tab, label: gt.tabGroups },
             { value: "trash" as typeof tab, label: t.tabTrash },
           ]}
         />
@@ -602,8 +638,116 @@ export default function SuperAdminPlansPage() {
           ))}
         </div>
       )}
+      {tab === "groups" && (
+        <PlanGroupsPanel
+          groups={groups}
+          loading={groupsLoading}
+          onChanged={async () => {
+            await Promise.all([loadGroups(), loadPlans()]);
+          }}
+        />
+      )}
+
+      {tab === "plans" && !loading && rows.length > 0 && (() => {
+        // Main groups (1-500, 501-1000 …) on top; the chosen group's plans
+        // below as cards. A stale choice (filtered away) falls back to the first.
+        const buckets = groupPlans(rows, groups);
+        const keyOf = (b: (typeof buckets)[number]) => (b.group ? String(b.group.id) : "none");
+        const current = buckets.find((b) => keyOf(b) === activeGroupKey) ?? buckets[0];
+        return (
+          <div className="mt-6">
+            <div role="tablist" aria-label={gt.tabGroups} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              {buckets.map((bucket) => {
+                const key = keyOf(bucket);
+                const on = bucket === current;
+                const accent = planAccent(bucket.group?.accentColor, bucket.group?.sortOrder ?? undefined);
+                const limits = bucket.plans.map((p) => p.studentLimit);
+                const prices = bucket.plans.map((p) => Number(p.price ?? 0));
+                const full = bucket.plans.every((p) => normalizeServicePackage(p.servicePackage) === "FULL");
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={on}
+                    onClick={() => setActiveGroupKey(key)}
+                    className={
+                      "relative overflow-hidden rounded-2xl border p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 " +
+                      (on
+                        ? "text-white shadow-lg"
+                        : "border-slate-200 bg-white hover:-translate-y-0.5 hover:shadow-md dark:border-slate-700 dark:bg-slate-900")
+                    }
+                    style={on ? { backgroundColor: accent, borderColor: accent } : { borderTop: `4px solid ${accent}` }}
+                  >
+                    <span
+                      className={"block text-xl font-bold " + (on ? "" : "text-slate-900 dark:text-slate-100")}
+                    >
+                      {bucket.group ? (lang === "bn" ? bucket.group.nameBn || bucket.group.name : bucket.group.name) : gt.ungrouped}
+                    </span>
+                    <span className={"mt-1 block text-xs " + (on ? "text-white/85" : "text-slate-500 dark:text-slate-400")}>
+                      {gt.planCount(n(bucket.plans.length))}
+                      {full && " · " + gt.range(n(Math.min(...limits)), n(Math.max(...limits)))}
+                    </span>
+                    <span className={"mt-2 block text-sm font-semibold tabular-nums " + (on ? "" : "text-slate-700 dark:text-slate-200")}>
+                      {gt.priceRange(fmtMoney(Math.min(...prices)), fmtMoney(Math.max(...prices)))}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {current && (
+              <div role="tabpanel" className="mt-6">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+                    {current.group
+                      ? lang === "bn" ? current.group.nameBn || current.group.name : current.group.name
+                      : gt.ungrouped}
+                    <span className="ms-2 text-sm font-normal text-slate-500 dark:text-slate-400">
+                      {gt.planCount(n(current.plans.length))}
+                    </span>
+                  </h2>
+                  {current.group && (
+                    <button
+                      type="button"
+                      onClick={() => setTab("groups")}
+                      className="inline-flex items-center gap-1.5 rounded-lg border bg-white px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300"
+                    >
+                      <Pencil size={14} aria-hidden="true" />
+                      {gt.edit}
+                    </button>
+                  )}
+                </div>
+                <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                  {current.plans.map((p) => (
+                    <PlanManagementCard
+                      key={p.id}
+                      plan={p}
+                      divisions={divisions}
+                      trash={false}
+                      busy={displayBusy !== null}
+                      orderCount={orderCount}
+                      onEdit={() => openEdit(p)}
+                      onToggle={() => void onToggle(p.id)}
+                      onTrash={() => openConfirm("trash", p)}
+                      onRestore={() => openConfirm("restore", p)}
+                      onPermanent={() => openConfirm("permanent", p)}
+                      onDisplay={(patch) => void changeDisplay(p, patch)}
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
+
       <div
-        className="mt-6 grid items-stretch gap-5 md:grid-cols-2 2xl:grid-cols-3"
+        className={
+          tab === "groups" || (tab === "plans" && !loading && rows.length > 0)
+            ? "hidden"
+            : "mt-6 grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4"
+        }
         aria-busy={loading}
       >
         {loading
@@ -615,7 +759,7 @@ export default function SuperAdminPlansPage() {
                 <SkeletonList items={4} />
               </div>
             ))
-          : (tab === "plans" ? rows : trashRows).map((p) => (
+          : (tab === "trash" ? trashRows : []).map((p) => (
               <PlanManagementCard
                 key={p.id}
                 plan={p}
@@ -685,7 +829,17 @@ export default function SuperAdminPlansPage() {
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      onClick={() => setForm({ ...form, service_package: pkg })}
+                      onClick={() =>
+                        setForm({
+                          ...form,
+                          service_package: pkg,
+                          // A group belongs to one package.
+                          group_id:
+                            groups.find((g) => g.id === form.group_id)?.servicePackage === pkg
+                              ? form.group_id
+                              : null,
+                        })
+                      }
                       className={`flex items-center gap-2 rounded-xl border px-3 py-2.5 text-start text-sm font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
                         on
                           ? pkg === "WEBSITE_ONLY"
@@ -716,6 +870,30 @@ export default function SuperAdminPlansPage() {
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
+            </div>
+
+            <div className="grid gap-2">
+              <label htmlFor="plan-group" className="text-xs text-gray-600">
+                {gt.groupField}
+              </label>
+              <select
+                id="plan-group"
+                className="w-full rounded-xl border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-black/10 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                value={form.group_id ?? ""}
+                onChange={(e) =>
+                  setForm({ ...form, group_id: e.target.value ? Number(e.target.value) : null })
+                }
+              >
+                <option value="">{gt.noGroupOption}</option>
+                {groups
+                  .filter((g) => g.servicePackage === form.service_package)
+                  .map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {lang === "bn" ? g.nameBn || g.name : g.name}
+                    </option>
+                  ))}
+              </select>
+              <p className="text-[11px] text-gray-500 dark:text-slate-400">{gt.groupFieldHint}</p>
             </div>
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -911,6 +1089,8 @@ export default function SuperAdminPlansPage() {
             price: Number(resetDraft.price),
             is_active: resetDraft.isActive ? 1 : 0,
             service_package: normalizeServicePackage(resetDraft.servicePackage),
+            // Defaults carry no group: keep the one chosen.
+            group_id: form.group_id,
           });
           setPriceText(String(resetDraft.price));
           setResetDraft(null);

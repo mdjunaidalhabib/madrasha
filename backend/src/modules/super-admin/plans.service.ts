@@ -1,5 +1,5 @@
-import { parsePlanFields } from "./plans.validation";
-import { PLAN_SEEDS, WEBSITE_PLAN_SEED } from "../../shared/subscription/plan-defaults";
+import { parsePlanFields, parsePlanGroupFields } from "./plans.validation";
+import { PLAN_SEEDS, STEP_PLAN_SEEDS, WEBSITE_PLAN_SEED } from "../../shared/subscription/plan-defaults";
 import { logActivity } from "../../shared/utils/activity.util";
 import { Prisma } from "@prisma/client";
 import { BadRequestError } from "../../shared/errors";
@@ -62,11 +62,13 @@ export class PlansService {
   async getDefaults(id: number) {
     const plan = await this.repository.findActiveById(id);
     if (!plan) throw new PlanNotFoundError(t({ bn: "প্ল্যান পাওয়া যায়নি।", en: "Plan not found." }));
-    return [...PLAN_SEEDS, WEBSITE_PLAN_SEED].find((row) => row.name === plan.name) ?? null;
+    const steps = STEP_PLAN_SEEDS.map(({ tierName: _tierName, ...row }) => row);
+    return [...PLAN_SEEDS, ...steps, WEBSITE_PLAN_SEED].find((row) => row.name === plan.name) ?? null;
   }
 
   async createPlan(dto: CreatePlanRequestDto, actor: number | null = null) {
     const fields = parsePlanFields(dto);
+    await this.assertGroupFits(fields.groupId, fields.servicePackage);
     const { name } = fields;
     const regBlocks = regBlocksForPackage(parseRegBlockSizes(dto), fields.servicePackage);
 
@@ -94,6 +96,7 @@ export class PlansService {
     const current = await this.repository.findActiveById(id);
     if (!current) throw new PlanNotFoundError(t({ bn: "প্ল্যান পাওয়া যায়নি।", en: "Plan not found." }));
     const fields = parsePlanFields(dto, current);
+    await this.assertGroupFits(fields.groupId, fields.servicePackage);
     const { name } = fields;
     const packageChanged = fields.servicePackage !== (current.servicePackage ?? "FULL");
     // Switching package clears the blocks too when it becomes a website plan.
@@ -138,6 +141,62 @@ export class PlansService {
 
     await this.repository.updateById(id, { isActive: plan.isActive === 1 ? 0 : 1 });
     await this.audit(id, "PLAN_TOGGLED", actor);
+  }
+
+  /** A plan can only sit in an existing group of its own service package. */
+  private async assertGroupFits(groupId: number | null, servicePackage: string) {
+    if (groupId == null) return;
+    const group = await this.repository.findGroupById(groupId);
+    if (!group) throw new BadRequestError(t({ bn: "প্ল্যান গ্রুপ পাওয়া যায়নি", en: "Plan group not found" }));
+    if (group.servicePackage !== servicePackage) {
+      throw new BadRequestError(
+        t({ bn: "এই গ্রুপটি অন্য সার্ভিস প্যাকেজের। একই প্যাকেজের গ্রুপ বাছাই করুন।", en: "This group belongs to the other service package. Choose a group of the same package." }),
+      );
+    }
+  }
+
+  /* ---------- plan groups ---------- */
+  async listGroups() {
+    const rows = await this.repository.listGroups();
+    return rows.map(({ _count, ...group }) => ({ ...group, planCount: _count.plans }));
+  }
+
+  async createGroup(dto: Record<string, unknown>, actor: number | null = null) {
+    const fields = parsePlanGroupFields(dto);
+    if (await this.repository.findGroupByName(fields.name)) {
+      throw new PlanConflictError(t({ bn: "এই নামে গ্রুপ ইতিমধ্যে আছে", en: "A group with this name already exists" }));
+    }
+    const created = await this.repository.createGroup(fields);
+    await logActivity({ madrasa_id: null, user_id: actor, action: "PLAN_GROUP_CREATED", entity: "plan_groups", entity_id: created.id });
+    return created.id;
+  }
+
+  async updateGroup(id: number, dto: Record<string, unknown>, actor: number | null = null) {
+    if (!id) throw new BadRequestError(t({ bn: "গ্রুপ id সঠিক নয়", en: "Invalid group id" }));
+    const current = await this.repository.findGroupById(id);
+    if (!current) throw new PlanNotFoundError(t({ bn: "গ্রুপ পাওয়া যায়নি", en: "Group not found" }));
+    const fields = parsePlanGroupFields(dto, current);
+    if (await this.repository.findGroupByName(fields.name, id)) {
+      throw new PlanConflictError(t({ bn: "এই নামে গ্রুপ ইতিমধ্যে আছে", en: "A group with this name already exists" }));
+    }
+    if (fields.servicePackage !== current.servicePackage) {
+      const plans = await this.repository.findMany({ groupId: id, deletedAt: null });
+      if (plans.some((plan) => plan.servicePackage !== fields.servicePackage)) {
+        throw new PlanConflictError(
+          t({ bn: "গ্রুপে অন্য প্যাকেজের প্ল্যান আছে, তাই প্যাকেজ বদলানো যাবে না।", en: "The group holds plans of the other package, so its package cannot change." }),
+        );
+      }
+    }
+    await this.repository.updateGroup(id, fields);
+    await logActivity({ madrasa_id: null, user_id: actor, action: "PLAN_GROUP_UPDATED", entity: "plan_groups", entity_id: id });
+  }
+
+  /** Its plans are kept, only ungrouped. */
+  async deleteGroup(id: number, actor: number | null = null) {
+    if (!id) throw new BadRequestError(t({ bn: "গ্রুপ id সঠিক নয়", en: "Invalid group id" }));
+    const result = await this.repository.deleteGroup(id);
+    if (result.count === 0) throw new PlanNotFoundError(t({ bn: "গ্রুপ পাওয়া যায়নি", en: "Group not found" }));
+    await logActivity({ madrasa_id: null, user_id: actor, action: "PLAN_GROUP_DELETED", entity: "plan_groups", entity_id: id });
   }
 
   private audit(id: number, action: string, actor: number | null) {

@@ -16,9 +16,29 @@ export const publicPlanSelect = {
   isFeatured: true,
   accentColor: true,
   servicePackage: true,
+  sortOrder: true,
+  groupId: true,
 } satisfies Prisma.PlanSelect;
 
+export const publicPlanGroupSelect = {
+  id: true,
+  name: true,
+  nameBn: true,
+  tagline: true,
+  taglineBn: true,
+  accentColor: true,
+  sortOrder: true,
+  servicePackage: true,
+} satisfies Prisma.PlanGroupSelect;
+
 export class PublicPlansRepository {
+  findGroups() {
+    return prisma.planGroup.findMany({
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      select: publicPlanGroupSelect,
+    });
+  }
+
   findVisible() {
     return prisma.plan.findMany({
       where: { isActive: 1, deletedAt: null, showOnLanding: 1 },

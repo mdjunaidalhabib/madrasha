@@ -27,6 +27,9 @@ export interface CreatePlanRequestDto {
   /** "FULL" (default) | "WEBSITE_ONLY" - which service package the plan is sold for. */
   service_package?: string;
   servicePackage?: string;
+  /** Display group (plan_groups.id); null / 0 / "" = ungrouped. */
+  group_id?: number | string | null;
+  groupId?: number | string | null;
   /** Per-বিভাগ registration-number block size for each class (e.g. নূরানী
    * 30, হিফজ 40, কিতাব 20). Omitted = leave the plan's sizes unchanged;
    * a size of 0/empty = no automatic block for that বিভাগ. */

@@ -8,6 +8,7 @@ import { planToolsText } from "../../../features/super-admin/subscriptions/plan-
 import { servicePackageText } from "../servicePackage.text";
 import type { ServicePackage } from "../../../services/superAdminApi";
 import { controlCls, FormGroup, hintCls, labelCls } from "./formUi";
+import { groupPlans, planGroupName } from "@madrasha/shared-ui/src/components/plans/planGroups";
 
 /** One বিভাগ's share of the registration-number blocks a new madrasa gets. */
 export type RegBlockPreviewRow = {
@@ -54,6 +55,12 @@ export default function PlanSection({
   const tagline = (p: Plan) => (lang === "bn" ? p.taglineBn || p.tagline : p.tagline) || "";
   const money = (value: number | string | null | undefined) => `৳${formatNumber(Number(value ?? 0), lang)}`;
   const onlyPlan = plans.length === 1;
+  // 50-student step plans: pick a group first, then the student count, instead
+  // of one tile per plan. Without real groups the plain tile list stays.
+  const buckets = groupPlans(plans);
+  const grouped = buckets.some((b) => b.group) && plans.length > 1;
+  const selectedBucket = buckets.find((b) => b.plans.some((p) => String(p.id) === plan_id)) ?? null;
+  const tilePlans = grouped ? (selected ? [selected] : []) : plans;
 
   if (plans.length === 0) {
     return (
@@ -76,17 +83,78 @@ export default function PlanSection({
     <div className="space-y-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-5 xl:space-y-0">
       <div className="space-y-4">
       {/* Plan tiles: a radio group (the package's only plan is shown pre-selected and locked). */}
+      {grouped && (
+        <div className="space-y-3">
+          <div role="radiogroup" aria-label={t.planGroup} className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {buckets.map((bucket) => {
+              const key = bucket.group ? bucket.group.id : "none";
+              const active = bucket === selectedBucket;
+              const limits = bucket.plans.map((p) => p.studentLimit);
+              const minPrice = Math.min(...bucket.plans.map((p) => Number(p.price ?? 0)));
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  // A new group starts on its smallest step.
+                  onClick={() => !active && onPlanChange(String(bucket.plans[0].id))}
+                  className={`rounded-xl border bg-white px-3 py-2.5 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:bg-slate-900 ${
+                    active
+                      ? "border-indigo-500 ring-2 ring-indigo-500/25 dark:border-indigo-400"
+                      : "border-slate-200 hover:border-slate-300 dark:border-slate-700 dark:hover:border-slate-600"
+                  }`}
+                >
+                  <span className="block truncate text-sm font-bold text-slate-900 dark:text-slate-100">
+                    {bucket.group ? planGroupName(bucket.group, lang) : t.ungroupedPlans}
+                  </span>
+                  <span className="mt-0.5 block text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                    {websiteOnly ? t.planCountShort(bn(bucket.plans.length)) : t.studentRange(bn(Math.min(...limits)), bn(Math.max(...limits)))}
+                  </span>
+                  <span className="mt-0.5 block text-xs tabular-nums text-slate-500 dark:text-slate-400">{t.priceFrom(money(minPrice))}</span>
+                </button>
+              );
+            })}
+          </div>
+          {selectedBucket && selectedBucket.plans.length > 1 && (
+            <div>
+              <p className={labelCls}>{websiteOnly ? t.plan : t.studentLimit}</p>
+              <div role="radiogroup" aria-label={websiteOnly ? t.plan : t.studentLimit} className="flex flex-wrap gap-2">
+                {selectedBucket.plans.map((p) => {
+                  const active = String(p.id) === plan_id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={active}
+                      onClick={() => !active && onPlanChange(String(p.id))}
+                      className={`rounded-full border px-3.5 py-1.5 text-sm tabular-nums transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 ${
+                        active
+                          ? "border-indigo-600 bg-indigo-600 font-semibold text-white"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-indigo-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                      }`}
+                    >
+                      {websiteOnly ? planName(p) : bn(p.studentLimit)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
       <div>
-        <div role="radiogroup" aria-label={t.plan} className={`grid grid-cols-1 gap-3 ${onlyPlan ? "" : "sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2"}`}>
-          {plans.map((p) => {
+        <div role={grouped ? undefined : "radiogroup"} aria-label={grouped ? undefined : t.plan} className={`grid grid-cols-1 gap-3 ${onlyPlan || grouped ? "" : "sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2"}`}>
+          {tilePlans.map((p) => {
             const active = String(p.id) === plan_id;
             const featured = !!p.isFeatured;
             return (
               <button
                 key={p.id}
                 type="button"
-                role="radio"
-                aria-checked={active}
+                role={grouped ? undefined : "radio"}
+                aria-checked={grouped ? undefined : active}
                 onClick={() => !active && onPlanChange(String(p.id))}
                 className={`relative flex flex-col rounded-2xl border bg-white p-4 text-start transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:bg-slate-900 ${
                   active
@@ -102,7 +170,8 @@ export default function PlanSection({
                     </span>
                     {tagline(p) && <span className="mt-0.5 block text-xs leading-5 text-slate-500 dark:text-slate-400">{tagline(p)}</span>}
                   </span>
-                  {onlyPlan ? (
+                  {onlyPlan || grouped ? (
+                    grouped ? null :
                     <Lock className="mt-1 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
                   ) : (
                     <span

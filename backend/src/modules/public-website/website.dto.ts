@@ -31,6 +31,7 @@ export interface UpsertWebsiteSettingsRequestDto {
   sovapoti_photo?: string;
   sovapoti_message?: string;
   show_video_gallery?: unknown;
+  section_order?: unknown;
   facebook_url?: string;
   youtube_url?: string;
   instagram_url?: string;

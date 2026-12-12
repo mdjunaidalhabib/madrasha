@@ -19,6 +19,12 @@ const SuperAdminCreateMadrasaPage = lazy(
 const SuperAdminMadrasasTrashPage = lazy(
   () => import("../features/super-admin/madrasa-management/SuperAdminMadrasasTrashPage"),
 );
+const SuperAdminMadrasaDetailPage = lazy(
+  () => import("../features/super-admin/madrasa-management/SuperAdminMadrasaDetailPage"),
+);
+const SuperAdminMadrasaDomainPage = lazy(
+  () => import("../features/super-admin/madrasa-management/SuperAdminMadrasaDomainPage"),
+);
 const SuperAdminMadrasaStaffPage = lazy(
   () => import("../features/super-admin/madrasa-management/SuperAdminMadrasaStaffPage"),
 );
@@ -85,6 +91,8 @@ export const router = createBrowserRouter([
       { path: "madrasas/new", element: withSuspense(<SuperAdminCreateMadrasaPage />) },
       { path: "madrasas/trash", element: withSuspense(<SuperAdminMadrasasTrashPage />) },
       { path: "madrasas/:id/staff", element: withSuspense(<SuperAdminMadrasaStaffPage />) },
+      { path: "madrasas/:id/domain", element: withSuspense(<SuperAdminMadrasaDomainPage />) },
+      { path: "madrasas/:id", element: withSuspense(<SuperAdminMadrasaDetailPage />) },
       { path: "plans", element: withSuspense(<SuperAdminPlansPage />) },
       { path: "websites", element: withSuspense(<SuperAdminWebsiteControlPage />) },
       { path: "catalog", element: withSuspense(<SuperAdminCatalogPage />) },

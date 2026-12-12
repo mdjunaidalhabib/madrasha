@@ -72,6 +72,10 @@ import {
   deletePlanAdmin,
   restorePlanAdmin,
   permanentDeletePlanAdmin,
+  listPlanGroups,
+  createPlanGroup,
+  updatePlanGroup,
+  deletePlanGroup,
 } from "./plans.controller";
 
 /* =========================
@@ -276,6 +280,12 @@ router.post("/plans/:id/restore", superAdminMiddleware, restorePlanAdmin);
 
 // permanent delete
 router.delete("/plans/:id/permanent", superAdminMiddleware, permanentDeletePlanAdmin);
+
+// plan groups (display bundles: Starter … Max). Deleting one ungroups its plans.
+router.get("/plan-groups", superAdminMiddleware, listPlanGroups);
+router.post("/plan-groups", superAdminMiddleware, createPlanGroup);
+router.put("/plan-groups/:id", superAdminMiddleware, updatePlanGroup);
+router.delete("/plan-groups/:id", superAdminMiddleware, deletePlanGroup);
 
 /* =====================================================
    SUPER ADMIN DASHBOARD

@@ -32,7 +32,7 @@ export class PlansRepository {
         name: true,
         nameBn: true, tagline: true, taglineBn: true, renewalPrice: true,
         extraStudentPriceFirst: true, extraStudentPriceRenewal: true, sortOrder: true,
-        showOnLanding: true, isFeatured: true, accentColor: true, servicePackage: true,
+        showOnLanding: true, isFeatured: true, accentColor: true, servicePackage: true, groupId: true,
         studentLimit: true,
         userLimit: true,
         durationDays: true,
@@ -40,6 +40,7 @@ export class PlansRepository {
         isActive: true,
         createdAt: true,
         updatedAt: true,
+        group: { select: { id: true, name: true, nameBn: true, sortOrder: true, accentColor: true } },
         regBlocks: { select: { divisionId: true, blockSize: true } },
       },
       orderBy: { id: "desc" },
@@ -54,7 +55,7 @@ export class PlansRepository {
         name: true,
         nameBn: true, tagline: true, taglineBn: true, renewalPrice: true,
         extraStudentPriceFirst: true, extraStudentPriceRenewal: true, sortOrder: true,
-        showOnLanding: true, isFeatured: true, accentColor: true, servicePackage: true,
+        showOnLanding: true, isFeatured: true, accentColor: true, servicePackage: true, groupId: true,
         studentLimit: true,
         userLimit: true,
         durationDays: true,
@@ -63,6 +64,7 @@ export class PlansRepository {
         deletedAt: true,
         createdAt: true,
         updatedAt: true,
+        group: { select: { id: true, name: true, nameBn: true, sortOrder: true, accentColor: true } },
         regBlocks: { select: { divisionId: true, blockSize: true } },
       },
       orderBy: { deletedAt: "desc" },
@@ -147,6 +149,38 @@ export class PlansRepository {
       if (result.count) await this.orderPlans(tx, id, Number.MAX_SAFE_INTEGER);
       return result;
     });
+  }
+
+  /* ---------- plan groups (display only) ---------- */
+  listGroups() {
+    return prisma.planGroup.findMany({
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      include: { _count: { select: { plans: { where: { deletedAt: null } } } } },
+    });
+  }
+
+  findGroupById(id: number) {
+    return prisma.planGroup.findUnique({ where: { id } });
+  }
+
+  findGroupByName(name: string, excludeId?: number) {
+    return prisma.planGroup.findFirst({
+      where: { name, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      select: { id: true },
+    });
+  }
+
+  createGroup(data: Prisma.PlanGroupUncheckedCreateInput) {
+    return prisma.planGroup.create({ data });
+  }
+
+  updateGroup(id: number, data: Prisma.PlanGroupUncheckedUpdateInput) {
+    return prisma.planGroup.updateMany({ where: { id }, data });
+  }
+
+  /** Plans of the group stay; the FK sets their group_id to NULL. */
+  deleteGroup(id: number) {
+    return prisma.planGroup.deleteMany({ where: { id } });
   }
 
   permanentDelete(id: number) {

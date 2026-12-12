@@ -28,6 +28,7 @@ describe("public plans", () => {
           { id: 1, name: "Plus", price: "10000", madrasaId: 99, subscriptions: [{ id: 42 }] },
         ])
         .mockResolvedValueOnce([]),
+      findGroups: vi.fn().mockResolvedValue([]),
     };
     const service = new PublicPlansService(repo as any);
     const first = await service.list();
@@ -47,6 +48,21 @@ describe("public plans", () => {
     vi.advanceTimersByTime(1);
     expect((await service.list()).plans).toEqual([]);
     expect(repo.findVisible).toHaveBeenCalledTimes(2);
+  });
+  it("sends only the groups that hold a visible plan", async () => {
+    const repo = {
+      findVisible: vi.fn().mockResolvedValue([
+        { id: 1, name: "Standard 150", price: "7500", groupId: 3 },
+        { id: 2, name: "Website", price: "3000", groupId: null },
+      ]),
+      findGroups: vi.fn().mockResolvedValue([
+        { id: 3, name: "Standard", sortOrder: 3 },
+        { id: 4, name: "Empty", sortOrder: 4 },
+      ]),
+    };
+    const result = await new PublicPlansService(repo as any).list();
+    expect(result.groups).toEqual([{ id: 3, name: "Standard", sortOrder: 3 }]);
+    expect(result.plans[0]).toMatchObject({ id: 1, groupId: 3 });
   });
   it("sets a public cache header and removes the global no-cache headers", async () => {
     vi.spyOn(publicPlansService, "list").mockResolvedValue({ plans: [] } as any);

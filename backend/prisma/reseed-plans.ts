@@ -49,6 +49,11 @@ async function main() {
         }
         const websitePlan = websitePlans[0] ?? null;
         const plans = allPlans.filter((p) => p !== websitePlan);
+        // This reset knows only the 9 tiers: the 50-student step plans (and
+        // their subscriptions) would be folded into the nearest tier.
+        if (plans.some((p) => !PLAN_SEEDS.some((seed) => seed.studentLimit === p.studentLimit))) {
+          throw new Error("50-student step plans exist: this 9-tier reset would merge them. Aborting before writes.");
+        }
         // Negative IDs temporarily park old rows. Both known foreign keys cascade
         // ON UPDATE; verify before changing any IDs, rather than assuming schema.
         const references = await tx.$queryRaw<{ table_name: string; update_action: string }[]>`

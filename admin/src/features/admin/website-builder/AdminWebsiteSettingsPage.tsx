@@ -6,6 +6,8 @@ import { confirmWebsiteReset } from "@madrasha/shared-ui/src/website/confirmWebs
 import { websiteText } from "./website.text";
 import { Link, useSearchParams } from "react-router-dom";
 import DonationSettings from "./DonationSettings";
+import SectionOrderCard, { type SectionOrderItem } from "./SectionOrderCard";
+import type { SectionLayout } from "@madrasha/shared-ui/src/website/sectionLayout";
 import WebsiteSettingsSkeleton, { websiteSettingsContentClass, websiteSettingsGridClass } from "./WebsiteSettingsSkeleton";
 import {
   Award,
@@ -579,6 +581,42 @@ export default function AdminWebsiteSettingsPage() {
       setSavingToggle(null);
     }
   };
+
+  const saveSectionOrder = async (next: SectionLayout | null) => {
+    const previous = formRef.current.section_order;
+    setForm((prev) => ({ ...prev, section_order: next })); // optimistic
+    try {
+      await queueSettingsSave({ section_order: next });
+      toast(t.orderSaved, "success");
+    } catch (err) {
+      logger.error("SAVE WEBSITE SECTION ORDER ERROR:", err);
+      formRef.current = { ...formRef.current, section_order: previous };
+      setForm(formRef.current);
+      toast(t.updateFailed, "error");
+      throw err;
+    }
+  };
+
+  // Sections this institution can place (admission is off for website-only,
+  // donations only when the plan allows them).
+  const orderItems: Record<string, SectionOrderItem> = {};
+  const addOrderItem = (key: string, toggleKey: keyof WebsiteSettingsPayload | null, label?: string) => {
+    orderItems[key] = {
+      key,
+      label: label ?? (toggleKey ? t.sections[String(toggleKey)]?.[0] : undefined) ?? key,
+      hidden: toggleKey ? (form[toggleKey] as number) === 0 : false,
+    };
+  };
+  addOrderItem("about", "show_about");
+  addOrderItem("gallery", "show_gallery");
+  addOrderItem("video", "show_video_gallery");
+  addOrderItem("teachers", "show_teachers");
+  addOrderItem("notices", "show_notices");
+  addOrderItem("muhtamim", "show_muhtamim");
+  addOrderItem("sovapoti", "show_sovapoti");
+  addOrderItem("committee", "show_committee");
+  if (!websiteOnly) addOrderItem("admission", "show_admission");
+  if (donationAllowed) addOrderItem("donation", null, t.donationSection);
 
   const startEditPage = (index: number) => {
     setEditingPageIndex(index);
@@ -1295,6 +1333,35 @@ export default function AdminWebsiteSettingsPage() {
               ))}
             </div>
           </SectionCard>
+          <SectionOrderCard
+            order={form.section_order}
+            items={orderItems}
+            text={{
+              title: t.sectionOrder,
+              hint: t.sectionOrderHint,
+              areas: {
+                main: [t.sectionAreaMain, t.sectionAreaMainHint],
+                sidebar: [t.sectionAreaSidebar, t.sectionAreaSidebarHint],
+                bottom: [t.sectionAreaBottom, t.sectionAreaBottomHint],
+              },
+              moveUp: t.moveUp,
+              moveDown: t.moveDown,
+              toSidebar: t.moveToSidebar,
+              toMain: t.moveToMain,
+              empty: t.areaEmpty,
+              pc: t.layoutPc,
+              mobile: t.layoutMobile,
+              mobileHint: t.layoutMobileHint,
+              mobileFollowsPc: t.layoutMobileFollowsPc,
+              mobileCustom: t.layoutMobileCustom,
+              sameAsPc: t.layoutSameAsPc,
+              bottomSame: t.layoutBottomSame,
+              reset: t.resetOrder,
+              hidden: t.sectionHidden,
+              saving: c.saving,
+            }}
+            onSave={saveSectionOrder}
+          />
         </div>
       )}
 

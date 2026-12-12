@@ -89,3 +89,39 @@ export const permanentDeletePlanAdmin = async (req: Request, res: Response) => {
     respondError(res, error, "permanentDeletePlanAdmin ERROR:");
   }
 };
+
+/* ---------- plan groups ---------- */
+export const listPlanGroups = async (_req: Request, res: Response) => {
+  try {
+    res.json({ data: await plansService.listGroups() });
+  } catch (error) {
+    respondError(res, error, "listPlanGroups ERROR:");
+  }
+};
+
+export const createPlanGroup = async (req: Request, res: Response) => {
+  try {
+    const id = await plansService.createGroup(req.body ?? {}, req.user?.id ?? null);
+    res.status(HttpStatus.CREATED).json({ message: t({ bn: "গ্রুপ তৈরি হয়েছে", en: "Group created" }), id });
+  } catch (error) {
+    respondError(res, error, "createPlanGroup ERROR:");
+  }
+};
+
+export const updatePlanGroup = async (req: Request, res: Response) => {
+  try {
+    await plansService.updateGroup(Number(req.params.id), req.body ?? {}, req.user?.id ?? null);
+    res.json({ message: t({ bn: "গ্রুপ আপডেট হয়েছে", en: "Group updated" }) });
+  } catch (error) {
+    respondError(res, error, "updatePlanGroup ERROR:");
+  }
+};
+
+export const deletePlanGroup = async (req: Request, res: Response) => {
+  try {
+    await plansService.deleteGroup(Number(req.params.id), req.user?.id ?? null);
+    res.json({ message: t({ bn: "গ্রুপ মুছে ফেলা হয়েছে, এর প্ল্যানগুলো গ্রুপ ছাড়া রইল", en: "Group deleted; its plans are now ungrouped" }) });
+  } catch (error) {
+    respondError(res, error, "deletePlanGroup ERROR:");
+  }
+};

@@ -176,11 +176,36 @@ model Plan {
   /// "FULL" (student-count tiers) or "WEBSITE_ONLY" (public website only).
   /// An institution can only be given a plan of its own package.
   servicePackage String @default("FULL") @map("service_package") @db.VarChar(20)
+  /// Display group (Starter, Basic, … Max) the plan is listed under. Plans
+  /// come in 50-student steps; a group bundles the steps of one price tier.
+  /// NULL = ungrouped (e.g. the website plan). Pricing never reads this.
+  groupId Int? @map("group_id")
 
+  group         PlanGroup?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
   subscriptions MadrasaSubscription[]
   regBlocks     PlanDivisionRegBlock[]
 
+  @@index([groupId], map: "idx_plans_group_id")
   @@map("plans")
+}
+
+/// A named bundle of plans for display only (landing page, super-admin lists
+/// and plan pickers). Deleting a group leaves its plans ungrouped.
+model PlanGroup {
+  id             Int      @id @default(autoincrement())
+  name           String   @unique(map: "uniq_plan_group_name") @db.VarChar(100)
+  nameBn         String?  @map("name_bn") @db.VarChar(100)
+  tagline        String?
+  taglineBn      String?  @map("tagline_bn")
+  accentColor    String?  @map("accent_color") @db.VarChar(9)
+  sortOrder      Int      @default(0) @map("sort_order")
+  servicePackage String   @default("FULL") @map("service_package") @db.VarChar(20)
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @default(now()) @updatedAt @map("updated_at")
+
+  plans Plan[]
+
+  @@map("plan_groups")
 }
 
 /// Per-বিভাগ student registration-number block size a plan gives each class

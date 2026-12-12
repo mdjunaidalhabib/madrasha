@@ -107,10 +107,12 @@ export class SuperAdminService {
     const total = await this.repository.countMadrasas(where);
     const totalPages = Math.max(1, Math.ceil(total / limit));
     const madrasas = await this.repository.findMadrasas(where, offset, limit);
+    const people = await this.repository.countPeopleByMadrasa(madrasas.map((m) => m.id));
 
     const rows = madrasas.map((m) => {
       const sub = m.subscriptions[0];
       return {
+        counts: people.get(m.id) ?? { students: 0, expelled: 0, teachers: 0, staff: 0, users: 0 },
         id: m.id,
         madrasa_no: m.madrasaNo,
         name: m.name,
@@ -911,6 +913,10 @@ export class SuperAdminService {
 
     const madrasa = await this.repository.findMadrasaDetail(id);
     if (!madrasa) throw new MadrasaNotFoundError();
+    const [subscription, stats] = await Promise.all([
+      settingsService.getMyPlan(id),
+      this.repository.countPeopleDetail(id),
+    ]);
 
     return {
       id: madrasa.id,
@@ -928,7 +934,9 @@ export class SuperAdminService {
       default_language: madrasa.defaultLanguage ?? null,
       custom_domain: madrasa.customDomain,
       admin_domain: madrasa.adminDomain,
-      subscription: await settingsService.getMyPlan(id),
+      subscription,
+      stats,
+      created_at: madrasa.createdAt,
       plan_id: madrasa.subscriptions[0]?.planId ?? null,
       start_date: madrasa.subscriptions[0]?.startDate ?? null,
       end_date: madrasa.subscriptions[0]?.endDate ?? null,

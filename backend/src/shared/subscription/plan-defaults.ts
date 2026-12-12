@@ -96,3 +96,62 @@ export const WEBSITE_PLAN_SEED = {
   isActive: 1,
   servicePackage: "WEBSITE_ONLY" as const,
 };
+
+/** Plans come in 50-student steps. */
+export const PLAN_STEP = 50;
+
+/** Display groups by student count: 1-500, 501-1000, 1001-1500, 1501-2000
+ * (10 plans each). Same rows as migration 20261213120000_plan_groups_by_range. */
+export const PLAN_GROUP_SIZE = 500;
+export const PLAN_GROUP_SEEDS = [
+  ["1-500", "১–৫০০ জন", "Small institutions", "ছোট প্রতিষ্ঠান", "#047857"],
+  ["501-1000", "৫০১–১০০০ জন", "Medium institutions", "মাঝারি প্রতিষ্ঠান", "#4338CA"],
+  ["1001-1500", "১০০১–১৫০০ জন", "Large institutions", "বড় প্রতিষ্ঠান", "#BE123C"],
+  ["1501-2000", "১৫০১–২০০০ জন", "Very large institutions", "অনেক বড় প্রতিষ্ঠান", "#334155"],
+].map(([name, nameBn, tagline, taglineBn, accentColor], index) => ({
+  name,
+  nameBn,
+  tagline,
+  taglineBn,
+  accentColor,
+  sortOrder: index + 1,
+  servicePackage: "FULL" as const,
+}));
+
+/** The range group a FULL plan of this student limit is listed under. */
+export function planGroupSeedFor(studentLimit: number) {
+  const index = Math.ceil(Math.max(1, studentLimit) / PLAN_GROUP_SIZE) - 1;
+  return PLAN_GROUP_SEEDS[Math.min(index, PLAN_GROUP_SEEDS.length - 1)];
+}
+
+const bnDigits = (value: number) =>
+  String(value).replace(/\d/g, (d) => "০১২৩৪৫৬৭৮৯"[Number(d)]);
+const round100 = (value: number) => Math.round(value / 100) * 100;
+
+/** The in-between 50-student plans (150, 250, 350 …), priced linearly between
+ * the two neighbouring tiers and rounded to ৳100; everything else comes from
+ * the tier above (its group). Same rule as migration
+ * 20261213100000_plan_groups_50_steps. `tierName` = the tier it copies from. */
+export const STEP_PLAN_SEEDS = PLAN_SEEDS.flatMap((tier, index) => {
+  const prev = PLAN_SEEDS[index - 1];
+  const fromLimit = prev?.studentLimit ?? 0;
+  const fromPrice = prev?.price ?? 0;
+  const fromRenewal = prev?.renewalPrice ?? 0;
+  const steps = [];
+  for (let limit = (Math.floor(fromLimit / PLAN_STEP) + 1) * PLAN_STEP; limit < tier.studentLimit; limit += PLAN_STEP) {
+    const frac = (limit - fromLimit) / (tier.studentLimit - fromLimit);
+    const price = round100(fromPrice + (tier.price - fromPrice) * frac);
+    const { sortOrder: _sortOrder, ...rest } = tier;
+    steps.push({
+      ...rest,
+      name: `${tier.name} ${limit}`,
+      nameBn: `${tier.nameBn} ${bnDigits(limit)}`,
+      studentLimit: limit,
+      price,
+      renewalPrice: Math.min(price, round100(fromRenewal + (tier.renewalPrice - fromRenewal) * frac)),
+      isFeatured: 0,
+      tierName: tier.name,
+    });
+  }
+  return steps;
+});

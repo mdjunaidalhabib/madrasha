@@ -1,4 +1,4 @@
-import { lazy, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { cloneElement, isValidElement, lazy, Suspense, useLayoutEffect, useEffect, useMemo, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -33,6 +33,10 @@ import { useCustomDomainRedirect } from "../../utils/useCustomDomainRedirect";
 import { accentStrong, accentText, initials, mixHex, pickTextOn, withAlpha } from "./colorUtils";
 import HeroSlider from "./HeroSlider";
 import DonationSection from "./DonationSection";
+import { mobileSectionOrder, resolveSectionLayout } from "@madrasha/shared-ui/src/website/sectionLayout";
+
+/** Card-style sections (sidebar look); the rest are full main-column sections. */
+const SIDE_CARD_KEYS = new Set(["notices", "muhtamim", "sovapoti", "committee"]);
 import PublicMobileMenu from "./PublicMobileMenu";
 import ContactSection from "./ContactSection";
 import { getBrandingContact } from "./brandingContact";
@@ -357,17 +361,36 @@ export default function PublicWebsitePage({
   // Left column (main reading flow) vs. right sidebar (notices + বাণী + committee),
   // in the fixed order the sidebar was designed around: notices on top, then
   // Muhtamim's message, then Sovapoti's message, then the committee list.
-  const mainFlowKeys = useMemo(
-    () => visibleSections.filter((key) => key === "about" || key === "gallery" || key === "video" || key === "teachers"),
-    [visibleSections],
+  // Area + order of each section as the admin arranged it
+  // (ওয়েবসাইট সেটিংস → সাধারণ → সেকশনের বিন্যাস); default layout otherwise.
+  const sectionLayoutKey = JSON.stringify(settings.section_order ?? null);
+  const sectionLayout = useMemo(
+    () => resolveSectionLayout(settings.section_order),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [sectionLayoutKey],
   );
-  const sidebarFlowKeys = useMemo(() => {
-    const order = ["notices", "muhtamim", "sovapoti", "committee"];
-    return order.filter((key) => visibleSections.includes(key));
-  }, [visibleSections]);
+  const mainFlowKeys = useMemo(
+    () => sectionLayout.main.filter((key) => visibleSections.includes(key)),
+    [sectionLayout, visibleSections],
+  );
+  const sidebarFlowKeys = useMemo(
+    () => sectionLayout.sidebar.filter((key) => visibleSections.includes(key)),
+    [sectionLayout, visibleSections],
+  );
+  // Phones/tablets show one column. With a custom mobile order the main and
+  // sidebar wrappers become display:contents (CSS) and each section gets a
+  // flex `order`, so the same markup is re-sequenced without a second render.
+  const mobileOrder = useMemo(
+    () => (sectionLayout.mobile ? mobileSectionOrder(sectionLayout) : null),
+    [sectionLayout],
+  );
+  const withMobileOrder = (node: ReactNode, key: string): ReactNode => {
+    if (!mobileOrder || !isValidElement<{ style?: CSSProperties }>(node)) return node;
+    return cloneElement(node, { style: { ...node.props.style, order: mobileOrder.indexOf(key) } });
+  };
   const tailFlowKeys = useMemo(
-    () => visibleSections.filter((key) => key === "admission"),
-    [visibleSections],
+    () => sectionLayout.bottom.filter((key) => visibleSections.includes(key)),
+    [sectionLayout, visibleSections],
   );
 
   useEffect(() => {
@@ -524,6 +547,342 @@ export default function PublicWebsitePage({
   const { phones, emails, whatsappUrl } = getBrandingContact(madrasa, settings);
 
   const sectionBase = "py-16 md:py-24 scroll-mt-28";
+
+  // Sidebar-style cards (নোটিশ, বাণী, কমিটি). In the main column they are
+  // wrapped in a <section> that carries the anchor id instead.
+  const renderSideCard = (key: string, withId = true): ReactNode => {
+    if (key === "notices") {
+      return (
+        <div
+          key="notices"
+          id={withId ? "notices" : undefined}
+          className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
+        >
+          <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
+            <Bell size={18} style={{ color: accentSolid }} />
+            <h3 className="text-base font-bold text-slate-900">{t.noticeBoard}</h3>
+          </div>
+          {notices.length ? (
+            <ul className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pe-1">
+              {notices.map((notice: any) => {
+                const parts = dateParts(notice.published_at, lang);
+                return (
+                  <li key={notice.id} className="border-b border-slate-50 pb-3 last:border-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold leading-snug text-slate-800">
+                        {notice.title}
+                      </p>
+                      {isRecent(notice.published_at) && (
+                        <span
+                          className={`${theme.round} shrink-0 px-2 py-0.5 text-[10px] font-bold`}
+                          style={{ backgroundColor: withAlpha(accentSolid, 0.12), color: accentLabel }}
+                        >
+                          {t.newBadge}
+                        </span>
+                      )}
+                    </div>
+                    {notice.content && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-6 text-slate-500">
+                        {notice.content}
+                      </p>
+                    )}
+                    {parts && (
+                      <p className="mt-1 text-[11px] font-medium text-slate-400">
+                        {formatDate(notice.published_at, lang)}
+                      </p>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          ) : (
+            <p className="mt-3 text-xs text-slate-400">{t.noNotices}</p>
+          )}
+        </div>
+      );
+    }
+
+    if (key === "muhtamim") {
+      return (
+        <div
+          key="muhtamim"
+          id={withId ? "muhtamim" : undefined}
+          className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
+        >
+          <div className="flex items-center gap-3">
+            {settings.muhtamim_photo ? (
+              <img
+                src={settings.muhtamim_photo}
+                alt={settings.muhtamim_name || t.headMessage}
+                className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
+              />
+            ) : (
+              <div
+                className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
+                style={{ backgroundColor: accentSolid, color: onAccent }}
+              >
+                {initials(settings.muhtamim_name)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">
+                {settings.muhtamim_name || t.headMessage}
+              </p>
+              {settings.muhtamim_designation && (
+                <p className="text-xs font-semibold" style={{ color: accentLabel }}>
+                  {settings.muhtamim_designation}
+                </p>
+              )}
+            </div>
+          </div>
+          <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
+          <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
+            {settings.muhtamim_message}
+          </p>
+        </div>
+      );
+    }
+
+    if (key === "sovapoti") {
+      return (
+        <div
+          key="sovapoti"
+          id={withId ? "sovapoti" : undefined}
+          className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
+        >
+          <div className="flex items-center gap-3">
+            {settings.sovapoti_photo ? (
+              <img
+                src={settings.sovapoti_photo}
+                alt={settings.sovapoti_name || t.presidentMessage}
+                className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
+              />
+            ) : (
+              <div
+                className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
+                style={{ backgroundColor: accentSolid, color: onAccent }}
+              >
+                {initials(settings.sovapoti_name)}
+              </div>
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-bold text-slate-900">
+                {settings.sovapoti_name || t.presidentMessage}
+              </p>
+              {settings.sovapoti_designation && (
+                <p className="text-xs font-semibold" style={{ color: accentLabel }}>
+                  {settings.sovapoti_designation}
+                </p>
+              )}
+            </div>
+          </div>
+          <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
+          <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
+            {settings.sovapoti_message}
+          </p>
+        </div>
+      );
+    }
+
+    if (key === "committee") {
+      return (
+        <div
+          key="committee"
+          id={withId ? "committee" : undefined}
+          className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
+        >
+          <h3 className="text-base font-bold text-slate-900">{t.committeeTitle}</h3>
+          <ul className="mt-3 space-y-3">
+            {committee.map((member: any) => (
+              <li key={member.id} className="flex items-center gap-3">
+                {member.photo_url ? (
+                  <img
+                    src={member.photo_url}
+                    alt={member.name}
+                    className={`h-10 w-10 shrink-0 ${theme.round} object-cover`}
+                  />
+                ) : (
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center ${theme.round} text-xs font-bold`}
+                    style={{ backgroundColor: accentSolid, color: onAccent }}
+                  >
+                    {initials(member.name)}
+                  </div>
+                )}
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">{member.name}</p>
+                  {member.designation && (
+                    <p className="truncate text-xs text-slate-500">{member.designation}</p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    }
+
+    return null;
+  };
+
+  // Main-column sections (পরিচিতি, গ্যালারি, ভিডিও, শিক্ষক). compact = placed
+  // in the sidebar: rendered as a card with a small heading.
+  const compactShell = `reveal public-website-compact scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`;
+  const sectionHeading = (eyebrow: string, title: string, compact: boolean) =>
+    compact ? (
+      <h3 className="border-b border-slate-100 pb-3 text-base font-bold text-slate-900">{title}</h3>
+    ) : (
+      <SectionHeader eyebrow={eyebrow} title={title} accentSolid={accentSolid} accentLabel={accentLabel} theme={theme} />
+    );
+
+  const renderMainSection = (key: string, compact = false): ReactNode => {
+    if (key === "about") {
+      return (
+        <section key="about" id="about" className="scroll-mt-28">
+          <SectionHeader
+            eyebrow={t.aboutEyebrow}
+            title={pageMap.about.title}
+            accentSolid={accentSolid}
+            accentLabel={accentLabel}
+            theme={theme}
+          />
+          <div
+            className="reveal mt-6 border-s-4 ps-4 md:ps-5"
+            style={{ borderColor: accentSolid }}
+          >
+            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">
+              {pageMap.about.content}
+            </p>
+          </div>
+
+        </section>
+      );
+    }
+
+    if (key === "gallery") {
+      return (
+        <section key="gallery" id="gallery" className={compact ? compactShell : "scroll-mt-28"}>
+          {sectionHeading(t.galleryEyebrow, t.galleryTitle, compact)}
+          {gallery.length ? (
+            <SidebarAwareGrid
+              kind="gallery"
+              gridRef={galleryGridRef}
+              className={`gallery-grid ${
+                galleryInView ? "in-view" : ""
+              }`}
+            >
+              {gallery.map((item: any, idx: number) => (
+                <button
+                  type="button"
+                  key={item.id || item.image_url}
+                  onClick={() => setLightbox({ url: item.image_url, title: item.title || t.galleryFallback })}
+                  className={`gallery-item group relative aspect-square overflow-hidden ${theme.media} ${theme.gallery}`}
+                  style={{ transitionDelay: `${(idx % 12) * 60}ms` }}
+                  aria-label={item.title || t.galleryFallback}
+                >
+                  <img
+                    src={item.image_url}
+                    alt={item.title || t.galleryFallback}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+                  />
+                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/50 to-black/0 opacity-0 transition duration-300 group-hover:opacity-100">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg">
+                      <ZoomIn size={20} />
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </SidebarAwareGrid>
+          ) : (
+            <p className="mt-8 text-center text-sm text-slate-500">
+              {t.galleryEmpty}
+            </p>
+          )}
+        </section>
+      );
+    }
+
+    if (key === "video") {
+      return (
+        <section key="video" id="video" className={compact ? compactShell : "scroll-mt-28"}>
+          {sectionHeading(t.videoEyebrow, t.videoTitle, compact)}
+          <SidebarAwareGrid kind="video">
+            {videos.map((item: any) => {
+              const thumb = youtubeThumbnail(item.video_url);
+              const embed = youtubeEmbedUrl(item.video_url);
+              return (
+                <button
+                  type="button"
+                  key={item.id || item.video_url}
+                  onClick={() =>
+                    embed
+                      ? setVideoLightbox({ url: embed, title: item.title || t.videoFallback })
+                      : /\.(mp4|webm|ogg)(?:$|[?#])/i.test(item.video_url)
+                        ? setVideoLightbox({ url: item.video_url, title: item.title || t.videoFallback, native: true })
+                      : window.open(item.video_url, "_blank", "noopener,noreferrer")
+                  }
+                  className={`group relative aspect-video overflow-hidden text-start ${theme.media} ${theme.gallery}`}
+                  aria-label={item.title || t.videoFallback}
+                >
+                  {thumb ? (
+                    <img
+                      src={thumb}
+                      alt={item.title || t.videoFallback}
+                      loading="lazy"
+                      decoding="async"
+                      className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
+                    />
+                  ) : (
+                    <div className="flex h-full w-full items-center justify-center bg-slate-900 text-white/70">
+                      <PlayCircle size={36} />
+                    </div>
+                  )}
+                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition duration-300 group-hover:bg-black/40">
+                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg">
+                      <PlayCircle size={24} />
+                    </span>
+                  </div>
+                  {item.title && (
+                    <span className="absolute inset-x-0 bottom-0 line-clamp-1 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-xs font-semibold text-white">
+                      {item.title}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </SidebarAwareGrid>
+        </section>
+      );
+    }
+
+    if (key === "teachers") {
+      return (
+        <section key="teachers" id="teachers" className={compact ? compactShell : "scroll-mt-28"}>
+          {sectionHeading(t.teachersEyebrow, t.teachersTitle, compact)}
+          <SidebarAwareGrid>
+            {teachers.map((teacher: any, idx: number) => (
+              <TeacherCard
+                key={teacher.id ?? idx}
+                teacher={teacher}
+                fallbackRole={t.teacherFallback}
+                accentSolid={accentSolid}
+                accentLabel={accentLabel}
+                theme={theme}
+                delay={(idx % 4) * 80}
+              />
+            ))}
+          </SidebarAwareGrid>
+          {teachers.some((teacher: any) => teacher.is_demo) && (
+            <p className="mt-4 text-xs text-slate-500">{t.demoTeachersHint}</p>
+          )}
+        </section>
+      );
+    }
+
+    return null;
+  };
 
   return (
     <div id="page-top" data-website-theme={theme.key} className="public-website-theme min-h-screen bg-white text-slate-900" style={{ "--website-accent": accentSolid, "--website-tint": withAlpha(accentSolid, 0.06) } as CSSProperties}>
@@ -713,357 +1072,30 @@ export default function PublicWebsitePage({
       {(mainFlowKeys.length > 0 || sidebarFlowKeys.length > 0) && (
         <section className={`bg-white ${sectionBase}`}>
           <div className="mx-auto max-w-[1200px] px-4">
-            <div className="public-website-flow">
-              {/* Sidebar: নোটিশ → মুহতামিমের বাণী → সভাপতির বাণী → কমিটি */}
+            <div className={`public-website-flow${mobileOrder ? " public-website-flow--mobile-order" : ""}`}>
+              {/* Sidebar - default: নোটিশ → বাণী → কমিটি; admin may move sections in/out */}
               {sidebarFlowKeys.length > 0 && (
                 <aside className="public-website-sidebar">
                   <div className="space-y-6">
-                    {sidebarFlowKeys.map((key) => {
-                      if (key === "notices") {
-                        return (
-                          <div
-                            key="notices"
-                            id="notices"
-                            className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
-                          >
-                            <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-                              <Bell size={18} style={{ color: accentSolid }} />
-                              <h3 className="text-base font-bold text-slate-900">{t.noticeBoard}</h3>
-                            </div>
-                            {notices.length ? (
-                              <ul className="mt-3 max-h-[420px] space-y-3 overflow-y-auto pe-1">
-                                {notices.map((notice: any) => {
-                                  const parts = dateParts(notice.published_at, lang);
-                                  return (
-                                    <li key={notice.id} className="border-b border-slate-50 pb-3 last:border-0 last:pb-0">
-                                      <div className="flex items-start justify-between gap-2">
-                                        <p className="text-sm font-semibold leading-snug text-slate-800">
-                                          {notice.title}
-                                        </p>
-                                        {isRecent(notice.published_at) && (
-                                          <span
-                                            className={`${theme.round} shrink-0 px-2 py-0.5 text-[10px] font-bold`}
-                                            style={{ backgroundColor: withAlpha(accentSolid, 0.12), color: accentLabel }}
-                                          >
-                                            {t.newBadge}
-                                          </span>
-                                        )}
-                                      </div>
-                                      {notice.content && (
-                                        <p className="mt-1 line-clamp-2 text-xs leading-6 text-slate-500">
-                                          {notice.content}
-                                        </p>
-                                      )}
-                                      {parts && (
-                                        <p className="mt-1 text-[11px] font-medium text-slate-400">
-                                          {formatDate(notice.published_at, lang)}
-                                        </p>
-                                      )}
-                                    </li>
-                                  );
-                                })}
-                              </ul>
-                            ) : (
-                              <p className="mt-3 text-xs text-slate-400">{t.noNotices}</p>
-                            )}
-                          </div>
-                        );
-                      }
-
-                      if (key === "muhtamim") {
-                        return (
-                          <div
-                            key="muhtamim"
-                            id="muhtamim"
-                            className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
-                          >
-                            <div className="flex items-center gap-3">
-                              {settings.muhtamim_photo ? (
-                                <img
-                                  src={settings.muhtamim_photo}
-                                  alt={settings.muhtamim_name || t.headMessage}
-                                  className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
-                                />
-                              ) : (
-                                <div
-                                  className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
-                                  style={{ backgroundColor: accentSolid, color: onAccent }}
-                                >
-                                  {initials(settings.muhtamim_name)}
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-900">
-                                  {settings.muhtamim_name || t.headMessage}
-                                </p>
-                                {settings.muhtamim_designation && (
-                                  <p className="text-xs font-semibold" style={{ color: accentLabel }}>
-                                    {settings.muhtamim_designation}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
-                            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
-                              {settings.muhtamim_message}
-                            </p>
-                          </div>
-                        );
-                      }
-
-                      if (key === "sovapoti") {
-                        return (
-                          <div
-                            key="sovapoti"
-                            id="sovapoti"
-                            className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
-                          >
-                            <div className="flex items-center gap-3">
-                              {settings.sovapoti_photo ? (
-                                <img
-                                  src={settings.sovapoti_photo}
-                                  alt={settings.sovapoti_name || t.presidentMessage}
-                                  className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
-                                />
-                              ) : (
-                                <div
-                                  className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
-                                  style={{ backgroundColor: accentSolid, color: onAccent }}
-                                >
-                                  {initials(settings.sovapoti_name)}
-                                </div>
-                              )}
-                              <div className="min-w-0">
-                                <p className="text-sm font-bold text-slate-900">
-                                  {settings.sovapoti_name || t.presidentMessage}
-                                </p>
-                                {settings.sovapoti_designation && (
-                                  <p className="text-xs font-semibold" style={{ color: accentLabel }}>
-                                    {settings.sovapoti_designation}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                            <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
-                            <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
-                              {settings.sovapoti_message}
-                            </p>
-                          </div>
-                        );
-                      }
-
-                      if (key === "committee") {
-                        return (
-                          <div
-                            key="committee"
-                            id="committee"
-                            className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
-                          >
-                            <h3 className="text-base font-bold text-slate-900">{t.committeeTitle}</h3>
-                            <ul className="mt-3 space-y-3">
-                              {committee.map((member: any) => (
-                                <li key={member.id} className="flex items-center gap-3">
-                                  {member.photo_url ? (
-                                    <img
-                                      src={member.photo_url}
-                                      alt={member.name}
-                                      className={`h-10 w-10 shrink-0 ${theme.round} object-cover`}
-                                    />
-                                  ) : (
-                                    <div
-                                      className={`flex h-10 w-10 shrink-0 items-center justify-center ${theme.round} text-xs font-bold`}
-                                      style={{ backgroundColor: accentSolid, color: onAccent }}
-                                    >
-                                      {initials(member.name)}
-                                    </div>
-                                  )}
-                                  <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold text-slate-800">{member.name}</p>
-                                    {member.designation && (
-                                      <p className="truncate text-xs text-slate-500">{member.designation}</p>
-                                    )}
-                                  </div>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        );
-                      }
-
-                      return null;
-                    })}
+                    {sidebarFlowKeys.map((key) =>
+                      withMobileOrder(SIDE_CARD_KEYS.has(key) ? renderSideCard(key) : renderMainSection(key, true), key),
+                    )}
                   </div>
                 </aside>
               )}
-              {/* Main reading column: intro → gallery → video gallery → teachers */}
+              {/* Main column - default: পরিচিতি → গ্যালারি → ভিডিও → শিক্ষক */}
               {mainFlowKeys.length > 0 && (
                 <div className="public-website-main">
-                  {mainFlowKeys.map((key) => {
-                    if (key === "about") {
-                      return (
-                        <section key="about" id="about" className="scroll-mt-28">
-                          <SectionHeader
-                            eyebrow={t.aboutEyebrow}
-                            title={pageMap.about.title}
-                            accentSolid={accentSolid}
-                            accentLabel={accentLabel}
-                            theme={theme}
-                          />
-                          <div
-                            className="reveal mt-6 border-s-4 ps-4 md:ps-5"
-                            style={{ borderColor: accentSolid }}
-                          >
-                            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">
-                              {pageMap.about.content}
-                            </p>
-                          </div>
-
+                  {mainFlowKeys.map((key) =>
+                    withMobileOrder(
+                      SIDE_CARD_KEYS.has(key) ? (
+                        <section key={key} id={key} className="scroll-mt-28">
+                          {renderSideCard(key, false)}
                         </section>
-                      );
-                    }
-
-                    if (key === "gallery") {
-                      return (
-                        <section key="gallery" id="gallery" className="scroll-mt-28">
-                          <SectionHeader
-                            eyebrow={t.galleryEyebrow}
-                            title={t.galleryTitle}
-                            accentSolid={accentSolid}
-                            accentLabel={accentLabel}
-                            theme={theme}
-                          />
-                          {gallery.length ? (
-                            <SidebarAwareGrid
-                              kind="gallery"
-                              gridRef={galleryGridRef}
-                              className={`gallery-grid ${
-                                galleryInView ? "in-view" : ""
-                              }`}
-                            >
-                              {gallery.map((item: any, idx: number) => (
-                                <button
-                                  type="button"
-                                  key={item.id || item.image_url}
-                                  onClick={() => setLightbox({ url: item.image_url, title: item.title || t.galleryFallback })}
-                                  className={`gallery-item group relative aspect-square overflow-hidden ${theme.media} ${theme.gallery}`}
-                                  style={{ transitionDelay: `${(idx % 12) * 60}ms` }}
-                                  aria-label={item.title || t.galleryFallback}
-                                >
-                                  <img
-                                    src={item.image_url}
-                                    alt={item.title || t.galleryFallback}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                                  />
-                                  <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-t from-black/50 to-black/0 opacity-0 transition duration-300 group-hover:opacity-100">
-                                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg">
-                                      <ZoomIn size={20} />
-                                    </span>
-                                  </div>
-                                </button>
-                              ))}
-                            </SidebarAwareGrid>
-                          ) : (
-                            <p className="mt-8 text-center text-sm text-slate-500">
-                              {t.galleryEmpty}
-                            </p>
-                          )}
-                        </section>
-                      );
-                    }
-
-                    if (key === "video") {
-                      return (
-                        <section key="video" id="video" className="scroll-mt-28">
-                          <SectionHeader
-                            eyebrow={t.videoEyebrow}
-                            title={t.videoTitle}
-                            accentSolid={accentSolid}
-                            accentLabel={accentLabel}
-                            theme={theme}
-                          />
-                          <SidebarAwareGrid kind="video">
-                            {videos.map((item: any) => {
-                              const thumb = youtubeThumbnail(item.video_url);
-                              const embed = youtubeEmbedUrl(item.video_url);
-                              return (
-                                <button
-                                  type="button"
-                                  key={item.id || item.video_url}
-                                  onClick={() =>
-                                    embed
-                                      ? setVideoLightbox({ url: embed, title: item.title || t.videoFallback })
-                                      : /\.(mp4|webm|ogg)(?:$|[?#])/i.test(item.video_url)
-                                        ? setVideoLightbox({ url: item.video_url, title: item.title || t.videoFallback, native: true })
-                                      : window.open(item.video_url, "_blank", "noopener,noreferrer")
-                                  }
-                                  className={`group relative aspect-video overflow-hidden text-start ${theme.media} ${theme.gallery}`}
-                                  aria-label={item.title || t.videoFallback}
-                                >
-                                  {thumb ? (
-                                    <img
-                                      src={thumb}
-                                      alt={item.title || t.videoFallback}
-                                      loading="lazy"
-                                      decoding="async"
-                                      className="h-full w-full object-cover transition duration-500 group-hover:scale-110"
-                                    />
-                                  ) : (
-                                    <div className="flex h-full w-full items-center justify-center bg-slate-900 text-white/70">
-                                      <PlayCircle size={36} />
-                                    </div>
-                                  )}
-                                  <div className="absolute inset-0 flex items-center justify-center bg-black/25 transition duration-300 group-hover:bg-black/40">
-                                    <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white/90 text-slate-900 shadow-lg">
-                                      <PlayCircle size={24} />
-                                    </span>
-                                  </div>
-                                  {item.title && (
-                                    <span className="absolute inset-x-0 bottom-0 line-clamp-1 bg-gradient-to-t from-black/70 to-transparent px-3 py-2 text-xs font-semibold text-white">
-                                      {item.title}
-                                    </span>
-                                  )}
-                                </button>
-                              );
-                            })}
-                          </SidebarAwareGrid>
-                        </section>
-                      );
-                    }
-
-                    if (key === "teachers") {
-                      return (
-                        <section key="teachers" id="teachers" className="scroll-mt-28">
-                          <SectionHeader
-                            eyebrow={t.teachersEyebrow}
-                            title={t.teachersTitle}
-                            accentSolid={accentSolid}
-                            accentLabel={accentLabel}
-                            theme={theme}
-                          />
-                          <SidebarAwareGrid>
-                            {teachers.map((teacher: any, idx: number) => (
-                              <TeacherCard
-                                key={teacher.id ?? idx}
-                                teacher={teacher}
-                                fallbackRole={t.teacherFallback}
-                                accentSolid={accentSolid}
-                                accentLabel={accentLabel}
-                                theme={theme}
-                                delay={(idx % 4) * 80}
-                              />
-                            ))}
-                          </SidebarAwareGrid>
-                          {teachers.some((teacher: any) => teacher.is_demo) && (
-                            <p className="mt-4 text-xs text-slate-500">{t.demoTeachersHint}</p>
-                          )}
-                        </section>
-                      );
-                    }
-
-                    return null;
-                  })}
+                      ) : renderMainSection(key),
+                      key,
+                    ),
+                  )}
                 </div>
               )}
 
@@ -1133,13 +1165,16 @@ export default function PublicWebsitePage({
           );
         }
 
+        if (key === "donation" && data?.donation) {
+          return <DonationSection key="donation" config={data.donation} accent={accentLabel} />;
+        }
+
         return null;
       })}
       </>
       )}
 
       {/* Footer */}
-      {view === "home" && data?.donation && <DonationSection config={data.donation} accent={accentLabel} />}
       <footer className="relative bg-slate-950 text-slate-300">
         <div className="h-1 w-full" style={{ backgroundColor: accentSolid }} />
 

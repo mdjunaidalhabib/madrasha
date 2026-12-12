@@ -1,3 +1,4 @@
+import type { PlanGroupInfo } from "@madrasha/shared-ui/src/components/plans/planGroups";
 import api from "./adminApi";
 import type { PlanCardData } from "@madrasha/shared-ui/src/components/plans/PlanCard";
 
@@ -20,6 +21,9 @@ export type AdminPlan = PlanCardData &
     durationDays: number;
     isActive: number | boolean;
     regBlocks?: { divisionId: number; blockSize: number }[];
+    /** Display group (Starter … Max); null = ungrouped. */
+    groupId?: number | null;
+    group?: PlanGroupInfo | null;
   };
 export type PlanDefaults = Omit<AdminPlan, "id"> & { userLimit: null };
 export async function getPlanDefaults(

@@ -30,6 +30,75 @@ export class SuperAdminRepository {
     return prisma.madrasa.count({ where });
   }
 
+  /**
+   * Head counts for a page of institutions, one grouped query per table so
+   * the list stays fast however many rows it shows. "Students" = enrolled
+   * (APPROVED, active, not trashed) - the same rule as the dashboard/plan usage.
+   */
+  async countPeopleByMadrasa(ids: number[]) {
+    type Counts = { students: number; expelled: number; teachers: number; staff: number; users: number };
+    if (!ids.length) return new Map<number, Counts>();
+    const madrasaId = { in: ids };
+    const [students, teachers, staff, users] = await Promise.all([
+      // is_active 1 = enrolled, 0 = বহিষ্কৃত (expelled) - one query for both.
+      prisma.student.groupBy({
+        by: ["madrasaId", "isActive"],
+        where: { madrasaId, isActive: { in: [0, 1] }, deletedAt: null, admissionStatus: "APPROVED" },
+        _count: { _all: true },
+      }),
+      prisma.teacher.groupBy({ by: ["madrasaId"], where: { madrasaId, isActive: 1, deletedAt: null }, _count: { _all: true } }),
+      prisma.staff.groupBy({ by: ["madrasaId"], where: { madrasaId, isActive: 1, deletedAt: null }, _count: { _all: true } }),
+      prisma.user.groupBy({ by: ["madrasaId"], where: { madrasaId, isActive: 1 }, _count: { _all: true } }),
+    ]);
+    const out = new Map<number, Counts>(ids.map((id) => [id, { students: 0, expelled: 0, teachers: 0, staff: 0, users: 0 }]));
+    for (const r of students) {
+      const row = out.get(r.madrasaId)!;
+      if (r.isActive === 1) row.students = r._count._all;
+      else row.expelled = r._count._all;
+    }
+    for (const r of teachers) out.get(r.madrasaId)!.teachers = r._count._all;
+    for (const r of staff) out.get(r.madrasaId)!.staff = r._count._all;
+    for (const r of users) out.get(r.madrasaId)!.users = r._count._all;
+    return out;
+  }
+
+  /** Fuller breakdown for one institution's detail page. */
+  async countPeopleDetail(madrasaId: number) {
+    const [studentRows, teacherRows, staffRows, userRows] = await Promise.all([
+      prisma.student.groupBy({
+        by: ["isActive", "admissionStatus"],
+        where: { madrasaId, deletedAt: null },
+        _count: { _all: true },
+      }),
+      prisma.teacher.groupBy({ by: ["isActive"], where: { madrasaId, deletedAt: null }, _count: { _all: true } }),
+      prisma.staff.groupBy({ by: ["isActive"], where: { madrasaId, deletedAt: null }, _count: { _all: true } }),
+      prisma.user.groupBy({ by: ["isActive"], where: { madrasaId }, _count: { _all: true } }),
+    ]);
+    // is_active: 1 = সক্রিয়, 2 = নিষ্ক্রিয়, 0 = বহিষ্কৃত (expelled).
+    const students = { active: 0, inactive: 0, expelled: 0, pending: 0, total: 0 };
+    for (const r of studentRows) {
+      const n = r._count._all;
+      if (r.admissionStatus === "APPROVED") {
+        students.total += n;
+        if (r.isActive === 1) students.active += n;
+        else if (r.isActive === 0) students.expelled += n;
+        else students.inactive += n;
+      } else if (r.admissionStatus === "PENDING") {
+        students.pending += n;
+      }
+    }
+    const split = (rows: { isActive: number | null; _count: { _all: number } }[]) => {
+      const res = { active: 0, inactive: 0, total: 0 };
+      for (const r of rows) {
+        res.total += r._count._all;
+        if (r.isActive === 1) res.active += r._count._all;
+        else res.inactive += r._count._all;
+      }
+      return res;
+    };
+    return { students, teachers: split(teacherRows), staff: split(staffRows), users: split(userRows) };
+  }
+
   findMadrasas(where: Prisma.MadrasaWhereInput, offset: number, limit: number) {
     return prisma.madrasa.findMany({
       where,
@@ -64,19 +133,24 @@ export class SuperAdminRepository {
 
   findActivePlans() {
     return prisma.plan.findMany({
-      where: { isActive: 1 },
+      where: { isActive: 1, deletedAt: null },
       select: {
         id: true,
         name: true,
+        nameBn: true,
         studentLimit: true,
         userLimit: true,
         durationDays: true,
         price: true,
         isActive: true,
         servicePackage: true,
+        groupId: true,
+        group: { select: { id: true, name: true, nameBn: true, sortOrder: true } },
         regBlocks: { select: { divisionId: true, blockSize: true } },
       },
-      orderBy: { id: "asc" },
+      // Catalogue order (by student count), not creation order: the 50-student
+      // step plans were inserted after the tiers.
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
   }
 
@@ -625,6 +699,7 @@ export class SuperAdminRepository {
       where: { id, deletedAt: null },
       select: {
         id: true,
+        createdAt: true,
         madrasaNo: true,
         name: true,
         slug: true,

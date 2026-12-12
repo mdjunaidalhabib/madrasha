@@ -14,12 +14,17 @@ import {
   pricingQuickChoices,
 } from "./pricing-selection";
 import { landingText } from "./landing.text";
+import { groupPlans, planGroupName } from "@madrasha/shared-ui/src/components/plans/planGroups";
 import { useDemoPlanStore } from "./demo-plan.store";
 
 const focus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2";
 const rowClass =
   "flex snap-x snap-mandatory gap-5 overflow-x-auto px-2 pb-5 pt-4 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible";
+// A group holds ten plans: one scrolling row (about three cards wide).
+const groupRowClass = "flex snap-x snap-mandatory gap-5 overflow-x-auto px-2 pb-5 pt-4";
+const groupCardClass =
+  "relative min-h-[740px] w-[82%] shrink-0 snap-center rounded-2xl sm:w-[46%] lg:w-[31.5%] [&>article]:h-full";
 const cardClass =
   "relative min-h-[740px] w-[82%] shrink-0 snap-center rounded-2xl md:w-auto [&>article]:h-full";
 
@@ -112,11 +117,36 @@ export default function PricingSection() {
     [data, fullPlans, count],
   );
   const custom = !!data && count !== null && !match;
-  const groups = pricingGroups(fullPlans);
-  const matchingGroup =
-    match && data ? Math.floor(fullPlans.findIndex((plan) => plan.id === match.id) / 3) : 0;
-  const activeGroup = Math.min(manualGroup ?? matchingGroup, Math.max(0, groups.length - 1));
-  const visiblePlans = centerFeatured(groups[activeGroup] ?? []);
+  // Tabs on top = plan groups (1-500, 501-1000 …); below, every plan of the
+  // active group is its own card in a scrolling row. Without groups (older
+  // API) the tabs are pages of three plans, as before.
+  const pages = useMemo(() => {
+    const buckets = groupPlans(fullPlans, data?.groups ?? []);
+    if (!buckets.some((bucket) => bucket.group))
+      return pricingGroups(fullPlans).map((plans, index) => ({
+        key: plans.map((plan) => plan.id).join(":"),
+        label: t.groupNames[index] ?? t.moreGroup(formatNumber(index + 1, lang)),
+        plans: centerFeatured(plans),
+      }));
+    return buckets.map(({ group, plans }) => ({
+      key: group ? `g${group.id}` : "ungrouped",
+      label: group ? planGroupName(group, lang) : t.otherPlans,
+      plans,
+    }));
+  }, [fullPlans, data, lang, t]);
+  const grouped = !!data?.groups.length;
+  const matchingGroup = match
+    ? Math.max(0, pages.findIndex((page) => page.plans.some((plan) => plan.id === match.id)))
+    : 0;
+  const activeGroup = Math.min(manualGroup ?? matchingGroup, Math.max(0, pages.length - 1));
+  const visiblePlans = pages[activeGroup]?.plans ?? [];
+  // Quick picks: the smallest plan, then each group's top (500, 1000 …).
+  const quickChoices = grouped
+    ? [...new Set([fullPlans[0]?.studentLimit, ...pages.map((page) => page.plans[page.plans.length - 1]?.studentLimit)])]
+        .filter((value): value is number => value !== undefined)
+        .sort((a, b) => a - b)
+        .slice(0, 5)
+    : pricingQuickChoices(fullPlans);
   const money = (value: number | null) =>
     value == null
       ? t.contactPrice
@@ -229,7 +259,7 @@ export default function PricingSection() {
                 />
               </div>
               <div role="group" aria-label={t.quickChoices} className="mt-4 flex flex-wrap gap-2">
-                {pricingQuickChoices(fullPlans).map((value) => (
+                {quickChoices.map((value) => (
                   <button
                     type="button"
                     key={value}
@@ -284,33 +314,36 @@ export default function PricingSection() {
               )}
             </div>
 
-            {!custom && groups.length > 1 && (
+            {!custom && pages.length > 1 && (
               <div
                 role="group"
                 aria-label={t.groups}
                 className="mt-7 flex flex-wrap justify-center gap-2"
               >
-                {groups.map((group, index) => (
-                  <button
-                    key={group.map((plan) => plan.id).join(":")}
-                    type="button"
-                    aria-pressed={index === activeGroup}
-                    onClick={() => setManualGroup(index)}
-                    className={`rounded-xl border px-4 py-2 text-center text-sm ${focus} ${index === activeGroup ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700"}`}
-                  >
-                    <span className="block font-medium">
-                      {t.groupNames[index] ?? t.moreGroup(formatNumber(index + 1, lang))}
-                    </span>
-                    <span
-                      className={`mt-0.5 block text-xs tabular-nums ${index === activeGroup ? "text-slate-200" : "text-slate-500"}`}
+                {pages.map((page, index) => {
+                  const limits = page.plans.map((plan) => plan.studentLimit);
+                  return (
+                    <button
+                      key={page.key}
+                      type="button"
+                      aria-pressed={index === activeGroup}
+                      onClick={() => setManualGroup(index)}
+                      className={`rounded-xl border px-4 py-2 text-center text-sm ${focus} ${index === activeGroup ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700"}`}
                     >
-                      {t.range(
-                        formatNumber(Math.min(...group.map((plan) => plan.studentLimit)), lang),
-                        formatNumber(Math.max(...group.map((plan) => plan.studentLimit)), lang),
-                      )}
-                    </span>
-                  </button>
-                ))}
+                      <span className="block font-medium">{page.label}</span>
+                      <span
+                        className={`mt-0.5 block text-xs tabular-nums ${index === activeGroup ? "text-slate-200" : "text-slate-500"}`}
+                      >
+                        {grouped
+                          ? t.planCount(formatNumber(page.plans.length, lang))
+                          : t.range(
+                              formatNumber(Math.min(...limits), lang),
+                              formatNumber(Math.max(...limits), lang),
+                            )}
+                      </span>
+                    </button>
+                  );
+                })}
               </div>
             )}
 
@@ -332,7 +365,11 @@ export default function PricingSection() {
                 </a>
               </div>
             ) : (
-              <div ref={scroller} className={`relative mt-2 ${rowClass}`} aria-label={t.groups}>
+              <div
+                ref={scroller}
+                className={`relative mt-2 ${grouped ? groupRowClass : rowClass}`}
+                aria-label={t.groups}
+              >
                 {visiblePlans.map((plan) => {
                   const selected = match?.id === plan.id;
                   const accent = planAccent(plan.accentColor, plan.sortOrder);
@@ -341,7 +378,7 @@ export default function PricingSection() {
                       key={plan.id}
                       data-plan-id={plan.id}
                       aria-current={selected ? "true" : undefined}
-                      className={`${cardClass} ${selected ? "ring-2 ring-emerald-700 ring-offset-4 ring-offset-slate-50" : ""}`}
+                      className={`${grouped ? groupCardClass : cardClass} ${selected ? "ring-2 ring-emerald-700 ring-offset-4 ring-offset-slate-50" : ""}`}
                     >
                       {selected && (
                         <span

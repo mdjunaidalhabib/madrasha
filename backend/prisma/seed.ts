@@ -1,4 +1,4 @@
-import { PLAN_SEEDS, seedPlans, seedWebsitePlan } from "./data/plans.seed";
+import { PLAN_SEEDS, seedPlanGroupsAndSteps, seedPlans, seedWebsitePlan } from "./data/plans.seed";
 import "dotenv/config";
 import { InstitutionType, PrismaClient } from "@prisma/client";
 import { logger } from "../src/shared/logger/logger";
@@ -256,6 +256,9 @@ async function main() {
       }));
     if (data.length) await prisma.planDivisionRegBlock.createMany({ data, skipDuplicates: true });
   }
+  // প্ল্যান গ্রুপ (Starter … Max) + প্রতি ৫০ জনে মাঝের প্ল্যান (create-only,
+  // রেজি. ব্লক উপরের টিয়ার থেকে কপি - তাই ব্লক সিডের পরে)।
+  await seedPlanGroupsAndSteps(prisma);
 
   /* ============== CLASSES ============== */
   const classesByDivision: Record<string, { name: string; nameBn: string }[]> = {

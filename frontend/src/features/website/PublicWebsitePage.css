@@ -313,3 +313,34 @@
        sections narrow even when they start below the last sidebar card. */
   }
 }
+
+/* Main-column sections placed in the sidebar (সেকশনের বিন্যাস): card look,
+   tighter grid spacing than the full-width version. */
+.public-website-compact > [class*="-grid"] {
+  margin-top: 1rem;
+}
+
+.public-website-compact .public-website-card-row {
+  --website-grid-gap: 0.75rem;
+}
+
+.public-website-compact .public-website-gallery-grid > .public-website-card-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Custom phone/tablet order (সেকশনের বিন্যাস → মোবাইল): below the two-column
+   breakpoint the column wrappers dissolve so every section is a flex item of
+   .public-website-flow, sequenced by its inline `order`. */
+@media (max-width: 1023.98px) {
+  .public-website-flow--mobile-order .public-website-main,
+  .public-website-flow--mobile-order .public-website-sidebar,
+  .public-website-flow--mobile-order .public-website-sidebar > div {
+    display: contents;
+  }
+
+  .public-website-flow--mobile-order .public-website-main > section,
+  .public-website-flow--mobile-order .public-website-sidebar > div > * {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+  }
+}

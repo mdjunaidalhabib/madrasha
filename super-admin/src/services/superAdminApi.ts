@@ -81,6 +81,7 @@ export async function createPlan(payload: Partial<PlanDisplayFields> & {
   price: number;
   is_active?: 0 | 1;
   service_package?: ServicePackage;
+  group_id?: number | null;
   reg_block_sizes?: PlanRegBlockSizePayload[];
 }) {
   const res = await api.post("/super/plans", payload);
@@ -97,6 +98,7 @@ export async function updatePlan(
     price: number;
     is_active?: 0 | 1;
     service_package?: ServicePackage;
+    group_id?: number | null;
     reg_block_sizes?: PlanRegBlockSizePayload[];
   },
 ) {
@@ -121,6 +123,54 @@ export async function restorePlan(planId: number) {
 
 export async function permanentDeletePlan(planId: number) {
   const res = await api.delete(`/super/plans/${planId}/permanent`);
+  return res.data;
+}
+
+/* =========================
+   PLAN GROUPS (display bundles: Starter … Max)
+========================= */
+
+export type PlanGroup = {
+  id: number;
+  name: string;
+  nameBn: string | null;
+  tagline: string | null;
+  taglineBn: string | null;
+  accentColor: string | null;
+  sortOrder: number;
+  servicePackage: ServicePackage;
+  /** Non-trashed plans in the group. */
+  planCount?: number;
+};
+
+export type PlanGroupPayload = {
+  name: string;
+  nameBn?: string | null;
+  tagline?: string | null;
+  taglineBn?: string | null;
+  accentColor?: string | null;
+  sortOrder?: number;
+  servicePackage?: ServicePackage;
+};
+
+export async function listPlanGroups(): Promise<PlanGroup[]> {
+  const res = await cachedGet("/super/plan-groups");
+  return (res.data?.data || []) as PlanGroup[];
+}
+
+export async function createPlanGroup(payload: PlanGroupPayload) {
+  const res = await api.post("/super/plan-groups", payload);
+  return res.data;
+}
+
+export async function updatePlanGroup(id: number, payload: PlanGroupPayload) {
+  const res = await api.put(`/super/plan-groups/${id}`, payload);
+  return res.data;
+}
+
+/** Its plans stay, only ungrouped. */
+export async function deletePlanGroup(id: number) {
+  const res = await api.delete(`/super/plan-groups/${id}`);
   return res.data;
 }
 

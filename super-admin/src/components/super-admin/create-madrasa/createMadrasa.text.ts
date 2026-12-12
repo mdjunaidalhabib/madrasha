@@ -3,6 +3,11 @@ import { defineBilingualText } from "@madrasha/shared-ui/src/i18n";
 /** Create / edit institution form (create-madrasa/* sections). */
 export const createMadrasaText = defineBilingualText({
   bn: {
+    planGroup: "প্ল্যান গ্রুপ",
+    ungroupedPlans: "অন্যান্য প্ল্যান",
+    studentRange: (min: string, max: string) => `${min}–${max} জন`,
+    planCountShort: (n: string) => `${n}টি প্ল্যান`,
+    priceFrom: (price: string) => `${price} থেকে`,
     // Step-wise create wizard
     newInstitution: "নতুন প্রতিষ্ঠান",
     stepPackage: "প্যাকেজ",
@@ -139,6 +144,11 @@ export const createMadrasaText = defineBilingualText({
     userDeleted: "ইউজার মুছে ফেলা হয়েছে",
   },
   en: {
+    planGroup: "Plan group",
+    ungroupedPlans: "Other plans",
+    studentRange: (min: string, max: string) => `${min}–${max} students`,
+    planCountShort: (n: string) => `${n} plans`,
+    priceFrom: (price: string) => `from ${price}`,
     newInstitution: "New institution",
     stepPackage: "Package",
     stepBasic: "Basic info",

@@ -164,11 +164,11 @@ export default function SuperAdminMadrasaStaffPage() {
         actions={
           <button
             type="button"
-            onClick={() => navigate("/madrasas")}
+            onClick={() => navigate(`/madrasas/${madrasaId}`)}
             className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 text-sm font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800"
           >
             <ArrowLeft size={16} aria-hidden="true" />
-            প্রতিষ্ঠান লিস্ট
+            প্রতিষ্ঠানের বিস্তারিত
           </button>
         }
       >

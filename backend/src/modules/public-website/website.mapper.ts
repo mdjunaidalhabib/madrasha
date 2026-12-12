@@ -94,6 +94,7 @@ export const toWebsiteSettingsApiDto = (row: Record<string, any> | null | undefi
     sovapoti_photo: row.sovapotiPhoto ?? null,
     sovapoti_message: row.sovapotiMessage ?? null,
     show_video_gallery: row.showVideoGallery ?? 1,
+    section_order: row.sectionOrder && typeof row.sectionOrder === "object" ? row.sectionOrder : null,
     facebook_url: row.facebookUrl ?? null,
     youtube_url: row.youtubeUrl ?? null,
     instagram_url: row.instagramUrl ?? null,

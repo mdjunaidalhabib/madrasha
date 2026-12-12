@@ -25,6 +25,7 @@ const schema = z
     isActive: flag,
     sortOrder: z.coerce.number().int().min(0),
     servicePackage: z.enum(SERVICE_PACKAGES),
+    groupId: z.number().int().positive().nullable(),
     accentColor: z
       .string()
       .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
@@ -50,6 +51,7 @@ const aliases: Record<string, string> = {
   accent_color: "accentColor",
   sort_order: "sortOrder",
   service_package: "servicePackage",
+  group_id: "groupId",
 };
 export function parsePlanFields(input: object, existing?: object) {
   const fields: Record<string, unknown> = {
@@ -69,6 +71,7 @@ export function parsePlanFields(input: object, existing?: object) {
     isActive: 1,
     sortOrder: 0,
     servicePackage: "FULL",
+    groupId: null,
     ...existing,
   };
   for (const [key, value] of Object.entries(input))
@@ -81,6 +84,8 @@ export function parsePlanFields(input: object, existing?: object) {
   ]) {
     if (fields[key] != null) fields[key] = Number(fields[key]);
   }
+  // "" / 0 / null from a select = ungrouped.
+  fields.groupId = fields.groupId == null || fields.groupId === "" || Number(fields.groupId) === 0 ? null : Number(fields.groupId);
   if (!isServicePackage(fields.servicePackage))
     throw new BadRequestError(t({ bn: "সার্ভিস প্যাকেজ সঠিক নয়", en: "Invalid service package" }));
   // A website plan is not a student-count tier: no student limit and no
@@ -97,6 +102,54 @@ export function parsePlanFields(input: object, existing?: object) {
         bn: "প্ল্যানের তথ্য সঠিক নয়। মূল্য, সীমা ও রং পরীক্ষা করুন।",
         en: "Invalid plan fields. Check prices, limits and color.",
       }),
+      result.error.flatten(),
+    );
+  return result.data;
+}
+
+const groupSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  nameBn: z.string().trim().max(100).nullable(),
+  tagline: z.string().trim().nullable(),
+  taglineBn: z.string().trim().nullable(),
+  accentColor: z
+    .string()
+    .regex(/^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/)
+    .nullable(),
+  sortOrder: z.coerce.number().int().min(0),
+  servicePackage: z.enum(SERVICE_PACKAGES),
+});
+
+/** Plan group (display bundle) fields; camelCase or snake_case, blanks = null. */
+export function parsePlanGroupFields(input: Record<string, unknown>, existing?: object) {
+  const pick = (camel: string, snake: string) => (input[camel] !== undefined ? input[camel] : input[snake]);
+  const blank = (v: unknown) => (typeof v === "string" && !v.trim() ? null : v);
+  const fields: Record<string, unknown> = {
+    nameBn: null,
+    tagline: null,
+    taglineBn: null,
+    accentColor: null,
+    sortOrder: 0,
+    servicePackage: "FULL",
+    ...existing,
+  };
+  const map: [string, string][] = [
+    ["name", "name"],
+    ["nameBn", "name_bn"],
+    ["tagline", "tagline"],
+    ["taglineBn", "tagline_bn"],
+    ["accentColor", "accent_color"],
+    ["sortOrder", "sort_order"],
+    ["servicePackage", "service_package"],
+  ];
+  for (const [camel, snake] of map) {
+    const value = pick(camel, snake);
+    if (value !== undefined) fields[camel] = camel === "name" ? value : blank(value);
+  }
+  const result = groupSchema.safeParse(fields);
+  if (!result.success)
+    throw new BadRequestError(
+      t({ bn: "গ্রুপের তথ্য সঠিক নয়। নাম ও রং পরীক্ষা করুন।", en: "Invalid group fields. Check the name and color." }),
       result.error.flatten(),
     );
   return result.data;

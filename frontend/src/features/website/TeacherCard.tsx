@@ -92,8 +92,10 @@ export default function TeacherCard({
           loading="lazy"
           decoding="async"
           onError={() => { if (photo) setFailedPhoto(photo); }}
-          className={`h-24 w-24 ${theme.round} bg-white object-cover ring-4 ring-white transition duration-300 group-hover:scale-105`}
-          style={{ boxShadow: `0 0 0 6px ${withAlpha(accentSolid, 0.18)}, 0 10px 24px -12px rgba(15, 23, 42, 0.35)` }}
+          // No hover scale / tinted halo: both made the photo look hazy. Portrait
+          // uploads keep faces near the top, so crop from there.
+          className={`h-28 w-28 ${theme.round} bg-white object-cover object-[center_20%] ring-4 ring-white`}
+          style={{ boxShadow: `0 8px 20px -10px rgba(15, 23, 42, 0.4)` }}
         />
         <h3 className="mt-4 break-words text-base font-bold leading-snug text-slate-900">{name}</h3>
         <p

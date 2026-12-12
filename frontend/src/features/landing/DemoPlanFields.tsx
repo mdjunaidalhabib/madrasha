@@ -3,6 +3,7 @@ import { GraduationCap, Layers3 } from "lucide-react";
 import { formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { getPublicPricing, type PublicPricing } from "../../services/publicPlansApi";
 import { matchingPlan } from "./pricing-selection";
+import { groupPlans, planGroupName } from "@madrasha/shared-ui/src/components/plans/planGroups";
 import { useDemoPlanStore } from "./demo-plan.store";
 import { demoPlanText } from "./demo-plan.text";
 import { FieldError, RequiredMark, invalidFieldClass } from "./DemoFormFeedback";
@@ -142,12 +143,22 @@ export default function DemoPlanFields({
             aria-describedby={errors.interestedPlan ? "demo-interestedPlan-error" : undefined}
           >
             <option value="">{t.automatic}</option>
-            {data?.plans.map((plan) => (
-              <option key={plan.id} value={plan.id}>
-                {lang === "bn" ? plan.nameBn || plan.name : plan.name} —{" "}
-                {t.capacity(formatNumber(plan.studentLimit, lang))}
-              </option>
-            ))}
+            {/* 50-student step plans, listed under their group. */}
+            {groupPlans(data?.plans ?? [], data?.groups ?? []).map(({ group, plans }) => {
+              const options = plans.map((plan) => (
+                <option key={plan.id} value={plan.id}>
+                  {lang === "bn" ? plan.nameBn || plan.name : plan.name} —{" "}
+                  {t.capacity(formatNumber(plan.studentLimit, lang))}
+                </option>
+              ));
+              return group ? (
+                <optgroup key={group.id} label={planGroupName(group, lang)}>
+                  {options}
+                </optgroup>
+              ) : (
+                options
+              );
+            })}
             <option value="custom">{t.custom}</option>
           </select>
           <FieldError name="interestedPlan" message={errors.interestedPlan} />

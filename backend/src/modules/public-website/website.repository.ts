@@ -93,7 +93,7 @@ export class WebsiteRepository {
     try {
       const rows = await prisma.teacher.findMany({
         where: { madrasaId, deletedAt: null },
-        select: { id: true, nameBn: true, designation: true },
+        select: { id: true, nameBn: true, designation: true, image: true },
         orderBy: [{ registrationNo: "asc" }, { id: "asc" }],
         take: PUBLIC_TEACHERS_LIMIT,
       });
@@ -102,6 +102,8 @@ export class WebsiteRepository {
         name: row.nameBn,
         designation: row.designation,
         subject: null,
+        // Admin uploads store the public image URL here; the public card reads photo_url.
+        photo_url: row.image || null,
       }));
     } catch {
       return [];

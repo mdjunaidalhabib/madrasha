@@ -3,7 +3,7 @@ import { websiteSocialLinksSchema } from "./website-social-links";
 import { publicDonationConfig } from "./website-donation.service";
 import { createHash } from "crypto";
 import { publicDemoTeachers } from "./website-demo-teachers";
-import { WebsiteAdmissionStatus, WebsiteStatus } from "@prisma/client";
+import { Prisma, WebsiteAdmissionStatus, WebsiteStatus } from "@prisma/client";
 import { BadRequestError, ForbiddenError, NotFoundError } from "../../shared/errors";
 import { websiteRepository, WebsiteRepository } from "./website.repository";
 import { studentService } from "../students/student.service";
@@ -65,6 +65,49 @@ const noticeBarSpeedValue = (value: unknown) => {
   const num = Number(value);
   if (!Number.isFinite(num)) return NOTICE_BAR_SPEED_DEFAULT;
   return Math.min(NOTICE_BAR_SPEED_MAX, Math.max(NOTICE_BAR_SPEED_MIN, Math.round(num)));
+};
+
+// Homepage section layout: { main, sidebar, bottom } key lists. "about" stays
+// in main, admission/donation in bottom; the rest may sit in main or sidebar.
+// Mirrors packages/shared-ui/src/website/sectionLayout.ts.
+type SectionAreaKey = "main" | "sidebar" | "bottom";
+const SECTION_DEFAULT_AREAS: Record<SectionAreaKey, string[]> = {
+  main: ["about", "gallery", "video", "teachers"],
+  sidebar: ["notices", "muhtamim", "sovapoti", "committee"],
+  bottom: ["admission", "donation"],
+};
+const SECTION_MOVABLE = new Set(["gallery", "video", "teachers", "notices", "muhtamim", "sovapoti", "committee"]);
+const SECTION_AREAS = Object.keys(SECTION_DEFAULT_AREAS) as SectionAreaKey[];
+const sectionDefaultArea = (key: string) => SECTION_AREAS.find((area) => SECTION_DEFAULT_AREAS[area].includes(key));
+
+// Known keys only, each once, in an allowed area. Also accepts the first
+// release's flat string[] (order only). Nothing valid = default layout (NULL).
+// Optional `mobile`: one phone/tablet list of main + sidebar keys.
+const sectionOrderValue = (value: unknown): (Record<SectionAreaKey, string[]> & { mobile?: string[] }) | typeof Prisma.DbNull => {
+  const layout: Record<SectionAreaKey, string[]> & { mobile?: string[] } = { main: [], sidebar: [], bottom: [] };
+  const placed = new Set<string>();
+  const place = (key: unknown, area: SectionAreaKey | undefined) => {
+    if (typeof key !== "string" || !area || placed.has(key)) return;
+    const home = sectionDefaultArea(key);
+    if (!home || (home !== area && !(area !== "bottom" && SECTION_MOVABLE.has(key)))) return;
+    layout[area].push(key);
+    placed.add(key);
+  };
+  if (Array.isArray(value)) {
+    value.forEach((key) => place(key, typeof key === "string" ? sectionDefaultArea(key) : undefined));
+  } else if (value && typeof value === "object") {
+    for (const area of SECTION_AREAS) {
+      const list = (value as Record<string, unknown>)[area];
+      if (Array.isArray(list)) list.forEach((key) => place(key, area));
+    }
+    const mobile = (value as Record<string, unknown>).mobile;
+    if (Array.isArray(mobile)) {
+      const allowed = new Set([...SECTION_DEFAULT_AREAS.main, ...SECTION_DEFAULT_AREAS.sidebar]);
+      const list = [...new Set(mobile.filter((key): key is string => typeof key === "string" && allowed.has(key)))];
+      if (list.length) layout.mobile = list;
+    }
+  }
+  return placed.size || layout.mobile ? layout : Prisma.DbNull;
 };
 
 // Slide click-through link. Only site-relative paths ("/admission", "#about")
@@ -302,6 +345,7 @@ export class WebsiteService {
       sovapoti_photo,
       sovapoti_message,
       show_video_gallery,
+      section_order,
       facebook_url,
       youtube_url,
       instagram_url,
@@ -362,6 +406,8 @@ export class WebsiteService {
       sovapotiPhoto: sovapoti_photo || null,
       sovapotiMessage: sovapoti_message || null,
       showVideoGallery: boolValue(show_video_gallery),
+      // Older admin builds never send it: leave the stored order untouched.
+      ...(section_order !== undefined ? { sectionOrder: sectionOrderValue(section_order) } : {}),
       facebookUrl: facebook_url || null,
       youtubeUrl: youtube_url || null,
       instagramUrl: instagram_url || null,

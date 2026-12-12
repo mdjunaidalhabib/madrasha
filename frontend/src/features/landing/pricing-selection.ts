@@ -18,14 +18,16 @@ export function pricingQuickChoices(plans: PublicPlan[]): number[] {
   return [...new Set([...preferred, ...limits])].slice(0, 5).sort((a, b) => a - b);
 }
 
-export function pricingGroups(plans: PublicPlan[]): PublicPlan[][] {
+export function pricingGroups<T>(plans: T[]): T[][] {
   return Array.from({ length: Math.ceil(plans.length / 3) }, (_, index) =>
     plans.slice(index * 3, index * 3 + 3),
   );
 }
 
 /** Keep the featured card central within a compact group, preserving other cards' order. */
-export function centerFeatured(plans: PublicPlan[]): PublicPlan[] {
+export function centerFeatured<T extends { id: number | string; isFeatured?: number | boolean }>(
+  plans: T[],
+): T[] {
   const featured = plans.find((plan) => plan.isFeatured);
   if (!featured || plans.length < 3) return plans;
   const others = plans.filter((plan) => plan.id !== featured.id);

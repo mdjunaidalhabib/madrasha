@@ -44,6 +44,8 @@ export type WebsiteSettingsPayload = {
   sovapoti_photo?: string;
   sovapoti_message?: string;
   show_video_gallery?: 0 | 1;
+  /** Homepage section layout { main, sidebar, bottom } (legacy: string[]); null = default. */
+  section_order?: Record<string, string[]> | string[] | null;
   facebook_url?: string;
   youtube_url?: string;
   instagram_url?: string;

@@ -564,6 +564,8 @@ model WebsiteSettings {
   sovapotiMessage     String? @map("sovapoti_message") @db.Text
 
   showVideoGallery Int? @default(1) @map("show_video_gallery")
+  // হোমপেজ সেকশনের বিন্যাস { main, sidebar, bottom } (প্রথম সংস্করণে string[]); null = ডিফল্ট।
+  sectionOrder     Json? @map("section_order")
 
   facebookUrl        String? @map("facebook_url") @db.VarChar(255)
   youtubeUrl         String? @map("youtube_url") @db.VarChar(255)
