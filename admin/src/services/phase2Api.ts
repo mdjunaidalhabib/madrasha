@@ -19,6 +19,9 @@ export interface FeeLinkableExam {
 export const feeStructureApi = {
   list: (params?: { class_id?: number; session_id?: number; academic_year?: string }) =>
     api.get("/fee-structures", { params }),
+  /** এই ফি-র কয়টা পুরো অপরিশোধিত ইনভয়েস আছে - সিঙ্ক অপশন দেখাবে কিনা। */
+  syncableCount: (params: { session_id: number; name: string; fee_type: string; exam_id?: number | null; class_id?: number | null }) =>
+    api.get<{ success: boolean; data: { count: number } }>("/fee-structures/syncable-count", { params }),
   // যুক্ত পরীক্ষা" পিকারের জন্য - fee.read দিয়েই কাজ করে, exam.read লাগে না
   // (দেখুন backend FeeRepository.findExamsForTenant)।
   listExams: () => api.get("/fee-structures/exams"),
@@ -170,20 +173,21 @@ export interface FeeCategoryItem {
   name: string;
   isAdmissionType: boolean;
   isSessionCharge?: boolean;
+  /** সিস্টেম ফি ধরণ (ভর্তি / সেশন চার্জ / পরীক্ষার ফি) - নিয়ম সফটওয়্যার চালায়;
+   * নাম বদলানো বা ডিলিট করা যায় না, শুধু চালু/বন্ধ। */
+  isSystem?: boolean;
   sortOrder: number;
   isActive: boolean;
 }
 
 export const feeCategoryApi = {
   list: () => api.get("/fee-categories"),
-  create: (payload: { name: string; is_admission_type?: boolean; is_session_charge?: boolean }) =>
+  create: (payload: { name: string }) =>
     api.post("/fee-categories", payload),
   update: (
     id: number,
     payload: {
       name?: string;
-      is_admission_type?: boolean;
-      is_session_charge?: boolean;
       sort_order?: number;
       is_active?: boolean;
     },
@@ -276,10 +280,24 @@ export interface FeePreviewRow {
   // নির্দিষ্ট কোনো পরীক্ষার সাথে যুক্ত পরীক্ষার ফি - এটা ভর্তি অনুমোদনের সাথে সাথে
   // বিল হয় না, শুধু তথ্যের জন্য দেখানো হয় (দেখুন FeeStructure.examId)।
   examLinked?: boolean;
+  /** ভর্তি-ধরণের ফি (শুধু নতুন ভর্তিতে একবার) */
+  admissionType?: boolean;
+  /** এখনই অনুমোদন করলে এই ফি-র কয়টা বিল হবে (একবারের ফি = ১; মাসিক = এখন
+   * পর্যন্ত শুরু হওয়া মাস, সেশন শুরু না হলে ০) - backend previewStudentFees */
+  billedNowCount?: number;
+}
+
+/** একাধিক ভর্তি একসাথে অনুমোদনের আগে মোট হিসাব (ছাড় বাদে)। */
+export interface FeePreviewSummary {
+  students: number;
+  now_total: number;
+  monthly_total: number;
 }
 
 export const studentFeeDiscountApi = {
   preview: (studentId: number) => api.get(`/students/${studentId}/fee-preview`),
+  summary: (ids: number[]) =>
+    api.post<{ success: boolean; data: FeePreviewSummary }>("/students/fee-preview/summary", { ids }),
   // amount: 0 দিলে ছাড়টা সরিয়ে দেয়। শুধু PENDING ভর্তির জন্য প্রযোজ্য - approve
   // হওয়া ছাত্রের জন্য বিদ্যমান invoiceApi.waive ব্যবহার হয়।
   setDiscount: (studentId: number, feeStructureId: number, payload: { amount: number; reason?: string }) =>

@@ -11,6 +11,7 @@ import {
   createFeeStructure,
   updateFeeStructure,
   copyClassFees,
+  getSyncableInvoiceCount,
   deleteFeeStructure,
   getFeeCategories,
   createFeeCategory,
@@ -58,6 +59,7 @@ router.get("/fee-structures/exam-fees", rbacMiddleware("fee.read"), getExamFees)
 router.put("/fee-structures/exam-fees/:examId", rbacMiddleware("fee.manage"), setExamFees);
 // ইহতেমাম-এর প্রতি-পরীক্ষা ফি চালু/বন্ধ - চালু শুধু পরীক্ষা চালু থাকলে, চালু হলে অভিভাবকদের SMS.
 router.patch("/fee-structures/exam-fees/:examId/status", rbacMiddleware("fee.manage"), setExamFeeStatus);
+router.get("/fee-structures/syncable-count", rbacMiddleware("fee.manage"), getSyncableInvoiceCount);
 router.post("/fee-structures", rbacMiddleware("fee.manage"), createFeeStructure);
 // এক শ্রেণির নিজস্ব ফি অন্য শ্রেণিতে কপি (ফি ম্যাট্রিক্স).
 router.post("/fee-structures/copy", rbacMiddleware("fee.manage"), copyClassFees);

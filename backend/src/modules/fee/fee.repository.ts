@@ -99,6 +99,27 @@ export class FeeRepository {
     return tx.feeStructure.count({ where: { madrasaId, sessionId } });
   }
 
+  /** Read-only twin of countStructuresForSessionOnTx (any class, active or
+   * not) - used by FeeService.previewPromotionBilling to predict whether
+   * ensureSessionFeeStructures would copy fees in. */
+  countStructuresForSession(madrasaId: number, sessionId: number) {
+    return prisma.feeStructure.count({ where: { madrasaId, sessionId } });
+  }
+
+  /** Total amount (and count) of these students' invoices billed from these
+   * sessions' fee structures. The promotion page's "what billing actually
+   * happened" = this sum after billing minus before (no clock comparison, so
+   * app-server vs DB clock drift can't skew it). */
+  async sumStudentInvoicesInSessions(madrasaId: number, studentIds: number[], sessionIds: number[]) {
+    if (!studentIds.length || !sessionIds.length) return { count: 0, amount: 0 };
+    const agg = await prisma.invoice.aggregate({
+      where: { madrasaId, studentId: { in: studentIds }, feeStructure: { sessionId: { in: sessionIds } } },
+      _sum: { amount: true },
+      _count: { _all: true },
+    });
+    return { count: agg._count._all, amount: Number(agg._sum.amount ?? 0) };
+  }
+
   /** Active, non-exam-linked structures of a session - the ones that carry
    * over to the next session (an exam-linked fee belongs to that year's exam). */
   findCopyableStructuresOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {

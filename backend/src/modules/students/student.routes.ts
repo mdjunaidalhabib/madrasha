@@ -21,6 +21,7 @@ import {
   permanentlyDeleteRejectedApplication,
   permanentlyDeleteRejectedApplicationsBulk,
   getFeePreview,
+  getFeePreviewSummary,
   getAdmissionFormFees,
   setFeeDiscount,
   bulkDeleteStudents,
@@ -187,6 +188,16 @@ router.delete(
 // DETERMINED FEE LIST + PRE-APPROVAL DISCOUNT (see FeeService.previewStudentFees/
 // setStudentFeeDiscount) - lets a Muhtamim see and waive/reduce a pending
 // applicant's fees before ever approving them.
+// Bulk-approve combined total (body { ids }). The only POST "/:id/..." route
+// ("/:id/guardian/reset-password") has 3 segments, so it can't swallow this;
+// keep any future 2-segment POST "/:id/:x" below this line.
+router.post(
+  "/fee-preview/summary",
+  tenantMiddleware,
+  authMiddleware,
+  rbacMiddleware("students.approve_admission"),
+  getFeePreviewSummary,
+);
 router.get(
   "/:id/fee-preview",
   tenantMiddleware,

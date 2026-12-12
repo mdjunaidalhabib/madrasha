@@ -26,6 +26,7 @@ import {
 } from "./fee.dto";
 import {
   DEFAULT_FEE_CATEGORY_NAME,
+  EXAM_FEE_CATEGORY_NAME,
   FEE_FREQUENCIES,
   PAYMENT_METHODS,
   PAYMENT_METHOD_TYPES,
@@ -36,6 +37,15 @@ import { resolveInvoiceSessionId } from "./carry-forward.util";
 
 const isEmpty = (value: unknown) =>
   value === undefined || value === null || String(value).trim() === "";
+
+/** A "system" ফি ধরণ is one the billing logic itself depends on (ভর্তি-ধরণ,
+ * সেশন চার্জ, পরীক্ষার ফি): it is locked - no rename, no delete, only
+ * চালু/বন্ধ. Every other ফি ধরণ is a plain, fully editable label. */
+export const isSystemFeeCategory = (cat: {
+  name: string;
+  isAdmissionType: boolean;
+  isSessionCharge: boolean;
+}): boolean => cat.isAdmissionType || cat.isSessionCharge || cat.name === EXAM_FEE_CATEGORY_NAME;
 
 const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string): never => {
   logger.error(logTag, err);
@@ -92,6 +102,21 @@ const monthsInRange = (startDate: Date, endDate: Date): Array<{ year: number; mo
     }
   }
   return months;
+};
+
+/** How many MONTHLY invoices buildAutoInvoiceRows would create for one
+ * structure right now: one per month from max(admissionDate, session start)
+ * to min(session end, today); 0 when that window hasn't started yet. Mirrors
+ * buildAutoInvoiceRows' clamping exactly (used by the pre-approval preview). */
+export const countBillableMonthsNow = (
+  session: { startDate: Date; endDate: Date },
+  admissionDate: Date,
+  today: Date = new Date(),
+): number => {
+  const effectiveStart = admissionDate > session.startDate ? admissionDate : session.startDate;
+  const billableEnd = session.endDate < today ? session.endDate : today;
+  if (effectiveStart > billableEnd) return 0;
+  return monthsInRange(effectiveStart, billableEnd).length;
 };
 
 /** Builds the invoice rows for one student from every active fee structure
@@ -402,6 +427,38 @@ export class FeeService {
    * fromMonth limits MONTHLY invoices to that month onward; one-time/yearly
    * invoices are always included. Paid/partly-paid invoices are never
    * touched - collected money and receipts stay exactly as they were. */
+  /** How many invoices "অপরিশোধিত ইনভয়েসও আপডেট করুন" could touch for this
+   * fee key in this scope - the admin shows that checkbox only when > 0.
+   * Same scope rule as syncUnpaidInvoices: a class row looks at that class
+   * only; a general row skips classes that have their own active row.
+   * Read-only. */
+  async countSyncableInvoices(
+    madrasaId: number,
+    query: { session_id?: unknown; name?: unknown; fee_type?: unknown; exam_id?: unknown; class_id?: unknown },
+  ) {
+    const sessionId = Number(query.session_id);
+    const name = String(query.name ?? "").trim();
+    const feeType = String(query.fee_type ?? "").trim();
+    if (!Number.isInteger(sessionId) || sessionId <= 0 || !name || !feeType) return { count: 0 };
+    const examId = query.exam_id != null && query.exam_id !== "" ? Number(query.exam_id) : null;
+    const classId = query.class_id != null && query.class_id !== "" ? Number(query.class_id) : null;
+
+    const keyRows = await this.repository.findStructuresForKey(madrasaId, sessionId, { name, feeType, examId });
+    if (!keyRows.length) return { count: 0 };
+    const invoices = await this.repository.findSyncableInvoices(
+      madrasaId,
+      keyRows.map((r) => r.id),
+      {
+        classId: classId ?? undefined,
+        excludeClassIds:
+          classId != null
+            ? undefined
+            : keyRows.filter((r) => r.classId != null && r.isActive).map((r) => r.classId as number),
+      },
+    );
+    return { count: invoices.length };
+  }
+
   async syncUnpaidInvoices(madrasaId: number, structureId: number, fromMonth?: string) {
     const none = { updated: 0, removed: 0 };
     const structure = await this.repository.findStructureForTenant(structureId, madrasaId);
@@ -527,13 +584,15 @@ export class FeeService {
    * page) - lazily seeds the starter picklist (see fee.constants.ts
    * FEE_CATEGORY_DEFAULTS) the first time a tenant has none yet, same "seed
    * once, then let the admin freely edit" pattern as
-   * AccountService.getOptions/seedDefaultFunds. */
+   * AccountService.getOptions/seedDefaultFunds. Each row carries `isSystem`
+   * (see isSystemFeeCategory) so the UI can lock rename/delete. */
   async getCategories(madrasaId: number) {
     try {
       const count = await this.repository.countCategories(madrasaId);
       if (count === 0) await this.repository.seedDefaultCategories(madrasaId);
       else await this.repository.ensureSessionChargeCategory(madrasaId);
-      return await this.repository.findCategories(madrasaId);
+      const rows = await this.repository.findCategories(madrasaId);
+      return rows.map((row) => ({ ...row, isSystem: isSystemFeeCategory(row) }));
     } catch (err) {
       return friendlyFailure("getFeeCategories error:", err, t({ bn: "ফি ধরণ লোড করা যায়নি", en: "Failed to load fee categories" }));
     }
@@ -579,6 +638,9 @@ export class FeeService {
     return this.repository.findAdmissionCategoryNames(madrasaId);
   }
 
+  /** A new ফি ধরণ is always a regular one - billing timing (ভর্তি / সেশন
+   * চার্জ) belongs only to the seeded system ফি ধরণ, so dto.is_admission_type
+   * / is_session_charge are ignored (kept in the DTO for old clients). */
   async createCategory(madrasaId: number, dto: CreateFeeCategoryRequestDto) {
     const name = String(dto.name || "").trim();
     if (!name) throw new BadRequestError(t({ bn: "নাম দিন", en: "Enter a name" }));
@@ -588,9 +650,8 @@ export class FeeService {
       await this.repository.createCategory({
         madrasaId,
         name,
-        isAdmissionType: Boolean(dto.is_admission_type),
-        // A ফি ধরণ is either ভর্তি or সেশন চার্জ, never both.
-        isSessionCharge: !dto.is_admission_type && Boolean(dto.is_session_charge),
+        isAdmissionType: false,
+        isSessionCharge: false,
         sortOrder,
       });
     } catch (err) {
@@ -598,21 +659,27 @@ export class FeeService {
     }
   }
 
+  /** Billing-timing flags (dto.is_admission_type / is_session_charge) are
+   * never changed here. A system ফি ধরণ (isSystemFeeCategory) can't be
+   * renamed - only switched on/off or reordered; resending its own name is
+   * a no-op. */
   async updateCategory(id: number, madrasaId: number, dto: UpdateFeeCategoryRequestDto) {
     const existing = await this.repository.findCategoryForTenant(id, madrasaId);
     if (!existing) throw new NotFoundError(t({ bn: "ফি ধরণ পাওয়া যায়নি", en: "Fee category not found" }));
+    const isSystem = isSystemFeeCategory(existing);
 
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) {
       const name = String(dto.name).trim();
       if (!name) throw new BadRequestError(t({ bn: "নাম দিন", en: "Enter a name" }));
-      data.name = name;
+      if (isSystem) {
+        if (name !== existing.name.trim()) {
+          throw new BadRequestError(t({ bn: "এটা সিস্টেম ফি ধরণ — নাম বদলানো যায় না, শুধু চালু/বন্ধ করা যায়", en: "This is a system fee type — it can't be renamed, only switched on/off" }));
+        }
+      } else {
+        data.name = name;
+      }
     }
-    if (dto.is_admission_type !== undefined) data.isAdmissionType = Boolean(dto.is_admission_type);
-    if (dto.is_session_charge !== undefined) data.isSessionCharge = Boolean(dto.is_session_charge);
-    // A ফি ধরণ is either ভর্তি or সেশন চার্জ, never both.
-    if (data.isAdmissionType === true) data.isSessionCharge = false;
-    else if (data.isSessionCharge === true) data.isAdmissionType = false;
     if (dto.sort_order !== undefined) data.sortOrder = Number(dto.sort_order);
     if (dto.is_active !== undefined) data.isActive = Boolean(dto.is_active);
     if (!Object.keys(data).length) throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
@@ -634,9 +701,13 @@ export class FeeService {
     }
   }
 
+  /** A system ফি ধরণ (isSystemFeeCategory) can't be deleted - switch it off. */
   async deleteCategory(id: number, madrasaId: number) {
     const existing = await this.repository.findCategoryForTenant(id, madrasaId);
     if (!existing) throw new NotFoundError(t({ bn: "ফি ধরণ পাওয়া যায়নি", en: "Fee category not found" }));
+    if (isSystemFeeCategory(existing)) {
+      throw new BadRequestError(t({ bn: "সিস্টেম ফি ধরণ ডিলিট করা যায় না — দরকার না হলে বন্ধ করে দিন", en: "System fee types can't be deleted — switch it off instead" }));
+    }
 
     try {
       await this.repository.deleteCategory(id);
@@ -711,7 +782,7 @@ export class FeeService {
    * the "পেন্ডিং ভর্তি অনুমোদন" page so a Muhtamim can see (and waive/reduce)
    * what a pending applicant will owe before ever approving them - no
    * Invoice rows exist yet at that point (see StudentService.approveAdmission). */
-  async previewStudentFees(madrasaId: number, studentId: number) {
+  async previewStudentFees(madrasaId: number, studentId: number, today: Date = new Date()) {
     const student = await studentRepository.findByIdForTenant(studentId, madrasaId);
     if (!student) throw new NotFoundError(t({ bn: "শিক্ষার্থী পাওয়া যায়নি", en: "Student not found" }));
 
@@ -731,11 +802,23 @@ export class FeeService {
       session?.name ?? student.academicYear,
       await this.repository.findActiveStructuresForBilling(madrasaId, student.classId, student.sessionId),
     );
-    const discounts = await this.repository.findDiscountsForStudent(madrasaId, studentId);
+    const [discounts, admissionNames] = await Promise.all([
+      this.repository.findDiscountsForStudent(madrasaId, studentId),
+      this.repository.findAdmissionCategoryNames(madrasaId),
+    ]);
     const discountByStructureId = new Map(discounts.map((d) => [d.feeStructureId, d]));
+    const admissionTypes = new Set(admissionNames);
+
+    // What approval (StudentService.approveAdmission ->
+    // autoGenerateInvoicesForStudent -> buildAutoInvoiceRows) would bill if it
+    // ran today: no session = nothing; non-MONTHLY = 1 invoice; MONTHLY = one
+    // per month already started (see countBillableMonthsNow).
+    const admissionDate = student.admissionDate ?? today;
+    const monthsNow = session ? countBillableMonthsNow(session, admissionDate, today) : 0;
 
     return structures.map((structure) => {
       const discount = discountByStructureId.get(structure.id);
+      const billedNowCount = !session ? 0 : structure.frequency === "MONTHLY" ? monthsNow : 1;
       return {
         feeStructureId: structure.id,
         name: structure.name,
@@ -745,8 +828,60 @@ export class FeeService {
         waivedAmount: discount ? Number(discount.waivedAmount) : 0,
         reason: discount?.reason ?? null,
         examLinked: structure.examId != null,
+        admissionType: admissionTypes.has(structure.feeType),
+        billedNowCount,
       };
     });
+  }
+
+  /** Combined total for a bulk approve on the "পেন্ডিং ভর্তি অনুমোদন" page:
+   * per student, previewStudentFees' rows net of discount - now_total is what
+   * approving them all today bills (net x billedNowCount), monthly_total the
+   * recurring per-month amount. Ids not found in this tenant are skipped and
+   * not counted. Same side effect as the single preview
+   * (ensureSessionFeeStructures), nothing else is written. */
+  async previewStudentFeesSummary(madrasaId: number, studentIds: unknown[], today: Date = new Date()) {
+    const MAX_IDS = 500;
+    const ids = [
+      ...new Set(
+        (Array.isArray(studentIds) ? studentIds : [])
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    ];
+    if (ids.length > MAX_IDS) {
+      throw new BadRequestError(
+        t({ bn: `একসাথে সর্বোচ্চ ${MAX_IDS} জন শিক্ষার্থী বাছাই করা যায়`, en: `At most ${MAX_IDS} students can be selected at once` }),
+      );
+    }
+
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    let students = 0;
+    let nowTotal = 0;
+    let monthlyTotal = 0;
+
+    const CHUNK = 10;
+    for (let i = 0; i < ids.length; i += CHUNK) {
+      const previews = await Promise.all(
+        ids.slice(i, i + CHUNK).map((id) =>
+          this.previewStudentFees(madrasaId, id, today).catch((err) => {
+            if (err instanceof NotFoundError) return null;
+            throw err;
+          }),
+        ),
+      );
+      for (const rows of previews) {
+        if (!rows) continue;
+        students += 1;
+        for (const row of rows) {
+          const net = Math.max(0, row.amount - row.waivedAmount);
+          nowTotal += net * row.billedNowCount;
+          if (row.frequency === "MONTHLY") monthlyTotal += net;
+        }
+      }
+    }
+
+    return { students, now_total: round2(nowTotal), monthly_total: round2(monthlyTotal) };
   }
 
   /** ছাপার ভর্তি ফরমের অফিস অংশ: শিক্ষার্থীর নিজের ভর্তি ফি (ভর্তি-ধরণের সব
@@ -896,6 +1031,119 @@ export class FeeService {
     logger.info(`Copied ${copied} fee structure(s) from session ${source.id} to upcoming session ${target.id} (madrasa ${madrasaId})`);
     const { invoicesCreated } = await this.backfillInvoicesForAllStudents(madrasaId, undefined, target.id);
     return { copied, invoicesCreated };
+  }
+
+  /** Total amount of these students' invoices from these sessions' fees
+   * (প্রমোশনের পরে বিলিং ফলাফল = after - before). Read-only. */
+  async sumStudentInvoicesInSessions(madrasaId: number, studentIds: number[], sessionIds: number[]) {
+    return (await this.repository.sumStudentInvoicesInSessions(madrasaId, studentIds, sessionIds)).amount;
+  }
+
+  /** প্রমোশনের আগে: what each promoted group (target class + session) WILL
+   * be billed - READ-ONLY (never calls ensureSessionFeeStructures). Mirrors
+   * billing exactly: an empty target session shows the source session's
+   * copyable fees (same source rule as ensureSessionFeeStructures); a
+   * carried-in student never pays ভর্তি-ধরণের ফি but does pay সেশন চার্জ
+   * (applyBillingRules); MONTHLY fees count the months buildAutoInvoiceRows
+   * would bill today for a student admitted before the session start.
+   * Standing per-student discounts are ignored. */
+  async previewPromotionBilling(
+    madrasaId: number,
+    groups: Array<{ classId: number; className: string; sessionId: number; studentCount: number; sessionName?: string }>,
+    today: Date = new Date(),
+  ) {
+    const [admissionNames, sessionChargeNames, categories] = await Promise.all([
+      this.repository.findAdmissionCategoryNames(madrasaId),
+      this.repository.findSessionChargeCategoryNames(madrasaId),
+      this.repository.findCategories(madrasaId),
+    ]);
+    const admission = new Set(admissionNames);
+    const sessionCharge = new Set(sessionChargeNames);
+    const sessionChargeOff =
+      categories.some((c) => c.isSessionCharge && !c.isActive) &&
+      !categories.some((c) => c.isSessionCharge && c.isActive);
+
+    type SessionPlan = {
+      session: Awaited<ReturnType<FeeRepository["findSessionForTenant"]>>;
+      /** Session whose structures will be billed (target, or copy source). */
+      billFromId: number | null;
+      copiedFrom: { id: number; name: string } | null;
+    };
+    const plans = new Map<number, SessionPlan>();
+    const planFor = async (sessionId: number): Promise<SessionPlan> => {
+      const cached = plans.get(sessionId);
+      if (cached) return cached;
+      const target = await this.repository.findSessionForTenant(madrasaId, sessionId);
+      let plan: SessionPlan = { session: target, billFromId: target ? target.id : null, copiedFrom: null };
+      if (target && (await this.repository.countStructuresForSession(madrasaId, target.id)) === 0) {
+        const divisionId = target.divisionId ?? null;
+        const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionId);
+        const source =
+          current && current.id !== target.id
+            ? current
+            : await this.repository.findPreviousSessionWithFees(madrasaId, divisionId, target.id, target.startDate);
+        plan =
+          source && source.id !== target.id
+            ? { session: target, billFromId: source.id, copiedFrom: { id: source.id, name: source.name } }
+            : { session: target, billFromId: null, copiedFrom: null };
+      }
+      plans.set(sessionId, plan);
+      return plan;
+    };
+
+    const round2 = (n: number) => Math.round(n * 100) / 100;
+    const result = [];
+    for (const group of groups) {
+      const { session, billFromId, copiedFrom } = await planFor(group.sessionId);
+      let structures =
+        session && billFromId != null
+          ? await this.repository.findActiveStructuresForBilling(madrasaId, group.classId, billFromId)
+          : [];
+      // Only active, non-exam-linked rows are copied (findCopyableStructuresOnTx).
+      if (copiedFrom) structures = structures.filter((s) => s.examId == null);
+
+      const excluded: string[] = [];
+      const fees: Array<{ name: string; fee_type: string; frequency: string; amount: number; exam_linked: boolean; session_charge: boolean }> = [];
+      for (const s of structures) {
+        if (admission.has(s.feeType)) {
+          excluded.push(s.name);
+          continue;
+        }
+        fees.push({
+          name: s.name,
+          fee_type: s.feeType,
+          frequency: s.frequency,
+          amount: Number(s.amount),
+          exam_linked: s.examId != null,
+          session_charge: sessionCharge.has(s.feeType),
+        });
+      }
+
+      let monthsNow = 0;
+      if (session) {
+        const billableEnd = session.endDate < today ? session.endDate : today;
+        if (session.startDate <= billableEnd) monthsNow = monthsInRange(session.startDate, billableEnd).length;
+      }
+      const oneTime = fees.filter((f) => f.frequency !== "MONTHLY").reduce((sum, f) => sum + f.amount, 0);
+      const monthly = fees.filter((f) => f.frequency === "MONTHLY").reduce((sum, f) => sum + f.amount, 0);
+      const perStudentNow = round2(oneTime + monthly * monthsNow);
+
+      result.push({
+        class_id: group.classId,
+        class_name: group.className,
+        session_id: group.sessionId,
+        session_name: group.sessionName ?? session?.name ?? "",
+        student_count: group.studentCount,
+        fees_copied_from: copiedFrom ? copiedFrom.name : null,
+        fees,
+        excluded_admission_fees: excluded,
+        months_now: monthsNow,
+        per_student_now: perStudentNow,
+        total_now: round2(perStudentNow * group.studentCount),
+        session_charge_off: sessionChargeOff,
+      });
+    }
+    return result;
   }
 
   async backfillInvoicesForAllStudents(madrasaId: number, classId?: number, sessionId?: number) {

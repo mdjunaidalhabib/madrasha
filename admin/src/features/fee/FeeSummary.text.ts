@@ -29,10 +29,12 @@ export const feeSummaryText = defineText({
 
     // invoice sync
     syncTitle: "আগে তৈরি হওয়া ইনভয়েস",
-    syncApply: "অপরিশোধিত ইনভয়েসও নতুন পরিমাণে আপডেট করুন",
-    syncRemove: "অপরিশোধিত ইনভয়েসগুলো মুছে ফেলুন",
-    syncHint:
-      "শুধু পুরো অপরিশোধিত ইনভয়েস বদলাবে — পরিশোধিত, আংশিক পরিশোধিত বা মওকুফ করা ইনভয়েস যেমন আছে থাকবে। টিক না দিলে শুধু এখন থেকে তৈরি হওয়া ইনভয়েসে নতুন নিয়ম চলবে।",
+    syncCount: (n: string) => `${n}টা অপরিশোধিত`,
+    syncNone: "নতুন পরিমাণ শুধু নতুন ইনভয়েসে চলবে।",
+    syncNoneBadge: "অপরিশোধিত নেই",
+    syncApply: "অপরিশোধিত ইনভয়েসও আপডেট করুন",
+    syncRemove: "অপরিশোধিত ইনভয়েস মুছে ফেলুন",
+    syncHint: "পরিশোধিত বা মওকুফ করা ইনভয়েস বদলাবে না।",
     fromMonth: "কোন মাস থেকে",
 
     // results
@@ -85,10 +87,12 @@ export const feeSummaryText = defineText({
     exemptOptionHint: (amount) => `All {{class}}es have ৳${amount}, but {{student}}s of this {{class}} are not billed it.`,
 
     syncTitle: "Invoices already created",
-    syncApply: "Also update unpaid invoices to the new amount",
-    syncRemove: "Remove the unpaid invoices",
-    syncHint:
-      "Only fully unpaid invoices change — paid, partly paid or waived invoices stay as they are. Unticked, only invoices created from now on follow the new setting.",
+    syncCount: (n) => `${n} unpaid`,
+    syncNone: "The new amount applies to new invoices only.",
+    syncNoneBadge: "None unpaid",
+    syncApply: "Also update unpaid invoices",
+    syncRemove: "Remove unpaid invoices",
+    syncHint: "Paid or waived invoices won’t change.",
     fromMonth: "From month",
 
     saved: "Saved",

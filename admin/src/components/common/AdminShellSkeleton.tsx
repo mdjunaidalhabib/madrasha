@@ -1,5 +1,13 @@
 import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { useUIStore } from "../../store/uiStore";
+import DashboardSkeleton from "../../features/dashboard/DashboardSkeleton";
+
+// ড্যাশবোর্ডে বুট শেলের ভেতরেও ড্যাশবোর্ডের skeleton - পরে Suspense/ডেটা
+// লোডেও ঠিক এটাই থাকে। Router-এর বাইরেও রেন্ডার হয়, তাই window.location।
+function isDashboardPath() {
+  const path = window.location.pathname.replace(/\/+$/, "");
+  return path === "" || path.endsWith("/dashboard");
+}
 
 /*
  * One loading picture for the whole admin boot: the domain lookup, the plan
@@ -79,7 +87,7 @@ export default function AdminShellSkeleton() {
             <Skeleton className="h-5 w-56" />
             <Skeleton className="hidden h-8 w-52 rounded-full md:block" />
           </div>
-          <PageContentSkeleton />
+          {isDashboardPath() ? <DashboardSkeleton /> : <PageContentSkeleton />}
         </main>
       </div>
     </div>

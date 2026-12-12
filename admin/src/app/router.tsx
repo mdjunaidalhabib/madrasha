@@ -7,6 +7,7 @@ import ModuleGuard from "../components/guards/ModuleGuard";
 import PermissionGuard from "../components/guards/PermissionGuard";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
 import { PageContentSkeleton } from "../components/common/AdminShellSkeleton";
+import DashboardSkeleton from "../features/dashboard/DashboardSkeleton";
 import WebsiteSettingsSkeleton from "../features/admin/website-builder/WebsiteSettingsSkeleton";
 import { SettingsLayoutSkeleton, SettingsRouteSkeleton } from "../components/settings/SettingsPageSkeleton";
 import StudentProfileSkeleton from "../components/studentProfile/StudentProfileSkeleton";
@@ -27,7 +28,13 @@ const WebsiteOnlyDashboard = lazy(() => import("../features/dashboard/WebsiteOnl
 // /dashboard + session API calls) is never mounted for them.
 const DashboardEntry = () => {
   const websiteOnly = useIsWebsiteOnly();
-  return websiteOnly ? withSuspense(<WebsiteOnlyDashboard />) : withSuspense(<DashboardPage />);
+  return websiteOnly ? (
+    withSuspense(<WebsiteOnlyDashboard />)
+  ) : (
+    <Suspense fallback={<DashboardSkeleton />}>
+      <DashboardPage />
+    </Suspense>
+  );
 };
 const HikmahItPage = lazy(() => import("../features/vendor/HikmahItPage"));
 const TutorialsPage = lazy(() => import("../features/tutorials/TutorialsPage"));

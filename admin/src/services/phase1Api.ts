@@ -337,6 +337,8 @@ export interface PromotionTargetRow {
   academic_year: string;
   roll: number;
   registration_no: number | null;
+  session_id?: number | null;
+  division_id?: number | null;
 }
 
 export interface PromotionPayload {
@@ -348,11 +350,61 @@ export interface PromotionPayload {
   preview_token?: string;
 }
 
+/** প্রমোশনের আগে: গন্তব্য শ্রেণি+সেশন ধরে কোন ফি বিল হবে (backend
+ * FeeService.previewPromotionBilling - শুধু পড়ে, কিছু সেভ করে না)। */
+export interface PromotionBillingFee {
+  name: string;
+  fee_type: string;
+  frequency: "MONTHLY" | "ONE_TIME" | "YEARLY";
+  amount: number;
+  exam_linked: boolean;
+  session_charge: boolean;
+}
+
+export interface PromotionBillingGroup {
+  class_id: number;
+  class_name: string | null;
+  session_id: number;
+  session_name: string;
+  student_count: number;
+  /** নতুন সেশনে ফি সেট না থাকলে যে সেশন থেকে কপি হবে */
+  fees_copied_from: string | null;
+  fees: PromotionBillingFee[];
+  /** পুরোনো শিক্ষার্থী বলে যে ভর্তি-ধরণের ফি নেওয়া হবে না */
+  excluded_admission_fees: string[];
+  /** এখনই কত মাসের মাসিক ফি বিল হবে (সেশন শুরু না হলে ০) */
+  months_now: number;
+  per_student_now: number;
+  total_now: number;
+  session_charge_off: boolean;
+}
+
+/** প্রমোশনের পরে আসলে যা বিল হলো (backend PromotionService.billPromotedStudents)। */
+export interface PromotionBillingResult {
+  ok: boolean;
+  fees_copied: number;
+  invoices_created: number;
+  amount: number;
+  failed_students: number;
+}
+
+export interface PromotionExecuteResult {
+  batchId: number;
+  promoted: number;
+  retained: number;
+  transferred: number;
+  billing?: PromotionBillingResult;
+}
+
 export const promotionApi = {
   preview: (payload: { from_class_id: number; from_year: string; exam_id?: number }) =>
     api.post<{ success: boolean; data: PromotionPreviewRow[] }>("/promotion/preview", payload),
 
   targetPreview: (payload: PromotionPayload) =>
-    api.post<{ success: boolean; data: { rows: PromotionTargetRow[]; preview_token: string } }>("/promotion/target-preview", payload),
-  execute: (payload: PromotionPayload) => api.post("/promotion/execute", payload),
+    api.post<{
+      success: boolean;
+      data: { rows: PromotionTargetRow[]; preview_token: string; billing?: PromotionBillingGroup[] | null };
+    }>("/promotion/target-preview", payload),
+  execute: (payload: PromotionPayload) =>
+    api.post<{ success: boolean; message?: string; data: PromotionExecuteResult }>("/promotion/execute", payload),
 };

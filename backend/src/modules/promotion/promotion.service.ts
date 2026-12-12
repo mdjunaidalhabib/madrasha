@@ -231,10 +231,46 @@ export class PromotionService {
   }
 
   async targetPreview(madrasaId: number, dto: PromotionExecuteRequestDto) {
-    return this.repository.runTransaction(async (tx) => {
+    const preview = await this.repository.runTransaction(async (tx) => {
       const { plans } = await this.prepare(tx, madrasaId, dto);
       return { rows: plans, preview_token: JSON.stringify(plans) };
     });
+    return { ...preview, billing: await this.previewBilling(madrasaId, preview.rows) };
+  }
+
+  /** Read-only: which fees each moved group (target class + session) will
+   * be billed - see FeeService.previewPromotionBilling. Never breaks the
+   * preview: on failure it's logged and billing is null. */
+  private async previewBilling(
+    madrasaId: number,
+    plans: Array<{ status: string; class_id: number; class_name: string | null; session_id: number; academic_year: string }>,
+  ) {
+    try {
+      const groups = new Map<
+        string,
+        { classId: number; className: string; sessionId: number; sessionName: string; studentCount: number }
+      >();
+      for (const plan of plans) {
+        if (plan.status === "TRANSFERRED") continue;
+        const key = `${plan.class_id}:${plan.session_id}`;
+        const group = groups.get(key);
+        if (group) group.studentCount += 1;
+        else
+          groups.set(key, {
+            classId: plan.class_id,
+            className: plan.class_name ?? "",
+            sessionId: plan.session_id,
+            sessionName: plan.academic_year,
+            studentCount: 1,
+          });
+      }
+      if (!groups.size) return [];
+      const { feeService } = await import("../fee/fee.service");
+      return await feeService.previewPromotionBilling(madrasaId, [...groups.values()]);
+    } catch (err) {
+      logger.error("PROMOTION BILLING PREVIEW ERROR:", err);
+      return null;
+    }
   }
 
   async execute(
@@ -319,9 +355,9 @@ export class PromotionService {
     // session's fees if it has none yet, then the moved students are billed
     // for it (idempotent - never double-bills). Billing must never undo a
     // completed promotion, so failures are only logged.
-    await this.billPromotedStudents(madrasaId, [...billingScopes.values()]);
+    const billing = await this.billPromotedStudents(madrasaId, [...billingScopes.values()], movedStudentIds);
     await this.carryForwardDues(madrasaId, movedStudentIds, promotedById);
-    return result;
+    return { ...result, billing };
   }
 
   /** আগের সেশনের বকেয়া: each moved student's open dues from earlier
@@ -344,19 +380,52 @@ export class PromotionService {
     }
   }
 
-  private async billPromotedStudents(madrasaId: number, scopes: { classId: number; sessionId: number }[]) {
-    if (!scopes.length) return;
+  /** Returns what billing actually happened, for the promotion page's
+   * result step. `amount` = total of invoices created for the moved
+   * students during this run (their invoice total in the target sessions,
+   * after minus before - no timestamps involved). */
+  private async billPromotedStudents(
+    madrasaId: number,
+    scopes: { classId: number; sessionId: number }[],
+    studentIds: number[] = [],
+  ) {
+    const billing = { ok: true, fees_copied: 0, invoices_created: 0, amount: 0, failed_students: 0 };
+    if (!scopes.length) return billing;
+    const sessionIds = [...new Set(scopes.map((s) => s.sessionId))];
+    let fees: typeof import("../fee/fee.service").feeService | undefined;
+    let before: number | null = null;
     try {
       const { feeService } = await import("../fee/fee.service");
-      for (const sessionId of new Set(scopes.map((s) => s.sessionId))) {
-        await feeService.ensureSessionFeeStructures(madrasaId, sessionId);
+      fees = feeService;
+      try {
+        before = await feeService.sumStudentInvoicesInSessions(madrasaId, studentIds, sessionIds);
+      } catch (err) {
+        logger.error("PROMOTION FEE BILLING SUM ERROR:", err);
+      }
+      for (const sessionId of sessionIds) {
+        const ensured = await feeService.ensureSessionFeeStructures(madrasaId, sessionId);
+        billing.fees_copied += ensured.copied;
+        billing.invoices_created += ensured.invoicesCreated;
       }
       for (const scope of scopes) {
-        await feeService.backfillInvoicesForAllStudents(madrasaId, scope.classId, scope.sessionId);
+        const backfill = await feeService.backfillInvoicesForAllStudents(madrasaId, scope.classId, scope.sessionId);
+        billing.invoices_created += backfill.invoicesCreated;
+        billing.failed_students += backfill.failed;
       }
     } catch (err) {
+      billing.ok = false;
       logger.error("PROMOTION FEE BILLING ERROR:", err);
     }
+    try {
+      if (fees && before !== null) {
+        const after = await fees.sumStudentInvoicesInSessions(madrasaId, studentIds, sessionIds);
+        billing.amount = Math.max(0, Math.round((after - before) * 100) / 100);
+      }
+    } catch (err) {
+      logger.error("PROMOTION FEE BILLING SUM ERROR:", err);
+    }
+    if (billing.failed_students > 0) billing.ok = false;
+    return billing;
   }
 }
 

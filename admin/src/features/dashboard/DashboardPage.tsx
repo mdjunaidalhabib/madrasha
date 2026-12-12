@@ -41,6 +41,7 @@ import Card, { CardHeader } from "@madrasha/shared-ui/src/components/ui/Card";
 import { useAuthStore } from "../../store/authStore";
 import { getPublicSiteUrl } from "../../utils/publicSiteUrl";
 import VendorPromoCard from "../vendor/VendorPromoCard";
+import DashboardSkeleton from "./DashboardSkeleton";
 import type { Session } from "../../services/sessionApi";
 
 const money = (value: number | string) => formatCurrency(value || 0, getLang());
@@ -368,6 +369,9 @@ export default function DashboardPage() {
       </div>
     </Card>
   );
+
+  // প্রথম লোডে বুট শেল/Suspense-এর মতো হুবহু একই skeleton - দুই রকম ছবি নয়।
+  if (loading && !error) return <DashboardSkeleton />;
 
   return (
     <div className="space-y-6">

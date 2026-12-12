@@ -45,6 +45,12 @@ export const copyClassFees = asyncHandler(async (req: Request, res: Response) =>
   return ApiResponse.success(res, { message: t({ bn: "ফি কপি করা হয়েছে", en: "Fees copied" }), data });
 });
 
+/** "অপরিশোধিত ইনভয়েসও আপডেট করুন" অপশন দেখানো দরকার কিনা (read-only)। */
+export const getSyncableInvoiceCount = asyncHandler(async (req: Request, res: Response) => {
+  const data = await feeService.countSyncableInvoices(getMadrasaId(req), req.query);
+  return res.json({ success: true, data });
+});
+
 export const deleteFeeStructure = asyncHandler(async (req: Request, res: Response) => {
   await feeService.deleteStructure(Number(req.params.id), getMadrasaId(req));
   return ApiResponse.message(res, t({ bn: "ফি কাঠামো মুছে ফেলা হয়েছে", en: "Fee structure deleted successfully" }));

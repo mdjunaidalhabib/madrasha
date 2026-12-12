@@ -1,4 +1,5 @@
-import { useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import type { Session } from "../../services/sessionApi";
 import { sessionMonths } from "./feeMatrix";
 import type { InvoiceSyncValue } from "./feeSync";
@@ -14,12 +15,16 @@ export default function InvoiceSyncFields({
   session,
   monthly,
   removing = false,
+  count,
 }: {
   value: InvoiceSyncValue;
   onChange: (v: InvoiceSyncValue) => void;
   session?: Pick<Session, "startDate" | "endDate"> | null;
   monthly: boolean;
   removing?: boolean;
+  /** পুরো অপরিশোধিত ইনভয়েসের সংখ্যা (useSyncableCount): null = লোড হচ্ছে,
+   * 0 = নেই, -1/undefined = জানা নেই (টিক-বক্স দেখায়, সংখ্যা নয়) */
+  count?: number | null;
 }) {
   const t = useText(feeSummaryText);
   const lang = useLang();
@@ -33,11 +38,41 @@ export default function InvoiceSyncFields({
     });
   };
 
+  const loading = count === null;
+  const none = count === 0;
+
+  // একটাই নির্দিষ্ট কার্ড: লোড হওয়ার সময় স্কেলেটন, ইনভয়েস না থাকলে ছোট লেখা,
+  // থাকলে টিক-বক্স - তাই মডালের উচ্চতা হঠাৎ লাফায় না।
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50/70 p-3 dark:border-slate-700 dark:bg-slate-800/40">
-      <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
-        {t.syncTitle}
-      </p>
+      <div className="mb-2 flex h-5 items-center justify-between gap-2">
+        <p className="text-[11px] font-semibold uppercase tracking-wide text-gray-500 dark:text-slate-400">
+          {t.syncTitle}
+        </p>
+        {loading ? (
+          <Skeleton className="h-[18px] w-24 rounded-full" />
+        ) : count != null && count > 0 ? (
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:bg-amber-950/50 dark:text-amber-300">
+            {t.syncCount(formatNumber(count, lang))}
+          </span>
+        ) : none ? (
+          <span className="rounded-full bg-gray-200 px-2 py-0.5 text-[11px] font-semibold text-gray-600 dark:bg-slate-700 dark:text-slate-300">
+            {t.syncNoneBadge}
+          </span>
+        ) : null}
+      </div>
+      {/* নির্দিষ্ট উচ্চতা (টিক-বক্স + ব্যাখ্যার সমান) - স্কেলেটন থেকে লেখা বা
+          টিক-বক্সে বদলালে কার্ড ধাক্কা খায় না। */}
+      <div className="min-h-[2.75rem]">
+      {loading ? (
+        <div className="space-y-2.5 pt-0.5">
+          <Skeleton className="h-4 w-3/4" />
+          <Skeleton className="ms-6 h-3 w-1/2" />
+        </div>
+      ) : none ? (
+        <p className="pt-0.5 text-xs leading-5 text-gray-600 dark:text-slate-300">{t.syncNone}</p>
+      ) : (
+      <>
       <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-slate-200">
         <input
           type="checkbox"
@@ -64,6 +99,9 @@ export default function InvoiceSyncFields({
           </select>
         </div>
       )}
+      </>
+      )}
+      </div>
     </div>
   );
 }

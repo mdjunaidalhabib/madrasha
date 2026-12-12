@@ -480,6 +480,19 @@ export const getFeePreview = async (req: Request, res: Response) => {
   }
 };
 
+/** Combined fee total for a bulk approve (body { ids }) - see
+ * FeeService.previewStudentFeesSummary. */
+export const getFeePreviewSummary = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = Number(req.tenant?.madrasa_id);
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids : [];
+    const data = await feeService.previewStudentFeesSummary(madrasaId, ids);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithError(res, error, "GET STUDENT FEE PREVIEW SUMMARY ERROR:");
+  }
+};
+
 /** ছাপার ভর্তি ফরমে শিক্ষার্থীর নিজের ভর্তি ফি ও মাসিক ফি - শুধু পড়ে
  * (see FeeService.admissionFormFees). */
 export const getAdmissionFormFees = async (req: Request, res: Response) => {

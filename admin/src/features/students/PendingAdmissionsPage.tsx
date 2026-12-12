@@ -3,6 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { studentPath } from "./studentRoute";
 import { admissionApi } from "../../services/phase1Api";
 import { studentFeeDiscountApi, type FeePreviewRow } from "../../services/phase2Api";
+import { AdmissionFeeTotals, AdmissionFeeWhen } from "./AdmissionFeeTotals";
+import { admissionFeeTotalsText } from "./AdmissionFeeTotals.text";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -12,7 +14,7 @@ import { SkeletonTable, SkeletonText } from "@madrasha/shared-ui/src/components/
 import AdmissionFormPrintButton from "../../components/admission/AdmissionFormPrintButton";
 import AdmissionSourceBadge, { useAdmissionSourceLabel } from "../../components/admission/AdmissionSourceBadge";
 import { normalizeBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
-import { useText, getText, commonText, useIsMadrasa, useLang, localizeDigits } from "@madrasha/shared-ui/src/i18n";
+import { useText, getText, commonText, useIsMadrasa, useLang, localizeDigits, formatNumber, getLang } from "@madrasha/shared-ui/src/i18n";
 import { admissionReviewText } from "./admissionReview.text";
 import { admissionText } from "../../components/admission/admission.text";
 import { admissionProgressText } from "./admissionReview.progress.text";
@@ -360,11 +362,30 @@ const PendingAdmissionsPage = () => {
     }
   };
 
-  const handleBulkApprove = (students: PendingStudent[]) => {
+  const handleBulkApprove = async (students: PendingStudent[]) => {
     if (students.length === 0) return;
+    // মোট কত বিল হবে - শুধু তথ্যের জন্য; হিসাব না পেলেও অনুমোদন আটকায় না।
+    let totalLine = "";
+    try {
+      setBulkBusy(true);
+      const res = await studentFeeDiscountApi.summary(students.map((student) => Number(student.id)));
+      const sum = res.data?.data;
+      if (sum && sum.students > 0) {
+        const ft = getText(admissionFeeTotalsText);
+        const money = (v: number) => `৳${formatNumber(v, getLang())}`;
+        totalLine =
+          " " +
+          ft.bulkTotal(countText(sum.students), money(sum.now_total)) +
+          (sum.monthly_total > 0 ? ` · ${ft.bulkMonthly(money(sum.monthly_total))}` : "");
+      }
+    } catch (err) {
+      logger.error("BULK ADMISSION FEE SUMMARY ERROR:", err);
+    } finally {
+      setBulkBusy(false);
+    }
     useConfirmStore.getState().show({
       title: t.approveTitle,
-      message: t.approveMessage(countText(students.length)),
+      message: t.approveMessage(countText(students.length)) + totalLine,
       confirmText: t.approveConfirm,
       onConfirm: async () => {
         setBulkBusy(true);
@@ -856,18 +877,8 @@ const PendingAdmissionsPage = () => {
                         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
                           <span className="text-gray-700 dark:text-slate-300">
                             {row.name}{" "}
-                            <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 dark:bg-slate-800 dark:text-slate-400">
-                              {t.frequency[row.frequency]}
-                            </span>{" "}
+                            <AdmissionFeeWhen row={row} />{" "}
                             <span className="text-gray-400 dark:text-slate-500">৳{row.amount}</span>
-                            {row.examLinked && (
-                              <span
-                                title={t.examLinkedTitle}
-                                className="rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-950/40 dark:text-purple-400"
-                              >
-                                {t.billedOnExam}
-                              </span>
-                            )}
                             {row.waivedAmount > 0 && (
                               <>
                                 <span className="text-purple-600 dark:text-purple-400">{t.discountAmt(String(row.waivedAmount))}</span>
@@ -938,6 +949,7 @@ const PendingAdmissionsPage = () => {
                       </div>
                     );
                   })}
+                  <AdmissionFeeTotals rows={feePreview} />
                 </div>
               )}
             </div>

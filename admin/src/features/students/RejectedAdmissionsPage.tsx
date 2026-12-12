@@ -9,6 +9,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { studentPath } from "./studentRoute";
 import { admissionApi } from "../../services/phase1Api";
 import { studentFeeDiscountApi, type FeePreviewRow } from "../../services/phase2Api";
+import { AdmissionFeeTotals, AdmissionFeeWhen } from "./AdmissionFeeTotals";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -608,18 +609,8 @@ const RejectedAdmissionsPage = () => {
                       >
                         <span className="text-gray-700 dark:text-slate-300">
                           {row.name}{" "}
-                          <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-500 dark:bg-slate-800 dark:text-slate-400">
-                            {t.frequency[row.frequency]}
-                          </span>{" "}
+                          <AdmissionFeeWhen row={row} />{" "}
                           <span className="text-gray-400 dark:text-slate-500">৳{row.amount}</span>
-                          {row.examLinked && (
-                            <span
-                              title={t.examLinkedTitleShort}
-                              className="ms-1 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:bg-purple-950/40 dark:text-purple-400"
-                            >
-                              {t.billedOnExam}
-                            </span>
-                          )}
                           {row.waivedAmount > 0 && (
                             <>
                               <span className="text-purple-600 dark:text-purple-400">{t.discountAmt(localizeDigits(row.waivedAmount, lang))}</span>
@@ -630,6 +621,7 @@ const RejectedAdmissionsPage = () => {
                       </div>
                     );
                   })}
+                  <AdmissionFeeTotals rows={feePreview} />
                 </div>
               )}
               <p className="mt-1 text-[11px] text-gray-400 dark:text-slate-500">

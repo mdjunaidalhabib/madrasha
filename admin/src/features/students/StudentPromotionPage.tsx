@@ -2,9 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cachedGet } from "../../services/api";
 import {
   promotionApi,
+  type PromotionBillingGroup,
   type PromotionPreviewRow,
   type PromotionTargetRow,
 } from "../../services/phase1Api";
+import { PromotionBillingOutcome, PromotionBillingPreview, type PromotionOutcome } from "./PromotionBilling";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
@@ -80,7 +82,10 @@ const StudentPromotionPage = () => {
     key: string;
     rows: PromotionTargetRow[];
     token: string;
+    /** undefined = backend পুরোনো (ফি প্রিভিউ নেই), null = হিসাব করা যায়নি */
+    billing: PromotionBillingGroup[] | null | undefined;
   } | null>(null);
+  const [outcome, setOutcome] = useState<PromotionOutcome | null>(null);
   const sourceKey = JSON.stringify([fromDivision, fromClass, fromYear, examId]);
   const latestSourceKey = useRef(sourceKey);
   latestSourceKey.current = sourceKey;
@@ -104,6 +109,7 @@ const StudentPromotionPage = () => {
     decisions: selectedRows.map((row) => ({ student_id: row.student_id, status: row.status })),
   };
   const targetKey = JSON.stringify(payload);
+  const fromClassName = fromClasses.find((item) => String(item.class_id) === fromClass)?.class_name_bn ?? null;
   const validTarget = targetPreview?.key === targetKey ? targetPreview : null;
 
   const loadDivisions = useCallback(async () => {
@@ -230,6 +236,7 @@ const StudentPromotionPage = () => {
         key: targetKey,
         rows: res.data.data.rows,
         token: res.data.data.preview_token,
+        billing: res.data.data.billing,
       });
     } catch (err: any) {
       useToastStore
@@ -249,7 +256,18 @@ const StudentPromotionPage = () => {
         ...payload,
         preview_token: validTarget!.token,
       });
-      const data = (res.data as any)?.data;
+      const data = res.data?.data;
+      // বিলের ফলাফল পেজে স্থায়ী বক্সে দেখানো হয়; বিল ব্যর্থ হলে "আবার চেষ্টা"
+      // এই শ্রেণি+সেশনগুলোতেই চলে।
+      const scopeMap = new Map<string, { class_id: number; session_id: number }>();
+      for (const row of validTarget!.rows) {
+        if (row.status === "TRANSFERRED" || row.session_id == null) continue;
+        scopeMap.set(`${row.class_id}:${row.session_id}`, { class_id: row.class_id, session_id: row.session_id });
+      }
+      if (data) {
+        setOutcome({ result: data, scopes: [...scopeMap.values()] });
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       useToastStore
         .getState()
         .show(
@@ -283,6 +301,8 @@ const StudentPromotionPage = () => {
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{t.subtitle}</p>
         </div>
+
+        {outcome && <PromotionBillingOutcome outcome={outcome} onDismiss={() => setOutcome(null)} />}
 
         {/* FROM section */}
         <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
@@ -607,6 +627,9 @@ const StudentPromotionPage = () => {
                   {t.targetPreview} ({validTarget.rows.length})
                 </h3>
                 <p className="mb-3 text-sm text-gray-500 dark:text-slate-400">{t.previewNotice}</p>
+                <div className="mb-4">
+                  <PromotionBillingPreview groups={validTarget.billing} fromClassName={fromClassName} />
+                </div>
                 <div className="overflow-x-auto">
                   <table className="w-full whitespace-nowrap text-left text-sm dark:text-slate-200">
                     <thead>
@@ -670,6 +693,7 @@ const StudentPromotionPage = () => {
       <Modal
         open={confirmOpen}
         title={t.confirmTitle}
+        maxWidthClassName="max-w-2xl"
         onClose={() => {
           if (!executing) setConfirmOpen(false);
         }}
@@ -682,6 +706,11 @@ const StudentPromotionPage = () => {
             String(summary.TRANSFERRED),
           )}
         </p>
+        {validTarget?.billing !== undefined && (
+          <div className="mt-4 max-h-[50vh] overflow-y-auto">
+            <PromotionBillingPreview groups={validTarget?.billing} fromClassName={fromClassName} />
+          </div>
+        )}
         <div className="mt-4 flex justify-end gap-2">
           <button
             type="button"

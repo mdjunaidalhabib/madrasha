@@ -11,6 +11,8 @@ vi.mock("../../fee/fee.service", () => ({
   feeService: {
     ensureSessionFeeStructures: vi.fn().mockResolvedValue({ copied: 0, invoicesCreated: 0 }),
     backfillInvoicesForAllStudents: vi.fn().mockResolvedValue({ totalStudents: 0, studentsProcessed: 0, invoicesCreated: 0, failed: 0 }),
+    previewPromotionBilling: vi.fn().mockResolvedValue([]),
+    sumStudentInvoicesInSessions: vi.fn().mockResolvedValue(0),
   },
 }));
 // আগের সেশনের বকেয়া carry forward after promotion - mocked, no DB.
