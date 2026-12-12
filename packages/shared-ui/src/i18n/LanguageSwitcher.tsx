@@ -10,8 +10,11 @@ import { LANGUAGE_LABELS } from "./types";
 export default function LanguageSwitcher({
   className = "",
   dropUp = false,
+  size = "sm",
 }: {
   className?: string;
+  /** "md" = 40px rounded-xl, matching the admin topbar session/plan controls. */
+  size?: "sm" | "md";
   /** Open the menu above the button (e.g. in a bottom drawer footer). */
   dropUp?: boolean;
 }) {
@@ -72,7 +75,7 @@ export default function LanguageSwitcher({
         aria-controls={open ? menuId : undefined}
         aria-label={`${label}: ${LANGUAGE_LABELS[lang]}`}
         title="বাংলা / English"
-        className={`inline-flex h-8 items-center gap-1.5 rounded-full border border-teal-200 bg-white py-1 pe-2.5 ps-1 text-xs font-medium text-teal-800 motion-safe:transition-colors hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 focus-visible:ring-offset-2 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:border-teal-600 dark:hover:bg-slate-800 dark:focus-visible:ring-offset-slate-900 ${open ? "ring-2 ring-teal-500/10 dark:ring-teal-400/20" : ""}`}
+        className={`inline-flex items-center gap-1.5 border border-teal-200 bg-white font-medium ${size === "md" ? "h-10 rounded-xl pe-3 ps-2 text-sm" : "h-8 rounded-full py-1 pe-2.5 ps-1 text-xs"} text-teal-800 motion-safe:transition-colors hover:border-teal-400 hover:bg-teal-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500/40 focus-visible:ring-offset-2 dark:border-teal-800 dark:bg-slate-900 dark:text-teal-300 dark:hover:border-teal-600 dark:hover:bg-slate-800 dark:focus-visible:ring-offset-slate-900 ${open ? "ring-2 ring-teal-500/10 dark:ring-teal-400/20" : ""}`}
       >
         <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-teal-50 text-teal-700 dark:bg-teal-950 dark:text-teal-300">
           <Globe size={14} strokeWidth={1.6} aria-hidden="true" />

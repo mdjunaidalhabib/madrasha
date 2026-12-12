@@ -35,6 +35,7 @@ import {
   GraduationCap,
   Receipt,
   Video,
+  PlayCircle,
   X,
 } from "lucide-react";
 
@@ -293,6 +294,19 @@ export default function Sidebar({ closeSidebar }: SidebarProps) {
             </div>
           );
         })}
+      {/* Fixed entry (not part of the server menu): open to every user, even
+          before the super admin has added any video. */}
+      <NavLink
+        to="/tutorials"
+        onClick={handleClick}
+        onMouseEnter={() => prefetchAdminRoute("tutorials")}
+        onFocus={() => prefetchAdminRoute("tutorials")}
+        title={collapsed ? t.tutorials : undefined}
+        className={({ isActive }) => navItemClass(isActive)}
+      >
+        <PlayCircle size={18} />
+        {!collapsed && <span>{t.tutorials}</span>}
+      </NavLink>
     </AdminSidebarShell>
   );
 }

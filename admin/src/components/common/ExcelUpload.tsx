@@ -162,20 +162,6 @@ const ExcelUpload = <T,>({
             className="hidden"
           />
         </label>
-
-        {requiredColumns.length > 0 && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-500 dark:text-slate-400">{t.requiredColumns}:</span>
-            {requiredColumns.map((column) => (
-              <span
-                key={column}
-                className="rounded-md bg-red-50 px-2 py-0.5 font-mono text-[11px] text-red-700 dark:bg-red-950/40 dark:text-red-400"
-              >
-                {column}
-              </span>
-            ))}
-          </div>
-        )}
       </div>
     );
   }

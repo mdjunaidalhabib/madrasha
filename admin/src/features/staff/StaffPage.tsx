@@ -14,7 +14,6 @@ import BulkPersonnelUploadModal, {
   type BulkPersonnelResult,
 } from "../../components/common/BulkPersonnelUploadModal";
 import { bulkImportText } from "../../components/common/bulkImport.text";
-import { Upload } from "lucide-react";
 
 export interface StaffFormData {
   name_bn: string;
@@ -245,18 +244,18 @@ const StaffPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
-      <h1 className="text-3xl font-bold text-center mb-6 dark:text-slate-100">
-        {t.staffRegistration}
-      </h1>
-      <div className="mb-4 flex justify-end">
+    <div className="max-w-6xl mx-auto p-3 sm:p-6">
+      {/* মোবাইলে: শিরোনামের নিচে ডান পাশে ছোট বাটন; বড় স্ক্রিনে: শিরোনামের ডানে */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-center relative gap-1.5 sm:gap-3 mb-3 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-center break-words dark:text-slate-100">
+          {t.staffRegistration}
+        </h1>
         <button
           type="button"
           onClick={() => setBulkOpen(true)}
           disabled={loading}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+          className="self-end sm:self-auto sm:absolute sm:end-0 sm:top-1/2 sm:-translate-y-1/2 bg-green-600 hover:bg-green-700 text-white px-2.5 py-1 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-normal whitespace-nowrap disabled:opacity-50"
         >
-          <Upload className="h-4 w-4" aria-hidden="true" />
           {t.bulkUpload}
         </button>
       </div>

@@ -47,7 +47,7 @@ export interface ExcelAdmissionRow {
   blood_group?: string;
   /** 1 = আবাসিক, 2 = অনাবাসিক (text also accepted). */
   residency_type?: string | number;
-  /** 1 = এতিম, 0 = না (হ্যাঁ/না also accepted). */
+  /** 1 = এতিম, 2 = এতিম নয় (হ্যাঁ/না also accepted; old 0/blank = না). */
   is_orphan?: string | number;
   previous_institution?: string;
   previous_result?: string;
@@ -68,7 +68,7 @@ export const toResidencyType = (value: unknown): number | null => {
   return null;
 };
 
-/** Excel cell → is_orphan (1/0). */
+/** Excel cell → is_orphan (1/0): 1 = এতিম; 2, 0 or blank = এতিম নয়. */
 export const toOrphanFlag = (value: unknown): number => {
   const v = String(value ?? "").trim().toLowerCase();
   return ["1", "yes", "y", "true", "হ্যাঁ", "হ্যা", "এতিম"].includes(v) ? 1 : 0;
@@ -278,7 +278,7 @@ const BulkAdmissionModal = ({
       upload={{
         templateLabel: t.stepTemplate,
         uploadLabel: t.stepUpload,
-        hints: [t.requiredFieldsHint, t.genderHint, t.residencyOrphanHint, t.idHint],
+        hints: [t.requiredFieldsHint, t.guideSheetHint],
         downloadLabel: t.downloadTemplate,
         buttonText: t.uploadAdmissionExcel,
         requiredColumns,

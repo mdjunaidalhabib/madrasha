@@ -442,17 +442,17 @@ const TeacherPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-6xl mx-auto p-6">
+    <div className="max-w-6xl mx-auto p-3 sm:p-6">
       <ProgressOverlay {...progressTask.overlayProps} />
-      <div className="relative mb-6">
-        <h1 className="text-3xl font-bold text-center dark:text-slate-100">
+      {/* মোবাইলে: শিরোনামের নিচে ডান পাশে ছোট বাটন; বড় স্ক্রিনে: শিরোনামের ডানে */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-center relative gap-1.5 sm:gap-3 mb-3 sm:mb-6">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-center break-words dark:text-slate-100">
           {t.teacherRegistration}
         </h1>
-
         <button
           type="button"
           onClick={() => setBulkModalOpen(true)}
-          className="absolute end-0 top-1/2 -translate-y-1/2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg text-sm font-semibold"
+          className="self-end sm:self-auto sm:absolute sm:end-0 sm:top-1/2 sm:-translate-y-1/2 bg-green-600 hover:bg-green-700 text-white px-2.5 py-1 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-normal whitespace-nowrap"
         >
           {t.bulkUpload}
         </button>

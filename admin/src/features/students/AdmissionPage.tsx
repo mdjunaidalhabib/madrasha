@@ -582,7 +582,7 @@ const AdmissionPage = () => {
       father_name: "Abdul Karim", father_name_en: "Abdul Karim", father_occupation: "Business",
       mother_name: "Amina", mother_name_en: "Amina", mother_occupation: "Home maker",
       reference_name: "Mawlana Abdur Rahim", reference_phone: "01800000000",
-      blood_group: "B+", residency_type: "1", is_orphan: "0",
+      blood_group: "B+", residency_type: "1", is_orphan: "2",
       division: "Dhaka", district: "Dhaka", thana: "Mirpur", village: "Kazipara",
     };
     const sampleRow = columns.map((column) => sample[column.key] ?? "");
@@ -633,6 +633,16 @@ const AdmissionPage = () => {
       ["ID", t.guideName],
       [1, t.male],
       [2, t.female],
+      [],
+      [t.residencyGuide],
+      ["ID", t.guideName],
+      [1, t.residential],
+      [2, t.nonResidential],
+      [],
+      [t.orphanGuide],
+      ["ID", t.guideName],
+      [1, t.orphanYes],
+      [2, t.orphanNo],
       [],
       [t.divisionGuide],
       ["ID", t.divisionName],
@@ -778,17 +788,18 @@ const AdmissionPage = () => {
   return (
     <div className="max-w-6xl mx-auto p-3 sm:p-6">
       <ProgressOverlay {...progressTask.overlayProps} />
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-center relative gap-2 sm:gap-3 mb-6">
-        <button
-          type="button"
-          onClick={() => setBulkModalOpen(true)}
-          className="self-end sm:self-auto sm:absolute sm:end-0 sm:top-1/2 sm:-translate-y-1/2 bg-green-600 hover:bg-green-700 text-white px-3 py-1.5 sm:px-4 sm:py-2 rounded-lg text-xs sm:text-sm font-normal whitespace-nowrap"
-        >
-          {t.bulkUpload}
-        </button>
+      {/* মোবাইলে: শিরোনামের নিচে ডান পাশে ছোট বাটন; বড় স্ক্রিনে: শিরোনামের ডানে */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-center relative gap-1.5 sm:gap-3 sm:mb-6">
         <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-center break-words">
           {t.pageTitle}
         </h1>
+        <button
+          type="button"
+          onClick={() => setBulkModalOpen(true)}
+          className="self-end sm:self-auto sm:absolute sm:end-0 sm:top-1/2 sm:-translate-y-1/2 bg-green-600 hover:bg-green-700 text-white px-2.5 py-1 sm:px-4 sm:py-2 rounded-md sm:rounded-lg text-xs sm:text-sm font-normal whitespace-nowrap"
+        >
+          {t.bulkUpload}
+        </button>
       </div>
 
       <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-6">

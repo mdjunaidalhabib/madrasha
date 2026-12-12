@@ -31,6 +31,16 @@ export const toGenderNumber = (value: unknown): 1 | 2 | null => {
   return null;
 };
 
+/**
+ * এতিম ফ্ল্যাগ সবসময় 1/0 সংরক্ষিত হয়। Excel-এ 1 = এতিম, 2 = এতিম নয়
+ * (লিঙ্গ/আবাসনের মতো 1/2 কোড); পুরোনো শিটের 0 বা খালি ঘরও "এতিম নয়"।
+ */
+export const toOrphanFlag = (value: unknown): 0 | 1 => {
+  if (value === true) return 1;
+  const v = String(value ?? "").trim().toLowerCase();
+  return ["1", "yes", "y", "true", "হ্যাঁ", "হ্যা", "এতিম"].includes(v) ? 1 : 0;
+};
+
 export const toDateOrNull = (value: unknown): Date | null => {
   const v = clean(value as string | null);
   return v ? new Date(v) : null;

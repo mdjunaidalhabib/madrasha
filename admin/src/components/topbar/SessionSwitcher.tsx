@@ -59,7 +59,7 @@ export default function SessionSwitcher({ compact = false }: { compact?: boolean
           showsRunning
             ? "border-teal-200 text-teal-800 hover:border-teal-400 dark:border-teal-800 dark:text-teal-200"
             : "border-amber-300 bg-amber-50 text-amber-800 hover:border-amber-400 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200"
-        } ${compact ? "h-7 rounded-full ps-6 pe-6 text-xs" : "h-10 rounded-xl ps-7 pe-8 text-sm"}`}
+        } ${compact ? "h-8 rounded-full ps-6 pe-6 text-xs" : "h-10 rounded-xl ps-7 pe-8 text-sm"}`}
       >
         <option value="active">{activeOptionLabel}</option>
         {others.map((session) => (

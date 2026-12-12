@@ -1,15 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import {
   Search,
-  Printer,
   Pencil,
   RefreshCw,
   Trophy,
   Undo2,
   Trash2,
   Eye,
+  UserRound,
   Table2,
   ArrowDownUp,
   ArrowLeftRight,
@@ -160,6 +160,24 @@ export default function FullResultTable({
   // মোট নম্বরের নিচের ছোট বার: পূর্ণমানের যোগফলের কত শতাংশ পেয়েছে।
   const fullTotal = subjectList.reduce((sum, book) => sum + Number(book.full_marks ?? 100), 0);
   const cleanLabel =(label: string) => label.replace(/^[^\p{L}\p{N}]+/u, "");
+  // পূর্ণমানের শতাংশ - গ্রেডের নাম প্রতিষ্ঠানভেদে আলাদা, তাই রঙ শতাংশ থেকে।
+  const percentOf = (student: Summary) =>
+    fullTotal > 0 ? Math.min(100, Math.max(0, (Number(student.total) / fullTotal) * 100)) : 0;
+  const toneOf = (status: string, pct: number) =>
+    status === "FAIL"
+      ? "fail"
+      : status === "ABSENT"
+        ? "absent"
+        : pct >= 80
+          ? "top"
+          : pct >= 70
+            ? "high"
+            : pct >= 60
+              ? "good"
+              : pct >= 50
+                ? "mid"
+                : "low";
+  const summaryColumns = (isMadrasa ? 7 : 6);
 
   const rawStatus = dataList[0]?.publish_status;
   const alreadyPublished = rawStatus === "PUBLISHED";
@@ -271,10 +289,6 @@ export default function FullResultTable({
               {cleanLabel(alreadyPublished ? t.correctAll : t.editMarks)}
             </button>
           )}
-          <button type="button" onClick={() => window.print()} className="full-result-button">
-            <Printer size={15} />
-            {c.print}
-          </button>
           {onRecalculate && (isProcessing || alreadyPublished) && (
             <button
               type="button"
@@ -369,14 +383,29 @@ export default function FullResultTable({
           <table className="full-result-table">
             <caption className="sr-only">{t.title}</caption>
             <thead>
-              <tr>
-                <th scope="col" className="full-result-roll">
+              <tr className="full-result-group-row">
+                <th scope="col" rowSpan={2} className="full-result-roll">
                   {t.roll}
                 </th>
-                <th scope="col" className="full-result-student">
+                <th scope="col" rowSpan={2} className="full-result-student">
                   {t.studentName}
                   <span className="full-result-header-sub">{t.regNo}</span>
                 </th>
+                {subjectList.length > 0 && (
+                  <th scope="colgroup" colSpan={subjectList.length} className="full-result-group">
+                    <span>{t.groupSubjects}</span>
+                  </th>
+                )}
+                <th
+                  scope="colgroup"
+                  colSpan={summaryColumns}
+                  className="full-result-group full-result-group-summary full-result-summary-start"
+                >
+                  <span>{t.groupSummary}</span>
+                </th>
+                {hasActions && <th scope="col" className="full-result-action-cell print:hidden" aria-hidden="true" />}
+              </tr>
+              <tr className="full-result-head-row">
                 {subjectList.map((book) => (
                   <th scope="col" key={book.book_id} className="full-result-subject">
                     <span className="full-result-subject-name">
@@ -397,19 +426,19 @@ export default function FullResultTable({
                     {book.is_miyari && <span className="full-result-miyari">{t.miyari}</span>}
                   </th>
                 ))}
-                <th scope="col" className="full-result-summary-start">
+                <th scope="col" className="is-zone full-result-summary-start">
                   {t.total}
                 </th>
-                <th scope="col">{t.average}</th>
-                <th scope="col">{t.generalGrade}</th>
-                {isMadrasa && <th scope="col">{t.madrasaGrade}</th>}
-                <th scope="col">{t.resultState}</th>
-                <th scope="col" title={t.placeTitle}>
+                <th scope="col" className="is-zone">{t.average}</th>
+                <th scope="col" className="is-zone">{t.generalGrade}</th>
+                {isMadrasa && <th scope="col" className="is-zone">{t.madrasaGrade}</th>}
+                <th scope="col" className="is-zone">{t.resultState}</th>
+                <th scope="col" className="is-zone" title={t.placeTitle}>
                   {t.place}
                 </th>
-                <th scope="col">{t.rank}</th>
+                <th scope="col" className="is-zone">{t.rank}</th>
                 {hasActions && (
-                  <th scope="col" className="print:hidden">
+                  <th scope="col" className="is-zone full-result-action-cell print:hidden">
                     {t.actions}
                   </th>
                 )}
@@ -445,17 +474,33 @@ export default function FullResultTable({
                     student.place_no >= 1 &&
                     student.place_no <= 3 &&
                     status === "PASS";
+                  const pct = percentOf(student);
+                  const tone = toneOf(status, pct);
                   return (
-                    <tr key={student.student_id} data-status={status}>
+                    <tr
+                      key={student.student_id}
+                      data-status={status}
+                      data-top={topRank ? student.place_no ?? undefined : undefined}
+                    >
                       <td className="full-result-roll">
                         <span className="full-result-roll-chip">
                           {student.roll == null ? "-" : num(student.roll)}
                         </span>
                       </td>
                       <td className="full-result-student">
-                        <div className="full-result-name">{student.name_bn}</div>
-                        <div className="full-result-reg">
-                          {t.regNo}: {num(student.registration_no)}
+                        <div className="full-result-identity">
+                          <span
+                            className="full-result-avatar"
+                            aria-hidden="true"
+                          >
+                            <UserRound size={20} strokeWidth={2.2} />
+                          </span>
+                          <div className="min-w-0">
+                            <div className="full-result-name">{student.name_bn}</div>
+                            <div className="full-result-reg">
+                              {t.regNo}: {num(student.registration_no)}
+                            </div>
+                          </div>
                         </div>
                       </td>
                       {subjectList.map((book) => {
@@ -464,6 +509,11 @@ export default function FullResultTable({
                           mark ? { ...mark, pass_mark: book.pass_mark } : undefined,
                           failMark,
                         );
+                        const high =
+                          result !== "fail" &&
+                          result !== "absent" &&
+                          mark != null &&
+                          Number(mark.mark) >= Number(book.full_marks ?? 100) * 0.8;
                         return (
                           <td
                             key={book.book_id}
@@ -473,37 +523,37 @@ export default function FullResultTable({
                                 ? "full-result-mark-fail"
                                 : result === "absent"
                                   ? "full-result-mark-absent"
-                                  : "")
+                                  : high
+                                    ? "full-result-mark-high"
+                                    : "")
                             }
                           >
                             <span>{getMark(student, book.book_id)}</span>
                           </td>
                         );
                       })}
-                      <td className="full-result-summary-start">
+                      <td className="is-zone full-result-summary-start">
                         {absent ? (
                           "-"
                         ) : (
-                          <>
+                          <span
+                            className="full-result-ring"
+                            data-tone={tone}
+                            style={{ "--fr-pct": pct } as CSSProperties}
+                            title={t.percentTitle + ": " + num(pct.toFixed(1)) + "%"}
+                          >
                             <span className="full-result-total-value">{num(student.total)}</span>
-                            {fullTotal > 0 && (
-                              <span className="full-result-bar" aria-hidden="true">
-                                <span
-                                  style={{
-                                    width: `${Math.min(100, Math.max(0, (Number(student.total) / fullTotal) * 100))}%`,
-                                  }}
-                                />
-                              </span>
-                            )}
-                          </>
+                          </span>
                         )}
                       </td>
-                      <td className="full-result-average">
+                      <td className="is-zone full-result-average">
                         {absent ? "-" : num(Number(student.average).toFixed(2))}
                       </td>
-                      <td>
+                      <td className="is-zone">
                         {student.general_grade ? (
-                          <span className="full-result-grade">{student.general_grade}</span>
+                          <span className="full-result-grade" data-tone={tone}>
+                            {student.general_grade}
+                          </span>
                         ) : (
                           "-"
                         )}
@@ -512,9 +562,9 @@ export default function FullResultTable({
                         )}
                       </td>
                       {isMadrasa && (
-                        <td>
+                        <td className="is-zone">
                           {student.madrasa_grade ? (
-                            <span className="full-result-grade is-plain">
+                            <span className="full-result-grade is-plain" data-tone={tone}>
                               {student.madrasa_grade}
                             </span>
                           ) : (
@@ -522,12 +572,12 @@ export default function FullResultTable({
                           )}
                         </td>
                       )}
-                      <td>
+                      <td className="is-zone">
                         <span className="full-result-status" data-status={status}>
                           {statusLabel(status)}
                         </span>
                       </td>
-                      <td>
+                      <td className="is-zone">
                         <span
                           className="full-result-place"
                           data-medal={topRank ? student.place_no ?? undefined : undefined}
@@ -535,11 +585,11 @@ export default function FullResultTable({
                           {student.place_no == null ? "-" : num(student.place_no)}
                         </span>
                       </td>
-                      <td className="full-result-rank">
+                      <td className="is-zone full-result-rank">
                         {student.rank_no > 0 ? num(student.rank_no) : "-"}
                       </td>
                       {hasActions && (
-                        <td className="print:hidden">
+                        <td className="full-result-action-cell print:hidden">
                           <div className="full-result-row-actions">
                             {onView && (
                               <button
@@ -564,7 +614,7 @@ export default function FullResultTable({
                                 }
                                 className="full-result-row-action"
                               >
-                                <Pencil size={14} />
+                                <Pencil size={15} />
                                 <span>{cleanLabel(alreadyPublished ? t.correct : t.edit)}</span>
                               </button>
                             )}

@@ -5,10 +5,12 @@ type Props = {
   title: string;
   activeLabel: string;
   activeIcon?: LucideIcon;
+  /** Desktop-only blue title bar above the list (default on). */
+  showDesktopTitle?: boolean;
   children: ReactNode;
 };
 
-export default function ResponsiveSettingsMenu({ title, activeLabel, activeIcon: Icon = Settings2, children }: Props) {
+export default function ResponsiveSettingsMenu({ title, activeLabel, activeIcon: Icon = Settings2, showDesktopTitle = true, children }: Props) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -40,9 +42,11 @@ export default function ResponsiveSettingsMenu({ title, activeLabel, activeIcon:
         </span>
         <ChevronDown size={18} aria-hidden="true" className={`shrink-0 text-slate-400 transition-transform motion-reduce:transition-none ${open ? "rotate-180" : ""}`} />
       </button>
-      <div className="mb-2 hidden rounded-lg bg-blue-800 px-3 py-2 text-white lg:block">
-        <h2 className="text-base font-bold">{title}</h2>
-      </div>
+      {showDesktopTitle && (
+        <div className="mb-2 hidden rounded-lg bg-blue-800 px-3 py-2 text-white lg:block">
+          <h2 className="text-base font-bold">{title}</h2>
+        </div>
+      )}
       <nav
         id={panelId}
         aria-label={title}

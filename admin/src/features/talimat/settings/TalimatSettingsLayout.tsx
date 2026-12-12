@@ -1,6 +1,7 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { Settings2, Layers, ClipboardCheck, BarChart3, CalendarRange, Megaphone, Hash } from "lucide-react";
 import { prefetchAdminRoute } from "../../../app/routePrefetch";
+import ResponsiveSettingsMenu from "../../../components/settings/ResponsiveSettingsMenu";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { talimatSettingsText } from "./talimatSettings.text";
 
@@ -14,7 +15,7 @@ const SETTINGS_NAV_ITEMS = [
 ] as const;
 
 function navPillClass(isActive: boolean) {
-  return `group relative flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition sm:w-full ${
+  return `group relative flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
     isActive
       ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
       : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
@@ -31,18 +32,29 @@ function iconChipClass(isActive: boolean) {
 
 export default function TalimatSettingsLayout() {
   const t = useText(talimatSettingsText);
+  const { pathname } = useLocation();
+
+  // Same collapsible mobile menu as সাধারণ সেটিংস (ResponsiveSettingsMenu):
+  // below lg a single "current tab" button that opens the list; from lg up
+  // the full sidebar list, as before.
+  const activeItem = SETTINGS_NAV_ITEMS.find((item) => {
+    const path = `/talimat/settings/${item.key}`;
+    return pathname === path || pathname.startsWith(`${path}/`);
+  });
 
   return (
     <div className="max-w-6xl space-y-2">
-      <div className="flex items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500">
+      <div className="hidden items-center gap-2 text-sm font-semibold uppercase tracking-wide text-slate-400 dark:text-slate-500 lg:flex">
         <Settings2 size={16} />
         {t.settings}
       </div>
 
-      <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-        <nav
-          aria-label={t.settingsMenu}
-          className="flex shrink-0 gap-2 overflow-x-auto rounded-2xl border border-gray-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900 sm:w-64 sm:flex-col sm:overflow-visible"
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[256px_minmax(0,1fr)] lg:gap-6">
+        <ResponsiveSettingsMenu
+          title={t.settingsMenu}
+          activeLabel={activeItem ? t[activeItem.labelKey] : t.settingsMenu}
+          activeIcon={activeItem?.icon}
+          showDesktopTitle={false}
         >
           {SETTINGS_NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -59,15 +71,15 @@ export default function TalimatSettingsLayout() {
                     <span aria-hidden="true" className={iconChipClass(isActive)}>
                       <Icon size={15} />
                     </span>
-                    <span className="whitespace-nowrap sm:whitespace-normal">{t[item.labelKey]}</span>
+                    <span className="min-w-0">{t[item.labelKey]}</span>
                   </>
                 )}
               </NavLink>
             );
           })}
-        </nav>
+        </ResponsiveSettingsMenu>
 
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0">
           <Outlet />
         </div>
       </div>

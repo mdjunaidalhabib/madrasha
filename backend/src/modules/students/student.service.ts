@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { TransactionClient } from "../../shared/database/transaction";
 import { studentRepository, StudentRepository } from "./student.repository";
-import { isValidDate, clean, toNumber, toGenderNumber, toDateOrNull } from "../../shared/utils/parse.util";
+import { isValidDate, clean, toNumber, toGenderNumber, toDateOrNull, toOrphanFlag } from "../../shared/utils/parse.util";
 import { BadRequestError } from "../../shared/errors";
 import { STUDENT_REQUIRED_FIELDS, STUDENT_FIELD_MAP, STUDENT_BULK_UPDATE_FIELD_MAP } from "./student.constants";
 import {
@@ -84,7 +84,7 @@ const makeStudentData = (body: Record<string, any>, madrasaId: number) => ({
   age: toNumber(body.age),
   bloodGroup: clean(body.blood_group),
   residencyType: toNumber(body.residency_type),
-  isOrphan: toNumber(body.is_orphan) ?? 0,
+  isOrphan: toOrphanFlag(body.is_orphan),
   // Roll is assigned explicitly below by the server. Client-provided roll values
   // are rejected before this function is called.
   roll: null as number | null,
@@ -683,7 +683,9 @@ export class StudentService {
             }
             data[field] = num; // existence re-checked against real class ids below
           }
-        } else if (key === "age" || key === "residency_type" || key === "is_orphan") {
+        } else if (key === "is_orphan") {
+          data[field] = toOrphanFlag(value);
+        } else if (key === "age" || key === "residency_type") {
           data[field] = toNumber(value);
         } else {
           data[field] = clean(value);
@@ -870,10 +872,11 @@ export class StudentService {
           key === "division_id" ||
           key === "class_id" ||
           key === "previous_class_id" ||
-          key === "residency_type" ||
-          key === "is_orphan"
+          key === "residency_type"
         ) {
           data[field] = toNumber(body[key]);
+        } else if (key === "is_orphan") {
+          data[field] = toOrphanFlag(body[key]);
         } else if (key === "dob" || key === "admission_date") {
           const v = clean(body[key]);
           data[field] = v ? new Date(v as string) : null;

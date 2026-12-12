@@ -91,8 +91,8 @@ export default function Topbar({ openSidebar }: TopbarProps) {
 
         <div className="flex w-full shrink-0 items-center justify-end gap-2 xl:w-auto">
           <SessionSwitcher />
-          <PlanBadge />
-          <LanguageSwitcher />
+          <PlanBadge size="md" />
+          <LanguageSwitcher size="md" />
           <TutorialsButton className={actionBorderClass} />
           <ThemeToggle className={actionBorderClass} />
           <LockButton className={actionBorderClass} />
