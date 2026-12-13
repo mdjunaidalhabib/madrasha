@@ -14,6 +14,7 @@ export const ADMIN_NOTICES_LIMIT = 30;
 export const ADMIN_GALLERY_LIMIT = 50;
 export const ADMIN_SLIDES_LIMIT = 20;
 export const ADMIN_COMMITTEE_LIMIT = 50;
+export const WEBSITE_MESSAGES_LIMIT = 40;
 export const ADMIN_VIDEOS_LIMIT = 50;
 export const ADMIN_ADMISSIONS_LIMIT = 200;
 export const ADMIN_TEACHERS_LIMIT = 200;

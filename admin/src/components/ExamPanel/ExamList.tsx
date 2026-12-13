@@ -391,8 +391,10 @@ export default function ExamList({
             />
           )}
 
-          {visibleItems.map((e) => {
+          {visibleItems.map((e, index) => {
             const isEditing = editingId === e.id;
+            const pos = index + 1;
+            const serial = (pos < 10 ? formatNumber(0, lang) : "") + formatNumber(pos, lang);
             const scopedDivisions = e.divisions ?? [];
 
             return (
@@ -448,25 +450,36 @@ export default function ExamList({
                     </>
                   ) : (
                     <>
-                      <div className="flex items-center gap-2.5">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
                         {canReorder && (
                           <span
-                            className="cursor-grab text-slate-400 active:cursor-grabbing dark:text-slate-500"
+                            className="shrink-0 cursor-grab text-slate-400 active:cursor-grabbing dark:text-slate-500"
                             title={t.dragToMove}
                           >
                             <GripVertical size={18} />
                           </span>
                         )}
 
-                        {/* Stable institution-local exam number. */}
-                        <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-slate-200 px-1 text-xs font-semibold tabular-nums text-slate-600 dark:bg-slate-700 dark:text-slate-300">
-                          {formatNumber(e.local_no ?? (items.indexOf(e) + 1), lang)}
+                        {/* Position in the list (০১, ০২ …); the permanent local_no is the "আইডি" below. */}
+                        <span
+                          aria-label={t.serialN(serial)}
+                          className="flex h-6 min-w-7 shrink-0 items-center justify-center rounded-md border border-slate-200 bg-white px-1 text-xs font-semibold tabular-nums text-slate-600 dark:border-slate-600 dark:bg-slate-900 dark:text-slate-300"
+                        >
+                          {serial}
                         </span>
 
-                        <div>
-                          <p className="font-normal text-slate-800 dark:text-slate-100">
+                        <div className="min-w-0 flex-1">
+                          <p className="break-words font-normal leading-snug text-slate-800 dark:text-slate-100">
                             {e.name}
                           </p>
+                          {e.local_no != null && (
+                            <p
+                              title={t.idHint}
+                              className="text-[11px] leading-tight tabular-nums text-slate-400 dark:text-slate-500"
+                            >
+                              {t.idN(formatNumber(e.local_no, lang))}
+                            </p>
+                          )}
                           {divisions.length > 0 && (
                             <div className="mt-1 flex flex-wrap gap-1">
                               {scopedDivisions.length === 0 ? (

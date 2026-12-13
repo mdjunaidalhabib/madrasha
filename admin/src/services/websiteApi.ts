@@ -46,6 +46,9 @@ export type WebsiteSettingsPayload = {
   show_video_gallery?: 0 | 1;
   /** Homepage section layout { main, sidebar, bottom } (legacy: string[]); null = default. */
   section_order?: Record<string, string[]> | string[] | null;
+  footer_links?: WebsiteFooterLinks | null;
+  /** পাবলিক মেনুর নিজস্ব নাম (হেডার, মোবাইল মেনু, ফুটার); null = ডিফল্ট। */
+  nav_labels?: Partial<Record<string, string>> | null;
   facebook_url?: string;
   youtube_url?: string;
   instagram_url?: string;
@@ -68,6 +71,27 @@ export type WebsiteCommitteeMemberPayload = {
   designation?: string;
   photo_url?: string;
   phone?: string;
+  is_published?: 0 | 1;
+  sort_order?: number;
+};
+
+/** ফুটারের "প্রয়োজনীয় লিংক"। null = ডিফল্ট (সাইটের সেকশন লিংক, ডিফল্ট শিরোনাম)। */
+export type WebsiteFooterLinks = {
+  title?: string | null;
+  show_sections?: boolean;
+  links?: Array<{ label: string; url: string }>;
+};
+
+export type WebsiteMessageSection = "muhtamim" | "sovapoti";
+
+/** বাণী — each section (মুহতামিম/পরিচালক, সভাপতি) can list several people. */
+export type WebsiteMessagePayload = {
+  id?: number;
+  section: WebsiteMessageSection;
+  name: string;
+  designation?: string | null;
+  photo_url?: string | null;
+  message?: string | null;
   is_published?: 0 | 1;
   sort_order?: number;
 };
@@ -138,6 +162,11 @@ export async function saveWebsitePage(payload: WebsitePagePayload) {
   return res.data;
 }
 
+export async function deleteWebsitePage(pageKey: string) {
+  const res = await api.delete(`/website/admin/pages/${encodeURIComponent(pageKey)}`);
+  return res.data;
+}
+
 export async function saveWebsiteNotice(payload: WebsiteNoticePayload) {
   const res = await api.post("/website/admin/notices", payload);
   return res.data;
@@ -185,6 +214,16 @@ export async function saveWebsiteCommitteeMember(payload: WebsiteCommitteeMember
 
 export async function deleteWebsiteCommitteeMember(id: number) {
   const res = await api.delete(`/website/admin/committee/${id}`);
+  return res.data;
+}
+
+export async function saveWebsiteMessage(payload: WebsiteMessagePayload) {
+  const res = await api.post("/website/admin/messages", payload);
+  return res.data as { data: WebsiteMessagePayload };
+}
+
+export async function deleteWebsiteMessage(id: number) {
+  const res = await api.delete(`/website/admin/messages/${id}`);
   return res.data;
 }
 

@@ -66,6 +66,8 @@ export const talimatSettingsText = defineText({
     clearBlock: "ব্লক মুছুন",
     // class & book
     serialN: (n: string) => `ক্রম ${n}`,
+    idN: (n: string) => `আইডি ${n}`,
+    idHint: "স্থায়ী আইডি — Excel আপলোডে এই নম্বর ব্যবহার হয়; ক্রম বদলালেও এটা বদলায় না",
     deleteDivisionTitle: "{{division}} ডিলিট করুন",
     deleteDivisionMessage: "{{division}}টি ট্রাশে পাঠাতে চান? পরে ট্রাশ থেকে ফিরিয়ে আনা যাবে।",
     deleteAction: "ডিলিট করুন",
@@ -189,6 +191,8 @@ export const talimatSettingsText = defineText({
     endNoOf: (name) => `${name} — end number`,
     clearBlock: "Clear block",
     serialN: (n) => `Order ${n}`,
+    idN: (n) => `ID ${n}`,
+    idHint: "Permanent ID — used in Excel uploads; it does not change when you reorder",
     deleteDivisionTitle: "Delete {{division}}",
     deleteDivisionMessage: "Move this {{division}} to trash? It can be restored from trash later.",
     deleteAction: "Delete",

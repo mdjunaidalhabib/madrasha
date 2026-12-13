@@ -122,6 +122,7 @@ export async function resetWebsiteOnTx(tx: Prisma.TransactionClient, madrasaId: 
   await tx.websiteSlide.deleteMany({ where });
   await tx.websiteGallery.deleteMany({ where });
   await tx.websiteCommitteeMember.deleteMany({ where });
+  await tx.websiteMessage.deleteMany({ where });
   await tx.websiteVideo.deleteMany({ where });
   await tx.websiteSettings.deleteMany({ where });
   await tx.websiteSettings.create({ data: { madrasaId, ...template.settings, demoTeachers: template.teachers } });
@@ -173,4 +174,27 @@ async function copyWebsiteContentOnTx(
     await tx.websiteVideo.createMany({
       data: template.videos.map((row) => ({ madrasaId, ...row })),
     });
+  const messages = templateMessages(madrasaId, template);
+  if (messages.length) await tx.websiteMessage.createMany({ data: messages });
+}
+
+/** The template keeps one head + one president message in its settings
+ * block; the website now stores বাণী as a list, so they seed the list. */
+function templateMessages(madrasaId: number, template: WebsiteTemplate) {
+  const s = template.settings;
+  return ([
+    ["muhtamim", s.muhtamimName, s.muhtamimDesignation, s.muhtamimPhoto, s.muhtamimMessage],
+    ["sovapoti", s.sovapotiName, s.sovapotiDesignation, s.sovapotiPhoto, s.sovapotiMessage],
+  ] as const)
+    .filter(([, name, , , message]) => name?.trim() || message?.trim())
+    .map(([section, name, designation, photo, message]) => ({
+      madrasaId,
+      section,
+      name: (name?.trim() || (section === "muhtamim" ? "মুহতামিম" : "সভাপতি")).slice(0, 190),
+      designation: designation?.trim() || null,
+      photoUrl: photo?.trim() || null,
+      message: message?.trim() || null,
+      isPublished: 1,
+      sortOrder: 1,
+    }));
 }

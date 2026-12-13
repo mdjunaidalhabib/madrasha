@@ -9,6 +9,7 @@ export default function SectionCard({
   toggle,
   badge,
   actions,
+  className = "",
 }: {
   title: string;
   hint?: string;
@@ -20,10 +21,12 @@ export default function SectionCard({
   badge?: ReactNode;
   /** হেডারের ডান পাশে বাটনের মতো একটি অ্যাকশন (যেমনঃ "ডিফল্টে ফিরুন")। */
   actions?: ReactNode;
+  /** বাইরের র‍্যাপারে অতিরিক্ত ক্লাস (যেমনঃ গ্রিডে col-span)। */
+  className?: string;
 }) {
   const c = useText(commonText);
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div className={`min-w-0 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-slate-700 dark:bg-slate-900 ${className}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{title}</h2>

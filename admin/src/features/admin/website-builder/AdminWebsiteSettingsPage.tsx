@@ -21,6 +21,7 @@ import {
   Images,
   Link2,
   Megaphone,
+  Menu as MenuIcon,
   Palette,
   Pencil,
   Plus,
@@ -43,7 +44,6 @@ import SectionCard from "../../../components/settings/SectionCard";
 import { ToggleSwitch } from "../../../components/settings/ToggleSwitch";
 import InlineTextField from "../../../components/settings/InlineTextField";
 import InlineListField from "../../../components/settings/InlineListField";
-import InlineImageField from "../../../components/settings/InlineImageField";
 import { CLOUD_NOT_CONFIGURED_MSG, isPendingCloudUpload } from "../../../utils/cloudUpload";
 import {
   deleteWebsiteCommitteeMember,
@@ -57,11 +57,11 @@ import {
   saveWebsiteCommitteeMember,
   saveWebsiteGalleryItem,
   saveWebsiteNotice,
-  saveWebsitePage,
   saveWebsiteSettings,
   saveWebsiteSlide,
   saveWebsiteVideo,
   type WebsiteCommitteeMemberPayload,
+  type WebsiteMessagePayload,
   type WebsiteGalleryPayload,
   type WebsiteNoticePayload,
   type WebsitePagePayload,
@@ -71,6 +71,10 @@ import {
 } from "../../../services/websiteApi";
 import { useAuthStore, useIsWebsiteOnly } from "../../../store/authStore";
 import WebsiteTeachersManager from "./WebsiteTeachersManager";
+import WebsiteMessagesManager from "./WebsiteMessagesManager";
+import WebsitePagesManager from "./WebsitePagesManager";
+import FooterLinksCard from "./FooterLinksCard";
+import MenuLabelsCard, { menuLabelsText } from "./MenuLabelsCard";
 import { websiteTeachersText } from "./websiteTeachers.text";
 import type { WebsiteTeacher } from "../../../services/websiteApi";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -198,11 +202,12 @@ type TabKey =
   | "sovapoti"
   | "committee"
   | "teachers"
-  | "pages";
+  | "pages"
+  | "menu-names";
 
 const TAB_KEYS: readonly TabKey[] = [
   "donations", "general", "appearance", "notice-bar", "notices", "gallery",
-  "video", "slider", "muhtamim", "sovapoti", "committee", "teachers", "pages",
+  "video", "slider", "muhtamim", "sovapoti", "committee", "teachers", "pages", "menu-names",
 ];
 
 /** Admission (online form / admission section) is not part of the website-only package. */
@@ -320,6 +325,7 @@ function WebsiteThemePicker({
 
 export default function AdminWebsiteSettingsPage() {
   const t = useText(websiteText);
+  const menuText = useText(menuLabelsText);
   const lang = useLang();
   const c = useText(commonText);
   const user = useAuthStore((s) => s.user);
@@ -364,6 +370,8 @@ export default function AdminWebsiteSettingsPage() {
   const [pages, setPages] = useState<WebsitePagePayload[]>(defaultPages);
   const [notices, setNotices] = useState<WebsiteNoticePayload[]>([]);
   const [gallery, setGallery] = useState<WebsiteGalleryPayload[]>([]);
+  const [messages, setMessages] = useState<WebsiteMessagePayload[]>([]);
+  const [savingMessage, setSavingMessage] = useState(false);
   const [bulkUploading, setBulkUploading] = useState(false);
   const [bulkQueue, setBulkQueue] = useState<GalleryUploadItem[]>([]);
   const bulkDone = bulkQueue.filter((item) => item.status === "done" || item.status === "failed").length;
@@ -399,8 +407,6 @@ export default function AdminWebsiteSettingsPage() {
   }, [loading, user?.madrasa_id, resetSuccessKey, toast, t.resetSuccess]);
   const [savingToggle, setSavingToggle] = useState<string | null>(null);
 
-  const [editingPageIndex, setEditingPageIndex] = useState<number | null>(null);
-  const [pageDraft, setPageDraft] = useState<WebsitePagePayload | null>(null);
   const [savingPage, setSavingPage] = useState(false);
 
   // Add and edit actions share a dialog for each content type.
@@ -459,6 +465,7 @@ export default function AdminWebsiteSettingsPage() {
         if (Array.isArray(data?.videos)) setVideos(data.videos);
         if (Array.isArray(data?.slides)) setSlides(data.slides);
         if (Array.isArray(data?.committee)) setCommittee(data.committee);
+        if (Array.isArray(data?.messages)) setMessages(data.messages);
         if (Array.isArray(data?.manual_teachers)) {
           setManualTeachers(data.manual_teachers);
         }
@@ -511,7 +518,7 @@ export default function AdminWebsiteSettingsPage() {
     return result;
   };
 
-  const websiteSaving = Boolean(savingNotice || savingGallery || savingVideo || savingSlide || savingCommittee || savingToggle || savingPage || savingNoticeEdit || savingGalleryEdit || savingVideoEdit || savingSlideEdit || savingCommitteeEdit);
+  const websiteSaving = Boolean(savingMessage || savingNotice || savingGallery || savingVideo || savingSlide || savingCommittee || savingToggle || savingPage || savingNoticeEdit || savingGalleryEdit || savingVideoEdit || savingSlideEdit || savingCommitteeEdit);
 
   const resetWebsite = () => {
     if (resettingRef.current || loading || websiteSaving) return;
@@ -582,6 +589,28 @@ export default function AdminWebsiteSettingsPage() {
     }
   };
 
+  const saveNavLabels = async (next: WebsiteSettingsPayload["nav_labels"]) => {
+    try {
+      await queueSettingsSave({ nav_labels: next ?? null });
+      toast(menuText.saved, "success");
+    } catch (err) {
+      logger.error("SAVE WEBSITE MENU NAMES ERROR:", err);
+      toast((err as any)?.response?.data?.message || menuText.saveFailed, "error");
+      throw err;
+    }
+  };
+
+  const saveFooterLinks = async (next: WebsiteSettingsPayload["footer_links"]) => {
+    try {
+      await queueSettingsSave({ footer_links: next ?? null });
+      toast(t.saved, "success");
+    } catch (err) {
+      logger.error("SAVE WEBSITE FOOTER LINKS ERROR:", err);
+      toast((err as any)?.response?.data?.message || t.saveFailed, "error");
+      throw err;
+    }
+  };
+
   const saveSectionOrder = async (next: SectionLayout | null) => {
     const previous = formRef.current.section_order;
     setForm((prev) => ({ ...prev, section_order: next })); // optimistic
@@ -617,33 +646,6 @@ export default function AdminWebsiteSettingsPage() {
   addOrderItem("committee", "show_committee");
   if (!websiteOnly) addOrderItem("admission", "show_admission");
   if (donationAllowed) addOrderItem("donation", null, t.donationSection);
-
-  const startEditPage = (index: number) => {
-    setEditingPageIndex(index);
-    setPageDraft(pages[index]);
-  };
-
-  const cancelEditPage = () => {
-    setEditingPageIndex(null);
-    setPageDraft(null);
-  };
-
-  const savePage = async () => {
-    if (!pageDraft) return;
-    setSavingPage(true);
-    try {
-      await saveWebsitePage(pageDraft);
-      setPages((prev) => prev.map((p, i) => (i === editingPageIndex ? pageDraft : p)));
-      toast(t.pageSaved, "success");
-      setEditingPageIndex(null);
-      setPageDraft(null);
-    } catch (err) {
-      logger.error("SAVE WEBSITE PAGE ERROR:", err);
-      toast(t.pageSaveFailed, "error");
-    } finally {
-      setSavingPage(false);
-    }
-  };
 
   // ---------- Notices ----------
   const submitNotice = async () => {
@@ -1177,14 +1179,15 @@ export default function AdminWebsiteSettingsPage() {
     { key: "appearance", label: t.tabs["appearance"], icon: Palette },
     { key: "notice-bar", label: t.tabs["notice-bar"], icon: Megaphone },
     { key: "notices", label: t.tabs["notices"], icon: Bell, badge: notices.length },
+    { key: "slider", label: t.tabs["slider"], icon: GalleryHorizontalEnd, badge: slides.length },
     { key: "gallery", label: t.tabs["gallery"], icon: Images, badge: gallery.length },
     { key: "video", label: t.tabs["video"], icon: Video, badge: videos.length },
-    { key: "slider", label: t.tabs["slider"], icon: GalleryHorizontalEnd, badge: slides.length },
-    { key: "muhtamim", label: t.tabs["muhtamim"], icon: Quote },
-    { key: "sovapoti", label: t.tabs["sovapoti"], icon: Award },
+    { key: "muhtamim", label: t.tabs["muhtamim"], icon: Quote, badge: messages.filter((m) => m.section === "muhtamim").length },
+    { key: "sovapoti", label: t.tabs["sovapoti"], icon: Award, badge: messages.filter((m) => m.section === "sovapoti").length },
     { key: "committee", label: t.tabs["committee"], icon: Users, badge: committee.length },
     ...(websiteOnly ? [{ key: "teachers" as const, label: tt.tab, icon: GraduationCap, badge: manualTeachers.length }] : []),
     { key: "pages", label: t.pageContent, icon: FileText },
+    { key: "menu-names", label: menuText.tab, icon: MenuIcon },
     ...(donationAllowed ? [{ key: "donations" as const, label: lang === "bn" ? "অনুদান" : "Donations", icon: Heart }] : []),
   ];
 
@@ -1362,6 +1365,7 @@ export default function AdminWebsiteSettingsPage() {
             }}
             onSave={saveSectionOrder}
           />
+          <FooterLinksCard value={form.footer_links} onSave={saveFooterLinks} />
         </div>
       )}
 
@@ -1465,129 +1469,32 @@ export default function AdminWebsiteSettingsPage() {
         </div>
       )}
 
-      {tab === "muhtamim" && (
-        <div className="space-y-6">
-          <SectionCard
-            title={t.headMessage}
-          >
-            <div className="space-y-2">
-              <InlineTextField
-                label={c.name}
-                value={form.muhtamim_name || ""}
-                placeholder={t.headNamePlaceholder}
-                onSave={(v) => saveSettingsField("muhtamim_name", v)}
-              />
-              <InlineTextField
-                label={t.designation}
-                value={form.muhtamim_designation || ""}
-                placeholder={t.headDesignationPlaceholder}
-                onSave={(v) => saveSettingsField("muhtamim_designation", v)}
-              />
-              <InlineImageField
-                label={t.headPhoto}
-                value={form.muhtamim_photo}
-                folder="branding"
-                onSave={(v) => saveSettingsField("muhtamim_photo", v)}
-              />
-              <InlineTextField
-                label={t.message}
-                value={form.muhtamim_message || ""}
-                multiline
-                rows={6}
-                placeholder={t.headMessagePlaceholder}
-                onSave={(v) => saveSettingsField("muhtamim_message", v)}
-              />
-            </div>
-          </SectionCard>
-        </div>
+      {(tab === "muhtamim" || tab === "sovapoti") && (
+        <WebsiteMessagesManager
+          key={tab}
+          section={tab}
+          items={messages}
+          onItemsChange={setMessages}
+          onBusyChange={setSavingMessage}
+        />
       )}
 
-      {tab === "sovapoti" && (
-        <div className="space-y-6">
-          <SectionCard
-            title={t.presidentMessage}
-          >
-            <div className="space-y-2">
-              <InlineTextField
-                label={c.name}
-                value={form.sovapoti_name || ""}
-                placeholder={t.presidentNamePlaceholder}
-                onSave={(v) => saveSettingsField("sovapoti_name", v)}
-              />
-              <InlineTextField
-                label={t.designation}
-                value={form.sovapoti_designation || ""}
-                placeholder={t.presidentDesignationPlaceholder}
-                onSave={(v) => saveSettingsField("sovapoti_designation", v)}
-              />
-              <InlineImageField
-                label={t.presidentPhoto}
-                value={form.sovapoti_photo}
-                folder="branding"
-                onSave={(v) => saveSettingsField("sovapoti_photo", v)}
-              />
-              <InlineTextField
-                label={t.message}
-                value={form.sovapoti_message || ""}
-                multiline
-                rows={6}
-                placeholder={t.presidentMessagePlaceholder}
-                onSave={(v) => saveSettingsField("sovapoti_message", v)}
-              />
-            </div>
-          </SectionCard>
-        </div>
+      {tab === "menu-names" && (
+        <MenuLabelsCard
+          value={form.nav_labels}
+          hiddenKeys={[...(websiteOnly ? ["admission"] : []), ...(donationAllowed ? [] : ["donation"])]}
+          onSave={saveNavLabels}
+        />
       )}
 
       {tab === "pages" && (
-        <div className="space-y-6">
-          {pageDraft && createPortal(<WebsiteItemDialog open={editingPageIndex !== null && !!pageDraft} title={c.edit + " · " + t.pageContent} editing draft={pageDraft} original={editingPageIndex === null ? undefined : pages[editingPageIndex]} fields={[{ key: "title", label: t.contentTitle, required: true }, { key: "content", label: t.pageContent, type: "textarea" }]} saving={savingPage} icon={FileText} onChange={(patch) => setPageDraft(previous => previous ? { ...previous, ...patch } : previous)} onClose={cancelEditPage} onSubmit={savePage} />, document.body)}
-          <SectionCard
-            title={t.pageContent}
-            hint={t.pageContentHint}
-          >
-            <div className="space-y-3">
-              {pages.map((page, index) => websiteOnly && page.page_key === "admission" ? null :
-(
-                  <div
-                    key={page.page_key}
-                    className="group rounded-xl border border-gray-100 p-4 transition hover:border-gray-200 hover:bg-gray-50/60 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <h3 className="font-semibold text-gray-900 dark:text-slate-100">{page.title}</h3>
-                          {page.is_published === 0 && (
-                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-                              {t.unpublished}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-1 line-clamp-2 whitespace-pre-line text-sm text-gray-600 dark:text-slate-400">
-                          {page.content?.trim() ? (
-                            page.content
-                          ) : (
-                            <span className="text-gray-400 dark:text-slate-500">{t.noContent}</span>
-                          )}
-                        </p>
-                      </div>
-                      {editingPageIndex === null && (
-                        <button
-                          type="button"
-                          onClick={() => startEditPage(index)}
-                          className="shrink-0 rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
-                          title={c.edit}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ),
-              )}
-            </div>
-          </SectionCard>
-        </div>
+        <WebsitePagesManager
+          pages={pages}
+          onPagesChange={setPages}
+          publicUrl={publicUrl}
+          hideAdmission={websiteOnly}
+          onBusyChange={setSavingPage}
+        />
       )}
 
       {tab === "notices" && (
@@ -1636,7 +1543,7 @@ export default function AdminWebsiteSettingsPage() {
                         <button
                           type="button"
                           onClick={() => startEditNotice(notice)}
-                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
                           title={c.edit}
                         >
                           <Pencil size={14} />
@@ -1644,7 +1551,7 @@ export default function AdminWebsiteSettingsPage() {
                         <button
                           type="button"
                           onClick={() => removeNotice(notice)}
-                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                           title={c.delete}
                         >
                           <Trash2 size={14} />
@@ -1728,7 +1635,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => startEditGalleryItem(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
                             title={c.edit}
                           >
                             <Pencil size={14} />
@@ -1736,7 +1643,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => removeGalleryItem(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                             title={c.delete}
                           >
                             <Trash2 size={14} />
@@ -1802,7 +1709,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => startEditVideo(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
                             title={c.edit}
                           >
                             <Pencil size={14} />
@@ -1810,7 +1717,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => removeVideo(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                             title={c.delete}
                           >
                             <Trash2 size={14} />
@@ -1874,7 +1781,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => startEditSlide(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
                             title={c.edit}
                           >
                             <Pencil size={14} />
@@ -1882,7 +1789,7 @@ export default function AdminWebsiteSettingsPage() {
                           <button
                             type="button"
                             onClick={() => removeSlide(item)}
-                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                            className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                             title={c.delete}
                           >
                             <Trash2 size={14} />
@@ -1949,7 +1856,7 @@ export default function AdminWebsiteSettingsPage() {
                         <button
                           type="button"
                           onClick={() => startEditCommitteeMember(item)}
-                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
                           title={c.edit}
                         >
                           <Pencil size={14} />
@@ -1957,7 +1864,7 @@ export default function AdminWebsiteSettingsPage() {
                         <button
                           type="button"
                           onClick={() => removeCommitteeMember(item)}
-                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 sm:opacity-0 sm:group-hover:opacity-100 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                          className="rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-red-50 hover:text-red-600 dark:text-slate-500 dark:hover:bg-red-950/40 dark:hover:text-red-400"
                           title={c.delete}
                         >
                           <Trash2 size={14} />

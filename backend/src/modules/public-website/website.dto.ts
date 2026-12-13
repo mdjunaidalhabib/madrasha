@@ -32,6 +32,8 @@ export interface UpsertWebsiteSettingsRequestDto {
   sovapoti_message?: string;
   show_video_gallery?: unknown;
   section_order?: unknown;
+  footer_links?: unknown;
+  nav_labels?: unknown;
   facebook_url?: string;
   youtube_url?: string;
   instagram_url?: string;
@@ -54,6 +56,19 @@ export interface SaveWebsiteCommitteeMemberRequestDto {
   designation?: string;
   photo_url?: string;
   phone?: string;
+  is_published?: unknown;
+  sort_order?: number | string;
+}
+
+export type WebsiteMessageSection = "muhtamim" | "sovapoti";
+
+export interface SaveWebsiteMessageRequestDto {
+  id?: number;
+  section: WebsiteMessageSection;
+  name: string;
+  designation?: string;
+  photo_url?: string;
+  message?: string;
   is_published?: unknown;
   sort_order?: number | string;
 }

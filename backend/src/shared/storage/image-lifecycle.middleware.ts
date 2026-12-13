@@ -19,6 +19,7 @@ export const IMAGE_MODELS = new Set([
   "WebsiteGallery",
   "WebsiteSlide",
   "WebsiteCommitteeMember",
+  "WebsiteMessage",
   "WebsiteAdmissionApplication",
   "PlatformWebsiteTemplate",
   "PlatformVendorPromo",

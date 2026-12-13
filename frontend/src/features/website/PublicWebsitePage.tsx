@@ -4,8 +4,10 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  ChevronDown,
   ChevronUp,
   ChevronRight,
+  FileText,
   Home,
   Images,
   Users,
@@ -63,6 +65,81 @@ import "./PublicWebsiteThemes.css";
 // Menu entry. হোম goes to the top of the home page. যোগাযোগ has no section on the home page — it routes to the
 // contact page. Other entries scroll in-page on home; from the contact page
 // (homeTo set) they route back home with the section hash. All client-side.
+/** Admin-added content blocks render as homepage sections with id "page-<key>". */
+const CUSTOM_PAGE_PREFIX = "page-";
+/** Pages the site already shows in their own places (about section, admission, contact). */
+const BUILTIN_PAGE_KEYS = new Set(["about", "admission", "contact"]);
+
+/** Desktop header: admin-added content sections collected under one "আরও"
+ * button so the fixed menu never overflows however many there are. */
+function MorePagesMenu({
+  pages,
+  label,
+  activeId,
+  navProps,
+  accentSolid,
+  accentLabel,
+}: {
+  pages: Array<{ page_key: string; title: string }>;
+  label: string;
+  activeId: string;
+  navProps: { contactTo: string; homePath: string; homeTo?: string };
+  accentSolid: string;
+  accentLabel: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !ref.current?.contains(event.target as Node)) setOpen(false);
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+  const active = pages.some((page) => activeId === CUSTOM_PAGE_PREFIX + page.page_key);
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => setOpen((value) => !value)}
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition hover:bg-slate-100 xl:px-2.5"
+        style={active ? { color: accentLabel, backgroundColor: withAlpha(accentSolid, 0.08) } : { color: "#475569" }}
+      >
+        {label}
+        <ChevronDown size={14} className={`transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <div role="menu" className="absolute end-0 top-full z-50 mt-2 w-60 overflow-hidden rounded-xl border border-slate-200 bg-white py-1.5 shadow-xl">
+          {pages.map((page) => {
+            const key = CUSTOM_PAGE_PREFIX + page.page_key;
+            return (
+              <NavItem
+                key={key}
+                role="menuitem"
+                sectionKey={key}
+                {...navProps}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-4 py-2.5 text-sm transition hover:bg-slate-50"
+                style={activeId === key ? { color: accentLabel, fontWeight: 600 } : { color: "#334155" }}
+              >
+                <FileText size={15} className="shrink-0 opacity-60" />
+                <span className="min-w-0 break-words">{page.title}</span>
+              </NavItem>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
 function NavItem({
   sectionKey,
   contactTo,
@@ -294,6 +371,19 @@ export default function PublicWebsitePage({
   const gallery = data?.gallery || [];
   const slides = data?.slides || [];
   const committee = data?.committee || [];
+  // বাণী: one section can hold several people (e.g. multiple directors).
+  // Older API responses carry only the single settings fields - fall back to them.
+  const messagesFor = (section: "muhtamim" | "sovapoti"): any[] => {
+    if (Array.isArray(data?.messages)) {
+      return data.messages.filter((row: any) => row.section === section && (row.message || row.name));
+    }
+    const s = data?.settings || {};
+    return s[`${section}_message`]
+      ? [{ id: section, name: s[`${section}_name`], designation: s[`${section}_designation`], photo_url: s[`${section}_photo`], message: s[`${section}_message`] }]
+      : [];
+  };
+  const headMessages = messagesFor("muhtamim");
+  const presidentMessages = messagesFor("sovapoti");
   const videos = data?.videos || [];
   // Software-backed services this institution's package includes. An older
   // backend sends no flags: everything stays on (FULL behaves as before).
@@ -342,16 +432,49 @@ export default function PublicWebsitePage({
     if (s.show_gallery !== 0) list.push("gallery");
     if (s.show_video_gallery !== 0 && videos.length) list.push("video");
     if (s.show_teachers !== 0 && teachers.length) list.push("teachers");
-    if (s.show_muhtamim !== 0 && settings.muhtamim_message) list.push("muhtamim");
-    if (s.show_sovapoti !== 0 && settings.sovapoti_message) list.push("sovapoti");
+    if (s.show_muhtamim !== 0 && headMessages.length) list.push("muhtamim");
+    if (s.show_sovapoti !== 0 && presidentMessages.length) list.push("sovapoti");
     if (s.show_committee !== 0 && committee.length) list.push("committee");
     if (canAdmit && s.show_admission !== 0 && pageMap.admission) list.push("admission");
     if (s.show_notices !== 0) list.push("notices");
     if (data?.donation) list.push("donation");
     if (s.show_contact !== 0) list.push("contact");
     return list;
-  }, [data, pageMap, canAdmit, committee.length, settings.muhtamim_message, settings.sovapoti_message, videos.length, teachers.length]);
-  const navKeys = useMemo(() => ["home", ...visibleSections], [visibleSections]);
+  }, [data, pageMap, canAdmit, committee.length, headMessages.length, presidentMessages.length, videos.length, teachers.length]);
+  // Admin-added content (published only - the public API filters the rest),
+  // shown on the home page like পরিচিতি, right after it.
+  const customPages = useMemo(
+    () =>
+      ((data?.pages || []) as Array<{ page_key: string; title: string; content?: string | null }>).filter(
+        (page) => !BUILTIN_PAGE_KEYS.has(page.page_key) && page.content?.trim(),
+      ),
+    [data],
+  );
+  const customSectionKeys = useMemo(() => customPages.map((page) => CUSTOM_PAGE_PREFIX + page.page_key), [customPages]);
+  const navKeys = useMemo(
+    () => ["home", ...visibleSections, ...customPages.map((page) => CUSTOM_PAGE_PREFIX + page.page_key)],
+    [visibleSections, customPages],
+  );
+  // Footer "প্রয়োজনীয় লিংক": admin may rename the heading, hide the site's own
+  // section links and add extra links. Site links use the admin's own titles.
+  const footerLinks = (settings.footer_links && typeof settings.footer_links === "object" ? settings.footer_links : null) as
+    | { title?: string | null; show_sections?: boolean; links?: Array<{ label: string; url: string }> }
+    | null;
+  const footerSectionKeys = footerLinks?.show_sections === false ? [] : navKeys;
+  const footerExtraLinks = Array.isArray(footerLinks?.links) ? footerLinks!.links.filter((link) => link?.label && link?.url) : [];
+  const footerLabel = (key: string) =>
+    customTitle(key) || (["about", "admission", "contact"].includes(key) && pageMap[key]?.title?.trim()) || navLabel(key);
+  // Admin's own menu names (ওয়েবসাইট সেটিংস → মেনুর নাম) win over the defaults.
+  const customTitle = (key: string): string => {
+    const titles = settings.nav_labels;
+    const title = titles && typeof titles === "object" ? (titles as Record<string, unknown>)[key] : null;
+    return typeof title === "string" ? title.trim() : "";
+  };
+  const navLabel = (key: string) =>
+    customTitle(key) ||
+    (key.startsWith(CUSTOM_PAGE_PREFIX)
+      ? customPages.find((page) => CUSTOM_PAGE_PREFIX + page.page_key === key)?.title || ""
+      : t.nav[key]);
   const primaryNavKeys = useMemo(
     () => ["home", "about", "admission", "teachers", "notices", "donation", "contact"]
       .filter((key) => key === "home" || visibleSections.includes(key)),
@@ -369,10 +492,13 @@ export default function PublicWebsitePage({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [sectionLayoutKey],
   );
-  const mainFlowKeys = useMemo(
-    () => sectionLayout.main.filter((key) => visibleSections.includes(key)),
-    [sectionLayout, visibleSections],
-  );
+  const mainFlowKeys = useMemo(() => {
+    const keys = sectionLayout.main.filter((key) => visibleSections.includes(key));
+    if (!customSectionKeys.length) return keys;
+    // Custom content follows পরিচিতি (or opens the main column without it).
+    const at = keys.indexOf("about") + 1;
+    return [...keys.slice(0, at), ...customSectionKeys, ...keys.slice(at)];
+  }, [sectionLayout, visibleSections, customSectionKeys]);
   const sidebarFlowKeys = useMemo(
     () => sectionLayout.sidebar.filter((key) => visibleSections.includes(key)),
     [sectionLayout, visibleSections],
@@ -386,7 +512,8 @@ export default function PublicWebsitePage({
   );
   const withMobileOrder = (node: ReactNode, key: string): ReactNode => {
     if (!mobileOrder || !isValidElement<{ style?: CSSProperties }>(node)) return node;
-    return cloneElement(node, { style: { ...node.props.style, order: mobileOrder.indexOf(key) } });
+    const orderKey = key.startsWith(CUSTOM_PAGE_PREFIX) ? "about" : key;
+    return cloneElement(node, { style: { ...node.props.style, order: mobileOrder.indexOf(orderKey) } });
   };
   const tailFlowKeys = useMemo(
     () => sectionLayout.bottom.filter((key) => visibleSections.includes(key)),
@@ -398,7 +525,7 @@ export default function PublicWebsitePage({
       setScrolled(window.scrollY > 8);
       setShowTop(window.scrollY > 560);
       let current = view === "home" ? "home" : view;
-      for (const key of visibleSections) {
+      for (const key of [...visibleSections, ...customSectionKeys]) {
         const el = document.getElementById(key);
         if (el && el.getBoundingClientRect().top - 140 <= 0) current = key;
       }
@@ -407,7 +534,7 @@ export default function PublicWebsitePage({
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
-  }, [visibleSections, view]);
+  }, [visibleSections, view, customSectionKeys]);
 
   // Route changes keep the scroll position, so on every navigation jump to the
   // "#section" the menu asked for (home), or to the top (contact / plain home).
@@ -602,84 +729,54 @@ export default function PublicWebsitePage({
       );
     }
 
-    if (key === "muhtamim") {
+    if (key === "muhtamim" || key === "sovapoti") {
+      const people = key === "muhtamim" ? headMessages : presidentMessages;
+      const fallbackTitle = key === "muhtamim" ? t.headMessage : t.presidentMessage;
       return (
         <div
-          key="muhtamim"
-          id={withId ? "muhtamim" : undefined}
+          key={key}
+          id={withId ? key : undefined}
           className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
         >
-          <div className="flex items-center gap-3">
-            {settings.muhtamim_photo ? (
-              <img
-                src={settings.muhtamim_photo}
-                alt={settings.muhtamim_name || t.headMessage}
-                className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
-              />
-            ) : (
-              <div
-                className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
-                style={{ backgroundColor: accentSolid, color: onAccent }}
-              >
-                {initials(settings.muhtamim_name)}
+          {people.length > 1 && (
+            <h3 className="mb-3 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">{fallbackTitle}</h3>
+          )}
+          <div className="divide-y divide-slate-100">
+            {people.map((person: any) => (
+              <div key={person.id} className="py-4 first:pt-0 last:pb-0">
+                <div className="flex items-center gap-3">
+                  {person.photo_url ? (
+                    <img
+                      src={person.photo_url}
+                      alt={person.name || fallbackTitle}
+                      className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
+                    />
+                  ) : (
+                    <div
+                      className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
+                      style={{ backgroundColor: accentSolid, color: onAccent }}
+                    >
+                      {initials(person.name)}
+                    </div>
+                  )}
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900">{person.name || fallbackTitle}</p>
+                    {person.designation && (
+                      <p className="text-xs font-semibold" style={{ color: accentLabel }}>
+                        {person.designation}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {person.message && (
+                  <>
+                    <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
+                    <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">{person.message}</p>
+                  </>
+                )}
               </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900">
-                {settings.muhtamim_name || t.headMessage}
-              </p>
-              {settings.muhtamim_designation && (
-                <p className="text-xs font-semibold" style={{ color: accentLabel }}>
-                  {settings.muhtamim_designation}
-                </p>
-              )}
-            </div>
+            ))}
           </div>
-          <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
-          <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
-            {settings.muhtamim_message}
-          </p>
-        </div>
-      );
-    }
-
-    if (key === "sovapoti") {
-      return (
-        <div
-          key="sovapoti"
-          id={withId ? "sovapoti" : undefined}
-          className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
-        >
-          <div className="flex items-center gap-3">
-            {settings.sovapoti_photo ? (
-              <img
-                src={settings.sovapoti_photo}
-                alt={settings.sovapoti_name || t.presidentMessage}
-                className={`h-14 w-14 shrink-0 ${theme.round} object-cover shadow ring-2 ring-white`}
-              />
-            ) : (
-              <div
-                className={`flex h-14 w-14 shrink-0 items-center justify-center ${theme.round} text-base font-bold`}
-                style={{ backgroundColor: accentSolid, color: onAccent }}
-              >
-                {initials(settings.sovapoti_name)}
-              </div>
-            )}
-            <div className="min-w-0">
-              <p className="text-sm font-bold text-slate-900">
-                {settings.sovapoti_name || t.presidentMessage}
-              </p>
-              {settings.sovapoti_designation && (
-                <p className="text-xs font-semibold" style={{ color: accentLabel }}>
-                  {settings.sovapoti_designation}
-                </p>
-              )}
-            </div>
-          </div>
-          <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
-          <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">
-            {settings.sovapoti_message}
-          </p>
         </div>
       );
     }
@@ -736,6 +833,18 @@ export default function PublicWebsitePage({
     );
 
   const renderMainSection = (key: string, compact = false): ReactNode => {
+    if (key.startsWith(CUSTOM_PAGE_PREFIX)) {
+      const page = customPages.find((row) => CUSTOM_PAGE_PREFIX + row.page_key === key);
+      if (!page) return null;
+      return (
+        <section key={key} id={key} className="scroll-mt-28">
+          <SectionHeader eyebrow={t.customEyebrow} title={page.title} accentSolid={accentSolid} accentLabel={accentLabel} theme={theme} />
+          <div className="reveal mt-6 border-s-4 ps-4 md:ps-5" style={{ borderColor: accentSolid }}>
+            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">{page.content}</p>
+          </div>
+        </section>
+      );
+    }
     if (key === "about") {
       return (
         <section key="about" id="about" className="scroll-mt-28">
@@ -927,9 +1036,19 @@ export default function PublicWebsitePage({
               className="whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition hover:bg-slate-100 xl:px-2.5"
               style={activeId === key ? { color: accentLabel, backgroundColor: withAlpha(accentSolid, 0.08) } : { color: "#475569" }}
             >
-              {t.nav[key]}
+              {navLabel(key)}
             </NavItem>
           ))}
+          {customPages.length > 0 && (
+            <MorePagesMenu
+              pages={customPages}
+              label={customTitle("more") || t.morePages}
+              activeId={activeId}
+              navProps={navProps}
+              accentSolid={accentSolid}
+              accentLabel={accentLabel}
+            />
+          )}
         </nav>
 
           <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
@@ -1001,7 +1120,7 @@ export default function PublicWebsitePage({
         onAccent={onAccent}
       >
         {navKeys.map((key) => {
-          const Icon = ({ home: Home, about: Info, admission: BookOpen, teachers: GraduationCap, notices: Bell, contact: Phone, gallery: Images, video: PlayCircle, committee: Users, muhtamim: Quote, sovapoti: Quote } as Record<string, typeof Home>)[key] || Info;
+          const Icon = ({ home: Home, about: Info, admission: BookOpen, teachers: GraduationCap, notices: Bell, contact: Phone, gallery: Images, video: PlayCircle, committee: Users, muhtamim: Quote, sovapoti: Quote } as Record<string, typeof Home>)[key] || (key.startsWith(CUSTOM_PAGE_PREFIX) ? FileText : Info);
           const active = activeId === key;
           return (
             <NavItem
@@ -1012,7 +1131,7 @@ export default function PublicWebsitePage({
               className={"public-mobile-menu__link " + (active ? "is-active" : "")}
             >
               <span className="public-mobile-menu__icon"><Icon size={19} strokeWidth={1.8} aria-hidden="true" /></span>
-              <span className="min-w-0 flex-1">{t.nav[key]}</span>
+              <span className="min-w-0 flex-1">{navLabel(key)}</span>
               <ChevronRight size={16} className="public-mobile-menu__arrow rtl:rotate-180" aria-hidden="true" />
             </NavItem>
           );
@@ -1207,17 +1326,33 @@ export default function PublicWebsitePage({
               )}
             </div>
 
-            {/* Quick links */}
-            {navKeys.length > 0 && (
+            {/* Quick links - heading, site links and extra links set by the admin
+                (ওয়েবসাইট সেটিংস → সাধারণ → প্রয়োজনীয় লিংক) */}
+            {(footerSectionKeys.length > 0 || footerExtraLinks.length > 0) && (
               <div>
-                <h3 className="text-sm font-bold uppercase tracking-wide text-white">{t.quickLinks}</h3>
+                <h3 className="text-sm font-bold uppercase tracking-wide text-white">{footerLinks?.title || t.quickLinks}</h3>
                 <span className="mt-2 block h-0.5 w-8 rounded-full" style={{ backgroundColor: accentSolid }} />
                 <nav className="mt-4 flex flex-col gap-2.5 text-sm text-slate-400">
-                  {navKeys.map((key) => (
+                  {footerSectionKeys.map((key) => (
                     <NavItem key={key} sectionKey={key} {...navProps} className="w-fit transition hover:text-white">
-                      {t.nav[key]}
+                      {footerLabel(key)}
                     </NavItem>
                   ))}
+                  {footerExtraLinks.map((link, index) => {
+                    const external = /^https?:\/\//i.test(link.url);
+                    return (
+                      <a
+                        key={`${index}-${link.url}`}
+                        href={link.url}
+                        target={external ? "_blank" : undefined}
+                        rel={external ? "noopener noreferrer" : undefined}
+                        className="inline-flex w-fit items-center gap-1 transition hover:text-white"
+                      >
+                        {link.label}
+                        {external && <ArrowUpRight size={13} aria-hidden="true" className="opacity-60 rtl:-scale-x-100" />}
+                      </a>
+                    );
+                  })}
                 </nav>
               </div>
             )}

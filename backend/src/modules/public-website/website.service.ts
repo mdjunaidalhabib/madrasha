@@ -11,6 +11,7 @@ import { uploadService } from "../uploads/upload.service";
 import { classPanelService } from "../classPanal/class-panel.service";
 import {
   SaveWebsiteCommitteeMemberRequestDto,
+  SaveWebsiteMessageRequestDto,
   SaveWebsiteGalleryItemRequestDto,
   SaveWebsiteNoticeRequestDto,
   SaveWebsiteSlideRequestDto,
@@ -33,6 +34,7 @@ import {
   toPublicMadrasaApiDto,
   toWebsiteAdmissionApplicationApiDto,
   toWebsiteCommitteeMemberApiDto,
+  toWebsiteMessageApiDto,
   toWebsiteGalleryApiDto,
   toWebsiteNoticeApiDto,
   toWebsitePageApiDto,
@@ -49,6 +51,10 @@ import { getSubscriptionState } from "../../shared/subscription/subscription-sta
 
 export const resolveTenantId = (req: Request): number =>
   Number((req as any).tenant?.madrasa_id || req.body.madrasa_id || req.query.madrasa_id);
+
+/** Pages the site has its own places for (about section, admission, contact). */
+const BUILTIN_PAGE_KEYS = new Set(["about", "admission", "contact"]);
+const CUSTOM_PAGE_KEY = /^[a-z0-9](?:[a-z0-9-]{0,58}[a-z0-9])?$/;
 
 const boolValue = (value: unknown, fallback = 1) => {
   if (value === undefined || value === null || value === "") return fallback;
@@ -127,6 +133,54 @@ export const normalizeSlideLink = (value: unknown): string | null => {
   const withScheme = `https://${link}`;
   if (withScheme.length > 255) throw new BadRequestError(t({ bn: "স্লাইড লিংক অনেক বড়", en: "Slide link too long" }));
   return withScheme;
+};
+
+const FOOTER_LINKS_MAX = 20;
+
+/** Footer "প্রয়োজনীয় লিংক": optional heading, whether the site's own section
+ * links are listed, and extra links. Every URL goes through the slide-link
+ * rules (http(s) or a site path only). Nothing set = default footer (NULL). */
+export const footerLinksValue = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return Prisma.DbNull;
+  const raw = value as Record<string, unknown>;
+  const title = typeof raw.title === "string" ? raw.title.trim().slice(0, 80) : "";
+  const showSections = raw.show_sections !== false && raw.show_sections !== 0;
+  const list = Array.isArray(raw.links) ? raw.links : [];
+  if (list.length > FOOTER_LINKS_MAX) {
+    throw new BadRequestError(t({ bn: `সর্বোচ্চ ${FOOTER_LINKS_MAX}টি লিংক দেওয়া যায়`, en: `At most ${FOOTER_LINKS_MAX} links are allowed` }));
+  }
+  const links = list
+    .map((item) => {
+      if (!item || typeof item !== "object") return null;
+      const label = typeof (item as any).label === "string" ? (item as any).label.trim().slice(0, 80) : "";
+      let url: string | null;
+      try {
+        url = normalizeSlideLink((item as any).url);
+      } catch {
+        throw new BadRequestError(t({ bn: `"${label || "লিংক"}"-এর ঠিকানা সঠিক নয়। https:// দিয়ে শুরু হওয়া লিংক দিন।`, en: `The address of "${label || "link"}" is invalid. Use a link starting with https://.` }));
+      }
+      return label && url ? { label, url } : null;
+    })
+    .filter((item): item is { label: string; url: string } => !!item);
+  if (!title && showSections && !links.length) return Prisma.DbNull;
+  return { title: title || null, show_sections: showSections, links };
+};
+
+const NAV_LABEL_KEYS = [
+  "home", "about", "muhtamim", "sovapoti", "admission", "teachers", "committee",
+  "gallery", "video", "notices", "donation", "contact", "more",
+] as const;
+
+/** Admin's own names for the public site's menu items (header, mobile menu,
+ * footer). Known keys only, trimmed to 40 chars; nothing set = defaults (NULL). */
+export const navLabelsValue = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return Prisma.DbNull;
+  const titles: Record<string, string> = {};
+  for (const key of NAV_LABEL_KEYS) {
+    const title = (value as Record<string, unknown>)[key];
+    if (typeof title === "string" && title.trim()) titles[key] = title.trim().slice(0, 40);
+  }
+  return Object.keys(titles).length ? titles : Prisma.DbNull;
 };
 
 /** Which software-backed features the public site may offer. WEBSITE_ONLY
@@ -208,6 +262,7 @@ export class WebsiteService {
       videos,
       divisionsWithClasses,
       sessions,
+      messages,
     ] = await Promise.all([
       this.repository.findSettings(madrasa.id),
       this.repository.findPublishedPages(madrasa.id),
@@ -235,6 +290,7 @@ export class WebsiteService {
         ).flat(),
       })),
       websiteOnly ? Promise.resolve([]) : this.repository.findPublicAdmissionSessions(madrasa.id),
+      this.repository.findPublishedMessages(madrasa.id),
     ]);
 
     if (settings?.isPublished === 0) {
@@ -256,6 +312,7 @@ export class WebsiteService {
       gallery: gallery.map(toWebsiteGalleryApiDto),
       slides: slides.map(toWebsiteSlideApiDto),
       committee: committee.map(toWebsiteCommitteeMemberApiDto),
+      messages: messages.map(toWebsiteMessageApiDto),
       videos: videos.map(toWebsiteVideoApiDto),
       divisions,
       classes,
@@ -273,7 +330,7 @@ export class WebsiteService {
   }
 
   async getWebsiteSettings(madrasaId: number) {
-    const [madrasa, settings, pages, notices, gallery, slides, committee, videos, admissions, manualTeachers] =
+    const [madrasa, settings, pages, notices, gallery, slides, committee, videos, admissions, manualTeachers, messages] =
       await Promise.all([
         this.repository.findMadrasaForAdmin(madrasaId),
         this.repository.findSettings(madrasaId),
@@ -285,6 +342,7 @@ export class WebsiteService {
         this.repository.findAllVideos(madrasaId),
         this.repository.findAllAdmissionApplications(madrasaId),
         this.repository.findAllManualTeachers(madrasaId),
+        this.repository.findAllMessages(madrasaId),
       ]);
 
     return {
@@ -295,6 +353,7 @@ export class WebsiteService {
       gallery: gallery.map(toWebsiteGalleryApiDto),
       slides: slides.map(toWebsiteSlideApiDto),
       committee: committee.map(toWebsiteCommitteeMemberApiDto),
+      messages: messages.map(toWebsiteMessageApiDto),
       videos: videos.map(toWebsiteVideoApiDto),
       admissions: admissions.map(toWebsiteAdmissionApplicationApiDto),
       manual_teachers: manualTeachers.map(toWebsiteTeacherApiDto),
@@ -346,6 +405,8 @@ export class WebsiteService {
       sovapoti_message,
       show_video_gallery,
       section_order,
+      footer_links,
+      nav_labels,
       facebook_url,
       youtube_url,
       instagram_url,
@@ -408,6 +469,8 @@ export class WebsiteService {
       showVideoGallery: boolValue(show_video_gallery),
       // Older admin builds never send it: leave the stored order untouched.
       ...(section_order !== undefined ? { sectionOrder: sectionOrderValue(section_order) } : {}),
+      ...(footer_links !== undefined ? { footerLinks: footerLinksValue(footer_links) } : {}),
+      ...(nav_labels !== undefined ? { navLabels: navLabelsValue(nav_labels) } : {}),
       facebookUrl: facebook_url || null,
       youtubeUrl: youtube_url || null,
       instagramUrl: instagram_url || null,
@@ -420,12 +483,22 @@ export class WebsiteService {
   }
 
   async upsertWebsitePage(madrasaId: number, body: UpsertWebsitePageRequestDto) {
-    const { page_key, title, content, is_published = 1, sort_order = 0 } = body;
+    const { is_published = 1, sort_order = 0 } = body;
+    const page_key = typeof body.page_key === "string" ? body.page_key.trim() : "";
+    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const content = typeof body.content === "string" ? body.content : "";
     if (!page_key || !title) throw new BadRequestError(t({ bn: "page_key ও শিরোনাম আবশ্যক", en: "page_key and title required" }));
+    // Built-in pages keep their fixed keys; admin-added pages get a URL-safe
+    // key because it becomes the public link (/page/<key>).
+    if (!BUILTIN_PAGE_KEYS.has(page_key) && !CUSTOM_PAGE_KEY.test(page_key)) {
+      throw new BadRequestError(t({ bn: "পেজের লিংক সঠিক নয়", en: "Invalid page link" }));
+    }
+    if (title.length > 190) throw new BadRequestError(t({ bn: "শিরোনাম অনেক বড়", en: "Title is too long" }));
+    if (content.length > 50000) throw new BadRequestError(t({ bn: "কন্টেন্ট অনেক বড়", en: "Content is too long" }));
 
     const shared = {
       title,
-      content: content || null,
+      content: content.trim() ? content : null,
       isPublished: boolValue(is_published),
       sortOrder: Number(sort_order) || 0,
     };
@@ -435,6 +508,13 @@ export class WebsiteService {
       pageKey: page_key,
       ...shared,
     });
+  }
+
+  async deleteWebsitePage(madrasaId: number, pageKey: string) {
+    if (BUILTIN_PAGE_KEYS.has(pageKey)) {
+      throw new BadRequestError(t({ bn: "মূল পেজ মুছে ফেলা যায় না, চাইলে লুকিয়ে রাখুন", en: "Built-in pages cannot be deleted; hide them instead" }));
+    }
+    await this.repository.deletePage(madrasaId, pageKey);
   }
 
   async saveWebsiteNotice(madrasaId: number, body: SaveWebsiteNoticeRequestDto) {
@@ -578,6 +658,48 @@ export class WebsiteService {
 
   async deleteWebsiteCommitteeMember(madrasaId: number, id: number) {
     await this.repository.deleteCommitteeMember(id, madrasaId);
+  }
+
+  async saveWebsiteMessage(madrasaId: number, body: SaveWebsiteMessageRequestDto) {
+    const section = body?.section;
+    if (section !== "muhtamim" && section !== "sovapoti") {
+      throw new BadRequestError(t({ bn: "বাণীর সেকশন সঠিক নয়", en: "Invalid message section" }));
+    }
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    if (!name) throw new BadRequestError(t({ bn: "নাম আবশ্যক", en: "Name required" }));
+    const clip = (value: unknown, max: number) => {
+      const str = typeof value === "string" ? value.trim() : "";
+      return str ? str.slice(0, max) : null;
+    };
+    const message = typeof body.message === "string" ? body.message.trim() : "";
+    if (message.length > 20000) throw new BadRequestError(t({ bn: "বাণী অনেক বড়", en: "Message is too long" }));
+
+    const shared = {
+      section,
+      name: name.slice(0, 190),
+      designation: clip(body.designation, 190),
+      photoUrl: clip(body.photo_url, 255),
+      message: message || null,
+      isPublished: boolValue(body.is_published),
+      sortOrder: Number(body.sort_order) || 0,
+    };
+
+    let messageId = Number(body.id) || 0;
+    if (messageId) {
+      await this.repository.updateMessage(messageId, madrasaId, shared);
+    } else {
+      if (!shared.sortOrder) shared.sortOrder = (await this.repository.countMessages(madrasaId, section)) + 1;
+      const created = await this.repository.createMessage({ madrasaId, ...shared });
+      messageId = created.id;
+    }
+
+    const saved = await this.repository.findMessageById(messageId, madrasaId);
+    if (!saved) throw new NotFoundError(t({ bn: "বাণী পাওয়া যায়নি", en: "Message not found" }));
+    return toWebsiteMessageApiDto(saved);
+  }
+
+  async deleteWebsiteMessage(madrasaId: number, id: number) {
+    await this.repository.deleteMessage(id, madrasaId);
   }
 
   async saveWebsiteTeacher(madrasaId: number, body: SaveWebsiteTeacherRequestDto) {

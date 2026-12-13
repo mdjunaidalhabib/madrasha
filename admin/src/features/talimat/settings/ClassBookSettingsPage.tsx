@@ -36,20 +36,110 @@ import BulkSelection, { selectionCheckboxClass } from "./BulkSelection";
 
 type BulkKind = "division" | "class" | "book";
 
-/** Stable institution-local number, independent of drag/reorder position. */
-const SerialBadge = ({ index, localNo }: { index: number; localNo?: number | null }) => {
+/** Position in the list (০১, ০২ …) so the column always reads in order after a
+ * drag. The permanent `local_no` is shown separately by <LocalIdTag>. */
+const SerialBadge = ({ index }: { index: number }) => {
   const t = useText(talimatSettingsText);
   const lang = useLang();
-  const n = formatNumber(localNo ?? index + 1, lang);
+  const pos = index + 1;
+  const n = (pos < 10 ? formatNumber(0, lang) : "") + formatNumber(pos, lang);
   return (
     <span
       aria-label={t.serialN(n)}
-      className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-gray-100 px-1 text-[11px] font-semibold tabular-nums text-gray-500 dark:bg-slate-800 dark:text-slate-400"
+      className="flex h-6 min-w-7 shrink-0 items-center justify-center rounded-md border border-gray-200 bg-gray-50 px-1 text-xs font-semibold tabular-nums text-gray-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
     >
       {n}
     </span>
   );
 };
+
+/** Permanent institution-local number (Excel uploads use it); never changes on reorder. */
+const LocalIdTag = ({ localNo }: { localNo?: number | null }) => {
+  const t = useText(talimatSettingsText);
+  const lang = useLang();
+  if (localNo == null) return null;
+  return (
+    <span title={t.idHint} className="whitespace-nowrap tabular-nums text-gray-400 dark:text-slate-500">
+      {t.idN(formatNumber(localNo, lang))}
+    </span>
+  );
+};
+
+/** Checkbox over drag handle in a slim left column, so the card stays two
+ * lines tall and the name row gets nearly the full width. The serial sits
+ * next to the name. While editing only the checkbox shows. */
+const RowLead = ({
+  editing,
+  checked,
+  onToggle,
+  selectLabel,
+  disabled,
+  moveLabel,
+  handle,
+}: {
+  editing: boolean;
+  checked: boolean;
+  onToggle: () => void;
+  selectLabel: string;
+  disabled: boolean;
+  moveLabel: string;
+  handle: {
+    onPointerDown: (event: React.PointerEvent<HTMLElement>) => void;
+    onPointerMove: (event: React.PointerEvent<HTMLElement>) => void;
+    onPointerUp: (event: React.PointerEvent<HTMLElement>) => void;
+    onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
+  };
+}) => (
+  <div className={`flex shrink-0 flex-col items-center gap-0.5 ${editing ? "" : "pt-1"}`}>
+    <input
+      type="checkbox"
+      className={selectionCheckboxClass}
+      aria-label={selectLabel}
+      checked={checked}
+      disabled={disabled}
+      onChange={onToggle}
+    />
+    {!editing && (
+      <span
+        {...handle}
+        className="cursor-grab select-none rounded p-0.5 text-gray-300 active:cursor-grabbing active:bg-gray-100 dark:text-slate-600 dark:active:bg-slate-800"
+        style={{ touchAction: "none" }}
+        aria-label={moveLabel}
+      >
+        <GripVertical size={14} />
+      </span>
+    )}
+  </div>
+);
+
+/** Edit / copy / delete on the card's second line, so the name gets the full width. */
+const RowActions = ({
+  onEdit,
+  onCopy,
+  onDelete,
+  editLabel,
+  copyLabel,
+  deleteLabel,
+}: {
+  onEdit: () => void;
+  onCopy: () => void;
+  onDelete: () => void;
+  editLabel: string;
+  copyLabel: string;
+  deleteLabel: string;
+}) => (
+  <div className="flex shrink-0 items-center gap-0.5">
+    <button onClick={onEdit} aria-label={editLabel} title={editLabel} className={editBtnCls}>
+      <Pencil size={14} />
+    </button>
+    <button onClick={onCopy} aria-label={copyLabel} title={copyLabel} className={copyBtnCls}>
+      <Copy size={14} />
+    </button>
+    <button onClick={onDelete} aria-label={deleteLabel} title={deleteLabel} className={delBtnCls}>
+      <Trash2 size={14} />
+    </button>
+  </div>
+);
 
 /** Bangla (০-৯) or English digits both work - a type="number" input silently
  * rejects Bangla digits, which is why marks could not be typed on a Bangla
@@ -168,7 +258,7 @@ const ListFeedback = ({
   return null;
 };
 
-const iconBtn = "touch-manipulation rounded-md p-1.5 text-gray-400 dark:text-slate-500";
+const iconBtn = "touch-manipulation rounded-md p-1 text-gray-400 dark:text-slate-500";
 const editBtnCls = `${iconBtn} hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400`;
 const copyBtnCls = `${iconBtn} hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/40 dark:hover:text-emerald-400`;
 const delBtnCls = `${iconBtn} hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400`;
@@ -1104,13 +1194,13 @@ export default function ClassBookSettingsPage() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="mx-auto max-w-7xl space-y-6 2xl:max-w-[100rem]">
       <PageHeader title={t.classBookTitle} subtitle={t.classBookSubtitle} />
 
       <fieldset
         disabled={adding !== null || progressTask.isRunning}
         aria-busy={adding !== null}
-        className="grid min-w-0 gap-4 lg:grid-cols-3"
+        className="grid min-w-0 gap-4 lg:grid-cols-3 2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.5fr)]"
       >
         <SectionCard
           title={t.divisions}
@@ -1182,7 +1272,9 @@ export default function ClassBookSettingsPage() {
                   <div
                     key={division.division_id}
                     data-division-id={division.division_id}
-                    className={`group flex items-center gap-1 rounded-lg border px-1.5 py-1.5 transition ${
+                    className={`group flex gap-1 rounded-lg border px-1.5 py-1.5 transition ${
+                      isEditingThis ? "items-center" : "items-start"
+                    } ${
                       isEditingThis
                         ? "border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20"
                         : isActiveDivision
@@ -1190,13 +1282,19 @@ export default function ClassBookSettingsPage() {
                           : "border-gray-200 bg-white hover:border-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-800"
                     } ${dragDivisionId === division.division_id ? "opacity-40" : ""}`}
                   >
-                    <input
-                      type="checkbox"
-                      className={selectionCheckboxClass}
-                      aria-label={t.selectItem(division.division_name_bn)}
+                    <RowLead
+                      editing={isEditingThis}
                       checked={selectedDivisions.includes(Number(division.division_id))}
+                      onToggle={() => toggleSelected("division", Number(division.division_id))}
+                      selectLabel={t.selectItem(division.division_name_bn)}
                       disabled={progressTask.isRunning}
-                      onChange={() => toggleSelected("division", Number(division.division_id))}
+                      moveLabel={t.moveDivision}
+                      handle={{
+                        onPointerDown: handleDivisionHandlePointerDown(division.division_id),
+                        onPointerMove: handleDivisionHandlePointerMove,
+                        onPointerUp: handleDivisionHandlePointerEnd,
+                        onPointerCancel: handleDivisionHandlePointerEnd,
+                      }}
                     />
                     {isEditingThis ? (
                       <>
@@ -1226,58 +1324,36 @@ export default function ClassBookSettingsPage() {
                         </button>
                       </>
                     ) : (
-                      <>
-                        <span
-                          onPointerDown={handleDivisionHandlePointerDown(division.division_id)}
-                          onPointerMove={handleDivisionHandlePointerMove}
-                          onPointerUp={handleDivisionHandlePointerEnd}
-                          onPointerCancel={handleDivisionHandlePointerEnd}
-                          className="shrink-0 cursor-grab select-none rounded p-1 text-gray-300 active:cursor-grabbing active:bg-gray-100 dark:text-slate-600 dark:active:bg-slate-800"
-                          style={{ touchAction: "none" }}
-                          aria-label={t.moveDivision}
-                        >
-                          <GripVertical size={14} />
-                        </span>
-                        <SerialBadge index={index} localNo={division.local_no} />
-                        <button
-                          onClick={() => setDivisionId(String(division.division_id))}
-                          className={`min-w-0 flex-1 touch-manipulation truncate rounded-md px-1.5 py-1.5 text-start text-sm font-medium transition ${
-                            isActiveDivision
-                              ? "text-blue-800 dark:text-blue-400"
-                              : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                          }`}
-                        >
-                          {division.division_name_bn}
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingDivisionId(division.division_id);
-                            setEditingDivisionName(division.division_name_bn);
-                            setEditingDivisionOriginalName(division.division_name_bn);
-                          }}
-                          aria-label={t.editDivision}
-                          title={t.editDivision}
-                          className={editBtnCls}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => duplicateDivision(division)}
-                          aria-label={t.duplicateDivision}
-                          title={t.duplicateDivision}
-                          className={copyBtnCls}
-                        >
-                          <Copy size={14} />
-                        </button>
-                        <button
-                          onClick={() => removeDivision(division.division_id)}
-                          aria-label={t.deleteDivisionTitle}
-                          title={t.deleteDivisionTitle}
-                          className={delBtnCls}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch">
+                        <div className="flex items-start gap-1">
+                          <SerialBadge index={index} />
+                          <button
+                            onClick={() => setDivisionId(String(division.division_id))}
+                            className={`min-w-0 flex-1 touch-manipulation break-words rounded-md px-1.5 py-0.5 text-start text-sm font-medium leading-snug transition ${
+                              isActiveDivision
+                                ? "text-blue-800 dark:text-blue-400"
+                                : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                            }`}
+                          >
+                            {division.division_name_bn}
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 ps-1.5 text-[11px] leading-tight">
+                          <LocalIdTag localNo={division.local_no} />
+                          <RowActions
+                            onEdit={() => {
+                              setEditingDivisionId(division.division_id);
+                              setEditingDivisionName(division.division_name_bn);
+                              setEditingDivisionOriginalName(division.division_name_bn);
+                            }}
+                            onCopy={() => duplicateDivision(division)}
+                            onDelete={() => removeDivision(division.division_id)}
+                            editLabel={t.editDivision}
+                            copyLabel={t.duplicateDivision}
+                            deleteLabel={t.deleteDivisionTitle}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
@@ -1362,7 +1438,9 @@ export default function ClassBookSettingsPage() {
                   <div
                     key={classItem.class_id}
                     data-class-id={classItem.class_id}
-                    className={`group flex items-center gap-1 rounded-lg border px-1.5 py-1.5 transition ${
+                    className={`group flex gap-1 rounded-lg border px-1.5 py-1.5 transition ${
+                      isEditingThis ? "items-center" : "items-start"
+                    } ${
                       isEditingThis
                         ? "border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20"
                         : classId === String(classItem.class_id)
@@ -1370,13 +1448,19 @@ export default function ClassBookSettingsPage() {
                           : "border-gray-200 bg-white hover:border-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-800"
                     } ${dragClassId === classItem.class_id ? "opacity-40" : ""}`}
                   >
-                    <input
-                      type="checkbox"
-                      className={selectionCheckboxClass}
-                      aria-label={t.selectItem(classItem.class_name_bn)}
+                    <RowLead
+                      editing={isEditingThis}
                       checked={selectedClasses.includes(Number(classItem.class_id))}
+                      onToggle={() => toggleSelected("class", Number(classItem.class_id))}
+                      selectLabel={t.selectItem(classItem.class_name_bn)}
                       disabled={progressTask.isRunning}
-                      onChange={() => toggleSelected("class", Number(classItem.class_id))}
+                      moveLabel={t.moveClass}
+                      handle={{
+                        onPointerDown: handleClassHandlePointerDown(classItem.class_id),
+                        onPointerMove: handleClassHandlePointerMove,
+                        onPointerUp: handleClassHandlePointerEnd,
+                        onPointerCancel: handleClassHandlePointerEnd,
+                      }}
                     />
                     {isEditingThis ? (
                       <>
@@ -1406,58 +1490,36 @@ export default function ClassBookSettingsPage() {
                         </button>
                       </>
                     ) : (
-                      <>
-                        <span
-                          onPointerDown={handleClassHandlePointerDown(classItem.class_id)}
-                          onPointerMove={handleClassHandlePointerMove}
-                          onPointerUp={handleClassHandlePointerEnd}
-                          onPointerCancel={handleClassHandlePointerEnd}
-                          className="shrink-0 cursor-grab select-none rounded p-1 text-gray-300 active:cursor-grabbing active:bg-gray-100 dark:text-slate-600 dark:active:bg-slate-800"
-                          style={{ touchAction: "none" }}
-                          aria-label={t.moveClass}
-                        >
-                          <GripVertical size={14} />
-                        </span>
-                        <SerialBadge index={index} localNo={classItem.local_no} />
-                        <button
-                          onClick={() => setClassId(String(classItem.class_id))}
-                          className={`min-w-0 flex-1 touch-manipulation truncate rounded-md px-1.5 py-1.5 text-start text-sm font-medium transition ${
-                            classId === String(classItem.class_id)
-                              ? "text-emerald-800 dark:text-emerald-400"
-                              : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                          }`}
-                        >
-                          {classItem.class_name_bn}
-                        </button>
-                        <button
-                          onClick={() => {
-                            setEditingClassId(classItem.class_id);
-                            setEditingClassName(classItem.class_name_bn);
-                            setEditingClassOriginalName(classItem.class_name_bn);
-                          }}
-                          aria-label={t.editClass}
-                          title={t.editClass}
-                          className={editBtnCls}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => duplicateClass(classItem)}
-                          aria-label={t.duplicateClass}
-                          title={t.duplicateClass}
-                          className={copyBtnCls}
-                        >
-                          <Copy size={14} />
-                        </button>
-                        <button
-                          onClick={() => removeClass(classItem.class_id)}
-                          aria-label={t.deleteClassTitle}
-                          title={t.deleteClassTitle}
-                          className={delBtnCls}
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch">
+                        <div className="flex items-start gap-1">
+                          <SerialBadge index={index} />
+                          <button
+                            onClick={() => setClassId(String(classItem.class_id))}
+                            className={`min-w-0 flex-1 touch-manipulation break-words rounded-md px-1.5 py-0.5 text-start text-sm font-medium leading-snug transition ${
+                              classId === String(classItem.class_id)
+                                ? "text-emerald-800 dark:text-emerald-400"
+                                : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                            }`}
+                          >
+                            {classItem.class_name_bn}
+                          </button>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 ps-1.5 text-[11px] leading-tight">
+                          <LocalIdTag localNo={classItem.local_no} />
+                          <RowActions
+                            onEdit={() => {
+                              setEditingClassId(classItem.class_id);
+                              setEditingClassName(classItem.class_name_bn);
+                              setEditingClassOriginalName(classItem.class_name_bn);
+                            }}
+                            onCopy={() => duplicateClass(classItem)}
+                            onDelete={() => removeClass(classItem.class_id)}
+                            editLabel={t.editClass}
+                            copyLabel={t.duplicateClass}
+                            deleteLabel={t.deleteClassTitle}
+                          />
+                        </div>
+                      </div>
                     )}
                   </div>
                 );
@@ -1716,75 +1778,61 @@ export default function ClassBookSettingsPage() {
                         </button>
                       </div>
                     ) : (
-                      <div className="flex items-center gap-1 px-1.5 py-1.5">
-                        <input
-                          type="checkbox"
-                          className={selectionCheckboxClass}
-                          aria-label={t.selectItem(book.book_name_bn)}
+                      <div className="flex items-start gap-1 px-1.5 py-1.5">
+                        <RowLead
+                          editing={false}
                           checked={selectedBooks.includes(Number(book.book_id))}
+                          onToggle={() => toggleSelected("book", Number(book.book_id))}
+                          selectLabel={t.selectItem(book.book_name_bn)}
                           disabled={progressTask.isRunning}
-                          onChange={() => toggleSelected("book", Number(book.book_id))}
+                          moveLabel={t.moveBook}
+                          handle={{
+                            onPointerDown: handleHandlePointerDown(book.book_id),
+                            onPointerMove: handleHandlePointerMove,
+                            onPointerUp: handleHandlePointerEnd,
+                            onPointerCancel: handleHandlePointerEnd,
+                          }}
                         />
-                        <span
-                          onPointerDown={handleHandlePointerDown(book.book_id)}
-                          onPointerMove={handleHandlePointerMove}
-                          onPointerUp={handleHandlePointerEnd}
-                          onPointerCancel={handleHandlePointerEnd}
-                          className="shrink-0 cursor-grab select-none rounded p-1 text-gray-300 active:cursor-grabbing active:bg-gray-100 dark:text-slate-600 dark:active:bg-slate-800"
-                          style={{ touchAction: "none" }}
-                          aria-label={t.moveBook}
-                        >
-                          <GripVertical size={14} />
-                        </span>
-                        <SerialBadge index={index} localNo={book.local_no} />
-                        <div className="flex min-w-0 flex-1 flex-col px-1.5 py-0.5">
-                          <span
-                            className="truncate text-sm font-medium text-gray-800 dark:text-slate-100"
-                            title={book.book_name_bn}
-                          >
-                            {book.book_name_bn}
-                          </span>
-                          <span className="flex flex-wrap items-center gap-1 text-[11px] leading-tight text-gray-400 dark:text-slate-500">
-                            <span>{t.fullMarksN(num(book.full_marks ?? 100))}</span>
-                            {book.pass_mark != null && (
-                              <span
-                                className="text-sky-600 dark:text-sky-400"
-                                title={t.ownPassMark}
-                              >
-                                {t.passN(num(book.pass_mark))}
-                              </span>
-                            )}
-                            {isMiyari && (
-                              <span className="rounded bg-amber-100 px-1 font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
-                                {t.miyari}
-                              </span>
-                            )}
-                          </span>
+                        <div className="flex min-w-0 flex-1 flex-col justify-between gap-1 self-stretch">
+                          <div className="flex items-start gap-1">
+                            <SerialBadge index={index} />
+                            <span className="min-w-0 flex-1 break-words px-1.5 py-0.5 text-sm font-medium leading-snug text-gray-800 dark:text-slate-100">
+                              {book.book_name_bn}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between gap-2 ps-1.5">
+                            <span className="flex min-w-0 flex-wrap items-center gap-1 text-[11px] leading-tight text-gray-400 dark:text-slate-500">
+                              <LocalIdTag localNo={book.local_no} />
+                              <span aria-hidden>·</span>
+                              <span>{t.fullMarksN(num(book.full_marks ?? 100))}</span>
+                            </span>
+                            <RowActions
+                              onEdit={() => startEdit(book)}
+                              onCopy={() => duplicateBook(book)}
+                              onDelete={() => removeBook(book)}
+                              editLabel={t.editBook}
+                              copyLabel={t.duplicateBook}
+                              deleteLabel={t.deleteBook}
+                            />
+                          </div>
+                          {(book.pass_mark != null || isMiyari) && (
+                            <div className="flex flex-wrap items-center gap-1 ps-1.5 text-[11px] leading-tight">
+                              {book.pass_mark != null && (
+                                <span
+                                  className="text-sky-600 dark:text-sky-400"
+                                  title={t.ownPassMark}
+                                >
+                                  {t.passN(num(book.pass_mark))}
+                                </span>
+                              )}
+                              {isMiyari && (
+                                <span className="rounded bg-amber-100 px-1 font-semibold text-amber-800 dark:bg-amber-950/60 dark:text-amber-400">
+                                  {t.miyari}
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
-                        <button
-                          onClick={() => startEdit(book)}
-                          aria-label={t.editBook}
-                          title={t.editBook}
-                          className={editBtnCls}
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          onClick={() => duplicateBook(book)}
-                          aria-label={t.duplicateBook}
-                          title={t.duplicateBook}
-                          className={copyBtnCls}
-                        >
-                          <Copy size={14} />
-                        </button>
-                        <button
-                          onClick={() => removeBook(book)}
-                          aria-label={t.deleteBook}
-                          title={t.deleteBook}
-                          className={delBtnCls}
-                        >
-                          <Trash2 size={14} />
-                        </button>
                       </div>
                     )}
                   </div>

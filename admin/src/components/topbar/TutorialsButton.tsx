@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
-import { GraduationCap } from "lucide-react";
+import { CirclePlay } from "lucide-react";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
 import { shellText } from "./shell.text";
@@ -22,7 +22,7 @@ export default function TutorialsButton({ className = "", onNavigate }: { classN
         active ? "!border-teal-500 !bg-teal-600 !text-white" : ""
       } ${className}`}
     >
-      <GraduationCap size={17} />
+      <CirclePlay size={17} />
     </Link>
   );
 }

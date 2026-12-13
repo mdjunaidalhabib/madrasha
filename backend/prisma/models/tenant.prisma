@@ -217,6 +217,7 @@ model Madrasa {
   websiteSlides                WebsiteSlide[]
   websiteVideos                WebsiteVideo[]
   websiteCommitteeMembers      WebsiteCommitteeMember[]
+  websiteMessages              WebsiteMessage[]
   websiteTeachers              WebsiteTeacher[]
   websiteAdmissionApplications WebsiteAdmissionApplication[]
   attendances                  Attendance[]
@@ -566,6 +567,10 @@ model WebsiteSettings {
   showVideoGallery Int? @default(1) @map("show_video_gallery")
   // হোমপেজ সেকশনের বিন্যাস { main, sidebar, bottom } (প্রথম সংস্করণে string[]); null = ডিফল্ট।
   sectionOrder     Json? @map("section_order")
+  // ফুটারের "প্রয়োজনীয় লিংক" { title, show_sections, links: [{ label, url }] }; null = ডিফল্ট।
+  footerLinks      Json? @map("footer_links")
+  // পাবলিক মেনুর নিজস্ব নাম { home?, about?, muhtamim?, ... } — মেনু/ফুটার; null = ডিফল্ট নাম।
+  navLabels        Json? @map("nav_labels")
 
   facebookUrl        String? @map("facebook_url") @db.VarChar(255)
   youtubeUrl         String? @map("youtube_url") @db.VarChar(255)
@@ -703,6 +708,28 @@ model WebsiteCommitteeMember {
 
   @@index([madrasaId, isPublished, sortOrder], map: "idx_website_committee_madrasa")
   @@map("website_committee_members")
+}
+
+/// বাণী (মুহতামিম/পরিচালক ও সভাপতি) — প্রতিটি সেকশনে একাধিক ব্যক্তি থাকতে পারে।
+/// section = "muhtamim" | "sovapoti". Legacy single fields on website_settings
+/// (muhtamim_* / sovapoti_*) were copied here by the migration and are no longer read.
+model WebsiteMessage {
+  id          Int      @id @default(autoincrement())
+  madrasaId   Int      @map("madrasa_id")
+  section     String   @db.VarChar(20)
+  name        String   @db.VarChar(190)
+  designation String?  @db.VarChar(190)
+  photoUrl    String?  @map("photo_url") @db.VarChar(255)
+  message     String?  @db.Text
+  isPublished Int?     @default(1) @map("is_published")
+  sortOrder   Int?     @default(0) @map("sort_order")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@index([madrasaId, section, isPublished, sortOrder], map: "idx_website_messages_madrasa")
+  @@map("website_messages")
 }
 
 /// Manually entered teacher profiles for the public website (WEBSITE_ONLY

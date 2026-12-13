@@ -335,6 +335,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
     ["slides", "স্লাইড", "slide"],
     ["videos", "ভিডিও", "video"],
     ["committee", "কমিটি সদস্য", "committee member"],
+    ["messages", "বাণী", "message"],
   ] as const).map(([section, bn, en]) => ({
     key: `website/admin/${section}|UPDATE`,
     bn: `ওয়েবসাইটের ${bn} হালনাগাদ করা হয়েছে`,
@@ -358,6 +359,8 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "website/admin/slides|DELETE", bn: "হিরো স্লাইড মুছে ফেলা হয়েছে", en: "Hero slide deleted" },
   { key: "website/admin/committee|CREATE", bn: "কমিটির সদস্য যোগ করা হয়েছে", en: "Committee member added" },
   { key: "website/admin/committee|DELETE", bn: "কমিটির সদস্য মুছে ফেলা হয়েছে", en: "Committee member deleted" },
+  { key: "website/admin/messages|CREATE", bn: "ওয়েবসাইটে বাণী যোগ করা হয়েছে", en: "Website message added" },
+  { key: "website/admin/messages|DELETE", bn: "ওয়েবসাইটের বাণী মুছে ফেলা হয়েছে", en: "Website message deleted" },
   { key: "website/admin/admissions/status|UPDATE", bn: "ভর্তি আবেদনের অবস্থা পরিবর্তন করা হয়েছে", en: "Admission application status changed" },
   { key: "website/admin/admissions|DELETE", bn: "ভর্তি আবেদন মুছে ফেলা হয়েছে", en: "Admission application deleted" },
 

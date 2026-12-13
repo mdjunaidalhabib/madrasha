@@ -28,6 +28,8 @@ import {
   resolveDomain,
   deleteWebsiteVideo,
   saveWebsiteCommitteeMember,
+  saveWebsiteMessage,
+  deleteWebsiteMessage,
   saveWebsiteGalleryItem,
   saveWebsiteNotice,
   saveWebsiteSlide,
@@ -36,6 +38,7 @@ import {
   submitFullAdmissionApplication,
   updateAdmissionApplicationStatus,
   upsertWebsitePage,
+  deleteWebsitePage,
   upsertWebsiteSettings,
   updateWebsiteStatusBySuperAdmin,
   getWebsiteThemeBySuperAdmin,
@@ -95,6 +98,7 @@ router.patch("/super/madrasas/:id/donations", superAdminMiddleware, updateDonati
 router.put("/admin/settings", ...adminGuard, upsertWebsiteSettings);
 router.post("/admin/reset", ...adminGuard, resetOwnInstitutionWebsite);
 router.put("/admin/pages", ...adminGuard, upsertWebsitePage);
+router.delete("/admin/pages/:pageKey", ...adminGuard, deleteWebsitePage);
 router.post("/admin/notices", ...adminGuard, saveWebsiteNotice);
 router.delete("/admin/notices/:id", ...adminGuard, deleteWebsiteNotice);
 router.post("/admin/gallery", ...adminGuard, saveWebsiteGalleryItem);
@@ -105,6 +109,8 @@ router.post("/admin/videos", ...adminGuard, saveWebsiteVideo);
 router.delete("/admin/videos/:id", ...adminGuard, deleteWebsiteVideo);
 router.post("/admin/committee", ...adminGuard, saveWebsiteCommitteeMember);
 router.delete("/admin/committee/:id", ...adminGuard, deleteWebsiteCommitteeMember);
+router.post("/admin/messages", ...adminGuard, saveWebsiteMessage);
+router.delete("/admin/messages/:id", ...adminGuard, deleteWebsiteMessage);
 // Manual website teachers (used by WEBSITE_ONLY institutions; available to all).
 router.put("/admin/teachers/order", ...adminGuard, reorderWebsiteTeachers);
 router.post("/admin/teachers", ...adminGuard, saveWebsiteTeacher);

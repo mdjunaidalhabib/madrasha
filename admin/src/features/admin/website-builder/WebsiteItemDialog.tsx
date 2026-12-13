@@ -16,6 +16,8 @@ type Field<T> = {
   required?: boolean;
   placeholder?: string;
   hint?: string;
+  /** textarea height (default 5 rows) */
+  rows?: number;
 };
 type Props<T> = {
   open: boolean;
@@ -167,7 +169,7 @@ export default function WebsiteItemDialog<T extends { is_published?: 0 | 1 }>({
                   ) : field.type === "textarea" ? (
                     <textarea
                       required={field.required}
-                      rows={5}
+                      rows={field.rows ?? 5}
                       className="w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                       value={String(fieldValue(draft, field))}
                       onChange={(event) => update(field.key, event.target.value)}

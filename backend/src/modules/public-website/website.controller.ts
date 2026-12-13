@@ -159,6 +159,19 @@ export const upsertWebsitePage = async (req: Request, res: Response) => {
   }
 };
 
+export const deleteWebsitePage = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    const pageKey = String(req.params.pageKey || "").trim();
+    if (!madrasaId || !pageKey) throw new BadRequestError(t({ bn: "অনুরোধটি সঠিক নয়", en: "Invalid request" }));
+
+    await websiteService.deleteWebsitePage(madrasaId, pageKey);
+    res.json({ message: t({ bn: "পেজ মুছে ফেলা হয়েছে", en: "Page deleted" }) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
 export const saveWebsiteNotice = async (req: Request, res: Response) => {
   try {
     const madrasaId = resolveTenantId(req);
@@ -266,6 +279,31 @@ export const saveWebsiteCommitteeMember = async (req: Request, res: Response) =>
 
     const latest = await websiteService.saveWebsiteCommitteeMember(madrasaId, req.body);
     res.json({ message: t({ bn: "কমিটি সদস্য সংরক্ষণ হয়েছে", en: "Committee member saved" }), data: latest });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const saveWebsiteMessage = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    if (!madrasaId) throw new BadRequestError(t({ bn: "madrasa_id আবশ্যক", en: "madrasa_id required" }));
+
+    const latest = await websiteService.saveWebsiteMessage(madrasaId, req.body);
+    res.json({ message: t({ bn: "বাণী সংরক্ষণ হয়েছে", en: "Message saved" }), data: latest });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const deleteWebsiteMessage = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = resolveTenantId(req);
+    const id = Number(req.params.id);
+    if (!madrasaId || !id) throw new BadRequestError(t({ bn: "অনুরোধটি সঠিক নয়", en: "Invalid request" }));
+
+    await websiteService.deleteWebsiteMessage(madrasaId, id);
+    res.json({ message: t({ bn: "বাণী মুছে ফেলা হয়েছে", en: "Message deleted" }) });
   } catch (error) {
     respondError(res, error);
   }

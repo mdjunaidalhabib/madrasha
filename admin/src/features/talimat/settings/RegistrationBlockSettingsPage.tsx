@@ -156,7 +156,7 @@ export default function RegistrationBlockSettingsPage() {
                     className={`group flex flex-col gap-2 rounded-xl border px-4 py-3 transition sm:flex-row sm:items-center ${editing ? "border-blue-200 bg-blue-50/40 dark:border-blue-900/50 dark:bg-blue-950/20" : "border-gray-100 hover:border-gray-200 hover:bg-gray-50/60 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60"}`}
                   >
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-gray-800 dark:text-slate-200">{c.class_name_bn}</div>
+                      <div className="break-words text-sm font-medium leading-snug text-gray-800 dark:text-slate-200">{c.class_name_bn}</div>
                       <div className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
                         {!hasBlock ? (
                           t.noBlock

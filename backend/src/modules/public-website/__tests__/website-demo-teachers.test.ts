@@ -14,6 +14,7 @@ const makeRepository = (teachers: any[], demoTeachers: unknown) => ({
   findPublishedGallery: vi.fn(async () => []),
   findPublishedSlides: vi.fn(async () => []),
   findPublishedCommittee: vi.fn(async () => []),
+  findPublishedMessages: vi.fn(async () => []),
   findPublishedVideos: vi.fn(async () => []),
   findPublicAdmissionSessions: vi.fn(async () => []),
 });

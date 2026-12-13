@@ -15,7 +15,15 @@ import {
   ADMIN_ADMISSIONS_LIMIT,
   ADMIN_TEACHERS_LIMIT,
   PUBLIC_MANUAL_TEACHERS_LIMIT,
+  WEBSITE_MESSAGES_LIMIT,
 } from "./website.constants";
+
+/** website_messages arrives with a migration; until it is applied the public
+ * site and admin page must keep loading (an empty বাণী list), not 500. */
+const emptyIfTableMissing = (error: unknown): never[] => {
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2021") return [];
+  throw error;
+};
 
 export class WebsiteRepository {
   findPublicAdmissionSessions(madrasaId: number) {
@@ -211,6 +219,46 @@ export class WebsiteRepository {
     });
   }
 
+  findPublishedMessages(madrasaId: number) {
+    return prisma.websiteMessage
+      .findMany({
+        where: { madrasaId, isPublished: 1 },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        take: WEBSITE_MESSAGES_LIMIT,
+      })
+      .catch(emptyIfTableMissing);
+  }
+
+  findAllMessages(madrasaId: number) {
+    return prisma.websiteMessage
+      .findMany({
+        where: { madrasaId },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+        take: WEBSITE_MESSAGES_LIMIT,
+      })
+      .catch(emptyIfTableMissing);
+  }
+
+  updateMessage(id: number, madrasaId: number, data: Prisma.WebsiteMessageUpdateManyMutationInput) {
+    return prisma.websiteMessage.updateMany({ where: { id, madrasaId }, data });
+  }
+
+  createMessage(data: Prisma.WebsiteMessageUncheckedCreateInput) {
+    return prisma.websiteMessage.create({ data });
+  }
+
+  findMessageById(id: number, madrasaId: number) {
+    return prisma.websiteMessage.findFirst({ where: { id, madrasaId } });
+  }
+
+  countMessages(madrasaId: number, section: string) {
+    return prisma.websiteMessage.count({ where: { madrasaId, section } });
+  }
+
+  deleteMessage(id: number, madrasaId: number) {
+    return prisma.websiteMessage.deleteMany({ where: { id, madrasaId } });
+  }
+
   findAllCommittee(madrasaId: number) {
     return prisma.websiteCommitteeMember.findMany({
       where: { madrasaId },
@@ -250,6 +298,10 @@ export class WebsiteRepository {
       update,
       create,
     });
+  }
+
+  deletePage(madrasaId: number, pageKey: string) {
+    return prisma.websitePage.deleteMany({ where: { madrasaId, pageKey } });
   }
 
   updateNotice(id: number, madrasaId: number, data: Prisma.WebsiteNoticeUpdateInput) {

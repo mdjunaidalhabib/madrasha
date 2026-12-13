@@ -21,6 +21,7 @@ function repository(servicePackage: string) {
     findPublishedGallery: vi.fn(async () => []),
     findPublishedSlides: vi.fn(async () => []),
     findPublishedCommittee: vi.fn(async () => []),
+    findPublishedMessages: vi.fn(async () => []),
     findPublishedVideos: vi.fn(async () => []),
     findPublicAdmissionSessions: vi.fn(async () => [{ id: 1 }]),
     nextManualTeacherSortOrder: vi.fn(async () => 4),

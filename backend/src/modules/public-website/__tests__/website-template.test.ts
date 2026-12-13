@@ -22,6 +22,7 @@ const makeTx = () => ({
   websiteGallery: { createMany: vi.fn() },
   websiteCommitteeMember: { createMany: vi.fn() },
   websiteVideo: { createMany: vi.fn() },
+  websiteMessage: { createMany: vi.fn() },
 });
 
 describe("default website template", () => {
@@ -46,12 +47,12 @@ describe("default website template", () => {
       websiteSettings: { deleteMany: vi.fn(), create: vi.fn() },
       websiteAdmission: { deleteMany: vi.fn() },
     };
-    for (const table of [tx.websitePage, tx.websiteNotice, tx.websiteSlide, tx.websiteGallery, tx.websiteCommitteeMember, tx.websiteVideo]) {
+    for (const table of [tx.websitePage, tx.websiteNotice, tx.websiteSlide, tx.websiteGallery, tx.websiteCommitteeMember, tx.websiteVideo, tx.websiteMessage]) {
       Object.assign(table, { deleteMany: vi.fn() });
     }
     await resetWebsiteOnTx(resetTx as any, 42);
     expect(resetTx.madrasa.findFirst).toHaveBeenCalledWith({ where: { id: 42, deletedAt: null }, select: { name: true } });
-    for (const table of [tx.websitePage, tx.websiteNotice, tx.websiteSlide, tx.websiteGallery, tx.websiteCommitteeMember, tx.websiteVideo, resetTx.websiteSettings]) {
+    for (const table of [tx.websitePage, tx.websiteNotice, tx.websiteSlide, tx.websiteGallery, tx.websiteCommitteeMember, tx.websiteVideo, tx.websiteMessage, resetTx.websiteSettings]) {
       expect((table as any).deleteMany).toHaveBeenCalledWith({ where: { madrasaId: 42 } });
     }
     expect(resetTx.websiteSettings.create).toHaveBeenCalledWith({ data: { madrasaId: 42, ...personalizeWebsiteTemplate(custom, "Institution 42").settings, demoTeachers: custom.teachers } });
@@ -139,6 +140,7 @@ describe("default website template", () => {
       tx.websiteGallery,
       tx.websiteCommitteeMember,
       tx.websiteVideo,
+      tx.websiteMessage,
     ]) {
       expect(table.createMany).toHaveBeenCalledTimes(1);
       expect(

@@ -338,6 +338,7 @@ export class MadrasaCleanRepository {
       await tx.websiteGallery.deleteMany({ where: { madrasaId: id } });
       await tx.websiteSlide.deleteMany({ where: { madrasaId: id } });
       await tx.websiteCommitteeMember.deleteMany({ where: { madrasaId: id } });
+      await tx.websiteMessage.deleteMany({ where: { madrasaId: id } });
       await tx.websiteNotice.deleteMany({ where: { madrasaId: id } });
       await tx.printableNotice.deleteMany({ where: { madrasaId: id } });
       await tx.websitePage.deleteMany({ where: { madrasaId: id } });

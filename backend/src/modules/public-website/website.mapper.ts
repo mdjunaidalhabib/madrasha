@@ -95,6 +95,8 @@ export const toWebsiteSettingsApiDto = (row: Record<string, any> | null | undefi
     sovapoti_message: row.sovapotiMessage ?? null,
     show_video_gallery: row.showVideoGallery ?? 1,
     section_order: row.sectionOrder && typeof row.sectionOrder === "object" ? row.sectionOrder : null,
+    footer_links: row.footerLinks && typeof row.footerLinks === "object" ? row.footerLinks : null,
+    nav_labels: row.navLabels && typeof row.navLabels === "object" ? row.navLabels : null,
     facebook_url: row.facebookUrl ?? null,
     youtube_url: row.youtubeUrl ?? null,
     instagram_url: row.instagramUrl ?? null,
@@ -154,7 +156,18 @@ export const toWebsiteCommitteeMemberApiDto = (row: Record<string, any>) => ({
   sort_order: row.sortOrder ?? 0,
 });
 
-export const toWebsiteAdmissionApplicationApiDto = (row: Record<string, any>) => ({
+export const toWebsiteMessageApiDto = (row: Record<string, any>) => ({
+  id: row.id,
+  section: row.section,
+  name: row.name,
+  designation: row.designation ?? null,
+  photo_url: row.photoUrl ?? null,
+  message: row.message ?? null,
+  is_published: row.isPublished ?? 1,
+  sort_order: row.sortOrder ?? 0,
+});
+
+export const toWebsiteAdmissionApplicationApiDto =(row: Record<string, any>) => ({
   id: row.id,
   student_name: row.studentName,
   father_name: row.fatherName ?? null,
