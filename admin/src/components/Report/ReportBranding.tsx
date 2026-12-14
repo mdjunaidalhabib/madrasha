@@ -36,8 +36,9 @@ export function getFooterBandReserveMm(branding: BrandingPayload | null | undefi
  * Place once, inside `.print-area`, before `ReportWatermark`. Purely visual —
  * it never touches report field data.
  */
-export function ReportBackground() {
-  const branding = useBrandingStore((s) => s.branding);
+export function ReportBackground({ brandingOverride }: { brandingOverride?: BrandingPayload | null } = {}) {
+  const storeBranding = useBrandingStore((s) => s.branding);
+  const branding = brandingOverride ?? storeBranding;
   const fetchBranding = useBrandingStore((s) => s.fetchBranding);
 
   useEffect(() => {
@@ -57,8 +58,9 @@ export function ReportBackground() {
  * Renders the madrasa's watermark (behind content) automatically.
  * Place once, inside `.print-area`, as a sibling before the report content.
  */
-export function ReportWatermark() {
-  const branding = useBrandingStore((s) => s.branding);
+export function ReportWatermark({ brandingOverride }: { brandingOverride?: BrandingPayload | null } = {}) {
+  const storeBranding = useBrandingStore((s) => s.branding);
+  const branding = brandingOverride ?? storeBranding;
   const fetchBranding = useBrandingStore((s) => s.fetchBranding);
 
   useEffect(() => {
@@ -103,6 +105,7 @@ const COMPACT_NAME_WIDTH_MARGIN = 0.92;
 export function ReportBrandHeader({
   compactMaxWidthPx,
   hideLogo = false,
+  brandingOverride,
 }: {
   // Set only where this header renders twice per physical page at roughly
   // half the normal page width (two-column layout - each
@@ -115,8 +118,12 @@ export function ReportBrandHeader({
   // two-column layout only: the logo is dropped there to
   // leave more room for a bigger institution name at that narrow width.
   hideLogo?: boolean;
+  // Settings-page live preview only: render from unsaved draft values
+  // instead of the saved branding in the store.
+  brandingOverride?: BrandingPayload | null;
 } = {}) {
-  const branding = useBrandingStore((s) => s.branding);
+  const storeBranding = useBrandingStore((s) => s.branding);
+  const branding = brandingOverride ?? storeBranding;
   const fetchBranding = useBrandingStore((s) => s.fetchBranding);
   const nameRef = useRef<HTMLDivElement>(null);
   const [compactNameFontPx, setCompactNameFontPx] = useState<number | null>(null);
@@ -308,8 +315,9 @@ export function ReportBrandHeader({
  * PaginatedReportPreview.tsx reserves the matching page-bottom space for
  * every case via getFooterBandReserveMm() above.
  */
-export function ReportBrandFooter() {
-  const branding = useBrandingStore((s) => s.branding);
+export function ReportBrandFooter({ brandingOverride }: { brandingOverride?: BrandingPayload | null } = {}) {
+  const storeBranding = useBrandingStore((s) => s.branding);
+  const branding = brandingOverride ?? storeBranding;
   const enabled = !!branding?.report_header_footer_enabled;
 
   if (enabled && branding?.report_print_mode === "letterhead") {

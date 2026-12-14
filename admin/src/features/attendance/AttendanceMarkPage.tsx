@@ -569,7 +569,7 @@ const AttendanceMarkPage = () => {
   );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4 pb-28">
+    <div className="w-full space-y-4 pb-28">
       <PageHeader title={t.title} subtitle={t.subtitle} />
 
       {!online && (

@@ -15,6 +15,7 @@ const RESERVED_ROOT_PATHS = new Set([
   "super-admin",
   "guardian",
   "admission",
+  "results",
 ]);
 
 export function getTenantSlugFromPath(pathname = window.location.pathname) {

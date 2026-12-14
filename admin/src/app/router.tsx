@@ -57,6 +57,11 @@ const AttendanceDashboardPage = lazy(() => import("../features/attendance-analyt
 const PayrollAttendancePage = lazy(() => import("../features/attendance-analytics/PayrollAttendancePage"));
 const LeaveRequestsPage = lazy(() => import("../features/attendance-leave/LeaveRequestsPage"));
 const SessionAttendancePage = lazy(() => import("../features/attendance-session/SessionAttendancePage"));
+const DeviceAttendanceLayout = lazy(() => import("../features/attendance-device/DeviceAttendanceLayout"));
+const ReportAttendanceLayout = lazy(() => import("../features/attendance/ReportAttendanceLayout"));
+const ManualAttendanceLayout = lazy(() => import("../features/attendance/ManualAttendanceLayout"));
+const QrAttendanceLayout = lazy(() => import("../features/attendance-qr/QrAttendanceLayout"));
+const QrScanStationPage = lazy(() => import("../features/attendance-qr/QrScanStationPage"));
 const StudentPromotionPage = lazy(() => import("../features/students/StudentPromotionPage"));
 const StudentPhotoManagerPage = lazy(() => import("../features/students/StudentPhotoManagerPage"));
 const StudentNamesManagerPage = lazy(() => import("../features/students/StudentNamesManagerPage"));
@@ -412,71 +417,80 @@ const madrasaAdminChildren = [
   { path: "students/list", element: <LegacyStudentRedirect to={() => "/students"} /> },
   { path: "students/new_admission", element: <LegacyStudentRedirect to={() => "/students/new"} /> },
   { path: "students/:id/profile", element: <LegacyStudentRedirect to={(id) => `/students/${id}`} /> },
+  // ম্যানুয়াল / QR / ডিভাইস উপস্থিতি: one sidebar entry each, pages behind an
+  // inner menu (AttendanceHubLayout). Pathless layout routes - URLs unchanged.
   {
-    path: "attendance/mark",
-    element: <ModuleGuard module="attendance">{withSuspense(<AttendanceMarkPage />)}</ModuleGuard>,
+    element: <ModuleGuard module="attendance">{withSuspense(<ManualAttendanceLayout />)}</ModuleGuard>,
+    children: [{ path: "attendance/mark", element: withSuspense(<AttendanceMarkPage />) }],
   },
   {
-    path: "attendance/devices",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission={["attendance_device.view", "attendance_device.manage"]}>
-          {withSuspense(<AttendanceDevicesPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
+    element: <ModuleGuard module="attendance">{withSuspense(<QrAttendanceLayout />)}</ModuleGuard>,
+    children: [
+      {
+        path: "attendance/qr-station",
+        element: (
+          <PermissionGuard permission={["attendance_device.manage"]}>
+            {withSuspense(<QrScanStationPage />)}
+          </PermissionGuard>
+        ),
+      },
+    ],
   },
   {
-    path: "attendance/device-mapping",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission="attendance_device.manage">
-          {withSuspense(<DeviceMappingPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
+    element: <ModuleGuard module="attendance">{withSuspense(<DeviceAttendanceLayout />)}</ModuleGuard>,
+    children: [
+      {
+        path: "attendance/device-today",
+        element: (
+          <PermissionGuard permission={["attendance_device.view", "attendance_device.manage"]}>
+            {withSuspense(<DeviceTodayPage />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: "attendance/devices",
+        element: (
+          <PermissionGuard permission={["attendance_device.view", "attendance_device.manage"]}>
+            {withSuspense(<AttendanceDevicesPage />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: "attendance/device-mapping",
+        element: (
+          <PermissionGuard permission="attendance_device.manage">
+            {withSuspense(<DeviceMappingPage />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: "attendance/device-cards",
+        element: (
+          <PermissionGuard permission="attendance_device.manage">
+            {withSuspense(<DeviceCardsPage />)}
+          </PermissionGuard>
+        ),
+      },
+      {
+        path: "attendance/device-settings",
+        element: (
+          <PermissionGuard permission="attendance_device.manage">
+            {withSuspense(<DeviceSettingsPage />)}
+          </PermissionGuard>
+        ),
+      },
+    ],
   },
+  // উপস্থিতি রিপোর্ট hub: দৈনিক অবস্থা (old ড্যাশবোর্ড) + মাসিক রিপোর্ট.
   {
-    path: "attendance/device-today",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission={["attendance_device.view", "attendance_device.manage"]}>
-          {withSuspense(<DeviceTodayPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
-  },
-  {
-    path: "attendance/device-cards",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission="attendance_device.manage">
-          {withSuspense(<DeviceCardsPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
-  },
-  {
-    path: "attendance/device-settings",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission="attendance_device.manage">
-          {withSuspense(<DeviceSettingsPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
-  },
-  {
-    path: "attendance/report",
-    element: <ModuleGuard module="attendance">{withSuspense(<AttendanceReportPage />)}</ModuleGuard>,
-  },
-  {
-    path: "attendance/dashboard",
-    element: (
-      <ModuleGuard module="attendance">
-        <PermissionGuard permission="attendance.read">{withSuspense(<AttendanceDashboardPage />)}</PermissionGuard>
-      </ModuleGuard>
-    ),
+    element: <ModuleGuard module="attendance">{withSuspense(<ReportAttendanceLayout />)}</ModuleGuard>,
+    children: [
+      {
+        path: "attendance/dashboard",
+        element: <PermissionGuard permission="attendance.read">{withSuspense(<AttendanceDashboardPage />)}</PermissionGuard>,
+      },
+      { path: "attendance/report", element: withSuspense(<AttendanceReportPage />) },
+    ],
   },
   {
     path: "attendance/leaves",

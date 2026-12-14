@@ -36,6 +36,7 @@ export const ABSOLUTE_CHILD_PATHS: Record<string, string> = {
   promotion: "students/promotion",
   attendance_mark: "attendance/mark",
   attendance_devices: "attendance/devices",
+  attendance_qr_station: "attendance/qr-station",
   attendance_device_mapping: "attendance/device-mapping",
   attendance_device_today: "attendance/device-today",
   attendance_device_cards: "attendance/device-cards",
@@ -80,6 +81,13 @@ const EXACT_MATCH_CHILD_PATHS = new Set(["students"]);
 const ROUTE_ALIASES: Record<string, string> = {
   "students/admissions/pending": "ihtemam/pending",
   "students/admissions/rejected": "ihtemam/rejected",
+  // উপস্থিতি রিপোর্ট hub: the monthly report is part of the one entry.
+  "attendance/report": "attendance/dashboard",
+  // ডিভাইস উপস্থিতি hub (DeviceAttendanceLayout): one sidebar entry for all five K40 pages.
+  "attendance/devices": "attendance/device-today",
+  "attendance/device-mapping": "attendance/device-today",
+  "attendance/device-cards": "attendance/device-today",
+  "attendance/device-settings": "attendance/device-today",
 };
 
 export function modulePath(key: string) {

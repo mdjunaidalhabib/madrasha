@@ -4,6 +4,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Bell,
+  Award,
   ChevronDown,
   ChevronUp,
   ChevronRight,
@@ -83,7 +84,7 @@ function MorePagesMenu({
   pages: Array<{ page_key: string; title: string }>;
   label: string;
   activeId: string;
-  navProps: { contactTo: string; homePath: string; homeTo?: string };
+  navProps: { contactTo: string; homePath: string; homeTo?: string; resultsTo?: string };
   accentSolid: string;
   accentLabel: string;
 }) {
@@ -145,9 +146,11 @@ function NavItem({
   contactTo,
   homePath,
   homeTo,
+  resultsTo,
   ...rest
-}: { sectionKey: string; contactTo: string; homePath: string; homeTo?: string } & Omit<ComponentProps<"a">, "href">) {
+}: { sectionKey: string; contactTo: string; homePath: string; homeTo?: string; resultsTo?: string } & Omit<ComponentProps<"a">, "href">) {
   if (sectionKey === "contact") return <Link to={contactTo} {...rest} />;
+  if (sectionKey === "results" && resultsTo) return <Link to={resultsTo} {...rest} />;
   if (sectionKey === "home") return <Link to={homePath} {...rest} />;
   if (homeTo) return <Link to={{ pathname: homeTo, hash: `#${sectionKey}` }} {...rest} />;
   return <a href={`#${sectionKey}`} {...rest} />;
@@ -157,6 +160,7 @@ function NavItem({
 // instantly (navbar/notice bar/footer never flash a loader).
 const websiteCache = new Map<string, any>();
 const AdmissionApplyPage = lazy(() => import("./AdmissionApplyPage"));
+const ResultLookupPage = lazy(() => import("./ResultLookupPage"));
 
 function youtubeId(url?: string | null): string | null {
   if (!url) return null;
@@ -311,7 +315,7 @@ function SectionHeader({
 export default function PublicWebsitePage({
   slug: slugProp,
   view = "home",
-}: { slug?: string; view?: "home" | "contact" | "admission" } = {}) {
+}: { slug?: string; view?: "home" | "contact" | "admission" | "results" } = {}) {
   const t = useText(websiteText);
   const lang = useLang();
   const isMadrasa = useIsMadrasa();
@@ -393,6 +397,7 @@ export default function PublicWebsitePage({
   );
   const canAdmit = features.online_admission;
   const canGuardian = features.guardian_portal;
+  const canResults = features.results;
 
   const pageMap = useMemo(() => {
     const pages = data?.pages || [];
@@ -419,11 +424,12 @@ export default function PublicWebsitePage({
   // Site root for this tenant ("/slug", "/m/slug" or "/" on a custom domain);
   // every internal link is built from it so it resolves the same on any view.
   const homePath =
-    (view !== "home" ? pathname.replace(/\/(contact|admission)\/?$/, "") : pathname.replace(/\/$/, "")) || "/";
+    (view !== "home" ? pathname.replace(/\/(contact|admission|results)\/?$/, "") : pathname.replace(/\/$/, "")) || "/";
   const sitePath = (sub: string) => (homePath === "/" ? `/${sub}` : `${homePath}/${sub}`);
   const admissionUrl = sitePath("admission");
   const contactUrl = sitePath("contact");
-  const navProps = { contactTo: contactUrl, homePath, homeTo: view === "home" ? undefined : homePath };
+  const resultsUrl = sitePath("results");
+  const navProps = { contactTo: contactUrl, resultsTo: resultsUrl, homePath, homeTo: view === "home" ? undefined : homePath };
 
   const visibleSections = useMemo(() => {
     const s = data?.settings || {};
@@ -452,8 +458,13 @@ export default function PublicWebsitePage({
   );
   const customSectionKeys = useMemo(() => customPages.map((page) => CUSTOM_PAGE_PREFIX + page.page_key), [customPages]);
   const navKeys = useMemo(
-    () => ["home", ...visibleSections, ...customPages.map((page) => CUSTOM_PAGE_PREFIX + page.page_key)],
-    [visibleSections, customPages],
+    () => [
+      "home",
+      ...visibleSections,
+      ...(canResults ? ["results"] : []),
+      ...customPages.map((page) => CUSTOM_PAGE_PREFIX + page.page_key),
+    ],
+    [visibleSections, customPages, canResults],
   );
   // Footer "প্রয়োজনীয় লিংক": admin may rename the heading, hide the site's own
   // section links and add extra links. Site links use the admin's own titles.
@@ -476,9 +487,9 @@ export default function PublicWebsitePage({
       ? customPages.find((page) => CUSTOM_PAGE_PREFIX + page.page_key === key)?.title || ""
       : t.nav[key]);
   const primaryNavKeys = useMemo(
-    () => ["home", "about", "admission", "teachers", "notices", "donation", "contact"]
-      .filter((key) => key === "home" || visibleSections.includes(key)),
-    [visibleSections],
+    () => ["home", "about", "admission", "teachers", "notices", "results", "donation", "contact"]
+      .filter((key) => key === "home" || (key === "results" ? canResults : visibleSections.includes(key))),
+    [visibleSections, canResults],
   );
 
   // Left column (main reading flow) vs. right sidebar (notices + বাণী + committee),
@@ -1120,7 +1131,7 @@ export default function PublicWebsitePage({
         onAccent={onAccent}
       >
         {navKeys.map((key) => {
-          const Icon = ({ home: Home, about: Info, admission: BookOpen, teachers: GraduationCap, notices: Bell, contact: Phone, gallery: Images, video: PlayCircle, committee: Users, muhtamim: Quote, sovapoti: Quote } as Record<string, typeof Home>)[key] || (key.startsWith(CUSTOM_PAGE_PREFIX) ? FileText : Info);
+          const Icon = ({ home: Home, about: Info, admission: BookOpen, teachers: GraduationCap, notices: Bell, contact: Phone, gallery: Images, video: PlayCircle, committee: Users, muhtamim: Quote, sovapoti: Quote, results: Award } as Record<string, typeof Home>)[key] || (key.startsWith(CUSTOM_PAGE_PREFIX) ? FileText : Info);
           const active = activeId === key;
           return (
             <NavItem
@@ -1157,6 +1168,25 @@ export default function PublicWebsitePage({
         <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="animate-spin" /></div>}>
           <AdmissionApplyPage key={slug} data={data} slug={slug} homePath={homePath} />
         </Suspense>
+      ) : view === "results" && !canResults ? (
+        <ServiceUnavailableNotice
+          title={t.serviceUnavailableTitle}
+          body={t.resultsUnavailableBody}
+          icon="results"
+          homePath={homePath}
+          contactPath={settings.show_contact !== 0 ? contactUrl : undefined}
+          phones={phones}
+          emails={emails}
+          whatsappUrl={whatsappUrl}
+          theme={theme}
+          accentSolid={accentSolid}
+          accentLabel={accentLabel}
+          onAccent={onAccent}
+        />
+      ) : view === "results" ? (
+        <Suspense fallback={<div className="flex justify-center py-16"><Loader2 className="animate-spin" /></div>}>
+          <ResultLookupPage key={slug} data={data} slug={slug} />
+        </Suspense>
       ) : view === "contact" ? (
         <ContactSection
           madrasa={madrasa}
@@ -1177,13 +1207,27 @@ export default function PublicWebsitePage({
         variant={theme.hero}
         websiteStatus={madrasa?.website_status}
         actions={
-          visibleSections.includes("about") && (
-            <a
-              href="#about"
-              className={`inline-flex items-center gap-2 ${theme.button} border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur transition hover:bg-white/20`}
-            >
-              {t.learnAboutUs}
-            </a>
+          (visibleSections.includes("about") || canResults) && (
+            <>
+              {canResults && (
+                <Link
+                  to={resultsUrl}
+                  className={`inline-flex items-center gap-2 ${theme.button} bg-white px-6 py-3 text-sm font-bold ${theme.shadowSm} transition hover:opacity-90`}
+                  style={{ color: accentLabel }}
+                >
+                  <Award size={16} aria-hidden="true" />
+                  {navLabel("results")}
+                </Link>
+              )}
+              {visibleSections.includes("about") && (
+                <a
+                  href="#about"
+                  className={`inline-flex items-center gap-2 ${theme.button} border border-white/40 bg-white/10 px-6 py-3 text-sm font-bold text-white backdrop-blur transition hover:bg-white/20`}
+                >
+                  {t.learnAboutUs}
+                </a>
+              )}
+            </>
           )
         }
       />
@@ -1420,6 +1464,15 @@ export default function PublicWebsitePage({
                       className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
                     >
                       {t.guardianLogin}
+                    </Link>
+                  )}
+                  {canResults && (
+                    <Link
+                      to={resultsUrl}
+                      className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
+                    >
+                      <Award size={16} aria-hidden="true" />
+                      {navLabel("results")}
                     </Link>
                   )}
                 </div>

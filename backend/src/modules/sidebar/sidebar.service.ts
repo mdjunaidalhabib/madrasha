@@ -534,22 +534,45 @@ export class SidebarService {
       if (mod.keyName === "attendance") {
         // The kiosk feature was removed - filter its already-seeded DB row so
         // existing installations stop showing it immediately.
-        const kioskIndex = children.findIndex((child) => child.key === "kiosk_devices");
-        if (kioskIndex !== -1) children.splice(kioskIndex, 1);
+        // Hidden from the menu (2026-12-14, owner's decision) - pages, routes
+        // and data stay, so bringing one back = delete its key here and
+        // restore its fallback row below. "kiosk_devices" was removed for good.
+        const HIDDEN_ATTENDANCE_KEYS = [
+          "kiosk_devices",
+          "attendance_sessions", // সেশন উপস্থিতি
+          "attendance_leaves", // ছুটির আবেদন
+          "attendance_payroll", // উপস্থিতি ও বেতন
+          // ডিভাইস উপস্থিতি is ONE entry ("attendance_device_today"); these
+          // four K40 pages open from its inner menu (admin DeviceAttendanceLayout).
+          "attendance_devices",
+          "attendance_device_mapping",
+          "attendance_device_cards",
+          "attendance_device_settings",
+          // মাসিক রিপোর্ট opens from the উপস্থিতি রিপোর্ট hub (key attendance_dashboard).
+          "attendance_report",
+        ];
+        for (let i = children.length - 1; i >= 0; i--) {
+          if (HIDDEN_ATTENDANCE_KEYS.includes(children[i].key ?? "")) children.splice(i, 1);
+        }
+        // ম্যানুয়াল / QR / ডিভাইস উপস্থিতি - one entry each, opening a hub with
+        // its own inner menu (admin AttendanceHubLayout); relabel seeded rows.
+        const HUB_LABELS: Record<string, string> = {
+          attendance_dashboard: "উপস্থিতি রিপোর্ট", // hub: দৈনিক অবস্থা + মাসিক রিপোর্ট
+          attendance_mark: "ম্যানুয়াল উপস্থিতি",
+          attendance_qr_station: "QR উপস্থিতি",
+          attendance_device_today: "ডিভাইস উপস্থিতি",
+          attendance_policy: "উপস্থিতি সেটিংস", // was "উপস্থিতি নীতি"
+        };
+        for (const child of children) {
+          if (child.key && HUB_LABELS[child.key]) child.label = HUB_LABELS[child.key];
+        }
 
         const fallbackAttendanceChildren: { key: string; label: string; sortOrder: number }[] = [
-          { key: "attendance_dashboard", label: "ড্যাশবোর্ড", sortOrder: 0 },
-          { key: "attendance_report", label: "উপস্থিতি রিপোর্ট", sortOrder: 1 },
-          { key: "attendance_mark", label: "উপস্থিতি নিন", sortOrder: 2 },
-          { key: "attendance_sessions", label: "সেশন উপস্থিতি", sortOrder: 2.5 },
-          { key: "attendance_leaves", label: "ছুটির আবেদন", sortOrder: 3 },
-          { key: "attendance_devices", label: "উপস্থিতি ডিভাইস", sortOrder: 4 },
-          { key: "attendance_device_mapping", label: "K40 ইউজার ম্যাপিং", sortOrder: 5 },
-          { key: "attendance_device_today", label: "আজকের উপস্থিতি (ডিভাইস)", sortOrder: 6 },
-          { key: "attendance_device_cards", label: "কার্ড এনরোলমেন্ট", sortOrder: 7 },
-          { key: "attendance_device_settings", label: "ডিভাইস সেটিংস", sortOrder: 8 },
-          { key: "attendance_payroll", label: "উপস্থিতি ও বেতন", sortOrder: 9 },
-          { key: "attendance_policy", label: "উপস্থিতি নীতি", sortOrder: 10 },
+          { key: "attendance_dashboard", label: "উপস্থিতি রিপোর্ট", sortOrder: 0 },
+          { key: "attendance_mark", label: "ম্যানুয়াল উপস্থিতি", sortOrder: 2 },
+          { key: "attendance_qr_station", label: "QR উপস্থিতি", sortOrder: 4.5 },
+          { key: "attendance_device_today", label: "ডিভাইস উপস্থিতি", sortOrder: 6 },
+          { key: "attendance_policy", label: "উপস্থিতি সেটিংস", sortOrder: 10 },
         ];
         for (const [index, fallback] of fallbackAttendanceChildren.entries()) {
           if (!children.some((child) => child.key === fallback.key)) {

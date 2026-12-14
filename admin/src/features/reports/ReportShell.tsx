@@ -12,7 +12,6 @@ import ReportSidebar from "../../components/Report/ReportSidebar";
 import PageColumnSelector from "../../components/Report/PageColumnSelector";
 import FilterSelect from "../../components/common/FilterSelect";
 import ColumnVisibilityMenu from "../../components/common/ColumnVisibilityMenu";
-import { withSubjectColumns } from "../../components/Report/academic/AcademicResultPrint";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
 import { useAuthStore } from "../../store/authStore";
 import { ClassItem, Division, ExamItem, ReportColumn, ReportShellProps } from "./types";
@@ -27,9 +26,7 @@ import {
   getBuiltinDesign,
   getMatchingBackDesignId,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
-import { getText, localizeDigits, useIsMadrasa, useLang, useText } from "@madrasha/shared-ui/src/i18n";
-import { admissionFormSheetText } from "../../components/Report/documents/admissionFormSheet.text";
-import { buildAdmissionFormExport } from "../../components/Report/documents/admissionFormExport";
+import { getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportsText } from "./reports.text";
 import { reportText } from "../../components/Report/report.text";
 
@@ -97,8 +94,6 @@ const ReportShell = ({
 }: ReportShellProps) => {
   const [searchParams] = useSearchParams();
   const ui = useText(reportsText).shell;
-  const admissionFormT = useText(admissionFormSheetText);
-  const isMadrasa = useIsMadrasa();
   const lang = useLang();
   // In print mode the active report comes from the URL (?key=...) rather
   // than defaulting to the first menu item - set directly in initial state
@@ -127,6 +122,11 @@ const ReportShell = ({
   const [loading, setLoading] = useState(true);
   const [examsLoaded, setExamsLoaded] = useState(false);
   const [warning, setWarning] = useState("");
+  // Set only when the report's data request itself failed (network/server
+  // error) - unlike `warning`, which also carries normal guidance. Print mode
+  // exposes it as data-report-error so the server-side PDF export refuses to
+  // print the error page (report-export.service.ts).
+  const [loadError, setLoadError] = useState("");
   // Print mode hydrates its filters (division/class/exam/...) from the URL
   // in an effect below - false until that finishes (including its async
   // loadClassesByDivision leg), so the data-fetch effect never fires on the
@@ -341,6 +341,7 @@ const ReportShell = ({
     try {
       setLoading(true);
       setWarning("");
+      setLoadError("");
 
       if (activeReport.requiresExam && !selectedExam) {
         if (isCurrent()) {
@@ -399,7 +400,9 @@ const ReportShell = ({
       if (isCurrent()) {
         setRows([]);
         setTotalCount(0);
-        setWarning(error?.response?.data?.message || getText(reportsText).shell.loadFailed);
+        const message = error?.response?.data?.message || getText(reportsText).shell.loadFailed;
+        setWarning(message);
+        setLoadError(`${error?.response?.status ?? "network"}: ${message}`);
       }
     } finally {
       if (isCurrent()) setLoading(false);
@@ -741,50 +744,6 @@ const ReportShell = ({
         }))
       : filteredRows;
 
-  let exportRows = displayRows;
-  let exportColumns: ReportColumn[] = effectiveReport.columns;
-
-  if (activeReport.printable === "academic-result") {
-    const subjectMap = new Map<string, { key: string; name: string }>();
-
-    displayRows.forEach((row) => {
-      getReportSubjects(row).forEach((subject, index) => {
-        const subjectId = String(subject.book_id ?? subject.subject_name ?? index);
-        const key = `subject_${subjectId}`;
-        if (!subjectMap.has(subjectId)) {
-          subjectMap.set(subjectId, {
-            key,
-            name: subject.subject_name || getText(reportText).subjectN(localizeDigits(index + 1, lang)),
-          });
-        }
-      });
-    });
-
-    const subjectColumns: ReportColumn[] = Array.from(subjectMap.values()).map((subject) => ({
-      header: subject.name,
-      key: subject.key,
-    }));
-    exportColumns = withSubjectColumns(effectiveReport.columns, subjectColumns);
-
-    exportRows = displayRows.map((row) => {
-      const flattenedRow = { ...row };
-      getReportSubjects(row).forEach((subject, index) => {
-        const subjectId = String(subject.book_id ?? subject.subject_name ?? index);
-        flattenedRow[`subject_${subjectId}`] =
-          subject.is_absent ? getText(reportText).absentShort :
-            subject.mark === null || subject.mark === undefined ? "" : subject.mark;
-      });
-      return flattenedRow;
-    });
-  }
-
-  // ভর্তি ফরম: Excel-তে ফরমের সব ঘর (প্রিভিউতে ফরমই দেখায়, কলাম শুধু এক্সপোর্টের জন্য)।
-  if (activeReport.printable === "admission-form") {
-    const built = buildAdmissionFormExport(effectiveReport.columns, displayRows, admissionFormT, isMadrasa);
-    exportColumns = built.columns;
-    exportRows = built.rows;
-  }
-
   const clearFilters = () => {
     setSearch("");
     setStudentFilter("");
@@ -862,6 +821,13 @@ const ReportShell = ({
   // data-report-ready attribute for how it signals "done rendering" back to
   // that headless browser.
   if (printMode) {
+    if (loadError && !loading) {
+      return (
+        <div data-report-error={loadError} className="p-6 text-center text-sm text-red-600">
+          {warning}
+        </div>
+      );
+    }
     return (
       <PaginatedReportPreview
         loading={loading}
@@ -938,8 +904,6 @@ const ReportShell = ({
             <ReportFilterBar
               showSearch={showSearch}
               serverPdfExport={serverPdfExport}
-              // একাডেমিক রিপোর্টে Excel লাগে না - শুধু প্রিন্ট ও PDF।
-              hideExcel={reportsPageKey === "academic"}
               search={search}
               selectedDivision={selectedDivision}
               selectedClass={selectedClass}
@@ -951,8 +915,6 @@ const ReportShell = ({
               exams={examsForDivision(exams, selectedDivision)}
               activeReport={activeReport}
               divisionRequired={divisionRequired}
-              exportColumns={exportColumns}
-              exportRows={exportRows}
               onSearchChange={setSearch}
               onDivisionChange={(value) => {
                 setSelectedDivision(value);

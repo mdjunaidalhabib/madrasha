@@ -12,7 +12,6 @@ import {
   ClassItem,
   Division,
   ExamItem,
-  ReportColumn,
   ReportMenuItem,
 } from "../../../src/features/reports/types";
 import {
@@ -42,7 +41,6 @@ type ReportFilterBarProps = {
   showSearch?: boolean;
   serverPdfExport?: ServerPdfExportConfig;
   /** true হলে Excel বাটন দেখায় না (শুধু প্রিন্ট ও PDF)। */
-  hideExcel?: boolean;
   search: string;
   selectedDivision: string;
   selectedClass: string;
@@ -54,8 +52,6 @@ type ReportFilterBarProps = {
   exams: ExamItem[];
   activeReport: ReportMenuItem;
   divisionRequired?: boolean;
-  exportColumns: ReportColumn[];
-  exportRows: Record<string, any>[];
   onSearchChange: (value: string) => void;
   onDivisionChange: (value: string) => void;
   onClassChange: (value: string) => void;
@@ -117,7 +113,6 @@ const CARD_LAYOUT_OPTIONS: Record<string, { value: CardsPerPage; label: "idCardS
 const ReportFilterBar = ({
   showSearch = false,
   serverPdfExport,
-  hideExcel = false,
   search,
   selectedDivision,
   selectedClass,
@@ -129,8 +124,6 @@ const ReportFilterBar = ({
   exams,
   activeReport,
   divisionRequired = false,
-  exportColumns,
-  exportRows,
   onSearchChange,
   onDivisionChange,
   onClassChange,
@@ -373,8 +366,9 @@ const ReportFilterBar = ({
           beforeMargins={beforeMargins}
           summary={summary}
           title={activeReport.title}
-          columns={exportColumns}
-          data={exportRows}
+          // রিপোর্ট মডিউল শুধু প্রিন্ট ও PDF - Excel নেই।
+          columns={[]}
+          data={[]}
           fileName={activeReport.key}
           paperSize={paperSize}
           orientation={orientation}
@@ -384,7 +378,7 @@ const ReportFilterBar = ({
           onMarginsChange={onMarginsChange}
           defaultMargins={getReportDefaultMargins(paperSize, activeReport.printable, selectedTemplateId)}
           serverPdfExport={serverPdfExport}
-          hideExcel={hideExcel}
+          hideExcel
         />
       </div>
     </div>

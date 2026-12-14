@@ -471,7 +471,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "attendance-analytics/payroll-apply|CREATE", bn: "হাজিরা অনুযায়ী বেতন কর্তন প্রয়োগ করা হয়েছে", en: "Attendance deductions applied to payroll" },
 
   // ---- Attendance / devices ----
-  { key: "attendance/policy|UPDATE", bn: "হাজিরার নিয়মাবলি হালনাগাদ করা হয়েছে", en: "Attendance policy updated" },
+  { key: "attendance/policy|UPDATE", bn: "উপস্থিতি সেটিংস হালনাগাদ করা হয়েছে", en: "Attendance settings updated" },
   { key: "attendance-devices/settings|UPDATE", bn: "হাজিরার ডিভাইস সেটিংস হালনাগাদ করা হয়েছে", en: "Attendance device settings updated" },
   { key: "attendance-devices/devices|CREATE", bn: "হাজিরার ডিভাইস যোগ করা হয়েছে", en: "Attendance device added" },
   { key: "attendance-devices/devices|UPDATE", bn: "হাজিরার ডিভাইস হালনাগাদ করা হয়েছে", en: "Attendance device updated" },

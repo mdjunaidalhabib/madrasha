@@ -30,6 +30,7 @@ export const menuLabelsText = defineText({
       gallery: "গ্যালারি",
       video: "ভিডিও গ্যালারি",
       notices: "নোটিশ",
+      results: "ফলাফল",
       donation: "অনুদান",
       contact: "যোগাযোগ",
       more: "আরও",
@@ -61,6 +62,7 @@ export const menuLabelsText = defineText({
       gallery: "Gallery",
       video: "Video Gallery",
       notices: "Notices",
+      results: "Results",
       donation: "Donate",
       contact: "Contact",
       more: "More",
@@ -73,7 +75,7 @@ export const menuLabelsText = defineText({
 
 const MENU_KEYS = [
   "home", "about", "muhtamim", "sovapoti", "admission", "teachers", "committee",
-  "gallery", "video", "notices", "donation", "contact", "more",
+  "gallery", "video", "notices", "results", "donation", "contact", "more",
 ] as const;
 
 type Labels = Partial<Record<string, string>>;

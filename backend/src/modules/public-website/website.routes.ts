@@ -1,4 +1,7 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
+import { t } from "../../shared/i18n";
+import { websiteResultsService } from "./website-results.service";
 import { resolveAdminDomain } from "./admin-domain";
 import { websiteService } from "./website.service";
 import { normalizeHost } from "../../shared/utils/host.util";
@@ -83,6 +86,32 @@ router.get("/public/:slug/brand", async (req, res, next) => {
   }
 });
 router.get("/public/:slug", getPublicWebsite);
+// Public result lookup. Search is limited per IP so nobody can walk every
+// registration number to scrape a whole class's results.
+const resultSearchLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  limit: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: () => ({
+    message: t({ bn: "অনেকবার খোঁজা হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।", en: "Too many searches. Please try again in a while." }),
+  }),
+});
+router.get("/public/:slug/results", async (req, res, next) => {
+  try {
+    res.json({ data: await websiteResultsService.listClasses(String(req.params.slug || "").trim()) });
+  } catch (error) {
+    next(error);
+  }
+});
+router.post("/public/:slug/results/search", resultSearchLimiter, async (req, res, next) => {
+  try {
+    res.setHeader("Cache-Control", "no-store");
+    res.json({ data: await websiteResultsService.search(String(req.params.slug || "").trim(), req.body || {}) });
+  } catch (error) {
+    next(error);
+  }
+});
 router.get("/public/:slug/icon/:file", getPublicBrandIcon);
 router.post("/public/:slug/admission", submitAdmissionApplication);
 router.post("/public/:slug/admission-full", submitFullAdmissionApplication);

@@ -118,3 +118,57 @@ export async function submitFullAdmissionApplication(slug: string, payload: Reco
   const res = await publicApi.post(`/website/public/${slug}/admission-full`, payload);
   return res.data;
 }
+
+/* ================= Public result lookup ================= */
+
+export type PublicResultDivision = {
+  id: number;
+  name: string;
+  classes: Array<{ id: number; name: string }>;
+};
+
+export type PublicResultSubject = {
+  bookId: number;
+  subjectName: string;
+  mark: number | null;
+  isAbsent: boolean;
+  fullMarks: number | null;
+  passMark: number | null;
+};
+
+export type PublicResult = {
+  resultMasterId: number;
+  exams: Array<{ resultMasterId: number; examName: string; examYear: string }>;
+  examName: string;
+  examYear: string;
+  className: string;
+  publishedAt: string | null;
+  studentName: string;
+  fatherName: string | null;
+  roll: number | null;
+  registrationNo: number | null;
+  total: number;
+  average: number;
+  gpa: number | null;
+  generalGrade: string | null;
+  madrasaGrade: string | null;
+  status: "PASS" | "FAIL" | "ABSENT" | null;
+  rankNo: number | null;
+  placeNo: number | null;
+  subjects: PublicResultSubject[];
+};
+
+/** বিভাগ → শ্রেণি that have a published result. */
+export async function getPublicResultClasses(slug: string): Promise<PublicResultDivision[]> {
+  const res = await publicApi.get(`/website/public/${encodeURIComponent(slug)}/results`);
+  return res.data?.data || [];
+}
+
+/** A student's published marksheet by class + registration number. */
+export async function searchPublicResult(
+  slug: string,
+  payload: { class_id: number; registration_no: string; result_master_id?: number },
+): Promise<PublicResult> {
+  const res = await publicApi.post(`/website/public/${encodeURIComponent(slug)}/results/search`, payload);
+  return res.data.data;
+}

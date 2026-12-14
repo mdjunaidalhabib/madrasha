@@ -41,6 +41,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "attendance/mark": () => import("../features/attendance/AttendanceMarkPage"),
   "attendance/devices": () => import("../features/attendance-device/AttendanceDevicesPage"),
   "attendance/device-mapping": () => import("../features/attendance-device/DeviceMappingPage"),
+  "attendance/qr-station": () => import("../features/attendance-qr/QrScanStationPage"),
   "attendance/device-today": () => import("../features/attendance-device/DeviceTodayPage"),
   "attendance/dashboard": () => import("../features/attendance-analytics/AttendanceDashboardPage"),
   "attendance/leaves": () => import("../features/attendance-leave/LeaveRequestsPage"),

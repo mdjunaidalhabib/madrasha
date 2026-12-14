@@ -92,7 +92,7 @@ export const getAttendancePolicy = asyncHandler(async (req: Request, res: Respon
 export const updateAttendancePolicy = asyncHandler(async (req: Request, res: Response) => {
   const data = await attendanceService.updatePolicy(getMadrasaId(req), req.body);
   return ApiResponse.success(res, {
-    message: t({ bn: "হাজিরা নীতিমালা সংরক্ষণ করা হয়েছে", en: "Attendance policy saved" }),
+    message: t({ bn: "উপস্থিতি সেটিংস সংরক্ষণ করা হয়েছে", en: "Attendance settings saved" }),
     data,
   });
 });

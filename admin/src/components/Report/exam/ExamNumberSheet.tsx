@@ -90,6 +90,11 @@ const ExamNumberSheet = ({
           <p className="student-report-subtitle mt-1 text-base font-bold text-black">
             {classCaption} {className}
           </p>
+          {subjects.length === 1 && (
+            <p className="student-report-subtitle mt-1 text-base font-bold text-black">
+              {t.subjectLabel} {subjects[0][1]}
+            </p>
+          )}
         </div>
       )}
 

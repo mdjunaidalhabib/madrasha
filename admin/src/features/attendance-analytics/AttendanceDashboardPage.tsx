@@ -123,7 +123,7 @@ export default function AttendanceDashboardPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl space-y-5 p-3 sm:p-4 md:p-6">
+    <div className="w-full space-y-5">
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}

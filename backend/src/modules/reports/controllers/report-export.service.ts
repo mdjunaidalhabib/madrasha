@@ -1,4 +1,4 @@
-import { chromium, Browser } from "playwright";
+import { chromium, Browser, BrowserContext } from "playwright";
 import { generateToken } from "../../../shared/utils/jwt.util";
 import { config } from "../../../shared/config";
 import { logger } from "../../../shared/logger/logger";
@@ -72,6 +72,54 @@ const PAPER_SIZE_MM: Record<PaperSize, { width: number; height: number }> = {
   a5: { width: 148, height: 210 },
 };
 
+// Second line of defence behind installApiBridge(): switches off Chromium's
+// Local/Private Network Access checks for this headless browser only. It
+// only ever loads our own admin print page, so the checks protect nothing
+// here. Unknown feature names are ignored by Chromium, so stale entries are
+// harmless after an upgrade.
+export const LOCAL_NETWORK_ACCESS_OFF = [
+  "--disable-features=LocalNetworkAccessChecks,LocalNetworkAccessChecksWebSockets,PrivateNetworkAccessSendPreflights,PrivateNetworkAccessRespectPreflightResults,BlockInsecurePrivateNetworkRequests",
+];
+
+/**
+ * Answers the print page's `<pageOrigin>/api/*` requests from Node instead of
+ * from the browser.
+ *
+ * Why: the page used to call `http://127.0.0.1:<port>/api` directly. When the
+ * page is opened from a public URL (INTERNAL_ADMIN_URL unset, so it falls back
+ * to ADMIN_BASE_URL), newer Chromium (Local Network Access, Playwright 1.62 /
+ * Chromium 151) blocks a public page from reaching loopback: every API call
+ * failed with "Failed to fetch", the page showed "রিপোর্ট লোড করা যায়নি", and
+ * that error page was printed as the PDF, for every report.
+ *
+ * With this, the browser only ever sees same-origin requests (no CORS, no
+ * network-access checks, nothing that changes between Chromium releases), and
+ * Playwright's own HTTP client forwards each one to the API over loopback.
+ * If the bridge ever did not run, the request would still reach the admin
+ * server's own /api proxy (admin/server/index.mjs) rather than failing.
+ *
+ * Covered by __tests__/report-export-bridge.test.ts - keep that test green.
+ */
+export async function installApiBridge(
+  context: BrowserContext,
+  pageOrigin: string,
+  apiBaseUrl: string,
+): Promise<void> {
+  await context.route(
+    (url) => url.origin === pageOrigin && (url.pathname === "/api" || url.pathname.startsWith("/api/")),
+    async (route) => {
+      const url = new URL(route.request().url());
+      const target = `${apiBaseUrl}${url.pathname.slice("/api".length)}${url.search}`;
+      try {
+        const response = await route.fetch({ url: target, timeout: 60_000, maxRedirects: 0 });
+        await route.fulfill({ response });      } catch (error) {
+        logger.warn("PDF export: API bridge request failed", { url: url.pathname, error });
+        await route.abort("failed").catch(() => {});
+      }
+    },
+  );
+}
+
 export type ExportReportPdfParams = {
   userId: number;
   madrasaId: number;
@@ -121,7 +169,7 @@ export class ReportExportService {
       // Docker's default /dev/shm is 64MB - Chromium crashes ("Target
       // crashed") on any non-trivial page without this, taking the export
       // (and, via the shared instance, every export in flight) with it.
-      args: ["--disable-dev-shm-usage", "--disable-gpu"],
+      args: ["--disable-dev-shm-usage", "--disable-gpu", ...LOCAL_NETWORK_ACCESS_OFF],
     });
     this.browserPromise = launching;
     try {
@@ -180,7 +228,7 @@ export class ReportExportService {
     // "render-wait" timing out means the page loaded fine but the report's
     // own data never became ready (an app/API problem) - very different
     // fixes, and previously indistinguishable from the client's 500 alone.
-    let stage: "launch" | "navigate" | "render-wait" | "images-wait" | "pdf" = "launch";
+    let stage: "launch" | "navigate" | "render-wait" | "data" | "images-wait" | "pdf" = "launch";
     let context: Awaited<ReturnType<Browser["newContext"]>> | undefined;
     const pageIssues: string[] = [];
     try {
@@ -203,17 +251,14 @@ export class ReportExportService {
         },
         version: 0,
       };
-      // The print page's own API calls are baked at build time to the
-      // public API domain (Vite env vars are compile-time), which would
-      // otherwise make this headless page call back out to the internet and
-      // through the reverse proxy to reach a server it's already running
-      // inside of - the same hairpin-NAT problem internalAdminUrl exists
-      // to avoid, just in the other direction. Since this Chromium instance
-      // is launched by the backend process itself (see getBrowser() above),
-      // its page can always reach the API via plain loopback, regardless of
-      // Docker network/proxy setup - apiConfig.ts checks for this global
-      // before falling back to the build-time public API URL.
-      const internalApiBaseUrl = `http://127.0.0.1:${config.app.port}/api`;
+      // The print page's API calls go to its OWN origin (`<page>/api`) and
+      // are answered by installApiBridge() from this Node process over
+      // loopback - the browser itself never opens a connection to the API.
+      // See installApiBridge() for why the page must not call 127.0.0.1
+      // directly (that is what produced blank "রিপোর্ট লোড করা যায়নি" PDFs).
+      const pageOrigin = new URL(config.app.internalAdminUrl).origin;
+      const internalApiBaseUrl = `${pageOrigin}/api`;
+      await installApiBridge(context, pageOrigin, `http://127.0.0.1:${config.app.port}/api`);
       await context.addInitScript(
         ({ authState, internalApiBaseUrl }) => {
           localStorage.setItem("auth-storage", JSON.stringify(authState));
@@ -236,12 +281,11 @@ export class ReportExportService {
       page.on("console", (msg) => {
         if (msg.type() === "error") recordIssue(`console.error: ${msg.text()}`);
       });
-      page.on("pageerror", (err) => recordIssue(`pageerror: ${err.message}`));
-      page.on("requestfailed", (req) =>
+      page.on("pageerror", (err) => recordIssue(`pageerror: ${err.message}`));      page.on("requestfailed", (req) =>
         recordIssue(`requestfailed: ${req.method()} ${req.url()} - ${req.failure()?.errorText}`),
       );
       page.on("response", (res) => {
-        if (res.status() >= 400 && res.url().includes(`127.0.0.1:${config.app.port}`)) {
+        if (res.status() >= 400 && res.url().startsWith(internalApiBaseUrl)) {
           recordIssue(`response ${res.status()}: ${res.request().method()} ${res.url()}`);
         }
       });
@@ -276,7 +320,20 @@ export class ReportExportService {
       const navigatedAt = Date.now();
 
       stage = "render-wait";
-      await page.waitForSelector('[data-report-ready="true"]', { timeout: 60_000 });
+      // Ready = the report rendered; error = its data request failed. The
+      // error page must never be printed: a PDF that just says "রিপোর্ট লোড
+      // করা যায়নি" looks like a success to the user's download flow.
+      await page.waitForSelector('[data-report-ready="true"], [data-report-error]', { timeout: 60_000 });
+      // evaluate, not page.getAttribute(): that one WAITS (30s) for the
+      // element to appear, which stalled every successful export.
+      const loadError = await page.evaluate(
+        () => document.querySelector("[data-report-error]")?.getAttribute("data-report-error") ?? null,
+      );
+      if (loadError !== null) {
+        stage = "data";
+        recordIssue(`report data failed: ${loadError}`);
+        throw new Error(`Report data failed to load: ${loadError}`);
+      }
       const readyAt = Date.now();
 
       // data-report-ready only reflects the report's DATA/pagination being
@@ -346,6 +403,10 @@ export class ReportExportService {
           "PDF export failed: could not reach the report page (internalAdminUrl unreachable - check INTERNAL_ADMIN_URL and that the admin container is up)",
         "render-wait":
           "PDF export failed: the report page loaded but never finished loading its data (check the API base the print page is calling)",
+        data: t({
+          bn: "PDF তৈরি করা যায়নি: রিপোর্টের ডাটা লোড হয়নি। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+          en: "PDF export failed: the report's data could not be loaded. Please try again shortly.",
+        }),
         "images-wait": "PDF export failed: could not finish loading the report's branding images",
         pdf: "PDF export failed: could not render the loaded page to PDF",
       };

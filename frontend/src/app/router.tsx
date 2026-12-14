@@ -59,6 +59,7 @@ export const router = createBrowserRouter([
   { path: "/m/:madrasaSlug", element: withSuspense(<PublicWebsitePage />) },
   { path: "/m/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
   { path: "/m/:madrasaSlug/contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
+  { path: "/m/:madrasaSlug/results", element: withSuspense(<PublicWebsitePage view="results" />) },
 
   {
     element: withSuspense(<GuardianServiceGate />),
@@ -78,6 +79,7 @@ export const router = createBrowserRouter([
 
   { path: "/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
   { path: "/:madrasaSlug/contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
+  { path: "/:madrasaSlug/results", element: withSuspense(<PublicWebsitePage view="results" />) },
 
   // Bare (no-slug) equivalents of the routes above, reachable only on a
   // tenant's own connected custom domain - CustomDomainTenantGate resolves
@@ -93,6 +95,7 @@ export const router = createBrowserRouter([
     children: [
       { path: "admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
       { path: "contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
+      { path: "results", element: withSuspense(<PublicWebsitePage view="results" />) },
       {
         element: withSuspense(<GuardianServiceGate />),
         children: [

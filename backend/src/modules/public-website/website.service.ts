@@ -168,7 +168,7 @@ export const footerLinksValue = (value: unknown) => {
 
 const NAV_LABEL_KEYS = [
   "home", "about", "muhtamim", "sovapoti", "admission", "teachers", "committee",
-  "gallery", "video", "notices", "donation", "contact", "more",
+  "gallery", "video", "notices", "donation", "contact", "more", "results",
 ] as const;
 
 /** Admin's own names for the public site's menu items (header, mobile menu,
@@ -212,6 +212,19 @@ export class WebsiteService {
       service_package: brand.service_package,
       features: publicWebsiteFeatures(madrasa.servicePackage, settings),
     };
+  }
+
+  /** Public result lookup gate: site available + published, and the package
+   * includes results (WEBSITE_ONLY has no students/results). Returns the
+   * madrasa id for the result queries. */
+  async resolvePublicResultsMadrasa(slug: string) {
+    const madrasa = await this.repository.findPublicMadrasaBySlug(slug);
+    if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
+    await this.assertWebsiteAvailable(madrasa);
+    const settings = await this.repository.findSettings(madrasa.id);
+    if (settings?.isPublished === 0) throw new ForbiddenError("This website is not published yet");
+    if (!publicWebsiteFeatures(madrasa.servicePackage, settings).results) throw websiteOnlyForbidden();
+    return madrasa.id;
   }
 
   async getPublicShareMetadata(slug: string) {

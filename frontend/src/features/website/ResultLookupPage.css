@@ -1,0 +1,315 @@
+/* Public website ফলাফল page - simple form + traditional marksheet.
+   Theme colour comes in through the --rs-* variables on .rs-page. */
+
+.rs-page {
+  background: #f6f7fb;
+  min-height: 60vh;
+}
+
+/* ---------- Form ---------- */
+.rs-form {
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 10px 30px -18px rgba(15, 23, 42, 0.25);
+  padding: 1.5rem;
+}
+@media (min-width: 768px) {
+  .rs-form {
+    padding: 2rem;
+  }
+}
+.rs-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+.rs-field > span {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #334155;
+}
+.rs-field select,
+.rs-field input {
+  width: 100%;
+  height: 2.9rem;
+  padding: 0 0.85rem;
+  font-size: 1rem;
+  color: #0f172a;
+  background: #fff;
+  border: 1.5px solid #d6dbe4;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.rs-field select:focus,
+.rs-field input:focus {
+  border-color: var(--rs-accent);
+  box-shadow: 0 0 0 3px var(--rs-tint);
+}
+.rs-field select:disabled {
+  color: #94a3b8;
+  background: #f8fafc;
+  cursor: not-allowed;
+}
+.rs-submit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 1.25rem;
+  padding: 0.8rem 1.5rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--rs-on-accent);
+  background: var(--rs-accent);
+  transition: opacity 0.15s;
+}
+.rs-submit:hover:not(:disabled) {
+  opacity: 0.92;
+}
+.rs-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rs-message {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  font-size: 0.95rem;
+  line-height: 1.6;
+  border-radius: 0.6rem;
+  color: #334155;
+  background: #f1f5f9;
+  border: 1px solid #e2e8f0;
+}
+.rs-message svg {
+  flex-shrink: 0;
+  margin-top: 0.1rem;
+}
+.rs-message--error {
+  color: #b91c1c;
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+.rs-message--notfound {
+  color: #92400e;
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+/* ---------- Marksheet ---------- */
+.rs-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+.rs-exam-select {
+  height: 2.4rem;
+  padding: 0 0.6rem;
+  font-weight: 600;
+  color: #0f172a;
+  background: #fff;
+  border: 1.5px solid #d6dbe4;
+}
+.rs-print {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.55rem 1.1rem;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--rs-on-accent);
+  background: var(--rs-accent);
+}
+
+.rs-sheet {
+  background: #fff;
+  border: 1px solid #d6dbe4;
+  padding: 1.5rem;
+  color: #0f172a;
+}
+@media (min-width: 768px) {
+  .rs-sheet {
+    padding: 2.25rem;
+  }
+}
+.rs-sheet__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 1rem;
+  border-bottom: 2px solid #0f172a;
+}
+.rs-sheet__logo {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 0.5rem;
+  object-fit: contain;
+}
+.rs-sheet__head h2 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  line-height: 1.35;
+}
+.rs-sheet__address {
+  margin-top: 0.15rem;
+  font-size: 0.9rem;
+  color: #475569;
+}
+.rs-sheet__badge {
+  display: inline-block;
+  margin-top: 0.75rem;
+  padding: 0.2rem 1.2rem;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--rs-on-accent);
+  background: var(--rs-accent);
+  border-radius: 999px;
+}
+.rs-sheet__exam {
+  margin-top: 0.4rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.rs-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.7rem 1.5rem;
+  margin: 1.25rem 0;
+}
+@media (min-width: 640px) {
+  .rs-info {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rs-info dt {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+.rs-info dd {
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.rs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.rs-table th,
+.rs-table td {
+  padding: 0.55rem 0.7rem;
+  text-align: center;
+  border: 1px solid #94a3b8;
+}
+@media (max-width: 639px) {
+  .rs-table {
+    font-size: 0.85rem;
+  }
+  .rs-table th,
+  .rs-table td {
+    padding: 0.45rem 0.35rem;
+  }
+}
+.rs-table th {
+  font-weight: 800;
+  background: #f1f5f9;
+}
+.rs-table .text-start {
+  text-align: start;
+}
+.rs-table tr.is-fail td {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.rs-table tr.is-absent td {
+  color: #b45309;
+  background: #fffbeb;
+}
+
+.rs-summary {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1.25rem;
+  border: 1px solid #94a3b8;
+}
+@media (min-width: 640px) {
+  .rs-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.rs-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.7rem 0.9rem;
+  border: 0.5px solid #cbd5e1;
+}
+.rs-summary span {
+  font-size: 0.8rem;
+  color: #64748b;
+}
+.rs-summary b {
+  font-size: 1.1rem;
+}
+.rs-summary__status.is-pass {
+  color: #047857;
+  background: #ecfdf5;
+}
+.rs-summary__status.is-fail {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+.rs-summary__status.is-absent {
+  color: #b45309;
+  background: #fffbeb;
+}
+.rs-summary__status span {
+  color: inherit;
+}
+
+/* ---------- Print: only the marksheet ----------
+   The shared stylesheet hides "body *" in print (visibility, !important) and
+   shows only .print-area; here everything outside the sheet is taken out of
+   the layout instead, so no blank pages are left behind it. */
+@media print {
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+  body:has(.rs-sheet) *:not(.rs-sheet):not(.rs-sheet *):not(:has(.rs-sheet)) {
+    display: none !important;
+  }
+  body:has(.rs-sheet) *:has(.rs-sheet) {
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    overflow: visible !important;
+    background: none !important;
+    box-shadow: none !important;
+  }
+  body:has(.rs-sheet) .rs-sheet,
+  body:has(.rs-sheet) .rs-sheet * {
+    visibility: visible !important;
+  }
+  .rs-sheet {
+    border: 0;
+    padding: 0;
+  }
+  .rs-info {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .rs-summary {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

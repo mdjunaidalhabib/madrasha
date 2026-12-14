@@ -24,9 +24,7 @@ import {
   getInvigilatorListReport,
   getPrizeBookLabelsReport,
   getResidentialAttendanceReport,
-  getResultsByStatusReport,
   getSeatPlanReport,
-  getSubjectPerformanceReport,
 } from "./controllers/academic-report.controller";
 import {
   getBlankAdmissionFormReport,
@@ -79,8 +77,6 @@ router.get("/academic/invigilator-list", examAccess, getInvigilatorListReport);
 router.get("/academic/exam-attendance-sheet", examAccess, getExamAttendanceSheetReport);
 router.get("/academic/exam-candidates", examAccess, getExamCandidatesReport);
 router.get("/academic/exam-absentees", examAccess, getAbsentCandidatesReport);
-router.get("/academic/results-by-status", academicAccess, getResultsByStatusReport);
-router.get("/academic/subject-performance", academicAccess, getSubjectPerformanceReport);
 router.get("/academic/exam-summary", academicAccess, getExamSummaryReport);
 router.get("/academic/residential-attendance", attendanceAccess, getResidentialAttendanceReport);
 router.get("/academic/daily-attendance", attendanceAccess, getDailyAttendanceReport);

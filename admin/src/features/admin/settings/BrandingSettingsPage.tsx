@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,7 +9,9 @@ import {
   Image as ImageIcon,
   LayoutTemplate,
   MapPin,
+  Minus,
   Move,
+  Plus,
   RotateCcw,
   Type,
 } from "lucide-react";
@@ -40,11 +42,119 @@ import { getText, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportText } from "../../../components/Report/report.text";
 import { brandingText } from "./branding.text";
 import WebsiteContactSettings from "./WebsiteContactSettings";
+import ReportDesignPreview from "./ReportDesignPreview";
 
-// Small shared row: label + live value chip + range slider. Used for every
-// font-size/logo-size/height knob below - only fires onCommit (a save) on
-// release, but calls onDraft on every tick so the number chip stays live.
-function LayoutSliderRow({
+// Bangla digits typed into a number box (০-৯) → ASCII, so "২৪" works too.
+const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
+
+// −  [ value ]  +  stepper used for every font-size/logo-size/height knob.
+// − / + (and ↑/↓ in the box) update the preview instantly via onDraft and
+// save via onCommit after a short pause, so rapid clicks = one request.
+// Typing a number saves on Enter/blur, clamped to [min, max].
+function NumberStepper({
+  value,
+  unit,
+  min,
+  max,
+  step = 1,
+  label,
+  onDraft,
+  onCommit,
+}: {
+  value: number;
+  unit: string;
+  min: number;
+  max: number;
+  step?: number;
+  label: string;
+  onDraft: (v: number) => void;
+  onCommit: (v: number) => void;
+}) {
+  const [text, setText] = useState(String(value));
+  const timerRef = useRef<number | undefined>(undefined);
+  const pendingRef = useRef<number | null>(null);
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
+
+  useEffect(() => setText(String(value)), [value]);
+
+  const flush = () => {
+    window.clearTimeout(timerRef.current);
+    if (pendingRef.current !== null) {
+      const v = pendingRef.current;
+      pendingRef.current = null;
+      commitRef.current(v);
+    }
+  };
+  // Never lose a pending save when the row unmounts.
+  useEffect(() => flush, []);
+
+  const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v / step) * step));
+
+  const bump = (dir: 1 | -1) => {
+    const next = clamp(value + dir * step);
+    if (next === value) return;
+    onDraft(next);
+    pendingRef.current = next;
+    window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(flush, 500);
+  };
+
+  const commitText = () => {
+    const raw = toAsciiDigits(text).trim();
+    const n = Number(raw);
+    if (raw === "" || !Number.isFinite(n)) {
+      setText(String(value));
+      return;
+    }
+    const next = clamp(n);
+    setText(String(next));
+    if (next !== value) {
+      onDraft(next);
+      pendingRef.current = next;
+    }
+    flush();
+  };
+
+  const btn =
+    "flex h-9 w-9 shrink-0 items-center justify-center text-gray-600 transition hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600 dark:text-slate-300 dark:hover:bg-slate-800";
+
+  return (
+    <div className="inline-flex items-center overflow-hidden rounded-lg border border-gray-200 bg-white dark:border-slate-700 dark:bg-slate-900">
+      <button type="button" aria-label={`${label} −`} onClick={() => bump(-1)} disabled={value <= min} className={btn}>
+        <Minus size={15} />
+      </button>
+      <div className="flex h-9 items-center border-x border-gray-200 px-1 dark:border-slate-700">
+        <input
+          type="text"
+          inputMode="numeric"
+          aria-label={label}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onBlur={commitText}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+            else if (e.key === "ArrowUp") {
+              e.preventDefault();
+              bump(1);
+            } else if (e.key === "ArrowDown") {
+              e.preventDefault();
+              bump(-1);
+            }
+          }}
+          className="w-12 bg-transparent text-center text-sm font-semibold text-gray-800 outline-none dark:text-slate-100"
+        />
+        <span className="pr-1 text-xs text-gray-400 dark:text-slate-500">{unit}</span>
+      </div>
+      <button type="button" aria-label={`${label} +`} onClick={() => bump(1)} disabled={value >= max} className={btn}>
+        <Plus size={15} />
+      </button>
+    </div>
+  );
+}
+
+// Small shared row: label + stepper, with the allowed range shown below.
+function LayoutStepperRow({
   icon,
   label,
   value,
@@ -66,27 +176,26 @@ function LayoutSliderRow({
   onCommit: (v: number) => void;
 }) {
   return (
-    <div className="rounded-xl border border-gray-100 p-4 dark:border-slate-800">
-      <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-4 dark:border-slate-800">
+      <div>
         <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300">
           {icon}
           {label}
         </label>
-        <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700 dark:bg-slate-800 dark:text-slate-300">
-          {value}
+        <p className="mt-0.5 text-xs text-gray-400 dark:text-slate-500">
+          {min}–{max}
           {unit}
-        </span>
+        </p>
       </div>
-      <input
-        type="range"
+      <NumberStepper
+        label={label}
+        value={value}
+        unit={unit}
         min={min}
         max={max}
         step={step}
-        value={value}
-        onChange={(e) => onDraft(Number(e.target.value))}
-        onMouseUp={(e) => onCommit(Number((e.target as HTMLInputElement).value))}
-        onTouchEnd={(e) => onCommit(Number((e.target as HTMLInputElement).value))}
-        className="mt-2 w-full accent-blue-600"
+        onDraft={onDraft}
+        onCommit={onCommit}
       />
     </div>
   );
@@ -96,8 +205,15 @@ function LayoutSliderRow({
 // matches backend/src/modules/settings/settings.constants.ts's
 // BRAND_LAYOUT_LIMITS.logo_offset_x/y clamp range.
 const LOGO_NUDGE_STEP = 4;
+// Watermark opacity used when none is saved (matches ReportWatermark).
+const DEFAULT_WATERMARK_OPACITY = 0.08;
 const LOGO_OFFSET_X_LIMIT = 80;
 const LOGO_OFFSET_Y_LIMIT = 40;
+
+// "ডিফল্টে ফিরিয়ে আনুন" - greyed out and unclickable while nothing differs
+// from the default, becomes an active button as soon as something changes.
+const RESET_BTN =
+  "flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-transparent disabled:text-gray-400 disabled:hover:bg-transparent dark:disabled:border-slate-800 dark:disabled:bg-transparent dark:disabled:text-slate-600";
 
 // Small shared row: label + native color swatch input, saved immediately on
 // change (color pickers don't have the "drag spam" problem sliders do).
@@ -191,6 +307,34 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     setBrandLayout({ ...BRAND_LAYOUT_DEFAULTS, ...(branding.report_brand_layout ?? {}) });
   }, [branding]);
 
+  // True while every knob of "ডিফল্ট হেডার-ফুটার ডিজাইন" still equals its
+  // shipped default - the reset button stays disabled until something changes.
+  const isLayoutDefault = useMemo(() => {
+    const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() || null : v ?? null);
+    return (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
+      .filter((k) => k !== "signature_text")
+      .every((k) => norm(brandLayout[k]) === norm(BRAND_LAYOUT_DEFAULTS[k]));
+  }, [brandLayout]);
+
+  // Unsaved draft values fed to the live preview, so it reacts on every click.
+  const previewBranding = useMemo<BrandingPayload>(
+    () => ({
+      ...(branding ?? {}),
+      name,
+      address,
+      report_logo: logo,
+      report_banner: background,
+      report_watermark: watermark,
+      report_watermark_opacity: opacity,
+      report_header_footer_enabled: headerFooterEnabled,
+      report_header_image: headerImage,
+      report_footer_image: footerImage,
+      report_print_mode: printMode,
+      report_brand_layout: brandLayout,
+    }) as BrandingPayload,
+    [branding, name, address, logo, background, watermark, opacity, headerFooterEnabled, headerImage, footerImage, printMode, brandLayout],
+  );
+
   // The backend only touches fields actually present in the PUT body (real
   // partial update), so each inline field can save independently without
   // clobbering the others.
@@ -283,10 +427,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     await patchBranding({ [field]: value });
   };
 
-  const saveOpacity = () => {
-    patchBranding({ report_watermark_opacity: opacity }).catch(() => {});
-  };
-
   const toggleHeaderFooterEnabled = (checked: boolean) => {
     patchBranding({ report_header_footer_enabled: checked }).catch(() => {});
   };
@@ -333,7 +473,11 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
   // color, logo size/position/offset, header height, footer text/size/
   // color/height) back to BRAND_LAYOUT_DEFAULTS in one shot, after an
   // explicit confirmation since it overwrites everything at once.
+  // signature_text lives in its own section, so this reset never touches it.
   const resetBrandLayoutToDefault = () => {
+    if (isLayoutDefault) return;
+    const defaults: BrandLayoutPatch = { ...BRAND_LAYOUT_DEFAULTS };
+    delete defaults.signature_text;
     useConfirmStore.getState().show({
       title: t.resetDefault,
       message:
@@ -341,7 +485,21 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       confirmText: t.resetDefault,
       danger: true,
       onConfirm: async () => {
-        await patchBranding({ report_brand_layout: BRAND_LAYOUT_DEFAULTS });
+        await patchBranding({ report_brand_layout: defaults });
+      },
+    });
+  };
+
+  const isOpacityDefault = Math.round(opacity * 100) === Math.round(DEFAULT_WATERMARK_OPACITY * 100);
+  const resetOpacityToDefault = () => {
+    if (isOpacityDefault) return;
+    useConfirmStore.getState().show({
+      title: t.resetDefault,
+      message: t.watermarkResetConfirm,
+      confirmText: t.resetDefault,
+      onConfirm: async () => {
+        setOpacity(DEFAULT_WATERMARK_OPACITY);
+        await patchBranding({ report_watermark_opacity: DEFAULT_WATERMARK_OPACITY });
       },
     });
   };
@@ -419,7 +577,11 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       )}
 
       {isReport && (
-        <>
+        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <aside className="mx-auto w-full max-w-sm lg:sticky lg:top-20 lg:order-2 lg:max-w-none">
+            <ReportDesignPreview branding={previewBranding} />
+          </aside>
+          <div className="min-w-0 space-y-6 lg:order-1">
       <SectionCard title={t.background}>
         <InlineImageField
           label={t.background}
@@ -438,7 +600,9 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           <button
             type="button"
             onClick={resetBrandLayoutToDefault}
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-600 transition hover:border-gray-300 hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800/60"
+            disabled={isLayoutDefault}
+            title={isLayoutDefault ? t.alreadyDefault : undefined}
+            className={RESET_BTN}
           >
             <RotateCcw size={13} />
             {t.resetDefault}
@@ -453,7 +617,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               <p className="text-sm font-semibold text-gray-800 dark:text-slate-200">{t.institutionName}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-              <LayoutSliderRow
+              <LayoutStepperRow
                 label={t.nameSize}
                 value={brandLayout.name_font_size}
                 unit="px"
@@ -480,7 +644,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               <p className="text-sm font-semibold text-gray-800 dark:text-slate-200">{t.address}</p>
             </div>
             <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-2">
-              <LayoutSliderRow
+              <LayoutStepperRow
                 label={t.addressSize}
                 value={brandLayout.address_font_size}
                 unit="px"
@@ -508,7 +672,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
             </div>
             <div className="space-y-3 p-4">
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <LayoutSliderRow
+                <LayoutStepperRow
                   label={t.logoSize}
                   value={brandLayout.logo_size}
                   unit="px"
@@ -647,16 +811,14 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               {brandLayout.header_height === null ? t.autoByContent : t.backToAuto}
             </button>
             {brandLayout.header_height !== null && (
-              <input
-                type="range"
+              <NumberStepper
+                label={t.headerTotalSpace}
+                value={brandLayout.header_height}
+                unit="mm"
                 min={20}
                 max={80}
-                step={1}
-                value={brandLayout.header_height}
-                onChange={(e) => setLayoutDraft("header_height", Number(e.target.value))}
-                onMouseUp={(e) => patchBrandLayout({ header_height: Number((e.target as HTMLInputElement).value) })}
-                onTouchEnd={(e) => patchBrandLayout({ header_height: Number((e.target as HTMLInputElement).value) })}
-                className="w-full accent-blue-600"
+                onDraft={(v) => setLayoutDraft("header_height", v)}
+                onCommit={(v) => patchBrandLayout({ header_height: v })}
               />
             )}
           </div>
@@ -680,7 +842,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           </p>
 
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <LayoutSliderRow
+            <LayoutStepperRow
               label={t.footerTextSize}
               value={brandLayout.footer_font_size}
               unit="px"
@@ -689,7 +851,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               onDraft={(v) => setLayoutDraft("footer_font_size", v)}
               onCommit={(v) => patchBrandLayout({ footer_font_size: v })}
             />
-            <LayoutSliderRow
+            <LayoutStepperRow
               label={t.footerSpace}
               value={brandLayout.footer_height}
               unit="mm"
@@ -719,7 +881,22 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
         />
       </SectionCard>
 
-      <SectionCard title={t.watermark} hint={t.watermarkHint}>
+      <SectionCard
+        title={t.watermark}
+        hint={t.watermarkHint}
+        actions={
+          <button
+            type="button"
+            onClick={resetOpacityToDefault}
+            disabled={isOpacityDefault}
+            title={isOpacityDefault ? t.alreadyDefault : undefined}
+            className={RESET_BTN}
+          >
+            <RotateCcw size={13} />
+            {t.resetDefault}
+          </button>
+        }
+      >
         <InlineImageField
           label={t.watermarkImage}
           hint={t.watermarkImageHint}
@@ -728,26 +905,16 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           onSave={(v) => saveImageField("report_watermark", v)}
         />
 
-        <div className="mt-3 max-w-xs rounded-xl border border-gray-100 p-4 dark:border-slate-800">
-          <div className="flex items-center justify-between">
-            <label className="flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-slate-300">
-              <Droplets size={14} className="text-gray-400 dark:text-slate-500" />
-              {t.opacity}
-            </label>
-            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-semibold text-gray-700 dark:bg-slate-800 dark:text-slate-300">
-              {Math.round(opacity * 100)}%
-            </span>
-          </div>
-          <input
-            type="range"
-            min={0.02}
-            max={0.4}
-            step={0.01}
-            value={opacity}
-            onChange={(e) => setOpacity(Number(e.target.value))}
-            onMouseUp={saveOpacity}
-            onTouchEnd={saveOpacity}
-            className="mt-2 w-full accent-blue-600"
+        <div className="mt-3">
+          <LayoutStepperRow
+            icon={<Droplets size={14} className="text-gray-400 dark:text-slate-500" />}
+            label={t.opacity}
+            value={Math.round(opacity * 100)}
+            unit="%"
+            min={2}
+            max={40}
+            onDraft={(v) => setOpacity(v / 100)}
+            onCommit={(v) => patchBranding({ report_watermark_opacity: v / 100 }).catch(() => {})}
           />
         </div>
       </SectionCard>
@@ -836,7 +1003,8 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           )}
         </div>
       </SectionCard>
-        </>
+          </div>
+        </div>
       )}
     </div>
   );

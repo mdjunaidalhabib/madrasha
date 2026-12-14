@@ -32,6 +32,13 @@ const examContextGroupKey = (extraExamName: boolean) => (row: Record<string, any
   return `${division}|${className}|${academicYear}|${examName}`;
 };
 
+/** স্বাক্ষরপত্র / নম্বরপত্র / স্বাক্ষর-নম্বরপত্র: rows are expanded one-per-subject
+ * so "সকল কিতাব" prints every কিতাব on its own heading + table + pages. */
+export const isPerSubjectExamSheet = (printable?: string) =>
+  printable === "exam-signature-sheet" ||
+  printable === "exam-number-sheet" ||
+  printable === "exam-signature-number-sheet";
+
 export const getPrintableConfig = (report: ReportMenuItem): PrintableConfig => {
   const printable = report.printable || "table";
 
@@ -75,17 +82,7 @@ export const getPrintableConfig = (report: ReportMenuItem): PrintableConfig => {
     return { kind: "table", hasHeading: true, hasFooter: false, getGroupKey: examContextGroupKey(false) };
   }
 
-  if (printable === "exam-signature-sheet" || printable === "exam-number-sheet") {
-    return {
-      kind: "table",
-      hasHeading: true,
-      hasFooter: true,
-      getGroupKey: examContextGroupKey(true),
-      columnsPerPage: report.pageColumns === 1 ? undefined : 2,
-    };
-  }
-
-  if (printable === "exam-signature-number-sheet") {
+  if (isPerSubjectExamSheet(printable)) {
     // One extra grouping level on top of the usual exam context: rows are
     // pre-expanded to one-row-per-student-per-subject (see
     // expandRowsBySubject in PaginatedReportPreview), so folding the subject

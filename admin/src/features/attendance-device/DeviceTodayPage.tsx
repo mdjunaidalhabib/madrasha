@@ -164,7 +164,7 @@ export default function DeviceTodayPage() {
   const mappedTotal = summary?.mapped_total ?? 0;
 
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader
         title={t.title}
         subtitle={t.subtitle(toBnNumber(REFRESH_MS / 1000))}
@@ -190,7 +190,9 @@ export default function DeviceTodayPage() {
       <DeviceStatusStrip devices={devices} now={now} loading={devicesLoading} error={devicesError} />
 
       {/* Attendee type tabs */}
-      <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900 sm:inline-flex">
+      {/* Block-level (flex + w-fit, not inline-flex) so its top gap collapses
+          with PageHeader's bottom margin instead of doubling it. */}
+      <div className="flex gap-1 overflow-x-auto rounded-xl border border-slate-200 bg-white p-1 dark:border-slate-800 dark:bg-slate-900 sm:w-fit">
         {ATTENDEE_TYPES.map((tp) => {
           const Icon = TAB_ICONS[tp];
           return (

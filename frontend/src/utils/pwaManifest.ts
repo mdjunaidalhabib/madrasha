@@ -8,7 +8,7 @@ import { getText } from "@madrasha/shared-ui/src/i18n";
 import { appText } from "../app/app.text";
 import { guardianPwaText } from "../features/guardian/guardianPwa.text";
 
-const RESERVED = new Set(["", "m", "demo", "admin", "api", "assets", "login", "super-admin", "guardian", "admission", "contact"]);
+const RESERVED = new Set(["", "m", "demo", "admin", "api", "assets", "login", "super-admin", "guardian", "admission", "contact", "results"]);
 const platformTitle = document.title;
 
 /** Both public URL aliases identify the same installed institution app. */

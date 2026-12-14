@@ -1,6 +1,8 @@
 import { ReportMenuItem } from "../../../src/features/reports/types";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { reportUiText } from "./reportUi.text";
+import { FileText } from "lucide-react";
+import ResponsiveSettingsMenu from "../settings/ResponsiveSettingsMenu";
 
 type ReportSidebarProps = {
   reports: ReportMenuItem[];
@@ -24,12 +26,13 @@ const ReportSidebar = ({ reports, activeKey, onChange }: ReportSidebarProps) => 
   }, []);
 
   return (
-    <aside className="report-sidebar no-print self-start rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:sticky lg:top-4">
-      <div className="mb-2 rounded-lg bg-blue-800 px-3 py-2 text-white">
-        <h2 className="text-base font-bold">{ui.reportsHeading}</h2>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2 lg:block lg:space-y-2">
+    // সেটিংসের মতো: মোবাইলে উপরে একটি dropdown (বাছা রিপোর্টের নাম), খুললে পুরো তালিকা; ডেস্কটপে আগের মতো পাশের মেনু।
+    <ResponsiveSettingsMenu
+      title={ui.reportsHeading}
+      activeLabel={reports.find((item) => item.key === activeKey)?.title || ui.reportsHeading}
+      activeIcon={FileText}
+    >
+      <div className="space-y-2">
         {sections.map((section, sectionIndex) => (
           <div key={section.title || `general-${sectionIndex}`}>
             {section.title && (
@@ -64,7 +67,7 @@ const ReportSidebar = ({ reports, activeKey, onChange }: ReportSidebarProps) => 
           </div>
         ))}
       </div>
-    </aside>
+    </ResponsiveSettingsMenu>
   );
 };
 

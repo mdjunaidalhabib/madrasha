@@ -832,8 +832,8 @@ async function main() {
       },
       {
         keyName: "attendance_policy",
-        name: "Attendance Policy",
-        nameBn: "উপস্থিতি নীতি",
+        name: "Attendance Settings",
+        nameBn: "উপস্থিতি সেটিংস",
         sortOrder: 10,
       },
     ],

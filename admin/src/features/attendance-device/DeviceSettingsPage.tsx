@@ -204,7 +204,7 @@ export default function DeviceSettingsPage() {
   });
 
   return (
-    <div className="mx-auto max-w-4xl space-y-6 pb-24">
+    <div className="w-full space-y-6 pb-24">
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}

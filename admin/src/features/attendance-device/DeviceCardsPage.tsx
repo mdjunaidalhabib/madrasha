@@ -289,9 +289,9 @@ export default function DeviceCardsPage() {
   /* ---------------- render ---------------- */
 
   return (
-    <div className="flex min-h-full flex-col bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
+    <div className="flex min-h-full w-full flex-col">
       <ProgressOverlay {...progressTask.overlayProps} />
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-4">
+      <div className="flex w-full flex-1 flex-col gap-4">
         {/* Header */}
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>

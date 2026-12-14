@@ -93,14 +93,14 @@ export function DeviceStatusStrip({
   error: boolean;
 }) {
   const t = useText(attendanceDeviceText).strip;
-  if (loading && devices.length === 0) {
-    return <div className="h-14 animate-pulse rounded-2xl bg-slate-100 dark:bg-slate-800" />;
-  }
-
+  // No devices -> no strip at all (the "কোনো ডিভাইস যোগ করা হয়নি" box was
+  // removed on request); only a load failure is still reported. No loading
+  // skeleton either, so the page doesn't jump when the list turns out empty.
   if (devices.length === 0) {
+    if (loading || !error) return null;
     return (
       <div className="rounded-2xl border border-dashed border-slate-300 p-3 text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
-        {error ? t.loadFailed : t.none}
+        {t.loadFailed}
       </div>
     );
   }

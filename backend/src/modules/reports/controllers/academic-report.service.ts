@@ -8,11 +8,9 @@ import {
   reportsRepository,
   ReportsRepository,
   ResultNoticeFilters,
-  ResultStatusFilters,
   RosterFilters,
   RoutineFilters,
   SeatPlanFilters,
-  SubjectPerformanceFilters,
 } from "../reports.repository";
 
 export class AcademicReportService {
@@ -92,14 +90,6 @@ export class AcademicReportService {
 
   getAbsentCandidates(madrasaId: number, examId?: number, filters: AbsentCandidateFilters = {}) {
     return this.repository.findAbsentCandidates(madrasaId, examId, filters);
-  }
-
-  getResultsByStatus(madrasaId: number, status: "PASS" | "FAIL", filters: ResultStatusFilters = {}) {
-    return this.repository.findResultsByStatus(madrasaId, status, filters);
-  }
-
-  getSubjectPerformance(madrasaId: number, filters: SubjectPerformanceFilters = {}) {
-    return this.repository.findSubjectPerformance(madrasaId, filters);
   }
 
   getExamSummary(madrasaId: number, filters: ExamSummaryFilters = {}) {

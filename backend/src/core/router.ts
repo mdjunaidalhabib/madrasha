@@ -50,6 +50,7 @@ import platformBrandRoutes from "../modules/super-admin/platform-brand.routes";
 // 🗓️ Phase 1: Attendance, Routine, Promotion
 import attendanceRoutes from "../modules/attendance/attendance.routes";
 import attendanceDeviceRoutes from "../modules/attendance-device/attendance-device.routes";
+import attendanceQrRoutes from "../modules/attendance-qr/attendance-qr.routes";
 import attendanceSessionRoutes from "../modules/attendance-session/attendance-session.routes";
 import attendanceAnalyticsRoutes from "../modules/attendance-analytics/attendance-analytics.routes";
 import attendanceLeaveRoutes from "../modules/attendance-leave/attendance-leave.routes";
@@ -160,6 +161,7 @@ router.use("/super/message-billing", billingAdminRoutes);
    reject it. The router applies its own tenantMiddleware + per-route auth.
 ========================================================= */
 router.use("/attendance-devices", attendanceDeviceRoutes);
+router.use("/attendance-qr", attendanceQrRoutes);
 
 /* Public, stable link to the Windows connector installer: redirects to the
    copy CI uploads to the platform R2 bucket. Public on purpose - the

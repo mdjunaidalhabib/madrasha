@@ -16,7 +16,7 @@ import { reportUiText } from "./reportUi.text";
 import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins } from "./pagination/pageGeometry";
 import { paginateBlocks, type MeasuredBlock } from "./pagination/paginateBlocks";
 import { splitTextToFit } from "./pagination/splitTextToFit";
-import { getPrintableConfig } from "./pagination/printableConfig";
+import { getPrintableConfig, isPerSubjectExamSheet } from "./pagination/printableConfig";
 import { useSelectedTemplateOverrideStore } from "../../store/selectedTemplateOverrideStore";
 import { PageGeometryContext } from "./pagination/PageGeometryContext";
 import { PX_TO_MM, computeContentGrid, resolveCardsPerSheet } from "./documents/engine/cardSheetLayout";
@@ -159,9 +159,10 @@ const parseSubjects = (row: Record<string, any>) => {
   }
 };
 
-// One student row per subject, tagged with __subject_name so
-// printableConfig's exam-signature-number-sheet group key can split them
-// into one heading+table per subject (see the comment where this is called).
+// One student row per subject, tagged with __subject_name (and `subjects`
+// narrowed to that one subject) so printableConfig's per-subject exam sheet
+// group key can split them into one heading+table per subject (see the
+// comment where this is called).
 const expandRowsBySubject = (allRows: Record<string, any>[]) => {
   const expanded: Record<string, any>[] = [];
   allRows.forEach((row) => {
@@ -173,6 +174,7 @@ const expandRowsBySubject = (allRows: Record<string, any>[]) => {
     subjects.forEach((subject: Record<string, any>, index: number) => {
       expanded.push({
         ...row,
+        subjects: [subject],
         __subject_name: subject.subject_name || getPrintText(reportText).subjectN(toBanglaDigits(index + 1)),
       });
     });
@@ -693,14 +695,14 @@ const PaginatedReportPreview = ({
     };
   }, [fontReady]);
 
-  // exam-signature-number-sheet prints one table PER SUBJECT (signature +
-  // hand-written mark column for that subject alone), not one wide table
-  // with a subject column each - so each incoming student row is expanded
+  // স্বাক্ষরপত্র, নম্বরপত্র ও স্বাক্ষর-নম্বরপত্র print one table PER SUBJECT
+  // ("সকল কিতাব" = প্রতিটি কিতাবের আলাদা পাতা), not one wide table with a
+  // subject column each - so each incoming student row is expanded
   // into one row per subject before grouping/pagination ever sees it. Every
   // other printable type passes rows through untouched.
   const rows = useMemo(
     () =>
-      report.printable === "exam-signature-number-sheet"
+      isPerSubjectExamSheet(report.printable)
         ? expandRowsBySubject(rawRows)
         : rawRows,
     [rawRows, report.printable],

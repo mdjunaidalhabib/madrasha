@@ -48,7 +48,7 @@ export const notificationsText = defineText({
       },
       ATTENDANCE_CONSECUTIVE_ABSENT: {
         title: "টানা অনুপস্থিত হলে",
-        hint: "উপস্থিতি নীতিতে ঠিক করা সংখ্যক কর্মদিবস টানা অনুপস্থিত থাকলে অভিভাবককে দিনে একবার SMS যায় ({days} = দিন, {from} = যেদিন থেকে; ডিফল্টভাবে বন্ধ)",
+        hint: "উপস্থিতি সেটিংসে ঠিক করা সংখ্যক কর্মদিবস টানা অনুপস্থিত থাকলে অভিভাবককে দিনে একবার SMS যায় ({days} = দিন, {from} = যেদিন থেকে; ডিফল্টভাবে বন্ধ)",
       },
     } as Record<string, EventLabel>,
     saveFailed: "সেভ করতে সমস্যা হয়েছে",
@@ -153,7 +153,7 @@ export const notificationsText = defineText({
       },
       ATTENDANCE_CONSECUTIVE_ABSENT: {
         title: "When absent several days in a row",
-        hint: "When a student is absent for the number of consecutive working days set in the attendance policy, the guardian gets one SMS per day ({days} = days, {from} = since; off by default)",
+        hint: "When a student is absent for the number of consecutive working days set in the attendance settings, the guardian gets one SMS per day ({days} = days, {from} = since; off by default)",
       },
     },
     saveFailed: "Could not save",
