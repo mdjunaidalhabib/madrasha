@@ -9,6 +9,7 @@ import { printCell, printMeritRank, printValue } from "../printFormat";
 import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
 import { reportText, type ReportText } from "../report.text";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
+import SignatureImage from "../SignatureImage";
 
 type GradeItem = {
   id: string | number;
@@ -590,8 +591,11 @@ const AcademicResultPrint = ({
 
       {isLastPage && (
         <div className="academic-result-signature report-block-signature flex justify-end">
-          <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
-            {t.sign.head}
+          <div className="flex flex-col items-center">
+            <SignatureImage source="head" />
+            <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
+              {t.sign.head}
+            </div>
           </div>
         </div>
       )}

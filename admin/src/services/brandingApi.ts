@@ -76,6 +76,7 @@ export const DEFAULT_MARKSHEET_FIELDS: MarksheetFieldItem[] = [
   "sig_teacher",
   "sig_principal",
   "watermark",
+  "grade_scale",
 ].map((key) => ({ key, visible: true }));
 
 export const MARKSHEET_FIELD_LABELS_BN: Record<string, string> = {
@@ -91,6 +92,7 @@ export const MARKSHEET_FIELD_LABELS_BN: Record<string, string> = {
   sig_teacher: "শ্রেণি শিক্ষকের স্বাক্ষর",
   sig_principal: "মুহতামিমের স্বাক্ষর",
   watermark: "ওয়াটারমার্ক",
+  grade_scale: "নম্বর সীমা / গ্রেড টেবিল",
 };
 
 // প্রবেশপত্রের "ডিফল্ট (সাধারণ)" ডিজাইনের তথ্য-ফিল্ড গ্রিড (নাম/পিতার নাম/শ্রেণি/
@@ -156,6 +158,22 @@ export const MAX_SOCIAL_LINKS = 20;
 
 export type SocialLinkItem = { type: SocialLinkType; label: string | null; value: string };
 
+// রিপোর্টে ছাপা স্বাক্ষরের ছবি - mirrors backend settings.types.ts ReportSignaturesData.
+export const REPORT_SIGNATURE_ROLES = ["head", "exam_controller", "education_secretary", "authority"] as const;
+export type ReportSignatureRole = (typeof REPORT_SIGNATURE_ROLES)[number];
+export type ReportSignatures = Record<ReportSignatureRole, string | null> & {
+  /** শ্রেণি শিক্ষকের স্বাক্ষর, শ্রেণির id অনুযায়ী। */
+  class_teachers: Record<string, string>;
+  /** কাস্টম স্বাক্ষরের লেখা; প্রধানের লেখা report_brand_layout.signature_text-এ থাকে। */
+  labels: Partial<Record<ReportSignatureLabelKey, string>>;
+};
+export type ReportSignatureLabelKey = "exam_controller" | "education_secretary" | "authority" | "class_teacher";
+/** Partial save: only the keys sent change; null removes that image. */
+export type ReportSignaturesPatch = Partial<Record<ReportSignatureRole, string | null>> & {
+  class_teachers?: Record<string, string | null>;
+  labels?: Partial<Record<ReportSignatureLabelKey, string | null>>;
+};
+
 export type BrandingPayload = {
   name?: string | null;
   address?: string | null;
@@ -173,7 +191,13 @@ export type BrandingPayload = {
   report_brand_layout?: BrandLayoutPatch | BrandLayout;
   marksheet_fields?: MarksheetFieldItem[];
   admit_card_fields?: AdmitCardFieldItem[];
+  report_signatures?: ReportSignatures;
 };
+
+export async function saveReportSignatures(patch: ReportSignaturesPatch) {
+  const res = await api.put("/settings/branding", { report_signatures: patch });
+  return res.data;
+}
 
 export async function getBranding(): Promise<BrandingPayload> {
   const res = await cachedGet("/settings/branding");

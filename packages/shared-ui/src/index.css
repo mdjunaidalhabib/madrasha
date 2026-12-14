@@ -765,8 +765,9 @@ input[type="number"]::-webkit-inner-spin-button {
   padding-bottom: 6px !important;
   padding-left: 12px !important;
   padding-right: 12px !important;
-  column-gap: 12px !important;
-  row-gap: 3px !important;
+  /* তথ্য-গ্রিডের ফাঁকা কলামের নিজস্ব padding দিয়ে (মডার্নের মতো) - বাড়তি gap নয়। */
+  column-gap: 0 !important;
+  row-gap: 0 !important;
   font-size: 14px !important;
 }
 
@@ -790,6 +791,44 @@ input[type="number"]::-webkit-inner-spin-button {
 
 .print-page-preview[data-paper-size="a5"][data-report="marksheet"] .marksheet-card .report-block-signature {
   margin-top: 54px !important;
+}
+
+/* সাধারণ মার্কশিট (MarksheetList, .marksheet-card): মডার্ন ডিজাইনের মতোই স্বাক্ষর পাতার একদম নিচে।
+   স্থির-উচ্চতার পাতায় ভেতরের অংশ flex কলাম হয়ে বাকি জায়গা নেয়, স্বাক্ষর margin-top:auto-তে নিচে
+   যায়। মাপার কন্টেইনারের উচ্চতা auto, তাই সেখানে auto = ০ - নূন্যতম ফাঁক আগের mt-20-এর
+   সমান padding-top দিয়ে রাখা, ফলে পাতা-ভাগের হিসাব বদলায় না। */
+.print-page-preview[data-report="marksheet"]:has(.marksheet-card) {
+  display: flex;
+  flex-direction: column;
+}
+
+.print-page-preview[data-report="marksheet"]:has(.marksheet-card) > .report-content-body {
+  padding-bottom: var(--report-footer-reserve, 0mm);
+}
+
+.print-page-preview[data-report="marksheet"]:has(.marksheet-card) > .report-content-body,
+.print-page-preview[data-report="marksheet"]:has(.marksheet-card) > .report-content-body > div,
+.print-page-preview[data-report="marksheet"] .marksheet-card {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.print-page-preview[data-report="marksheet"] .marksheet-card .report-block-signature.marksheet-signatures {
+  margin-top: auto !important;
+  padding-top: 80px;
+}
+
+.print-page-preview[data-paper-size="a5"][data-report="marksheet"] .marksheet-card .report-block-signature.marksheet-signatures {
+  padding-top: 54px;
+}
+
+/* মার্কশিটের ওয়াটারমার্ক কনটেন্টের ওপরের স্তরে - টেবিলের রঙিন সারির নিচে চাপা পড়ে লোগোর নিচের
+   অংশ হালকা দেখাত। multiply মিশ্রণে লেখা/রং অক্ষত থাকে, পুরো লোগো সব জায়গায় সমান দেখায়। */
+.print-page-preview[data-report="marksheet"] > .report-watermark {
+  z-index: 3;
+  mix-blend-mode: multiply;
 }
 
 /* Exact paper sheets in preview */

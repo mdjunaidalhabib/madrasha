@@ -10,6 +10,7 @@ import { noticeApi, type NoticeDto } from "../../services/noticeApi";
 import { ReportBackground, ReportBrandHeader, ReportWatermark } from "../../components/Report/ReportBranding";
 import LetterDocument from "../../components/Report/documents/engine/LetterDocument";
 import { useLetterDesign } from "../../components/Report/documents/engine/useLetterDesign";
+import { SignedLabel } from "../../components/Report/SignatureImage";
 
 // নোটিশ বোর্ড — একাধিক ওয়াল-নোটিশ সেভ করে রাখা ও দরকারমতো প্রিন্ট করার জন্য।
 // Replaces the old single custom_notice_template (Talimat's সেটিং >
@@ -74,9 +75,9 @@ function NoticeLetter({ title, body }: { title: string; body: string }) {
             design={design}
             backgroundImage={backgroundImage}
             footer={
-              <div className="mt-16 flex justify-between text-sm font-semibold">
+              <div className="mt-16 flex items-end justify-between text-sm font-semibold">
                 <span>{pt.dateLine}</span>
-                <span>{pt.headSignature}</span>
+                <SignedLabel source="head" height="12mm" label={pt.headSignature} />
               </div>
             }
           />

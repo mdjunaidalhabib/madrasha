@@ -67,7 +67,20 @@ export interface BrandingData {
   report_brand_layout: BrandLayoutData;
   marksheet_fields: MarksheetFieldItem[];
   admit_card_fields: AdmitCardFieldItem[];
+  report_signatures: ReportSignaturesData;
 }
+
+/** রিপোর্টে ছাপা স্বাক্ষরের ছবি (Madrasa.reportSignatures JSON)। প্রতিটি মান R2-র https URL। */
+export const REPORT_SIGNATURE_ROLES = ["head", "exam_controller", "education_secretary", "authority"] as const;
+export type ReportSignatureRole = (typeof REPORT_SIGNATURE_ROLES)[number];
+export type ReportSignaturesData = Record<ReportSignatureRole, string | null> & {
+  /** শ্রেণি শিক্ষকের স্বাক্ষর, শ্রেণির id অনুযায়ী। */
+  class_teachers: Record<string, string>;
+  /** স্বাক্ষরের নিচের লেখা (কাস্টম); না থাকলে ভাষা অনুযায়ী ডিফল্ট। প্রধানের লেখা report_brand_layout.signature_text-এ। */
+  labels: Partial<Record<ReportSignatureLabelKey, string>>;
+};
+export const REPORT_SIGNATURE_LABEL_KEYS = ["exam_controller", "education_secretary", "authority", "class_teacher"] as const;
+export type ReportSignatureLabelKey = (typeof REPORT_SIGNATURE_LABEL_KEYS)[number];
 
 export type SectionTogglesData = Record<string, boolean>;
 

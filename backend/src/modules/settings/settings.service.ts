@@ -22,6 +22,11 @@ import {
   MyPlanData,
   SectionTogglesData,
   DisplaySettingsData,
+  ReportSignaturesData,
+  ReportSignatureRole,
+  REPORT_SIGNATURE_ROLES,
+  REPORT_SIGNATURE_LABEL_KEYS,
+  ReportSignatureLabelKey,
 } from "./settings.types";
 import {
   UpdateBrandingRequestDto,
@@ -533,6 +538,111 @@ function fillSocialLinks(stored: unknown): SocialLinkItem[] {
     .map((item) => ({ type: item.type!, label: item.label ?? null, value: item.value! }));
 }
 
+const REPORT_SIGNATURE_LABELS_BN: Record<ReportSignatureRole, string> = {
+  head: "প্রতিষ্ঠান প্রধানের স্বাক্ষর",
+  exam_controller: "পরীক্ষা নিয়ন্ত্রকের স্বাক্ষর",
+  education_secretary: "শিক্ষা সচিবের স্বাক্ষর",
+  authority: "কর্তৃপক্ষের (হিসাব) স্বাক্ষর",
+};
+const MAX_CLASS_TEACHER_SIGNATURES = 300;
+const MAX_SIGNATURE_LABEL_LENGTH = 150;
+const REPORT_SIGNATURE_LABEL_NAMES_BN: Record<ReportSignatureLabelKey, string> = {
+  exam_controller: "পরীক্ষা নিয়ন্ত্রক",
+  education_secretary: "শিক্ষা সচিব",
+  authority: "কর্তৃপক্ষ (হিসাব)",
+  class_teacher: "শ্রেণি শিক্ষক",
+};
+
+/** Read-side: stored JSON → full shape, anything malformed dropped. */
+function fillReportSignatures(stored: unknown): ReportSignaturesData {
+  const src = (stored && typeof stored === "object" ? stored : {}) as Record<string, unknown>;
+  const out = { class_teachers: {}, labels: {} } as ReportSignaturesData;
+  const labels = src.labels;
+  if (labels && typeof labels === "object" && !Array.isArray(labels)) {
+    for (const key of REPORT_SIGNATURE_LABEL_KEYS) {
+      const v = (labels as Record<string, unknown>)[key];
+      if (typeof v === "string" && v.trim()) out.labels[key] = v.trim();
+    }
+  }
+  for (const role of REPORT_SIGNATURE_ROLES) {
+    const v = src[role];
+    out[role] = typeof v === "string" && v ? v : null;
+  }
+  const ct = src.class_teachers;
+  if (ct && typeof ct === "object" && !Array.isArray(ct)) {
+    for (const [k, v] of Object.entries(ct as Record<string, unknown>)) {
+      if (/^\d+$/.test(k) && typeof v === "string" && v) out.class_teachers[k] = v;
+    }
+  }
+  return out;
+}
+
+/** Merges a partial patch into the current signatures; returns the result and
+ * Bangla activity-log lines. Throws on an invalid image/class id. */
+function mergeReportSignatures(
+  current: ReportSignaturesData,
+  patch: UpdateBrandingRequestDto["report_signatures"],
+): { next: ReportSignaturesData; lines: string[] } {
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    throw new BadRequestError(t({ bn: "স্বাক্ষরের তথ্য সঠিক নয়", en: "Invalid report_signatures" }));
+  }
+  const invalid = () => new BadRequestError(t({ bn: "স্বাক্ষরের ছবি সঠিক নয়", en: "Invalid signature image" }));
+  const next: ReportSignaturesData = {
+    ...current,
+    class_teachers: { ...current.class_teachers },
+    labels: { ...current.labels },
+  };
+  const lines: string[] = [];
+  const describe = (label: string, before: string | null | undefined, after: string | null) => {
+    if ((before || null) === after) return;
+    lines.push(`${label}: ${after ? (before ? "নতুন ছবি দিয়ে পরিবর্তন করা হয়েছে" : "ছবি যোগ করা হয়েছে") : "ছবি মুছে ফেলা হয়েছে"}`);
+  };
+
+  for (const role of REPORT_SIGNATURE_ROLES) {
+    const value = patch[role];
+    if (value === undefined) continue;
+    if (!storageProvider.isValidImage(value)) throw invalid();
+    const after = value ? storageProvider.persistImage(value) : null;
+    describe(REPORT_SIGNATURE_LABELS_BN[role], current[role], after);
+    next[role] = after;
+  }
+
+  if (patch.class_teachers !== undefined) {
+    const ct = patch.class_teachers;
+    if (!ct || typeof ct !== "object" || Array.isArray(ct)) throw invalid();
+    for (const [classId, value] of Object.entries(ct)) {
+      if (!/^\d+$/.test(classId)) throw new BadRequestError(t({ bn: "শ্রেণি সঠিক নয়", en: "Invalid class id" }));
+      if (!storageProvider.isValidImage(value)) throw invalid();
+      const after = value ? storageProvider.persistImage(value as string) : null;
+      describe(`শ্রেণি শিক্ষকের স্বাক্ষর (শ্রেণি #${classId})`, current.class_teachers[classId], after);
+      if (after) next.class_teachers[classId] = after;
+      else delete next.class_teachers[classId];
+    }
+    if (Object.keys(next.class_teachers).length > MAX_CLASS_TEACHER_SIGNATURES) throw invalid();
+  }
+
+  if (patch.labels !== undefined) {
+    const labels = patch.labels;
+    const badLabel = () =>
+      new BadRequestError(t({ bn: `স্বাক্ষরের লেখা সর্বোচ্চ ${MAX_SIGNATURE_LABEL_LENGTH} অক্ষরের হতে পারবে`, en: "Invalid signature caption" }));
+    if (!labels || typeof labels !== "object" || Array.isArray(labels)) throw badLabel();
+    for (const [key, value] of Object.entries(labels)) {
+      if (!(REPORT_SIGNATURE_LABEL_KEYS as readonly string[]).includes(key)) throw badLabel();
+      if (value !== null && typeof value !== "string") throw badLabel();
+      const after = typeof value === "string" ? value.trim() : "";
+      if (after.length > MAX_SIGNATURE_LABEL_LENGTH) throw badLabel();
+      const k = key as ReportSignatureLabelKey;
+      const before = current.labels[k] ?? "";
+      if (before !== after) {
+        lines.push(`${REPORT_SIGNATURE_LABEL_NAMES_BN[k]}-এর স্বাক্ষরের লেখা: ${before ? `"${before}"` : "ডিফল্ট"} → ${after ? `"${after}"` : "ডিফল্ট"}`);
+      }
+      if (after) next.labels[k] = after;
+      else delete next.labels[k];
+    }
+  }
+  return { next, lines };
+}
+
 const ISO_DATE_RE =/^d{4}-d{2}-d{2}$/;
 
 const EMPTY_ID_CARD_BACK: IdCardBackData = {
@@ -586,6 +696,7 @@ export class SettingsService {
       },
       marksheet_fields: fillMarksheetFields(madrasa.marksheetFieldLayout),
       admit_card_fields: fillAdmitCardFields(madrasa.admitCardFieldLayout),
+      report_signatures: fillReportSignatures(madrasa.reportSignatures),
     };
   }
 
@@ -607,6 +718,7 @@ export class SettingsService {
       report_brand_layout,
       marksheet_fields,
       admit_card_fields,
+      report_signatures,
     } = body;
 
     for (const [key, value] of Object.entries({
@@ -678,6 +790,10 @@ export class SettingsService {
 
     const sanitizedMarksheetFields = sanitizeMarksheetFields(marksheet_fields);
     const sanitizedAdmitCardFields = sanitizeAdmitCardFields(admit_card_fields);
+    const mergedSignatures =
+      report_signatures !== undefined
+        ? mergeReportSignatures(fillReportSignatures(current?.reportSignatures), report_signatures)
+        : undefined;
 
     const changes: string[] = [];
     if (name !== undefined && String(name).trim() !== "" && current && name !== current.name) {
@@ -750,6 +866,8 @@ export class SettingsService {
       );
     }
 
+    if (mergedSignatures) changes.push(...mergedSignatures.lines);
+
     await this.repository.updateBranding(madrasaId, {
       // COALESCE(NULLIF(?, ''), name): only overwrite if a non-empty name given
       ...(name !== undefined && String(name).trim() !== "" ? { name } : {}),
@@ -791,6 +909,7 @@ export class SettingsService {
       ...(sanitizedAdmitCardFields !== undefined
         ? { admitCardFieldLayout: sanitizedAdmitCardFields as unknown as Prisma.InputJsonValue }
         : {}),
+      ...(mergedSignatures ? { reportSignatures: mergedSignatures.next as unknown as Prisma.InputJsonValue } : {}),
     });
 
     await logActivity({

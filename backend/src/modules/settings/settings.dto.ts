@@ -41,6 +41,16 @@ export interface UpdateBrandingRequestDto {
   // Same full-replacement pattern, for the admit-card "ডিফল্ট (সাধারণ)"
   // design's info fields.
   admit_card_fields?: { key?: unknown; visible?: unknown }[];
+  // Partial patch: only the roles sent change; null/"" removes that image.
+  // class_teachers is also a partial patch keyed by class id.
+  report_signatures?: {
+    head?: unknown;
+    exam_controller?: unknown;
+    education_secretary?: unknown;
+    authority?: unknown;
+    class_teachers?: Record<string, unknown>;
+    labels?: Record<string, unknown>;
+  };
 }
 
 export interface UpdateSectionToggleRequestDto {

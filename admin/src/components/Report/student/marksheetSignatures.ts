@@ -4,6 +4,7 @@ import {
   type MarksheetSignaturePosition,
 } from "../../../services/brandingApi";
 import type { ReportText } from "../report.text";
+import type { SignatureSource } from "../SignatureImage";
 
 export type SignatureKey = "sig_teacher" | "sig_principal";
 
@@ -18,10 +19,22 @@ export const isMarksheetWatermarkVisible = (fields: MarksheetFieldItem[] | undef
   return item ? item.visible : true;
 };
 
+/** "নম্বর সীমা / গ্রেড" টেবিল on/off - একই marksheet_fields তালিকায় (missing = দেখাবে)। */
+export const GRADE_SCALE_KEY = "grade_scale";
+
+export const isMarksheetGradeScaleVisible = (fields: MarksheetFieldItem[] | undefined | null): boolean => {
+  const item = fields?.find((f) => f.key === GRADE_SCALE_KEY);
+  return item ? item.visible : true;
+};
+
 /** Printed caption of a marksheet signature, from the report dictionary
  * (print language on the marksheet, UI language in the settings panel). */
 export const signatureLabel = (t: ReportText, key: SignatureKey) =>
   key === "sig_teacher" ? t.sign.classTeacher : t.sign.head;
+
+/** কোন আপলোড করা স্বাক্ষর-ছবি বসবে: শ্রেণি শিক্ষক (শ্রেণি অনুযায়ী) নাকি প্রতিষ্ঠান প্রধান। */
+export const signatureSource = (key: string): SignatureSource =>
+  key === "sig_teacher" ? "class_teacher" : "head";
 
 export const SIGNATURE_POSITIONS: MarksheetSignaturePosition[] = ["left", "center", "right"];
 

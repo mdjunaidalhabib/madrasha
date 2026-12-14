@@ -265,12 +265,20 @@ type TableGroupMeasurement = {
   rowHeightsPx: number[];
 };
 
+// স্বাক্ষর-ব্লক, যদি সত্যিই দেখা যায় - "স্বাক্ষর লুকাও" চালু থাকলে সাধারণ স্বাক্ষর লুকানো,
+// কিন্তু মার্কশিটের স্বাক্ষর (.marksheet-signatures) নিজস্ব সেটিং মানে, তাই তখনও মাপে ধরা হয়।
+const getVisibleSignatureEl = (container: HTMLElement): HTMLElement | null => {
+  const hidden = !!container.querySelector(".report-signature-hidden");
+  return container.querySelector<HTMLElement>(
+    hidden ? ".report-block-signature.marksheet-signatures" : ".report-block-signature",
+  );
+};
+
 const measureTableGroupContainer = (
   container: HTMLElement,
   paddingTopPx: number,
 ): TableGroupMeasurement => {
-  const footerEl = container.querySelector(".report-signature-hidden")
-    ? null : container.querySelector(".report-block-signature");
+  const footerEl = getVisibleSignatureEl(container);
   const dataRows = Array.from(container.querySelectorAll("tbody tr"));
   const containerTop = container.getBoundingClientRect().top;
   const firstRow = dataRows[0];
@@ -528,8 +536,7 @@ const measureAndSplitRecord = (
     return [{ isFirstPage: true, isLastPage: true }];
   }
 
-  const footerEl = container.querySelector(".report-signature-hidden")
-    ? null : container.querySelector<HTMLElement>(".report-block-signature");
+  const footerEl = getVisibleSignatureEl(container);
   const bodyEl = container.querySelector<HTMLElement>(".report-block-body");
   const contentOnlyHeightPx = footerEl
     ? footerEl.getBoundingClientRect().top - containerTop - paddingTopPx
@@ -1281,6 +1288,8 @@ const PaginatedReportPreview = ({
           {
             padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
             "--report-page-padding": `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+            // ব্র্যান্ড ফুটারের জায়গা - নিচে-বসা স্বাক্ষর (সাধারণ মার্কশিট) যেন ফুটারের ওপর না পড়ে।
+            "--report-footer-reserve": `${usesNoticePad || fullBleedMarksheet ? 0 : getFooterBandReserveMm(branding)}mm`,
           } as CSSProperties
         }
       >

@@ -40,6 +40,7 @@ export class SettingsRepository {
         reportBrandLayout: true,
         marksheetFieldLayout: true,
         admitCardFieldLayout: true,
+        reportSignatures: true,
       },
     });
   }

@@ -9,6 +9,7 @@ import {
 import { AccountRow, money, partyName, toDateInput, toTimeInput } from "./accountHelpers";
 import { commonText, usePrintLang, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
 import { accountsPrintText, accountsText } from "./accounts.text";
+import SignatureImage, { useSignatureCaption } from "../../components/Report/SignatureImage";
 
 type Props = {
   row: AccountRow | null;
@@ -36,6 +37,7 @@ export default function AccountReceiptModal({ row, onClose }: Props) {
   const t = useText(accountsText);
   const c = useText(commonText);
   const p = usePrintText(accountsPrintText);
+  const authorityCaption = useSignatureCaption("authority", p.authoritySignature);
   const { lang: printLang, dir: printDir } = usePrintLang();
   if (!row) return null;
 
@@ -113,14 +115,15 @@ export default function AccountReceiptModal({ row, onClose }: Props) {
             {money(row.amount, printLang)}
           </div>
 
-          <div className="mt-14 flex justify-between text-sm text-slate-700">
+          <div className="mt-14 flex items-end justify-between text-sm text-slate-700">
             <div className="text-center">
               <div className="w-32 border-t border-slate-400 pt-1">
                 {isIncome ? p.donorSignature : p.receiverSignature}
               </div>
             </div>
             <div className="text-center">
-              <div className="w-32 border-t border-slate-400 pt-1">{p.authoritySignature}</div>
+              <SignatureImage source="authority" />
+              <div className="w-32 border-t border-slate-400 pt-1">{authorityCaption}</div>
             </div>
           </div>
         </div>

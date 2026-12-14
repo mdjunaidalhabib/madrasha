@@ -1,3 +1,4 @@
-.report-signature-hidden .report-block-signature {
+/* মার্কশিটের স্বাক্ষর নিজস্ব মার্কশিট সেটিং মানে - সাধারণ "স্বাক্ষর লুকাও" টগল তাকে লুকায় না। */
+.report-signature-hidden .report-block-signature:not(.marksheet-signatures) {
   display: none !important;
 }

@@ -1,8 +1,9 @@
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { printCell, printValue } from "../printFormat";
-import { useIsMadrasa, usePrintText } from "@madrasha/shared-ui/src/i18n";
-import { reportText } from "../report.text";
+import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
 import { ReportColumn } from "../../../features/reports/types";
+import SignatureImage from "../SignatureImage";
+import { useReportText } from "../useReportText";
 
 type ExamNumberSheetProps = {
   compact?: boolean;
@@ -57,7 +58,7 @@ const ExamNumberSheet = ({
   isFirstPage = true,
   isLastPage = true,
 }: ExamNumberSheetProps) => {
-  const t = usePrintText(reportText);
+  const t = useReportText();
   const isMadrasa = useIsMadrasa();
   const classCaption = `${isMadrasa ? t.jamat : t.classTerm}${t.colon}`;
   const headerMap = new Map(columns.map((c) => [c.key, c.header]));
@@ -153,8 +154,11 @@ const ExamNumberSheet = ({
 
       {isLastPage && (
         <div className="exam-report-signature report-block-signature flex justify-end">
-          <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
-            {t.sign.examController}
+          <div className="flex flex-col items-center">
+            <SignatureImage source="exam_controller" />
+            <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
+              {t.sign.examController}
+            </div>
           </div>
         </div>
       )}

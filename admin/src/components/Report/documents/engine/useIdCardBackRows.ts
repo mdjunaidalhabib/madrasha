@@ -36,7 +36,8 @@ export const useIdCardBackRows = (rows: Record<string, any>[], enabled: boolean)
       id_issue_date: formatCardDate(settings?.issue_date),
       id_expiry_date: formatCardDate(settings?.expiry_date),
       principal_title: settings?.principal_title || t.headTitle,
-      principal_signature: settings?.principal_signature || "",
+      // কার্ড সেটিং-এ আলাদা ছবি না দিলে রিপোর্ট ডিজাইনের "প্রতিষ্ঠান প্রধানের স্বাক্ষর"।
+      principal_signature: settings?.principal_signature || branding?.report_signatures?.head || "",
       id_lost_return: settings?.lost_return_text || defaultReturn || " ",
     };
     return rows.map((row) => ({ ...row, ...extra }));

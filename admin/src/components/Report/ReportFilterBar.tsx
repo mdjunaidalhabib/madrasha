@@ -160,9 +160,101 @@ const ReportFilterBar = ({
   const builtinDesigns = activeReport.documentType ? listBuiltinDesigns(activeReport.documentType) : [];
   const cardLayoutOptions = activeReport.printable ? CARD_LAYOUT_OPTIONS[activeReport.printable] : undefined;
 
+  // ডিজাইন বাছাই ও ডিজাইন-সেটিং (মার্কশিট/প্রবেশপত্র/আইডি কার্ড) - ২য় লাইনে পেজ সেটআপের পাশে;
+  // ১ম লাইনে শুধু ডেটা ফিল্টার (পরীক্ষা/বিভাগ/শ্রেণি...)।
+  const designControls = (
+    <>
+        {/* সামনের ডিজাইন: আইডি কার্ড রিপোর্টে সবসময়; ব্যাক রিপোর্টে শুধু "দুই পাশ" বাছা থাকলে (একক শিক্ষার্থী মোড)। */}
+        {activeReport.documentType && !activeReport.backOnly && (
+          <FilterSelect
+            value={selectedTemplateId ?? ""}
+            onChange={(value) => onTemplateChange(value ? Number(value) : null)}
+            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            <option value="">{ui.defaultDesign}</option>
+            {builtinDesigns.length > 0 && (
+              <optgroup label={ui.readyDesigns}>
+                {builtinDesigns.map((design) => (
+                  <option key={design.id} value={design.id}>
+                    {design.name}
+                  </option>
+                ))}
+              </optgroup>
+            )}
+          </FilterSelect>
+        )}
+
+        {/* পিছনের ডিজাইন শুধু "আইডি কার্ড ব্যাক" রিপোর্টে বাছা যায় - আইডি কার্ড রিপোর্টে শুধু সামনের পাতা। */}
+        {activeReport.printable === "id-card" && activeReport.backOnly && (
+          <FilterSelect
+            value={String(idCardBackId ?? DEFAULT_ID_CARD_BACK_ID)}
+            onChange={(value) => onIdCardBackChange(Number(value))}
+            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            <option value={DEFAULT_ID_CARD_BACK_ID}>{getDefaultBuiltinBackDesign().name}</option>
+            <optgroup label={ui.readyDesigns}>
+              {listBuiltinBackDesigns().map((design) => (
+                <option key={design.id} value={design.id}>
+                  {design.name}
+                </option>
+              ))}
+            </optgroup>
+          </FilterSelect>
+        )}
+
+        {cardLayoutOptions && (
+          <FilterSelect
+            value={cardsPerPage}
+            onChange={(value) => onCardsPerPageChange(value as CardsPerPage)}
+            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            {cardLayoutOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {ui[option.label]}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
+
+        {/* আইডি কার্ড: কোন পাশ ছাপব - "দুই পাশ" শুধু একক শিক্ষার্থী মোডে (উপরে সামনে, নিচে পিছনে);
+            "শুধু পিছন" সব মোডেই (একসাথে অনেকের পিছনের পাতা)। */}
+        {activeReport.printable === "id-card" && (
+          <FilterSelect
+            value={idCardSide}
+            onChange={(value) => onIdCardSideChange(value as "both" | "front" | "back")}
+            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            {cardsPerPage === "1" && <option value="both">{ui.bothSides}</option>}
+            <option value="front">{ui.frontOnly}</option>
+            <option value="back">{ui.backOnly}</option>
+          </FilterSelect>
+        )}
+
+        {activeReport.printable === "marksheet" && onMarksheetPanelToggle && (
+          <MarksheetSettingsToggleButton open={marksheetPanelOpen} onToggle={onMarksheetPanelToggle} />
+        )}
+
+        {activeReport.printable === "admit-card" && onAdmitCardPanelToggle && (
+          <AdmitCardSettingsToggleButton open={admitCardPanelOpen} onToggle={onAdmitCardPanelToggle} />
+        )}
+
+        {activeReport.printable === "id-card" && onIdCardPanelToggle && (
+          <IdCardSettingsToggleButton open={idCardPanelOpen} onToggle={onIdCardPanelToggle} />
+        )}
+    </>
+  );
+
   return (
     <div className="no-print flex flex-col gap-2">
-      {/* লাইন ১: কী দেখব - ডেটা ফিল্টার ও ডিজাইন বাছাই */}
+      {/* লাইন ১: কী দেখব - ডেটা ফিল্টার */}
       <div className="flex flex-wrap items-center gap-1.5">
         {showSearch && (
           <SearchInput
@@ -260,92 +352,6 @@ const ReportFilterBar = ({
           </FilterSelect>
         )}
 
-        {/* সামনের ডিজাইন: আইডি কার্ড রিপোর্টে সবসময়; ব্যাক রিপোর্টে শুধু "দুই পাশ" বাছা থাকলে (একক শিক্ষার্থী মোড)। */}
-        {activeReport.documentType && !activeReport.backOnly && (
-          <FilterSelect
-            value={selectedTemplateId ?? ""}
-            onChange={(value) => onTemplateChange(value ? Number(value) : null)}
-            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
-            selectClassName={selectFieldClass}
-            iconClassName={selectIconClass}
-          >
-            <option value="">{ui.defaultDesign}</option>
-            {builtinDesigns.length > 0 && (
-              <optgroup label={ui.readyDesigns}>
-                {builtinDesigns.map((design) => (
-                  <option key={design.id} value={design.id}>
-                    {design.name}
-                  </option>
-                ))}
-              </optgroup>
-            )}
-          </FilterSelect>
-        )}
-
-        {/* পিছনের ডিজাইন শুধু "আইডি কার্ড ব্যাক" রিপোর্টে বাছা যায় - আইডি কার্ড রিপোর্টে শুধু সামনের পাতা। */}
-        {activeReport.printable === "id-card" && activeReport.backOnly && (
-          <FilterSelect
-            value={String(idCardBackId ?? DEFAULT_ID_CARD_BACK_ID)}
-            onChange={(value) => onIdCardBackChange(Number(value))}
-            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
-            selectClassName={selectFieldClass}
-            iconClassName={selectIconClass}
-          >
-            <option value={DEFAULT_ID_CARD_BACK_ID}>{getDefaultBuiltinBackDesign().name}</option>
-            <optgroup label={ui.readyDesigns}>
-              {listBuiltinBackDesigns().map((design) => (
-                <option key={design.id} value={design.id}>
-                  {design.name}
-                </option>
-              ))}
-            </optgroup>
-          </FilterSelect>
-        )}
-
-        {cardLayoutOptions && (
-          <FilterSelect
-            value={cardsPerPage}
-            onChange={(value) => onCardsPerPageChange(value as CardsPerPage)}
-            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
-            selectClassName={selectFieldClass}
-            iconClassName={selectIconClass}
-          >
-            {cardLayoutOptions.map((option) => (
-              <option key={option.value} value={option.value}>
-                {ui[option.label]}
-              </option>
-            ))}
-          </FilterSelect>
-        )}
-
-        {/* আইডি কার্ড: কোন পাশ ছাপব - "দুই পাশ" শুধু একক শিক্ষার্থী মোডে (উপরে সামনে, নিচে পিছনে);
-            "শুধু পিছন" সব মোডেই (একসাথে অনেকের পিছনের পাতা)। */}
-        {activeReport.printable === "id-card" && (
-          <FilterSelect
-            value={idCardSide}
-            onChange={(value) => onIdCardSideChange(value as "both" | "front" | "back")}
-            wrapperClassName="min-w-[130px] flex-1 sm:w-auto sm:flex-none"
-            selectClassName={selectFieldClass}
-            iconClassName={selectIconClass}
-          >
-            {cardsPerPage === "1" && <option value="both">{ui.bothSides}</option>}
-            <option value="front">{ui.frontOnly}</option>
-            <option value="back">{ui.backOnly}</option>
-          </FilterSelect>
-        )}
-
-        {activeReport.printable === "marksheet" && onMarksheetPanelToggle && (
-          <MarksheetSettingsToggleButton open={marksheetPanelOpen} onToggle={onMarksheetPanelToggle} />
-        )}
-
-        {activeReport.printable === "admit-card" && onAdmitCardPanelToggle && (
-          <AdmitCardSettingsToggleButton open={admitCardPanelOpen} onToggle={onAdmitCardPanelToggle} />
-        )}
-
-        {activeReport.printable === "id-card" && onIdCardPanelToggle && (
-          <IdCardSettingsToggleButton open={idCardPanelOpen} onToggle={onIdCardPanelToggle} />
-        )}
-
         {(search || selectedDivision || selectedClass || selectedSubject) && (
           <button
             type="button"
@@ -358,11 +364,16 @@ const ReportFilterBar = ({
         )}
       </div>
 
-      {/* লাইন ২: কীভাবে দেখব ও কী করব - পেজ সেটআপ, পেজিনেশন, এক্সপোর্ট/প্রিন্ট */}
+      {/* লাইন ২: কীভাবে দেখব ও কী করব - পেজ সেটআপ, ডিজাইন ও তার সেটিং, এক্সপোর্ট/প্রিন্ট */}
       <div className="border-t border-slate-100 pt-2 dark:border-slate-800">
         <DataExportPrintActions
           layout="split"
-          setupExtras={setupExtras}
+          setupExtras={
+            <>
+              {designControls}
+              {setupExtras}
+            </>
+          }
           beforeMargins={beforeMargins}
           summary={summary}
           title={activeReport.title}

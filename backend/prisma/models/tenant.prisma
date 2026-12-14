@@ -109,6 +109,11 @@ model Madrasa {
   // value হলো পূর্ণ URL।
   brandingSocialLinks Json?    @map("branding_social_links")
 
+  // রিপোর্ট/ডকুমেন্টে ছাপা স্বাক্ষরের ছবি - { head, exam_controller,
+  // education_secretary, authority, class_teachers: { [classId]: url } }
+  // (ReportSignaturesData in settings.types.ts). খালি = শুধু দাগ ও লেখা ছাপা হয়।
+  reportSignatures    Json?    @map("report_signatures")
+
   // Custom report header/footer IMAGE, shown on every printed report/document
   // INSTEAD of the default logo+name+address header when enabled - not text,
   // so a madrasa can print its own pre-designed letterhead artwork at full

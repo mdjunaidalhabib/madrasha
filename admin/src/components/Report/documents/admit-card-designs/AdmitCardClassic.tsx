@@ -1,6 +1,7 @@
 import { useReportText } from "../../useReportText";
 import { printCell } from "../../printFormat";
 import { renderTemplateText } from "@madrasha/shared-ui/src/utils/documentTemplates";
+import { SignedLabel } from "../../SignatureImage";
 
 type Props = {
   row: Record<string, any>;
@@ -41,8 +42,8 @@ const AdmitCardClassic = ({ row, madrasaName, rulesTemplate }: Props) => {
     </div>
 
     <div className="flex justify-between border-t border-[#cbb98a] bg-[#f1e7cf] px-5 py-3 text-xs font-semibold text-[#55432c]">
-      <span>{t.sign.examController}</span>
-      <span>{t.sign.head}</span>
+      <SignedLabel source="exam_controller" label={t.sign.examController} />
+      <SignedLabel source="head" label={t.sign.head} />
     </div>
   </div>
 );

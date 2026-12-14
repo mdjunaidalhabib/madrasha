@@ -38,11 +38,11 @@ import {
 import { useBrandingStore } from "../../../store/brandingStore";
 import BrandIconPreview, { type BrandIconPreviewItem } from "@madrasha/shared-ui/src/components/brand/BrandIconPreview";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
-import { getText, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
-import { reportText } from "../../../components/Report/report.text";
+import { getText, useText } from "@madrasha/shared-ui/src/i18n";
 import { brandingText } from "./branding.text";
 import WebsiteContactSettings from "./WebsiteContactSettings";
 import ReportDesignPreview from "./ReportDesignPreview";
+import ReportSignatureSettings from "./ReportSignatureSettings";
 
 // Bangla digits typed into a number box (০-৯) → ASCII, so "২৪" works too.
 const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String("০১২৩৪৫৬৭৮৯".indexOf(d)));
@@ -247,7 +247,6 @@ function ColorPickerRow({
 // affects printed reports (background, header/footer, watermark).
 export default function BrandingSettingsPage({ section = "branding" }: { section?: "branding" | "report" }) {
   const t = useText(brandingText);
-  const defaultSignatureText = usePrintText(reportText).sign.head;
   const isReport = section === "report";
   const pageTitle = isReport ? t.reportTitle : t.title;
   const pageSubtitle = isReport ? t.reportSubtitle : t.subtitle;
@@ -872,14 +871,10 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
         </div>
       </SectionCard>
 
-      <SectionCard title={t.signatureText} hint={t.signatureTextHint}>
-        <InlineTextField
-          label={t.signatureText}
-          value={brandLayout.signature_text?.trim() || defaultSignatureText}
-          placeholder={t.signatureTextPlaceholder}
-          onSave={(value) => patchBranding({ report_brand_layout: { signature_text: value.trim() || null } })}
-        />
-      </SectionCard>
+      <ReportSignatureSettings
+        headCaption={brandLayout.signature_text}
+        onSaveHeadCaption={(value) => patchBranding({ report_brand_layout: { signature_text: value } })}
+      />
 
       <SectionCard
         title={t.watermark}

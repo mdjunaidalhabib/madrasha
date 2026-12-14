@@ -20,6 +20,7 @@ import {
   usePageSheetMm,
 } from "../pagination/PageGeometryContext";
 import { PX_TO_MM, computePaperSplit, computeSingleScale } from "./engine/cardSheetLayout";
+import { SignedLabel } from "../SignatureImage";
 
 type AdmitCardRulesPageProps = {
   rows: Record<string, any>[];
@@ -236,8 +237,8 @@ const AdmitCardRulesPage = ({ rows }: AdmitCardRulesPageProps) => {
           height={cardHeightPx}
           footer={
             <div className="flex w-full justify-between text-base font-semibold text-black">
-              <span>{t.sign.examController}</span>
-              <span>{t.sign.head}</span>
+              <SignedLabel source="exam_controller" label={t.sign.examController} />
+              <SignedLabel source="head" label={t.sign.head} />
             </div>
           }
         >

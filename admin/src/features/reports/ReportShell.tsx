@@ -10,7 +10,6 @@ import { AdmitCardSettingsPanel } from "../../components/Report/documents/AdmitC
 import { IdCardSettingsPanel } from "../../components/Report/documents/IdCardBackControls";
 import ReportSidebar from "../../components/Report/ReportSidebar";
 import PageColumnSelector from "../../components/Report/PageColumnSelector";
-import FilterSelect from "../../components/common/FilterSelect";
 import ColumnVisibilityMenu from "../../components/common/ColumnVisibilityMenu";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
 import { useAuthStore } from "../../store/authStore";
@@ -153,7 +152,9 @@ const ReportShell = ({
   const [admitCardPanelOpen, setAdmitCardPanelOpen] = useState(false);
   // ID-card report only: docked "কার্ড সেটিং" panel (পিছনের পাতার তথ্য).
   const [idCardPanelOpen, setIdCardPanelOpen] = useState(false);
-  const [pageSize, setPageSize] = useState(100);
+  // No on-screen pagination bar any more - one fetch loads the backend's
+  // max (MAX_PAGE_SIZE = 500 in academic-report.controller.ts).
+  const [pageSize, setPageSize] = useState(500);
   const [totalCount, setTotalCount] = useState(0);
   const selectedTemplateId = useSelectedTemplateOverrideStore((s) => s.templateId);
   const setSelectedTemplateId = useSelectedTemplateOverrideStore((s) => s.setTemplateId);
@@ -204,7 +205,10 @@ const ReportShell = ({
       // storage unavailable - the choice just lasts for this session
     }
   };
-  const supportsSignatureToggle = true;
+  // মার্কশিটের তথ্য-ফিল্ড ও স্বাক্ষর নিজস্ব "মার্কশিট সেটিং" প্যানেল থেকে চলে - তাই সেখানে টুলবারের
+  // সাধারণ "কলাম" ও "নিচে স্বাক্ষর" বোতাম দেখানো হয় না (দুই জায়গায় একই সেটিং বিভ্রান্তিকর)।
+  const isMarksheetReport = activeReport.printable === "marksheet";
+  const supportsSignatureToggle = !isMarksheetReport;
   const [hideSignaturePref, setHideSignaturePref] = useState<boolean>(() =>
     printMode ? searchParams.get("hide_signature") !== "0" : readHideSignaturePref(madrasaSlug),
   );
@@ -767,10 +771,6 @@ const ReportShell = ({
         : warning || undefined;
 
   const totalRecords = isPaginatedAcademicResult ? totalCount : filteredRows.length;
-  const pageStart = totalCount === 0 ? 0 : (page - 1) * pageSize + 1;
-  const pageEnd = Math.min(page * pageSize, totalCount);
-  const hasPrevPage = page > 1;
-  const hasNextPage = page * pageSize < totalCount;
 
   // Built once here (not inside DataExportPrintActions) since this is the
   // one place that already has every filter value the print route needs to
@@ -995,7 +995,7 @@ const ReportShell = ({
                       {ui.repeatHeader}
                     </button>
                   )}
-                  {columnOptions && !supportsPageColumns && (
+                  {columnOptions && !supportsPageColumns && !isMarksheetReport && (
                     <ColumnVisibilityMenu
                       columns={columnMenuOptions}
                       visible={columnPrefs.visible}
@@ -1032,48 +1032,6 @@ const ReportShell = ({
                     </button>
                   )}
                 </>
-              }
-              summary={
-                isPaginatedAcademicResult && totalCount > 0 && (
-                  <div className="flex items-center gap-1.5 rounded-md border border-slate-200 bg-slate-50 px-1.5 py-1 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
-                    <FilterSelect
-                      value={pageSize}
-                      onChange={(value) => {
-                        setPageSize(Number(value));
-                        setPage(1);
-                      }}
-                      selectClassName="h-7 appearance-none rounded border border-slate-200 bg-white px-1.5 pe-5 text-xs outline-none dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-                      iconClassName="pointer-events-none absolute end-1 top-1/2 h-3 w-3 -translate-y-1/2 text-slate-400 transition-transform duration-200 dark:text-slate-500"
-                    >
-                      {[50, 100, 200, 500].map((size) => (
-                        <option key={size} value={size}>
-                          {ui.perPage(localizeDigits(size, lang))}
-                        </option>
-                      ))}
-                    </FilterSelect>
-
-                    <span className="whitespace-nowrap text-xs">
-                      {pageStart}–{pageEnd}
-                    </span>
-
-                    <button
-                      type="button"
-                      onClick={() => setPage((p) => Math.max(1, p - 1))}
-                      disabled={!hasPrevPage}
-                      className="h-7 rounded border border-slate-200 px-2 text-xs font-semibold disabled:opacity-40 dark:border-slate-700"
-                    >
-                      {ui.prev}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPage((p) => p + 1)}
-                      disabled={!hasNextPage}
-                      className="h-7 rounded border border-slate-200 px-2 text-xs font-semibold disabled:opacity-40 dark:border-slate-700"
-                    >
-                      {ui.next}
-                    </button>
-                  </div>
-                )
               }
             />
 

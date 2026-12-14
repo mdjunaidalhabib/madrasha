@@ -5,6 +5,7 @@ import { ReportBackground, ReportBrandHeader, ReportWatermark } from "../../comp
 import { money, toDateInput } from "../accounts/accountHelpers";
 import { commonText, usePrintLang, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
 import { invoicePreviewText, invoicePrintText, invoiceStatusText } from "./fee.text";
+import SignatureImage, { useSignatureCaption } from "../../components/Report/SignatureImage";
 
 type PrintableInvoice = {
   id: number;
@@ -28,6 +29,7 @@ export default function InvoicePrintModal({ invoice, studentLabel, onClose }: Pr
   const c = useText(commonText);
   const v = useText(invoicePreviewText);
   const p = usePrintText(invoicePrintText);
+  const authorityCaption = useSignatureCaption("authority", p.authoritySignature);
   const STATUS_LABELS = usePrintText(invoiceStatusText);
   const { lang: printLang, dir: printDir } = usePrintLang();
   if (!invoice) return null;
@@ -94,12 +96,13 @@ export default function InvoicePrintModal({ invoice, studentLabel, onClose }: Pr
             {due > 0 ? p.remaining(money(due, printLang)) : p.fullyPaid}
           </div>
 
-          <div className="mt-14 flex justify-between text-sm text-slate-700">
+          <div className="mt-14 flex items-end justify-between text-sm text-slate-700">
             <div className="text-center">
               <div className="w-32 border-t border-slate-400 pt-1">{p.guardianSignature}</div>
             </div>
             <div className="text-center">
-              <div className="w-32 border-t border-slate-400 pt-1">{p.authoritySignature}</div>
+              <SignatureImage source="authority" />
+              <div className="w-32 border-t border-slate-400 pt-1">{authorityCaption}</div>
             </div>
           </div>
         </div>

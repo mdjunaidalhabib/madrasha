@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties, type ReactNode } from "react";
+import { useMemo, type CSSProperties } from "react";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
 import { useBrandingStore } from "../../../store/brandingStore";
@@ -8,6 +8,8 @@ import { PX_TO_MM } from "../documents/engine/cardSheetLayout";
 import { printCell, printValue } from "../printFormat";
 import type { ReportText } from "../report.text";
 import { transcriptBorderUri } from "./transcriptBorder";
+import SignatureImage from "../SignatureImage";
+import { signatureSource } from "./marksheetSignatures";
 
 /**
  * "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট - সার্টিফিকেট ধাঁচের পূর্ণ-পাতা ডিজাইন (নকশা-করা নীল বর্ডার,
@@ -22,12 +24,18 @@ const STAGE_H = 1123;
 // লোগো-ওয়াটারমার্কের মাপ (px) - ভেতরের লেখার অংশ (৬৫৪px চওড়া) ছাড়িয়ে যায় না।
 const WATERMARK_SIZE = 540;
 
-const INK = "#111827";
-const MUTED = "#475569";
-const BLUE = "#2b6f9e";
-const BLUE_SOFT = "#eaf5fc";
+// রঙ: বর্ডারের নীলের সাথে মিলিয়ে এক থিম - গাঢ় নীল হেডার, হালকা নীল জেব্রা সারি, নরম নীলচে রেখা।
+const INK = "#0f172a";
+const MUTED = "#3f5873";
+const BLUE = "#1f5f8b";
+const BLUE_DARK = "#174a6e";
+const BLUE_SOFT = "#e3f0f9";
+// টেবিল: হালকা নীল হেডার + স্বচ্ছ সারি (পাতার ক্রিম রং দেখা যায়, সাদা নয়) + গাঢ় সরু রেখা।
 const LINE = "#1f2937";
+const LINE_STRONG = "#1f2937";
 const FAIL = "#b91c1c";
+// তথ্য-অংশ (নাম, শ্রেণি, রোল...) বাম কিনারা থেকে একটু ভেতরে - দুই ভাগে একই, তাই কোলন এক লাইনে থাকে।
+const INFO_INDENT = 36;
 const SERIF = '"Noto Serif Bengali", "Noto Serif", Georgia, "Times New Roman", serif';
 
 type SubjectMark = {
@@ -53,6 +61,8 @@ type Props = {
   isMadrasa: boolean;
   // মার্কশিট সেটিং-এর "ওয়াটারমার্ক দেখাবে" সুইচ।
   showWatermark?: boolean;
+  // মার্কশিট সেটিং-এর "নম্বর সীমা / গ্রেড টেবিল দেখাবে" সুইচ।
+  showGradeScale?: boolean;
 };
 
 const gradeRange = (grade: any) => ({
@@ -60,18 +70,9 @@ const gradeRange = (grade: any) => ({
   max: Number(grade.maxMark ?? grade.max_mark ?? 0),
 });
 
-const labelStyle: CSSProperties = { fontSize: 17, color: MUTED, fontWeight: 500, whiteSpace: "nowrap" };
-const valueStyle: CSSProperties = { fontSize: 18, color: INK, fontWeight: 700 };
 
-const IdentityRow = ({ label, value }: { label: string; value: ReactNode }) => (
-  <div style={{ display: "grid", gridTemplateColumns: "168px 14px 1fr", alignItems: "baseline", minHeight: 31 }}>
-    <span style={labelStyle}>{label}</span>
-    <span style={{ ...labelStyle, textAlign: "center" }}>:</span>
-    <span style={valueStyle}>{value}</span>
-  </div>
-);
 
-const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadrasa, showWatermark = true }: Props) => {
+const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadrasa, showWatermark = true, showGradeScale = true }: Props) => {
   const box = usePageContentBoxMm();
   const branding = useBrandingStore((s) => s.branding);
   const { generalGrades, madrasaGrades } = useDivisionGradeScales<any>(row?.class_id, row?.division_id);
@@ -100,15 +101,27 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
   // বিষয় বেশি হলে সারির উচ্চতা কমে - পুরো টেবিল সবসময় একটি পাতায় থাকে।
   const rowCount = subjects.length + 3;
   const rowH = Math.max(22, Math.min(36, Math.floor(390 / Math.max(rowCount, 1))));
-  const cellFont = rowH < 30 ? 15 : 17;
+  // ছোট কাগজে (A5 ইত্যাদি) পুরো মঞ্চ ~৭০%-এ ছোট হয়ে বসে - লেখা পড়া যায় না। তাই সেখানে মূল লেখার
+  // ফন্ট বাড়তি গুণকে বড়; টেবিলের ফন্ট সারির উচ্চতার মধ্যে আটকে রাখা, যাতে পাতা উপচে না পড়ে।
+  const fz = scale < 0.85 ? 1.2 : 1;
+  const cellFont = Math.min(Math.round((rowH < 30 ? 16 : 18) * fz), Math.floor(rowH * 0.74));
+  const labelStyle: CSSProperties = { fontSize: 18 * fz, color: MUTED, fontWeight: 500, whiteSpace: "nowrap" };
+  const valueStyle: CSSProperties = { fontSize: 19 * fz, color: INK, fontWeight: 700 };
+  // ওপরের সারির দুই পাশের কলাম (ডানে গ্রেড টেবিল, বামে সমান ফাঁকা - শিরোনাম ঠিক মাঝখানে)।
+  // A5-এ পুরো মঞ্চ ~৭০%-এ ছোট হয়, তাই সেখানে টেবিল আরও চওড়া ও বড়, মোটা ফন্টে।
+  const sideW = fz > 1 ? 214 : 172;
+  // ফন্ট প্রতিটি th/td-তে বসে - রিপোর্টের সাধারণ CSS `table { font-size: … !important }` টেবিল-স্তরের
+  // ফন্ট বাতিল করে (তাই আগে ২১ দিলেও ১১.৫px হতো), কিন্তু ঘরের নিজস্ব ফন্ট মানে।
+  // বাকি লেখার (তথ্য ১৮-১৯, টেবিল ১৬-১৮ × fz) চেয়ে সামান্য ছোট - সহায়ক তথ্য, তাই মানানসই।
+  const gradeFont = 14 * fz;
 
-  const identity: { label: string; value: string }[] = [
-    { label: t.col.studentName, value: printCell(row, "student_name") },
-    { label: t.col.fatherName, value: printCell(row, "father_name") },
-    ...(row?.mother_name ? [{ label: t.col.motherName, value: printCell(row, "mother_name") }] : []),
-    ...(instituteName ? [{ label: t.col.institutionName, value: instituteName }] : []),
-  ];
+  // নাম/পিতার নাম/মাতার নাম এক কলামে পুরো চওড়ায় (মার্কশিট সেটিং মেনে - বন্ধ থাকলে বাদ, সেটিং-এর
+  // ক্রমে); বাকি সব (শ্রেণি + অন্য ফিল্ড) নিচে দুই কলামে। প্রতিষ্ঠানের নাম ওপরের শিরোনামেই আছে, তাই এখানে নয়।
   const identityKeys = new Set(["student_name", "father_name"]);
+  const identity: { label: string; value: string }[] = [
+    ...infoFields.filter((f) => identityKeys.has(f.key)).map(({ label, value }) => ({ label, value })),
+    ...(row?.mother_name ? [{ label: t.col.motherName, value: printCell(row, "mother_name") }] : []),
+  ];
   const gridFields: { label: string; value: string }[] = [
     { label: t.classTerm, value: printCell(row, "class_name") },
     ...infoFields.filter((f) => !identityKeys.has(f.key)).map(({ label, value }) => ({ label, value })),
@@ -122,6 +135,9 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     color: INK,
     ...extra,
   });
+
+  const headCell = (extra?: CSSProperties): CSSProperties =>
+    cell({ fontWeight: 600, background: BLUE_SOFT, color: INK, ...extra });
 
   const sheet = (
     <div
@@ -138,7 +154,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     >
       <img src={border} alt="" style={{ position: "absolute", inset: 0, width: STAGE_W, height: STAGE_H }} />
 
-      {/* লোগো-ওয়াটারমার্ক: পাতার ঠিক মাঝখানে (আড়াআড়ি ও লম্বালম্বি)। */}
+      {/* লোগো-ওয়াটারমার্ক: পাতার ঠিক মাঝখানে (আড়াআড়ি ও লম্বালম্বি), কনটেন্টের ওপরে। */}
       {showWatermark && logo && (
         <img
           src={logo}
@@ -151,6 +167,11 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
             height: WATERMARK_SIZE,
             objectFit: "contain",
             opacity: 0.07,
+            // লেখা/টেবিলের ওপরের স্তরে, multiply মিশ্রণে - সাদা/রঙিন টেবিল-সারিতে চাপা পড়ে না,
+            // আবার লেখা ঝাপসাও হয় না; পুরো লোগো সব জায়গায় সমান দেখায়।
+            zIndex: 2,
+            mixBlendMode: "multiply",
+            pointerEvents: "none",
           }}
         />
       )}
@@ -165,100 +186,122 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           color: INK,
         }}
       >
-        {/* প্রতিষ্ঠানের শিরোনাম */}
+        {/* প্রতিষ্ঠানের নাম ও ঠিকানা - পুরো চওড়ায়, একদম ওপরে */}
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 31, fontWeight: 800, lineHeight: 1.2, color: INK }}>{instituteName || " "}</div>
-          {address && <div style={{ fontSize: 16, color: MUTED, marginTop: 4 }}>{address}</div>}
+          <div style={{ fontSize: 31, fontWeight: 800, lineHeight: 1.2, color: BLUE_DARK }}>{instituteName || " "}</div>
+          {address && <div style={{ fontSize: 16 * fz, color: MUTED, marginTop: 4 }}>{address}</div>}
         </div>
 
-        {logo && (
-          <div style={{ display: "flex", justifyContent: "center", marginTop: 10 }}>
-            <img src={logo} alt="" style={{ height: 82, width: 82, objectFit: "contain" }} />
-          </div>
-        )}
+        {/* এর নিচের সারি: মাঝে লোগো + পরীক্ষা ও শিরোনাম, ডানে নম্বর সীমা / গ্রেড
+            (বাম কলাম ফাঁকা কিন্তু ডানের সমান চওড়া - তাই লোগো ও শিরোনাম পাতার ঠিক মাঝখানে থাকে) */}
+        <div style={{ display: "grid", gridTemplateColumns: `${sideW}px 1fr ${sideW}px`, columnGap: 10, alignItems: "start", marginTop: 10 }}>
+          <div aria-hidden="true" />
 
-        <div style={{ textAlign: "center", marginTop: logo ? 10 : 18 }}>
-          <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.25 }}>
-            {printCell(row, "exam_name")} - {printCell(row, "exam_year")}
-            {t.yearSuffix}
+          <div style={{ textAlign: "center", minWidth: 0 }}>
+            {logo && (
+              <div style={{ display: "flex", justifyContent: "center" }}>
+                <img src={logo} alt="" style={{ height: 82, width: 82, objectFit: "contain" }} />
+              </div>
+            )}
+            {/* পরীক্ষার নাম এক লাইনে (ভাঙে না)। flex-কেন্দ্রিক, তাই মাঝের কলামের চেয়ে লম্বা হলে দুই পাশে
+                সমানভাবে ছড়ায় - বাম পাশ ফাঁকা, ডানের গ্রেড টেবিল কিনারায় চাপানো, তাই জায়গা থাকে। */}
+            <div style={{ display: "flex", justifyContent: "center", marginTop: logo ? 8 : 4 }}>
+              <div style={{ fontSize: 22 * fz, fontWeight: 800, lineHeight: 1.25, color: INK, whiteSpace: "nowrap", flex: "none" }}>
+                {printCell(row, "exam_name")} - {printCell(row, "exam_year")}
+                {t.yearSuffix}
+              </div>
+            </div>
+            <div style={{ fontFamily: SERIF, fontSize: 40, fontWeight: 800, lineHeight: 1.2, marginTop: 10, letterSpacing: 0.5, color: BLUE }}>
+              {t.title.marksheet}
+            </div>
+            {/* শিরোনামের নিচের ছোট, সরু দাগ */}
+            <div style={{ width: 110, height: 0, margin: "8px auto 10px", borderTop: `1.5px solid ${BLUE}` }} />
           </div>
-          <div style={{ fontFamily: SERIF, fontSize: 42, fontWeight: 800, lineHeight: 1.2, marginTop: 2, letterSpacing: 0.5 }}>
-            {t.title.marksheet}
-          </div>
-          <div style={{ width: 230, height: 3, margin: "6px auto 0", borderTop: `2px solid ${BLUE}`, borderBottom: `1px solid ${BLUE}`, boxSizing: "border-box" }} />
-        </div>
 
-        {/* পরিচয় + গ্রেড স্কেল */}
-        <div style={{ display: "flex", gap: 16, marginTop: 14, alignItems: "flex-start" }}>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {identity.map((item) => (
-              <IdentityRow key={item.label} label={item.label} value={item.value} />
-            ))}
-          </div>
-          {gradeScale.length > 0 && (
-            <table
-              style={{
-                borderCollapse: "collapse",
-                width: 176,
-                flex: "none",
-                border: `2px solid ${LINE}`,
-                fontSize: 12.5,
-                textAlign: "center",
-                background: "#fff",
-              }}
-            >
-              <thead>
-                <tr>
-                  <th style={{ border: `1px solid ${LINE}`, padding: "3px 2px", fontWeight: 600, background: BLUE_SOFT }}>{t.col.classInterval}</th>
-                  <th style={{ border: `1px solid ${LINE}`, padding: "3px 2px", fontWeight: 600, background: BLUE_SOFT }}>{t.col.letterGrade}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gradeScale.map((grade) => (
-                  <tr key={`${grade.name}-${grade.min}`}>
-                    <td style={{ border: `1px solid ${LINE}`, padding: "2px" }}>
-                      {toBanglaDigits(`${grade.min}-${grade.max}`)}
-                    </td>
-                    <td style={{ border: `1px solid ${LINE}`, padding: "2px", fontWeight: 700 }}>{grade.name}</td>
+          {/* গ্রেড টেবিল ডান কিনারার দিকে চাপানো, তবে বর্ডার থেকে যথেষ্ট ফাঁকা রেখে। */}
+          <div style={{ display: "flex", justifyContent: "flex-end", marginRight: -12 }}>
+            {showGradeScale && gradeScale.length > 0 && (
+              <table
+                style={{
+                  borderCollapse: "collapse",
+                  // কনটেন্ট-মাপের ছোট ঘর, কলামের ডান কিনারায় চাপানো (justifyContent: flex-end)।
+                  // রিপোর্টের সাধারণ CSS (table: width 100%, table-layout fixed) এখানে খাটে না।
+                  width: "auto",
+                  tableLayout: "auto",
+                  whiteSpace: "nowrap",
+                  border: `1.5px solid ${LINE_STRONG}`,
+                  textAlign: "center",
+                  background: "transparent",
+                }}
+              >
+                <thead>
+                  <tr>
+                    <th style={{ border: `1px solid ${LINE_STRONG}`, padding: "2px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.classInterval}</th>
+                    <th style={{ border: `1px solid ${LINE_STRONG}`, padding: "2px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.letterGrade}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                </thead>
+                <tbody>
+                  {gradeScale.map((grade, index) => (
+                    <tr key={`${grade.name}-${grade.min}`} style={{ background: "transparent" }}>
+                      <td style={{ border: `1px solid ${LINE}`, padding: "1px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 600, color: INK }}>
+                        {toBanglaDigits(`${grade.min}-${grade.max}`)}
+                      </td>
+                      <td style={{ border: `1px solid ${LINE}`, padding: "1px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, color: INK }}>{grade.name}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
 
-        {/* বাকি তথ্য - দুই কলাম */}
-        {gridFields.length > 0 && (
+        {/* শিক্ষার্থীর তথ্য - একটাই গ্রিড: [লেবেল | : | মান | লেবেল | : | মান]। লেবেল-কলাম লেবেলের মাপে
+            (max-content), তাই লেবেল আর কোলনের মাঝে বাড়তি ফাঁকা থাকে না, আর সব কোলন এক লাইনে।
+            নাম/পিতার নাম/মাতার নাম পুরো সারি জুড়ে (মান ৩য় কলাম থেকে শেষ পর্যন্ত); বাকিগুলো জোড়ায় জোড়ায়। */}
+        {(identity.length > 0 || gridFields.length > 0) && (
           <div
             style={{
               display: "grid",
-              gridTemplateColumns: "1fr 1fr",
-              columnGap: 28,
-              marginTop: 6,
-              paddingTop: 8,
-              borderTop: `1px solid ${BLUE}`,
+              gridTemplateColumns: "max-content auto 1fr max-content auto 1fr",
+              alignItems: "baseline",
+              rowGap: 0,
+              marginTop: 26,
+              marginBottom: 6,
+              paddingInlineStart: INFO_INDENT,
             }}
           >
-            {gridFields.map((field) => (
-              <div key={field.label} style={{ display: "grid", gridTemplateColumns: "150px 14px 1fr", alignItems: "baseline", minHeight: 26 }}>
-                <span style={labelStyle}>{field.label}</span>
-                <span style={{ ...labelStyle, textAlign: "center" }}>:</span>
-                <span style={valueStyle}>{field.value}</span>
+            {identity.map((item) => (
+              <div key={item.label} style={{ display: "contents" }}>
+                <span style={{ ...labelStyle, gridColumn: 1, lineHeight: 1.55 }}>{item.label}</span>
+                <span style={{ ...labelStyle, gridColumn: 2, padding: "0 14px" }}>:</span>
+                <span style={{ ...valueStyle, gridColumn: "3 / -1" }}>{item.value}</span>
               </div>
             ))}
+            {gridFields.map((field, index) => {
+              const left = index % 2 === 0;
+              return (
+                <div key={field.label} style={{ display: "contents" }}>
+                  <span style={{ ...labelStyle, gridColumn: left ? 1 : 4, paddingInlineStart: left ? 0 : 56, lineHeight: 1.55 }}>
+                    {field.label}
+                  </span>
+                  <span style={{ ...labelStyle, gridColumn: left ? 2 : 5, padding: "0 14px" }}>:</span>
+                  <span style={{ ...valueStyle, gridColumn: left ? 3 : 6 }}>{field.value}</span>
+                </div>
+              );
+            })}
           </div>
         )}
 
         {/* বিষয়ভিত্তিক ফলাফল */}
         {subjects.length > 0 && (
-          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 10, background: "rgba(255,255,255,.55)" }}>
+          <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 22, border: `1px solid ${LINE}`, background: "transparent" }}>
             <thead>
-              <tr style={{ background: BLUE_SOFT }}>
-                <th style={cell({ width: 56, textAlign: "center", fontWeight: 700 })}>{t.col.serialShort}</th>
-                <th style={cell({ textAlign: "start", fontWeight: 700 })}>{t.col.subjectName}</th>
-                <th style={cell({ width: 96, textAlign: "center", fontWeight: 700 })}>{t.col.fullMarks}</th>
-                <th style={cell({ width: 104, textAlign: "center", fontWeight: 700 })}>{t.col.obtainedMarks}</th>
-                <th style={cell({ width: 120, textAlign: "center", fontWeight: 700 })}>{t.col.resultShort}</th>
+              <tr>
+                <th style={headCell({ width: 56, textAlign: "center" })}>{t.col.serialShort}</th>
+                <th style={headCell({ textAlign: "start" })}>{t.col.subjectName}</th>
+                <th style={headCell({ width: 96, textAlign: "center" })}>{t.col.fullMarks}</th>
+                <th style={headCell({ width: 104, textAlign: "center" })}>{t.col.obtainedMarks}</th>
+                <th style={headCell({ width: 120, textAlign: "center" })}>{t.col.resultShort}</th>
               </tr>
             </thead>
             <tbody>
@@ -271,13 +314,13 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                     ? "—"
                     : printValue(subject.mark);
                 return (
-                  <tr key={subject.book_id ?? index} style={failed ? { color: FAIL } : undefined}>
+                  <tr key={subject.book_id ?? index} style={{ background: "transparent", color: failed ? FAIL : undefined }}>
                     <td style={cell({ textAlign: "center", color: failed ? FAIL : INK })}>{toBanglaDigits(index + 1)}</td>
                     <td style={cell({ fontWeight: 500, color: failed ? FAIL : INK })}>{subject.subject_name || "—"}</td>
                     <td style={cell({ textAlign: "center", color: failed ? FAIL : INK })}>
                       {subject.full_marks === undefined || subject.full_marks === null ? "—" : printValue(subject.full_marks)}
                     </td>
-                    <td style={cell({ textAlign: "center", fontWeight: 700, color: failed ? FAIL : INK })}>{mark}</td>
+                    <td style={cell({ textAlign: "center", fontWeight: 500, color: failed ? FAIL : INK })}>{mark}</td>
                     {index === 0 && (
                       <td
                         rowSpan={subjects.length}
@@ -287,7 +330,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                           fontSize: 34,
                           fontWeight: 800,
                           color: isAbsent ? FAIL : INK,
-                          background: "rgba(234,245,252,.6)",
+                          background: BLUE_SOFT,
                         })}
                       >
                         {resultText}
@@ -297,26 +340,28 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                 );
               })}
               <tr style={{ background: BLUE_SOFT }}>
-                <td colSpan={3} style={cell({ fontWeight: 800 })}>{t.col.totalMarks}</td>
-                <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 800 })}>{isAbsent ? "-" : printCell(row, "total")}</td>
+                <td colSpan={3} style={cell({ fontWeight: 600 })}>{t.col.totalMarks}</td>
+                <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 600 })}>{isAbsent ? "-" : printCell(row, "total")}</td>
               </tr>
-              <tr>
-                <td colSpan={3} style={cell({ fontWeight: 800 })}>{t.col.averageMark}</td>
-                <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 800 })}>{isAbsent ? "-" : printCell(row, "average")}</td>
+              <tr style={{ background: "transparent" }}>
+                <td colSpan={3} style={cell({ fontWeight: 600 })}>{t.col.averageMark}</td>
+                <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 600 })}>{isAbsent ? "-" : printCell(row, "average")}</td>
               </tr>
             </tbody>
           </table>
         )}
 
-        {/* নিচের অংশ: স্বাক্ষর */}
+        {/* নিচের অংশ: স্বাক্ষর - দুই পাশে ভেতরে চাপানো, মার্ক টেবিলের সীমানার ভেতরেই থাকে।
+            (overflow ঠেকাতে কলাম minmax(0,1fr) - লম্বা লেবেল/ছবিতে কলাম টেবিলের বাইরে ঠেলে না।) */}
         <div
             style={{
               marginTop: "auto",
               display: "grid",
-              gridTemplateColumns: "1fr 1fr 1fr",
+              gridTemplateColumns: "repeat(3, minmax(0, 1fr))",
               columnGap: 12,
               alignItems: "end",
               minHeight: 64,
+              paddingInline: 36,
             }}
           >
             {signatures.map((signature) => (
@@ -329,7 +374,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                   textAlign: "center",
                 }}
               >
-                <div style={{ borderTop: `1.5px solid ${LINE}`, padding: "3px 6px 0", fontSize: 16, fontWeight: 700, whiteSpace: "nowrap" }}>
+                <SignatureImage source={signatureSource(signature.key)} classId={row?.class_id} height="44px" />
+                <div style={{ borderTop: `1.5px solid ${INK}`, padding: "3px 6px 0", fontSize: 16 * fz, fontWeight: 700, whiteSpace: "nowrap" }}>
                   {signature.label}
                 </div>
               </div>

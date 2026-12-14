@@ -3,7 +3,8 @@ import { FittedCanvas } from "../documents/engine/CardSheet";
 import { useBrandedRows, useDocumentLayout } from "../documents/engine/useDocumentLayout";
 import { useBrandingStore } from "../../../store/brandingStore";
 import { DEFAULT_MARKSHEET_FIELDS } from "../../../services/brandingApi";
-import { getSignatureSettings, isMarksheetWatermarkVisible, signatureLabel } from "./marksheetSignatures";
+import { getSignatureSettings, isMarksheetGradeScaleVisible, isMarksheetWatermarkVisible, signatureLabel, signatureSource } from "./marksheetSignatures";
+import SignatureImage from "../SignatureImage";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { printCell, printMeritRank, printValue } from "../printFormat";
 import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
@@ -139,6 +140,7 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
         t={t}
         isMadrasa={isMadrasa}
         showWatermark={isMarksheetWatermarkVisible(marksheetFields)}
+        showGradeScale={isMarksheetGradeScaleVisible(marksheetFields)}
       />
     );
   }
@@ -168,8 +170,18 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
     { label: t.col.averageMark, value: percentageValue },
   ];
 
+  // তথ্য-অংশ: নাম/পিতার নাম (সেটিং-এর ক্রমে) + মাতার নাম এক কলামে, বাকি সব দুই কলামে।
+  const infoList = getInfoFields(row, marksheetFields, t, isMadrasa);
+  const IDENTITY_KEYS = ["student_name", "father_name"];
+  const identityInfo = [
+    ...infoList.filter((f) => IDENTITY_KEYS.includes(f.key)),
+    ...(row?.mother_name ? [{ key: "mother_name", label: t.col.motherName, value: printCell(row, "mother_name") }] : []),
+  ];
+  const otherInfo = infoList.filter((f) => !IDENTITY_KEYS.includes(f.key));
+
+  // স্বচ্ছ ব্যাকগ্রাউন্ড - পাতার পেছনের ওয়াটারমার্ক (z-0) যেন ঢাকা না পড়ে।
   return (
-    <section className="marksheet-card bg-white p-6 sm:p-8">
+    <section className="marksheet-card p-6 sm:p-8">
       {isFirstPage && (
         <div className="report-block-heading">
           <div className="border-b-2 border-black pb-3 text-center text-black">
@@ -180,18 +192,40 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
             </p>
           </div>
 
-          <div className="marksheet-info mt-4 grid grid-cols-3 gap-x-6 gap-y-2 px-6 py-3 text-start text-lg text-black">
-            {getInfoFields(row, marksheetFields, t, isMadrasa).map((field) => (
-              <p key={field.label}>
-                <b>{field.label}:</b> {field.value}
-              </p>
+          {/* মডার্ন ডিজাইনের মতো: একটাই গ্রিড [লেবেল | : | মান | লেবেল | : | মান]; লেবেল-কলাম লেবেলের
+              মাপে, তাই সব কোলন এক লাইনে। নাম/পিতার নাম/মাতার নাম পুরো সারি জুড়ে, বাকিগুলো জোড়ায় জোড়ায়। */}
+          <div
+            className="marksheet-info mt-4 px-6 py-3 text-start text-lg text-black"
+            style={{ display: "grid", gridTemplateColumns: "max-content auto 1fr max-content auto 1fr", alignItems: "baseline" }}
+          >
+            {identityInfo.map((field) => (
+              <div key={field.key} style={{ display: "contents" }}>
+                <span className="font-medium text-black" style={{ gridColumn: 1, whiteSpace: "nowrap", lineHeight: 1.35 }}>{field.label}</span>
+                <span className="font-medium text-black" style={{ gridColumn: 2, padding: "0 12px" }}>:</span>
+                <span className="font-bold" style={{ gridColumn: "3 / -1", lineHeight: 1.35 }}>{field.value}</span>
+              </div>
             ))}
+            {otherInfo.map((field, index) => {
+              const left = index % 2 === 0;
+              return (
+                <div key={field.key} style={{ display: "contents" }}>
+                  <span
+                    className="font-medium text-black"
+                    style={{ gridColumn: left ? 1 : 4, paddingInlineStart: left ? 0 : 40, whiteSpace: "nowrap", lineHeight: 1.35 }}
+                  >
+                    {field.label}
+                  </span>
+                  <span className="font-medium text-black" style={{ gridColumn: left ? 2 : 5, padding: "0 12px" }}>:</span>
+                  <span className="font-bold" style={{ gridColumn: left ? 3 : 6, lineHeight: 1.35 }}>{field.value}</span>
+                </div>
+              );
+            })}
           </div>
 
           {subjects.length > 0 && (
             <table className="marksheet-table mt-4 w-full border-collapse text-black">
               <thead>
-                <tr className="bg-emerald-100 text-emerald-950">
+                <tr className="bg-emerald-100/80 text-emerald-950">
                   <th className="w-12 border border-emerald-400 px-2 py-2 text-center font-bold">{t.col.serialShort}</th>
                   <th className="border border-emerald-400 px-3 py-2 text-start font-bold">{t.col.subjectName}</th>
                   <th className="w-24 border border-emerald-400 px-3 py-2 text-center font-bold">{t.col.obtainedMarks}</th>
@@ -202,7 +236,7 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
                 {subjects.map((subject, index) => (
                   <tr
                     key={subject.book_id ?? index}
-                    className={isSubjectFailed(subject) ? "bg-red-200" : index % 2 === 0 ? "bg-white" : "bg-emerald-50"}
+                    className={isSubjectFailed(subject) ? "bg-red-200/70" : index % 2 === 0 ? "bg-transparent" : "bg-emerald-50/60"}
                   >
                     <td className="border border-emerald-700 px-2 py-2 text-center font-semibold text-black">
                       {toBanglaDigits(index + 1)}
@@ -219,7 +253,7 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
                   </tr>
                 ))}
                 {summaryRows.map((summary, index) => (
-                  <tr key={summary.label} className={index === 0 ? "bg-amber-100" : "bg-amber-50"}>
+                  <tr key={summary.label} className={index === 0 ? "bg-amber-100/70" : "bg-amber-50/60"}>
                     <td colSpan={2} className="border border-emerald-700 px-3 py-2 text-base font-bold text-black">
                       {summary.label}
                     </td>
@@ -235,12 +269,13 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
       )}
 
       {isLastPage && visibleSignatures.length > 0 && (
-        <div className="report-block-signature mt-20 marksheet-signatures grid grid-cols-3 gap-x-4 px-12 text-black">
+        <div className="report-block-signature marksheet-signatures grid grid-cols-3 gap-x-4 px-12 text-black">
           {/* Each signature sits in the column of its chosen side (বাম/মাঝ/ডান); the side
               padding keeps it off the page edge. The line above each label is exactly as
               wide as the text. */}
           {visibleSignatures.map((signature) => (
-            <div key={signature.key} className={SIGNATURE_CELL_CLASS[signature.position]}>
+            <div key={signature.key} className={`flex flex-col items-center ${SIGNATURE_CELL_CLASS[signature.position]}`}>
+              <SignatureImage source={signatureSource(signature.key)} classId={row.class_id} />
               <div className="whitespace-nowrap border-t border-black px-1 pt-0.5 text-center text-base font-semibold">
                 {signatureLabel(t, signature.key)}
               </div>

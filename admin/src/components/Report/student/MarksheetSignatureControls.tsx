@@ -1,4 +1,5 @@
-import { ArrowDown, ArrowUp, Droplet, ListChecks, PenLine, RotateCcw, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Droplet, Table2, ListChecks, PenLine, RotateCcw, X } from "lucide-react";
+import { useState } from "react";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { ToggleSwitch } from "../../settings/ToggleSwitch";
 import { useBrandingStore } from "../../../store/brandingStore";
@@ -16,6 +17,8 @@ import {
   applySignatureChange,
   getSignatureSettings,
   isMarksheetWatermarkVisible,
+  isMarksheetGradeScaleVisible,
+  GRADE_SCALE_KEY,
   WATERMARK_KEY,
   type SignatureKey,
 } from "./marksheetSignatures";
@@ -51,7 +54,7 @@ const useMarksheetFieldSettings = () => {
 
 const isSignatureKey = (key: string) => (SIGNATURE_KEYS as string[]).includes(key);
 // স্বাক্ষর ও ওয়াটারমার্ক একই তালিকায় থাকে, কিন্তু তথ্য-গ্রিডের ক্রমে পড়ে না।
-const isInfoFieldKey = (key: string) => !isSignatureKey(key) && key !== WATERMARK_KEY;
+const isInfoFieldKey = (key: string) => !isSignatureKey(key) && key !== WATERMARK_KEY && key !== GRADE_SCALE_KEY;
 
 const rowClass = (visible: boolean) =>
   `flex items-center justify-between gap-2 rounded-lg border px-2.5 py-1.5 transition ${
@@ -199,29 +202,88 @@ export const MarksheetWatermarkRow = () => {
   );
 };
 
+/** "নম্বর সীমা / গ্রেড" টেবিল on/off সুইচ (মডার্ন ডিজাইন)। */
+export const MarksheetGradeScaleRow = () => {
+  const ui = useText(reportUiText);
+  const { fields, save } = useMarksheetFieldSettings();
+  const visible = isMarksheetGradeScaleVisible(fields);
+
+  const toggle = (next: boolean) => {
+    const hasItem = fields.some((f) => f.key === GRADE_SCALE_KEY);
+    save(
+      hasItem
+        ? fields.map((f) => (f.key === GRADE_SCALE_KEY ? { ...f, visible: next } : f))
+        : [...fields, { key: GRADE_SCALE_KEY, visible: next }],
+    );
+  };
+
+  return (
+    <div className={rowClass(visible)}>
+      <div className="flex items-center gap-2">
+        <Table2 size={14} className="shrink-0 text-gray-400 dark:text-slate-500" />
+        <span className="text-sm font-medium text-gray-700 dark:text-slate-300">{ui.gradeScaleLabel}</span>
+      </div>
+      <ToggleSwitch checked={visible} onChange={toggle} />
+    </div>
+  );
+};
+
 /** Every marksheet control in one stack: info fields (show/hide + order), the two
  * signatures (show/hide + side), the watermark switch and a reset. Shared by the
  * সেটিংস page and the report preview toolbar. */
+type MarksheetTab = "design" | "fields" | "signatures";
+const MARKSHEET_TABS: MarksheetTab[] = ["fields", "signatures", "design"];
+
+// তিন ট্যাবে ভাগ (তথ্য | স্বাক্ষর | ডিজাইন; তথ্য আগে খোলে) - সব এক তালিকায় থাকলে প্যানেল স্ক্রল করতে হতো আর
+// নিচের সেটিং চোখে পড়ত না।
 export const MarksheetControlsPanel = () => {
   const ui = useText(reportUiText);
   const { save } = useMarksheetFieldSettings();
+  const [tab, setTab] = useState<MarksheetTab>("fields");
 
   return (
     <div>
-      <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400">
-        {ui.infoFieldsHint}
-      </p>
-      <MarksheetFieldRows />
+      <div role="tablist" className="mb-3 flex overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700">
+        {MARKSHEET_TABS.map((key) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`flex-1 px-2 py-1.5 text-xs font-semibold transition ${
+              tab === key
+                ? "bg-blue-600 text-white"
+                : "bg-white text-gray-600 hover:bg-blue-50 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            }`}
+          >
+            {ui.marksheetTabs[key]}
+          </button>
+        ))}
+      </div>
 
-      <p className="mb-1 mt-3 text-xs font-semibold text-gray-500 dark:text-slate-400">
-        {ui.signaturesHint}
-      </p>
-      <MarksheetSignatureRows />
+      {tab === "design" && (
+        <>
+          <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400">{ui.gradeScaleHint}</p>
+          <MarksheetGradeScaleRow />
+          <p className="mb-1 mt-3 text-xs font-semibold text-gray-500 dark:text-slate-400">{ui.watermarkHint}</p>
+          <MarksheetWatermarkRow />
+        </>
+      )}
 
-      <p className="mb-1 mt-3 text-xs font-semibold text-gray-500 dark:text-slate-400">
-        {ui.watermarkHint}
-      </p>
-      <MarksheetWatermarkRow />
+      {tab === "fields" && (
+        <>
+          <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400">{ui.infoFieldsHint}</p>
+          <MarksheetFieldRows />
+        </>
+      )}
+
+      {tab === "signatures" && (
+        <>
+          <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400">{ui.signaturesHint}</p>
+          <MarksheetSignatureRows />
+        </>
+      )}
 
       <button
         type="button"

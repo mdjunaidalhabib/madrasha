@@ -36,6 +36,7 @@ export const servicesText = defineText({
       sig_teacher: "শ্রেণি {{teacher}}ের স্বাক্ষর",
       sig_principal: "{{head}}ের স্বাক্ষর",
       watermark: "ওয়াটারমার্ক",
+      grade_scale: "নম্বর সীমা / গ্রেড টেবিল",
     } as Record<string, string>,
     admitCardFields: {
       student_name: "পরীক্ষার্থীর নাম",
@@ -89,6 +90,7 @@ export const servicesText = defineText({
       sig_teacher: "Class {{teacher}}'s Signature",
       sig_principal: "{{head}}'s Signature",
       watermark: "Watermark",
+      grade_scale: "Mark Range / Grade Table",
     },
     admitCardFields: {
       student_name: "Examinee Name",

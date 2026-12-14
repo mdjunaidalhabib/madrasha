@@ -33,6 +33,7 @@ import { useText } from "@madrasha/shared-ui/src/i18n";
 import { getPrintableConfig } from "./pagination/printableConfig";
 import "./report-signature.css";
 import { reportUiText } from "./reportUi.text";
+import SignatureImage from "./SignatureImage";
 
 type ReportContentProps = {
   loading: boolean;
@@ -390,8 +391,11 @@ const ReportContent = (props: ReportContentProps) => {
       <ReportBody {...props} />
       {showFooter && (
         <div className="report-block-signature flex justify-end pt-8 text-black">
-          <div className="w-fit border-t border-black px-2 pt-1 text-center text-base font-semibold">
-            {t.sign.head}
+          <div className="flex flex-col items-center">
+            <SignatureImage source="head" />
+            <div className="w-fit border-t border-black px-2 pt-1 text-center text-base font-semibold">
+              {t.sign.head}
+            </div>
           </div>
         </div>
       )}

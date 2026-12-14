@@ -1,6 +1,7 @@
 import { printCell, printValue } from "../printFormat";
-import { useIsMadrasa, usePrintText } from "@madrasha/shared-ui/src/i18n";
-import { reportText } from "../report.text";
+import { useIsMadrasa } from "@madrasha/shared-ui/src/i18n";
+import SignatureImage from "../SignatureImage";
+import { useReportText } from "../useReportText";
 
 type ExamSignatureSheetProps = {
   compact?: boolean;
@@ -53,7 +54,7 @@ const ExamSignatureSheet = ({
   isFirstPage = true,
   isLastPage = true,
 }: ExamSignatureSheetProps) => {
-  const t = usePrintText(reportText);
+  const t = useReportText();
   const isMadrasa = useIsMadrasa();
   const classCaption = `${isMadrasa ? t.jamat : t.classTerm}${t.colon}`;
   const firstRow = rows[0] || {};
@@ -129,8 +130,11 @@ const ExamSignatureSheet = ({
 
       {isLastPage && (
         <div className="exam-report-signature report-block-signature flex justify-end">
-          <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
-            {t.sign.examController}
+          <div className="flex flex-col items-center">
+            <SignatureImage source="exam_controller" />
+            <div className="w-fit border-t border-black px-4 pt-0.5 text-center text-base font-medium text-black">
+              {t.sign.examController}
+            </div>
           </div>
         </div>
       )}

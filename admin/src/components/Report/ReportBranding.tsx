@@ -67,7 +67,9 @@ export function ReportWatermark({ brandingOverride }: { brandingOverride?: Brand
     fetchBranding();
   }, [fetchBranding]);
 
-  if (!branding?.report_watermark) return null;
+  // আলাদা ওয়াটারমার্ক-ছবি না থাকলে প্রতিষ্ঠানের রিপোর্ট লোগোই ডিফল্ট ওয়াটারমার্ক (সব রিপোর্টে)।
+  const watermarkSrc = branding?.report_watermark || branding?.report_logo;
+  if (!branding || !watermarkSrc) return null;
 
   const opacity =
     branding.report_watermark_opacity !== undefined && branding.report_watermark_opacity !== null
@@ -76,7 +78,7 @@ export function ReportWatermark({ brandingOverride }: { brandingOverride?: Brand
 
   return (
     <div className="report-watermark" style={{ opacity }} aria-hidden="true">
-      <img src={branding.report_watermark} alt="" />
+      <img src={watermarkSrc} alt="" />
     </div>
   );
 }

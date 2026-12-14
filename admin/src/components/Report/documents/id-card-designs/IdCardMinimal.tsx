@@ -1,6 +1,7 @@
 import { useReportText } from "../../useReportText";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { printCell } from "../../printFormat";
+import { SignedLabel } from "../../SignatureImage";
 
 type Props = {
   row: Record<string, any>;
@@ -81,7 +82,7 @@ const IdCardMinimal = ({ row, madrasaName }: Props) => {
 
     <div className="flex shrink-0 items-center justify-between border-t border-[#e3ebe8] px-[3mm] py-[2mm] text-[7.5px] text-[#6f8c83]">
       <span>{t.col.sessionShort} {toBanglaDigits(printCell(row, "academic_year"))}</span>
-      <span className="border-t border-[#9db3ac] pt-[0.5mm] text-[#445a53]">{t.sign.head}</span>
+      <SignedLabel source="head" height="4mm" label={t.sign.head} labelClassName="border-t border-[#9db3ac] pt-[0.5mm] text-[#445a53]" />
     </div>
   </div>
 );

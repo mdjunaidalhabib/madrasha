@@ -122,6 +122,8 @@ export const MARKSHEET_FIELD_KEYS = [
   "sig_principal",
   // Watermark on/off (same list, no extra column) - missing = shown.
   "watermark",
+  // মডার্ন মার্কশিটের "নম্বর সীমা / গ্রেড" টেবিল on/off - একই তালিকা, missing = দেখাবে।
+  "grade_scale",
 ] as const;
 
 export const DEFAULT_MARKSHEET_FIELDS: { key: string; visible: boolean }[] = MARKSHEET_FIELD_KEYS.map(

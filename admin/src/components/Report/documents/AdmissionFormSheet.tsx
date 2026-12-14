@@ -6,6 +6,7 @@ import { useBrandingStore } from "../../../store/brandingStore";
 import { admissionFormSheetText } from "./admissionFormSheet.text";
 import "./admission-form.css";
 import { useAllClassGroups } from "@madrasha/shared-ui/src/components/admission/useAllClassGroups";
+import SignatureImage, { useSignatureCaption, type SignatureSource } from "../SignatureImage";
 
 type Row = Record<string, any>;
 
@@ -158,6 +159,19 @@ const SignLine = ({ label, className = "" }: { label: string; className?: string
     </div>
   </div>
 );
+
+/** অফিসের স্বাক্ষর: আপলোড করা ছবি + সেটিংসের কাস্টম লেখা। */
+const OfficeSignLine = ({ label, className = "", source }: { label: string; className?: string; source: SignatureSource }) => {
+  const caption = useSignatureCaption(source, label);
+  return (
+    <div className={`text-center ${className}`}>
+      <SignatureImage source={source} height="9mm" />
+      <div className="border-t border-dotted pt-0.5" style={{ borderColor: LINE }}>
+        {caption}
+      </div>
+    </div>
+  );
+};
 
 /** অফিস অংশের একটি ফি-ঘর; value থাকলে (শিক্ষার্থীর নিজের ফি) ঘরেই টাকা ছাপা হয়। */
 const FeeBox = ({ label, value }: { label: string; value?: number | null }) => (
@@ -561,8 +575,8 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
           </div>
           </div>
           <div className={wide ? "flex shrink-0 gap-[6mm]" : "mt-[6mm] flex justify-between gap-6"}>
-            <SignLine label={t.educationSecretarySign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
-            <SignLine label={t.headSign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
+            <OfficeSignLine source="education_secretary" label={t.educationSecretarySign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
+            <OfficeSignLine source="head" label={t.headSign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
           </div>
           </div>
         </div>
