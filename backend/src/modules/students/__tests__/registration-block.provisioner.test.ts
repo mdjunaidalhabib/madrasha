@@ -15,6 +15,7 @@ const makeTx = (opts: {
   }[];
   missing: { id: number; sortOrder: number; divisionId: number }[];
   maxBlockEnd?: number | null;
+  maxExtraEnd?: number | null;
   maxRegNo?: number | null;
 }) => {
   const update = vi.fn(async () => ({}));
@@ -36,6 +37,10 @@ const makeTx = (opts: {
       ),
       aggregate: vi.fn(async () => ({ _max: { regNoEnd: opts.maxBlockEnd ?? null } })),
       update,
+    },
+    madrasaClassRegExtraBlock: {
+      aggregate: vi.fn(async () => ({ _max: { regNoEnd: opts.maxExtraEnd ?? null } })),
+      findMany: vi.fn(async () => []),
     },
     student: {
       aggregate: vi.fn(async () => ({ _max: { registrationNo: opts.maxRegNo ?? null } })),
@@ -124,6 +129,19 @@ describe("assignMissingRegistrationBlocksOnTx", () => {
     });
     await assignMissingRegistrationBlocksOnTx(tx, 1, 99);
     expect(blocks()).toEqual([[30, 251, 270]]);
+  });
+
+  it("starts after the highest অতিরিক্ত ব্লক too", async () => {
+    const { tx, blocks } = makeTx({
+      sizes: [{ divisionId: KITAB, blockSize: 20 }],
+      divisionOrder: [{ divisionId: KITAB, sortOrder: 0 }],
+      missing: [{ id: 30, sortOrder: 5, divisionId: KITAB }],
+      maxBlockEnd: 120,
+      maxExtraEnd: 920,
+      maxRegNo: 250,
+    });
+    await assignMissingRegistrationBlocksOnTx(tx, 1, 99);
+    expect(blocks()).toEqual([[30, 921, 940]]);
   });
 
   it("uses the active subscription's plan when none is passed", async () => {

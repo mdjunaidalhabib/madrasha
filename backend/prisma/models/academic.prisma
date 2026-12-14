@@ -5,26 +5,26 @@
 // ============================================================
 
 model Division {
-  id        Int      @id @default(autoincrement())
-  keyName   String?  @unique @map("key_name") @db.VarChar(50)
-  name      String?  @db.VarChar(100)
-  nameBn    String?  @map("name_bn") @db.VarChar(100)
+  id               Int             @id @default(autoincrement())
+  keyName          String?         @unique @map("key_name") @db.VarChar(50)
+  name             String?         @db.VarChar(100)
+  nameBn           String?         @map("name_bn") @db.VarChar(100)
   /// Which institution type this catalogue division belongs to - super admin
   /// only offers a new madrasa/school/college the divisions (and so classes/
   /// books) of its own type.
-  institutionType InstitutionType @default(MADRASA) @map("institution_type")
+  institutionType  InstitutionType @default(MADRASA) @map("institution_type")
   /// NULL = shared Super Admin catalogue division. Set = a private division one
   /// madrasa created itself (তালিমাত সেটিংস > বিভাগ যোগ / ডুপ্লিকেট); never shown in
   /// the catalogue or linked into any other madrasa.
-  ownerMadrasaId Int? @map("owner_madrasa_id")
+  ownerMadrasaId   Int?            @map("owner_madrasa_id")
   /// Original catalogue row; tenant snapshots keep their own names and IDs.
-  sourceTemplateId Int? @map("source_template_id")
+  sourceTemplateId Int?            @map("source_template_id")
   /// Global catalog order (Super Admin catalog UI drag-reorder). Distinct
   /// from MadrasaDivision.sortOrder, which is each tenant's own re-ordering
   /// of their activated subset.
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  sortOrder        Int             @default(0) @map("sort_order")
+  createdAt        DateTime        @default(now()) @map("created_at")
+  updatedAt        DateTime        @default(now()) @updatedAt @map("updated_at")
 
   madrasaDivisions MadrasaDivision[]
   classes          Class[]
@@ -38,8 +38,8 @@ model Division {
   madrasaGrades    MadrasaGrade[]
   planRegBlocks    PlanDivisionRegBlock[]
 
-  @@index([ownerMadrasaId], map: "idx_divisions_owner")
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_division_owner_template")
+  @@index([ownerMadrasaId], map: "idx_divisions_owner")
   @@map("divisions")
 }
 
@@ -74,29 +74,30 @@ model MadrasaDivision {
 
 /// Atomic, persistent institution-local counters used by database insert triggers.
 model AcademicSequence {
-  madrasaId   Int     @map("madrasa_id")
-  kind        String
-  lastValue   Int     @default(0) @map("last_value")
-  madrasa     Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  madrasaId Int     @map("madrasa_id")
+  kind      String
+  lastValue Int     @default(0) @map("last_value")
+  madrasa   Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
   @@id([madrasaId, kind])
   @@map("academic_sequences")
 }
 
 model Class {
-  id         Int      @id @default(autoincrement())
-  divisionId Int?     @map("division_id")
-  name       String?  @db.VarChar(100)
-  nameBn     String?  @map("name_bn") @db.VarChar(100)
-  isActive   Boolean  @default(true) @map("is_active")
+  id               Int     @id @default(autoincrement())
+  divisionId       Int?    @map("division_id")
+  name             String? @db.VarChar(100)
+  nameBn           String? @map("name_bn") @db.VarChar(100)
+  isActive         Boolean @default(true) @map("is_active")
   /// NULL = shared Super Admin catalogue row. Set = a private row that one
   /// madrasa created itself (তালিমাত সেটিংস > শ্রেণি যোগ); it is never shown in the catalogue or
   /// linked into any other madrasa.
-  ownerMadrasaId Int?  @map("owner_madrasa_id")
-  sourceTemplateId Int? @map("source_template_id")
+  ownerMadrasaId   Int?    @map("owner_madrasa_id")
+  sourceTemplateId Int?    @map("source_template_id")
 
-  sortOrder  Int      @default(0) @map("sort_order")
-  createdAt  DateTime @default(now()) @map("created_at")
-  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   division             Division?             @relation(fields: [divisionId], references: [id], onDelete: Cascade)
   books                Book[]
@@ -115,26 +116,26 @@ model Class {
   onlineClasses        OnlineClass[]
 
   @@unique([divisionId, name], map: "uniq_division_class")
-  @@index([ownerMadrasaId], map: "idx_classes_owner")
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_class_owner_template")
+  @@index([ownerMadrasaId], map: "idx_classes_owner")
   @@map("classes")
 }
 
 model Book {
-  id        Int      @id @default(autoincrement())
-  classId   Int      @map("class_id")
-  name      String?  @db.VarChar(150)
-  nameBn    String?  @map("name_bn") @db.VarChar(150)
+  id               Int      @id @default(autoincrement())
+  classId          Int      @map("class_id")
+  name             String?  @db.VarChar(150)
+  nameBn           String?  @map("name_bn") @db.VarChar(150)
   /// NULL = shared Super Admin catalogue row. Set = a private row that one
   /// madrasa created itself (added, or a copy-on-write rename of a catalogue book); it is never shown in the catalogue or
   /// linked into any other madrasa.
-  ownerMadrasaId Int?  @map("owner_madrasa_id")
-  sourceTemplateId Int? @map("source_template_id")
+  ownerMadrasaId   Int?     @map("owner_madrasa_id")
+  sourceTemplateId Int?     @map("source_template_id")
   /// Global catalog order (Super Admin catalog UI drag-reorder). Distinct
   /// from MadrasaBook.sortOrder, which is each tenant's own re-ordering.
-  sortOrder Int      @default(0) @map("sort_order")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  sortOrder        Int      @default(0) @map("sort_order")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
 
   class                Class                 @relation(fields: [classId], references: [id], onDelete: Cascade)
   madrasaBooks         MadrasaBook[]
@@ -145,24 +146,24 @@ model Book {
   onlineClasses        OnlineClass[]
 
   @@unique([classId, name], map: "uniq_class_book")
-  @@index([ownerMadrasaId], map: "idx_books_owner")
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_book_owner_template")
+  @@index([ownerMadrasaId], map: "idx_books_owner")
   @@map("books")
 }
 
 model MadrasaClass {
-  id        Int       @id @default(autoincrement())
-  localNo   Int?      @map("local_no")
+  id           Int     @id @default(autoincrement())
+  localNo      Int?    @map("local_no")
   /// Division ID used by DB numbering triggers; 0 is the unassigned division.
-  localScopeId Int    @default(0) @map("local_scope_id")
-  madrasaId Int       @map("madrasa_id")
-  classId   Int       @map("class_id")
-  isActive  Int?      @default(1) @map("is_active")
-  sortOrder Int       @default(0) @map("sort_order")
+  localScopeId Int     @default(0) @map("local_scope_id")
+  madrasaId    Int     @map("madrasa_id")
+  classId      Int     @map("class_id")
+  isActive     Int?    @default(1) @map("is_active")
+  sortOrder    Int     @default(0) @map("sort_order")
   /// This madrasa's own name for the class. NULL = the shared catalogue name
   /// (Class.nameBn). Renames write here so they never leak into other
   /// madrasas sharing the same Class row.
-  nameBn    String?   @map("name_bn") @db.VarChar(100)
+  nameBn       String? @map("name_bn") @db.VarChar(100)
 
   /// This class's block of student registration numbers (e.g. 1-50, the next
   /// class 51-100). Registration numbers stay unique madrasa-wide - the block
@@ -182,35 +183,59 @@ model MadrasaClass {
   madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
 
+  /// অতিরিক্ত ব্লক: extra registration-number ranges used once the main
+  /// block (regNoStart..regNoEnd) is full, in regNoStart order.
+  regExtraBlocks MadrasaClassRegExtraBlock[]
+
   @@unique([madrasaId, classId], map: "uniq_madrasa_class")
   @@unique([madrasaId, localScopeId, localNo], map: "uniq_madrasa_class_local_no")
   @@index([madrasaId, deletedAt], map: "idx_madrasa_classes_deleted")
   @@map("madrasa_classes")
 }
 
+/// অতিরিক্ত ব্লক - an extra registration-number range for a class whose main
+/// block is full (e.g. main 1-50 + extra 901-920). Allocation drains the main
+/// block first, then each extra in regNoStart order. Deleted with the class.
+model MadrasaClassRegExtraBlock {
+  id              Int      @id @default(autoincrement())
+  madrasaId       Int      @map("madrasa_id")
+  madrasaClassId  Int      @map("madrasa_class_id")
+  regNoStart      Int      @map("reg_no_start")
+  regNoEnd        Int      @map("reg_no_end")
+  /// High-water mark of this range (same rule as MadrasaClass.regNoLastIssued).
+  regNoLastIssued Int?     @map("reg_no_last_issued")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  madrasaClass MadrasaClass @relation(fields: [madrasaClassId], references: [id], onDelete: Cascade)
+
+  @@index([madrasaId], map: "idx_madrasa_class_reg_extra_blocks_madrasa")
+  @@index([madrasaClassId], map: "idx_madrasa_class_reg_extra_blocks_class")
+  @@map("madrasa_class_reg_extra_blocks")
+}
+
 model MadrasaBook {
-  id        Int       @id @default(autoincrement())
-  localNo   Int?      @map("local_no")
+  id           Int       @id @default(autoincrement())
+  localNo      Int?      @map("local_no")
   /// Class ID used by DB numbering triggers; each class starts at subject 1.
-  localScopeId Int    @default(0) @map("local_scope_id")
-  madrasaId Int       @map("madrasa_id")
-  bookId    Int       @map("book_id")
-  isActive  Int?      @default(1) @map("is_active")
-  isMiyari  Boolean   @default(false) @map("is_miyari")
-  fullMark  Int       @default(100) @map("full_mark")
+  localScopeId Int       @default(0) @map("local_scope_id")
+  madrasaId    Int       @map("madrasa_id")
+  bookId       Int       @map("book_id")
+  isActive     Int?      @default(1) @map("is_active")
+  isMiyari     Boolean   @default(false) @map("is_miyari")
+  fullMark     Int       @default(100) @map("full_mark")
   /// Per-subject pass mark override. When null, the madrasa's global
   /// fail-mark setting (Setting["fail_mark"]) applies to this subject as-is
   /// (not scaled by fullMark). Set this when a subject's fullMark differs
   /// from 100 and needs its own pass threshold — e.g. a 100-mark তেলাওয়াত
   /// subject passing at 50 while other 50-mark হেফজ subjects pass at 20.
-  passMark  Int?      @map("pass_mark")
+  passMark     Int?      @map("pass_mark")
   /// School/college 4th (optional) subject: never fails the student and only
   /// the grade point above 2 is added to the GPA (Bangladesh board rule).
-  isOptional Boolean  @default(false) @map("is_optional")
-  sortOrder Int       @default(0) @map("sort_order")
-  deletedAt DateTime? @map("deleted_at")
-  createdAt DateTime  @default(now()) @map("created_at")
-  updatedAt DateTime  @default(now()) @updatedAt @map("updated_at")
+  isOptional   Boolean   @default(false) @map("is_optional")
+  sortOrder    Int       @default(0) @map("sort_order")
+  deletedAt    DateTime? @map("deleted_at")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
 
   madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   book    Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
@@ -223,18 +248,18 @@ model MadrasaBook {
 }
 
 model GeneralGrade {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(10)
-  minMark   Int      @map("min_mark")
-  maxMark   Int      @map("max_mark")
-  point     Float?   @map("point")
-  madrasaId Int      @default(1) @map("madrasa_id")
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(10)
+  minMark    Int      @map("min_mark")
+  maxMark    Int      @map("max_mark")
+  point      Float?   @map("point")
+  madrasaId  Int      @default(1) @map("madrasa_id")
   /// NULL = madrasa-wide default scale. Set = this division's own scale (used
   /// instead of the default one whenever the division has any rows).
-  divisionId Int?    @map("division_id")
-  createdBy Int?     @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  divisionId Int?     @map("division_id")
+  createdBy  Int?     @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
 
   madrasa  Madrasa   @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   division Division? @relation(fields: [divisionId], references: [id], onDelete: Cascade)
@@ -247,18 +272,18 @@ model GeneralGrade {
 }
 
 model MadrasaGrade {
-  id        Int      @id @default(autoincrement())
-  name      String   @db.VarChar(50)
-  minMark   Int      @map("min_mark")
-  maxMark   Int      @map("max_mark")
-  point     Float?   @map("point")
-  madrasaId Int      @default(1) @map("madrasa_id")
+  id         Int      @id @default(autoincrement())
+  name       String   @db.VarChar(50)
+  minMark    Int      @map("min_mark")
+  maxMark    Int      @map("max_mark")
+  point      Float?   @map("point")
+  madrasaId  Int      @default(1) @map("madrasa_id")
   /// NULL = madrasa-wide default scale. Set = this division's own scale (used
   /// instead of the default one whenever the division has any rows).
-  divisionId Int?    @map("division_id")
-  createdBy Int?     @map("created_by")
-  createdAt DateTime @default(now()) @map("created_at")
-  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+  divisionId Int?     @map("division_id")
+  createdBy  Int?     @map("created_by")
+  createdAt  DateTime @default(now()) @map("created_at")
+  updatedAt  DateTime @default(now()) @updatedAt @map("updated_at")
 
   madrasa  Madrasa   @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   division Division? @relation(fields: [divisionId], references: [id], onDelete: Cascade)

@@ -44,26 +44,26 @@ model Exam {
   createdAt   DateTime   @default(now()) @map("created_at")
   updatedAt   DateTime   @default(now()) @updatedAt @map("updated_at")
 
-  madrasa        Madrasa         @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  resultsMaster  ResultMaster[]
-  marks          Mark[]
-  examRoutines   ExamRoutine[]
+  madrasa              Madrasa               @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  resultsMaster        ResultMaster[]
+  marks                Mark[]
+  examRoutines         ExamRoutine[]
   /// পরীক্ষার ফি structures linked to this exam - see
   /// FeeStructure.examId for why a fee structure links to a specific exam
   /// instead of billing the whole session up front.
-  feeStructures  FeeStructure[]
-  examCandidates ExamCandidate[]
+  feeStructures        FeeStructure[]
+  examCandidates       ExamCandidate[]
   markComponentConfigs MarkComponentConfig[]
   /// বিভাগভিত্তিক পরীক্ষা: which divisions this exam is held for. NO rows =
   /// "সকল বিভাগ" (every division) - which is also how every exam created
   /// before division scoping reads, so historical data needs no backfill.
-  divisions      ExamDivision[]
+  divisions            ExamDivision[]
 
+  @@unique([madrasaId, localNo], map: "uniq_exam_madrasa_local_no")
   /// Name uniqueness is no longer a DB constraint: two divisions may each
   /// run their own "বার্ষিক পরীক্ষা" in the same year. ExamService enforces
   /// "same name + year only when the division scopes don't overlap".
   @@index([madrasaId, name, year], map: "idx_exam_madrasa_name_year")
-  @@unique([madrasaId, localNo], map: "uniq_exam_madrasa_local_no")
   @@index([madrasaId, status], map: "idx_exam_madrasa_status")
   @@map("exams")
 }

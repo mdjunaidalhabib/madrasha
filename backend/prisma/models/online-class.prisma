@@ -41,11 +41,11 @@ enum OnlineClassMaterialKind {
 }
 
 model OnlineClass {
-  id        Int  @id @default(autoincrement())
-  madrasaId Int  @map("madrasa_id")
+  id        Int     @id @default(autoincrement())
+  madrasaId Int     @map("madrasa_id")
   /// Session the class belongs to (the class's current session at creation
   /// time). Roster = active students of classId in this session.
-  sessionId Int? @map("session_id")
+  sessionId Int?    @map("session_id")
   /// Shared by every class created in one WEEKLY batch (series edit/cancel).
   seriesId  String? @map("series_id") @db.Uuid
 

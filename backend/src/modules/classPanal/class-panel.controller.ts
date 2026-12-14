@@ -24,6 +24,14 @@ export const getAcademicReferences = async (req: Request, res: Response) => {
   }
 };
 
+export const renumberAcademicIds = async (req: Request, res: Response) => {
+  try {
+    res.json(await classPanelService.renumberAcademicIds(req.tenant?.madrasa_id));
+  } catch (error) {
+    respondError(res, error, "Renumber academic IDs error:", "Failed to renumber academic IDs");
+  }
+};
+
 /* =========================================================
    STUDENT REGISTRATION-NUMBER BLOCKS (per class)
 ========================================================= */
@@ -46,6 +54,37 @@ export const updateRegistrationBlock = async (req: Request, res: Response) => {
     res.json(data);
   } catch (error) {
     respondError(res, error, "❌ Registration block update error:", "Failed to save registration block");
+  }
+};
+
+export const updateRegistrationBlocks = async (req: Request, res: Response) => {
+  try {
+    const data = await classPanelService.updateRegistrationBlocks(req.tenant?.madrasa_id, req.body);
+    res.json(data);
+  } catch (error) {
+    respondError(res, error, "❌ Registration blocks bulk update error:", "Failed to save registration blocks");
+  }
+};
+
+export const addRegistrationExtraBlock = async (req: Request, res: Response) => {
+  try {
+    const data = await classPanelService.addRegistrationExtraBlock(
+      req.tenant?.madrasa_id,
+      Number(req.params.classId),
+      req.body,
+    );
+    res.json(data);
+  } catch (error) {
+    respondError(res, error, "❌ Registration extra block add error:", "Failed to add extra block");
+  }
+};
+
+export const deleteRegistrationExtraBlock = async (req: Request, res: Response) => {
+  try {
+    const data = await classPanelService.deleteRegistrationExtraBlock(req.tenant?.madrasa_id, Number(req.params.id));
+    res.json(data);
+  } catch (error) {
+    respondError(res, error, "❌ Registration extra block delete error:", "Failed to delete extra block");
   }
 };
 

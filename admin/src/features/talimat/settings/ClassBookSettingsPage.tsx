@@ -90,7 +90,11 @@ const RowLead = ({
     onPointerCancel: (event: React.PointerEvent<HTMLElement>) => void;
   };
 }) => (
-  <div className={`flex shrink-0 flex-col items-center gap-0.5 ${editing ? "" : "pt-1"}`}>
+  // stopPropagation: ticking the box or dragging must not also select the card.
+  <div
+    onClick={(event) => event.stopPropagation()}
+    className={`flex shrink-0 flex-col items-center gap-1.5 ${editing ? "" : "pt-1"}`}
+  >
     <input
       type="checkbox"
       className={selectionCheckboxClass}
@@ -128,7 +132,7 @@ const RowActions = ({
   copyLabel: string;
   deleteLabel: string;
 }) => (
-  <div className="flex shrink-0 items-center gap-0.5">
+  <div className="flex shrink-0 items-center gap-0.5" onClick={(event) => event.stopPropagation()}>
     <button onClick={onEdit} aria-label={editLabel} title={editLabel} className={editBtnCls}>
       <Pencil size={14} />
     </button>
@@ -1193,9 +1197,51 @@ export default function ClassBookSettingsPage() {
     });
   };
 
+  /** Re-lays every division/class/book "আইডি" (local_no) to the current serial. */
+  const renumberIds = () => {
+    useConfirmStore.getState().show({
+      title: t.renumberIdsTitle,
+      message: t.renumberIdsMessage,
+      confirmText: t.renumberIdsConfirm,
+      onConfirm: async () => {
+        try {
+          const res = await progressTask.run(
+            { title: t.renumberIdsTitle, estimate: { msPerStep: 700 }, steps: [t.renumberIdsTitle] },
+            async () => {
+              const r = await api.put("/academic-references/renumber");
+              await Promise.all([
+                loadDivisions().catch(() => {}),
+                divisionId ? loadClasses().catch(() => {}) : null,
+                classId ? loadBooks().catch(() => {}) : null,
+              ]);
+              return r;
+            },
+          );
+          toast("success", res.data?.message || t.renumberIdsTitle);
+        } catch (err: any) {
+          toast("error", err?.response?.data?.message || t.renumberIdsFailed);
+        }
+      },
+    });
+  };
+
   return (
     <div className="mx-auto max-w-7xl space-y-6 2xl:max-w-[100rem]">
-      <PageHeader title={t.classBookTitle} subtitle={t.classBookSubtitle} />
+      <PageHeader
+        title={t.classBookTitle}
+        subtitle={t.classBookSubtitle}
+        actions={
+          <Button
+            variant="secondary"
+            onClick={renumberIds}
+            disabled={adding !== null || progressTask.isRunning}
+            title={t.renumberIdsTitle}
+            className="whitespace-nowrap"
+          >
+            {t.renumberIds}
+          </Button>
+        }
+      />
 
       <fieldset
         disabled={adding !== null || progressTask.isRunning}
@@ -1272,14 +1318,15 @@ export default function ClassBookSettingsPage() {
                   <div
                     key={division.division_id}
                     data-division-id={division.division_id}
+                    onClick={isEditingThis ? undefined : () => setDivisionId(String(division.division_id))}
                     className={`group flex gap-1 rounded-lg border px-1.5 py-1.5 transition ${
-                      isEditingThis ? "items-center" : "items-start"
+                      isEditingThis ? "items-center" : "cursor-pointer items-start"
                     } ${
                       isEditingThis
                         ? "border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20"
                         : isActiveDivision
                           ? "border-blue-400 bg-blue-50 dark:border-blue-700 dark:bg-blue-950/30"
-                          : "border-gray-200 bg-white hover:border-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-800"
+                          : "border-gray-200 bg-white hover:border-blue-300 hover:bg-blue-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-800 dark:hover:bg-blue-950/20"
                     } ${dragDivisionId === division.division_id ? "opacity-40" : ""}`}
                   >
                     <RowLead
@@ -1332,7 +1379,7 @@ export default function ClassBookSettingsPage() {
                             className={`min-w-0 flex-1 touch-manipulation break-words rounded-md px-1.5 py-0.5 text-start text-sm font-medium leading-snug transition ${
                               isActiveDivision
                                 ? "text-blue-800 dark:text-blue-400"
-                                : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                                : "text-gray-700 dark:text-slate-300"
                             }`}
                           >
                             {division.division_name_bn}
@@ -1438,14 +1485,15 @@ export default function ClassBookSettingsPage() {
                   <div
                     key={classItem.class_id}
                     data-class-id={classItem.class_id}
+                    onClick={isEditingThis ? undefined : () => setClassId(String(classItem.class_id))}
                     className={`group flex gap-1 rounded-lg border px-1.5 py-1.5 transition ${
-                      isEditingThis ? "items-center" : "items-start"
+                      isEditingThis ? "items-center" : "cursor-pointer items-start"
                     } ${
                       isEditingThis
                         ? "border-blue-300 bg-blue-50/40 dark:border-blue-800 dark:bg-blue-950/20"
                         : classId === String(classItem.class_id)
                           ? "border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-950/30"
-                          : "border-gray-200 bg-white hover:border-blue-200 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-blue-800"
+                          : "border-gray-200 bg-white hover:border-emerald-300 hover:bg-emerald-50/50 dark:border-slate-700 dark:bg-slate-900 dark:hover:border-emerald-800 dark:hover:bg-emerald-950/20"
                     } ${dragClassId === classItem.class_id ? "opacity-40" : ""}`}
                   >
                     <RowLead
@@ -1498,7 +1546,7 @@ export default function ClassBookSettingsPage() {
                             className={`min-w-0 flex-1 touch-manipulation break-words rounded-md px-1.5 py-0.5 text-start text-sm font-medium leading-snug transition ${
                               classId === String(classItem.class_id)
                                 ? "text-emerald-800 dark:text-emerald-400"
-                                : "text-gray-700 hover:bg-gray-50 dark:text-slate-300 dark:hover:bg-slate-800"
+                                : "text-gray-700 dark:text-slate-300"
                             }`}
                           >
                             {classItem.class_name_bn}

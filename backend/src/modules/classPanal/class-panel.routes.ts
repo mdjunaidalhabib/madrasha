@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   getAcademicReferences,
+  renumberAcademicIds,
   getDivisions,
   addDivision,
   duplicateDivision,
@@ -16,6 +17,9 @@ import {
   reorderClasses,
   getRegistrationBlocks,
   updateRegistrationBlock,
+  updateRegistrationBlocks,
+  addRegistrationExtraBlock,
+  deleteRegistrationExtraBlock,
   getSubjects,
   updateMiyariSubjects,
   updateOptionalSubjects,
@@ -40,6 +44,9 @@ router.get("/academic-references", getAcademicReferences);
 // reports, routine...) across every role, not just this settings screen.
 // Only the mutating endpoints are restricted.
 const manage = rbacMiddleware("talimat.manage");
+
+// Re-lay division/class/book IDs (local_no) so they follow the current serial.
+router.put("/academic-references/renumber", manage, renumberAcademicIds);
 
 /* =========================
    DIVISIONS
@@ -69,6 +76,13 @@ router.post("/madrasa-classes/:id/duplicate", manage, duplicateClass);
 
 // Per-class student registration-number blocks (e.g. 1-50, 51-100).
 router.get("/madrasa-classes/registration-blocks", getRegistrationBlocks);
+
+// Bulk save (cascaded layout) - must stay above "/madrasa-classes/:id".
+router.put("/madrasa-classes/registration-blocks", manage, updateRegistrationBlocks);
+
+// অতিরিক্ত ব্লক (extra ranges once a class's main block is full).
+router.post("/madrasa-classes/:classId/registration-blocks/extra", manage, addRegistrationExtraBlock);
+router.delete("/madrasa-classes/registration-blocks/extra/:id", manage, deleteRegistrationExtraBlock);
 
 router.put("/madrasa-classes/:classId/registration-block", manage, updateRegistrationBlock);
 

@@ -185,6 +185,11 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
     en: "Exam fee switched on/off",
   },
   {
+    key: "academic-references/renumber|UPDATE",
+    bn: "{{division}}/{{class}}/{{subject}}ের আইডি সিরিয়াল অনুযায়ী সাজানো হয়েছে",
+    en: "{{division}}/{{class}}/{{subject}} IDs renumbered by serial",
+  },
+  {
     key: "madrasa-divisions/reorder|UPDATE",
     bn: "{{division}}ের ক্রম পরিবর্তন করা হয়েছে",
     en: "{{division}} order changed",
@@ -445,6 +450,12 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "madrasa-books|DELETE", bn: "{{subject}} ট্র্যাশে সরানো হয়েছে", en: "{{subject}} moved to trash" },
   { key: "madrasa-books/optional|UPDATE", bn: "ঐচ্ছিক (৪র্থ) {{subject}} হালনাগাদ করা হয়েছে", en: "Optional (4th) subjects updated" },
   { key: "madrasa-classes/registration-block|UPDATE", bn: "{{class}}র রেজিস্ট্রেশন নম্বরের ব্লক হালনাগাদ করা হয়েছে", en: "{{class}} registration number block updated" },
+  { key: "madrasa-classes/registration-blocks|UPDATE", bn: "{{class}}গুলোর রেজিস্ট্রেশন নম্বরের ব্লক একসাথে হালনাগাদ করা হয়েছে", en: "{{class}} registration number blocks updated in bulk" },
+  // POST /madrasa-classes/:classId/registration-blocks/extra and
+  // DELETE /madrasa-classes/registration-blocks/extra/:id - numeric ids are
+  // dropped from the entity (activityLogger deriveEntity), so both share it.
+  { key: "madrasa-classes/registration-blocks/extra|CREATE", bn: "{{class}}র জন্য অতিরিক্ত রেজিস্ট্রেশন নম্বর ব্লক যোগ করা হয়েছে", en: "Extra registration number block added for a {{class}}" },
+  { key: "madrasa-classes/registration-blocks/extra|DELETE", bn: "{{class}}র অতিরিক্ত রেজিস্ট্রেশন নম্বর ব্লক মুছে ফেলা হয়েছে", en: "Extra registration number block of a {{class}} deleted" },
   { key: "fail-mark|CREATE", bn: "ফেল মার্ক নির্ধারণ করা হয়েছে", en: "Fail mark set" },
 
   // ---- Sessions ----

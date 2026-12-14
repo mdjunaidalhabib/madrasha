@@ -415,13 +415,30 @@ export default function DashboardPage() {
                     group.id === "academic-overview" ? (
                       // শুধু দেখায় কোন সেশনের হিসাব - বদলানো হয় টপবারের সেশন সুইচার থেকে।
                       <div
-                        className="flex min-w-0 max-w-[60%] items-center gap-1.5"
+                        // ডিভাইডার লাইন ছোট হয়ে জায়গা দেয়; ডেস্কটপে নাম পুরো দেখায় (দরকারে
+                        // পরের লাইনে যায়), মোবাইলে সংক্ষেপে।
+                        className="flex min-w-0 max-w-[65%] items-center gap-1.5 sm:max-w-[80%]"
                         title={selection === "active" ? activeSessionLabel : undefined}
                       >
                         <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">{t.sessionPrefix}</span>
-                        <span className="min-w-0 truncate text-xs font-semibold text-slate-700 dark:text-slate-200">
-                          {selectionLabel}
-                        </span>
+                        {selection === "active" && activeSessions.length > 1 ? (
+                          // একাধিক চলমান সেশন: ডেস্কটপে সব নাম, মোবাইলে প্রথমটি + বাকি সংখ্যা।
+                          <>
+                            <span className="hidden min-w-0 text-end text-xs font-semibold leading-snug text-slate-700 sm:inline dark:text-slate-200">
+                              {activeSessions.map((session) => localizeDigits(sessionName(session), lang)).join(" · ")}
+                            </span>
+                            <span className="min-w-0 truncate text-xs font-semibold text-slate-700 sm:hidden dark:text-slate-200">
+                              {localizeDigits(sessionName(activeSessions[0]), lang)}
+                            </span>
+                            <span className="shrink-0 text-xs font-semibold text-slate-500 sm:hidden dark:text-slate-400">
+                              {`+${localizeDigits(String(activeSessions.length - 1), lang)}`}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="min-w-0 truncate text-xs font-semibold text-slate-700 sm:whitespace-normal sm:text-end dark:text-slate-200">
+                            {selectionLabel}
+                          </span>
+                        )}
                       </div>
                     ) : undefined
                   }

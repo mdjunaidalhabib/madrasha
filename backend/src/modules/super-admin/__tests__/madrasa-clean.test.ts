@@ -193,6 +193,12 @@ describe("section-specific institution cleaning", () => {
       where: { madrasaId: 7 },
       data: { regNoLastIssued: null },
     });
+    // অতিরিক্ত ব্লক keep their ranges, only the high-water mark resets.
+    expect(tx.madrasaClassRegExtraBlock.updateMany).toHaveBeenCalledWith({
+      where: { madrasaId: 7 },
+      data: { regNoLastIssued: null },
+    });
+    expect(tx.madrasaClassRegExtraBlock.deleteMany).not.toHaveBeenCalled();
     expect(calls.findIndex((call) => call.model === "student")).toBeLessThan(
       calls.findIndex((call) => call.model === "personnelNumberReservation"),
     );

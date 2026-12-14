@@ -1,5 +1,6 @@
 import { prisma } from "../database/prisma";
 import { describeStudentsByClass, loadAcademicNames } from "./activityDetails";
+import { linkName } from "./tenant-name.util";
 
 /**
  * Detail text for the auto-logged bulk routes (activityLogger.middleware.ts).
@@ -470,6 +471,53 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
         lines.push(`    ${i + 1}. ${who} — ${shown}`);
       });
       return lines.join("\n");
+    },
+  },
+
+  /* ---------- academic structure ---------- */
+
+  // রেজি. নম্বরের ব্লক (bulk / cascaded save) - each changed class old → new.
+  "madrasa-classes/registration-blocks": {
+    before: (body) =>
+      prisma.madrasaClass.findMany({
+        where: { classId: { in: ids(list(body?.blocks).map((b) => b?.class_id)) }, isActive: 1 },
+        select: { madrasaId: true, classId: true, regNoStart: true, regNoEnd: true },
+      }),
+    describe: async ({ madrasaId, before }) => {
+      const old = new Map(
+        ((before as any[]) ?? []).filter((r) => r.madrasaId === madrasaId).map((r) => [r.classId, r]),
+      );
+      if (!old.size) return null;
+      const now = await prisma.madrasaClass.findMany({
+        where: { madrasaId, classId: { in: [...old.keys()] }, isActive: 1 },
+        select: { classId: true, regNoStart: true, regNoEnd: true, nameBn: true, class: { select: { nameBn: true, name: true } } },
+        orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+      });
+      const range = (r: { regNoStart: number | null; regNoEnd: number | null }) =>
+        r.regNoStart == null || r.regNoEnd == null ? "ব্লক নেই" : `${r.regNoStart}–${r.regNoEnd}`;
+      const lines = now
+        .filter((r) => range(old.get(r.classId)) !== range(r))
+        .map((r, i) => `    ${i + 1}. ${linkName(r, r.class)}: ${range(old.get(r.classId))} → ${range(r)}`);
+      if (!lines.length) return `${old.size} টি শ্রেণির রেজি. নম্বরের ব্লক সংরক্ষণ করা হয়েছে — কোনো পরিবর্তন হয়নি`;
+      return [`মোট ${lines.length} টি শ্রেণির রেজি. নম্বরের ব্লক হালনাগাদ করা হয়েছে`, ...lines].join("\n");
+    },
+  },
+
+  // অতিরিক্ত ব্লক add (POST .../:classId/registration-blocks/extra) and
+  // delete (DELETE .../registration-blocks/extra/:id) share this entity; the
+  // reply carries the class and range.
+  "madrasa-classes/registration-blocks/extra": {
+    describe: async ({ response }) => {
+      const added = response?.block;
+      const removed = response?.deleted_block;
+      const block = added ?? removed;
+      if (!block) return null;
+      const range = `${block.reg_no_start}–${block.reg_no_end}`;
+      return [
+        added ? "রেজি. নম্বরের অতিরিক্ত ব্লক যোগ করা হয়েছে" : "রেজি. নম্বরের অতিরিক্ত ব্লক মুছে ফেলা হয়েছে",
+        `শ্রেণি: ${block.class_name_bn || EMPTY}`,
+        `ব্লক: ${range}`,
+      ].join("\n");
     },
   },
 

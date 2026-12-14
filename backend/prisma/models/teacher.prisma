@@ -66,8 +66,8 @@ model Teacher {
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
-  madrasa              Madrasa               @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  divisionRef          Division              @relation(fields: [divisionId], references: [id], onDelete: Restrict)
+  madrasa              Madrasa                   @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  divisionRef          Division                  @relation(fields: [divisionId], references: [id], onDelete: Restrict)
   teacherAssignments   TeacherAssignment[]
   classRoutines        ClassRoutine[]
   payrollRecords       PayrollRecord[]

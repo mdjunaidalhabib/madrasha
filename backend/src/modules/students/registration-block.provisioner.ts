@@ -1,6 +1,63 @@
 import { TransactionClient } from "../../shared/database/transaction";
-import { lockStudentRegistrationScopeOnTx } from "./registration-no.allocator";
+import { lockStudentRegistrationScopeOnTx, maxRegistrationBlockEndOnTx } from "./registration-no.allocator";
 import { getReservedPersonnelNumbers } from "../../shared/utils/personnel-number.util";
+
+/** The madrasa's current (active) subscription plan id, if any. */
+export async function findActivePlanIdOnTx(
+  tx: TransactionClient,
+  madrasaId: number,
+): Promise<number | null> {
+  const row = await tx.madrasaSubscription.findFirst({
+    where: { madrasaId, isActive: 1 },
+    orderBy: { id: "desc" },
+    select: { planId: true },
+  });
+  return row?.planId ?? null;
+}
+
+/**
+ * The plan's registration-block size per বিভাগ: PlanDivisionRegBlock keyed by
+ * the division's sourceTemplateId (private copies inherit their template's
+ * size) or its own id; a madrasa division without a configured size gets 50.
+ * `blockSize` returns undefined when the বিভাগ has no size.
+ */
+export async function loadPlanBlockSizesOnTx(tx: TransactionClient, madrasaId: number, planId: number) {
+  const [sizes, divisions] = await Promise.all([
+    tx.planDivisionRegBlock.findMany({
+      where: { planId, blockSize: { gt: 0 } },
+      select: { divisionId: true, blockSize: true },
+    }),
+    tx.madrasaDivision.findMany({
+      where: { madrasaId },
+      select: {
+        divisionId: true,
+        sortOrder: true,
+        division: { select: { sourceTemplateId: true, institutionType: true } },
+      },
+    }),
+  ]);
+  const sizeByDivision = new Map(sizes.map((s) => [s.divisionId, s.blockSize]));
+  const blockSize = (divisionId: number): number | undefined => {
+    const division = divisions.find((d) => d.divisionId === divisionId)?.division;
+    return (
+      sizeByDivision.get(division?.sourceTemplateId ?? divisionId) ??
+      (division?.institutionType === "MADRASA" ? 50 : undefined)
+    );
+  };
+  return { blockSize, divisions };
+}
+
+/** Block size per বিভাগ under the madrasa's active plan - the same rule the
+ * provisioner lays blocks with. Null without an active plan or a size. */
+export async function getActivePlanBlockSizeResolver(
+  tx: TransactionClient,
+  madrasaId: number,
+): Promise<(divisionId: number) => number | null> {
+  const planId = await findActivePlanIdOnTx(tx, madrasaId);
+  if (!planId) return () => null;
+  const { blockSize } = await loadPlanBlockSizesOnTx(tx, madrasaId, planId);
+  return (divisionId) => blockSize(divisionId) ?? null;
+}
 
 /**
  * Gives every active class that has no registration-number block yet a
@@ -24,33 +81,12 @@ export async function assignMissingRegistrationBlocksOnTx(
   planId?: number | null,
   options: { fillFreeRangesFromOne?: boolean } = {},
 ): Promise<number> {
-  const resolvedPlanId =
-    planId ??
-    (
-      await tx.madrasaSubscription.findFirst({
-        where: { madrasaId, isActive: 1 },
-        orderBy: { id: "desc" },
-        select: { planId: true },
-      })
-    )?.planId;
+  const resolvedPlanId = planId ?? (await findActivePlanIdOnTx(tx, madrasaId));
   if (!resolvedPlanId) return 0;
   await lockStudentRegistrationScopeOnTx(tx, madrasaId);
 
-  const sizes = await tx.planDivisionRegBlock.findMany({
-    where: { planId: resolvedPlanId, blockSize: { gt: 0 } },
-    select: { divisionId: true, blockSize: true },
-  });
-  const sizeByDivision = new Map(sizes.map((s) => [s.divisionId, s.blockSize]));
-
-  const [divisionOrder, missing] = await Promise.all([
-    tx.madrasaDivision.findMany({
-      where: { madrasaId },
-      select: {
-        divisionId: true,
-        sortOrder: true,
-        division: { select: { sourceTemplateId: true, institutionType: true } },
-      },
-    }),
+  const [{ blockSize, divisions: divisionOrder }, missing] = await Promise.all([
+    loadPlanBlockSizesOnTx(tx, madrasaId, resolvedPlanId),
     tx.madrasaClass.findMany({
       where: {
         madrasaId,
@@ -61,13 +97,6 @@ export async function assignMissingRegistrationBlocksOnTx(
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     }),
   ]);
-  const blockSize = (divisionId: number) => {
-    const division = divisionOrder.find((d) => d.divisionId === divisionId)?.division;
-    return (
-      sizeByDivision.get(division?.sourceTemplateId ?? divisionId) ??
-      (division?.institutionType === "MADRASA" ? 50 : undefined)
-    );
-  };
   const eligible = missing.filter(
     (row) => row.class.divisionId != null && blockSize(row.class.divisionId) != null,
   );
@@ -86,7 +115,7 @@ export async function assignMissingRegistrationBlocksOnTx(
   // Same lock as number allocation, so a block is never laid over a number
   // being handed out concurrently.
   if (options.fillFreeRangesFromOne) {
-    const [issuedRows, existingBlocks] = await Promise.all([
+    const [issuedRows, existingBlocks, extraBlocks] = await Promise.all([
       tx.student.findMany({
         where: { madrasaId, registrationNo: { not: null } },
         select: { registrationNo: true },
@@ -95,11 +124,16 @@ export async function assignMissingRegistrationBlocksOnTx(
         where: { madrasaId, regNoStart: { not: null }, regNoEnd: { not: null } },
         select: { regNoStart: true, regNoEnd: true },
       }),
+      // অতিরিক্ত ব্লক are taken ranges too.
+      tx.madrasaClassRegExtraBlock.findMany({
+        where: { madrasaId },
+        select: { regNoStart: true, regNoEnd: true },
+      }),
     ]);
     const occupied = new Set([
       ...issuedRows.flatMap((row) => row.registrationNo == null ? [] : [row.registrationNo]),
     ]);
-    const ranges = existingBlocks.flatMap((row) =>
+    const ranges = [...existingBlocks, ...extraBlocks].flatMap((row) =>
       row.regNoStart == null || row.regNoEnd == null ? [] : [{ start: row.regNoStart, end: row.regNoEnd }],
     );
     for (const row of eligible) {
@@ -132,11 +166,12 @@ export async function assignMissingRegistrationBlocksOnTx(
     return eligible.length;
   }
 
-  const [blocks, used] = await Promise.all([
-    tx.madrasaClass.aggregate({ where: { madrasaId }, _max: { regNoEnd: true } }),
+  // Main and অতিরিক্ত blocks both count, so a new block never lands inside an extra one.
+  const [maxBlockEnd, used] = await Promise.all([
+    maxRegistrationBlockEndOnTx(tx, madrasaId),
     tx.student.aggregate({ where: { madrasaId }, _max: { registrationNo: true } }),
   ]);
-  let cursor = reserved.reduce((max, n) => Math.max(max, n), Math.max(blocks._max.regNoEnd ?? 0, used._max.registrationNo ?? 0));
+  let cursor = reserved.reduce((max, n) => Math.max(max, n), Math.max(maxBlockEnd, used._max.registrationNo ?? 0));
 
   for (const row of eligible) {
     const size = blockSize(row.class.divisionId!)!;

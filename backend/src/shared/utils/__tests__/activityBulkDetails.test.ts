@@ -44,6 +44,17 @@ describe("activity bulk describers", () => {
     expect(findBulkDescriber("students")).toBeNull();
   });
 
+  it("extra registration block: class + range for add and delete", async () => {
+    const block = { id: 3, reg_no_start: 901, reg_no_end: 920, class_id: 10, class_name_bn: "নাহবেমীর" };
+    await expect(
+      describe_("madrasa-classes/registration-blocks/extra", { response: { message: "ok", block } }),
+    ).resolves.toBe("রেজি. নম্বরের অতিরিক্ত ব্লক যোগ করা হয়েছে\nশ্রেণি: নাহবেমীর\nব্লক: 901–920");
+    await expect(
+      describe_("madrasa-classes/registration-blocks/extra", { response: { message: "ok", deleted_block: block } }),
+    ).resolves.toBe("রেজি. নম্বরের অতিরিক্ত ব্লক মুছে ফেলা হয়েছে\nশ্রেণি: নাহবেমীর\nব্লক: 901–920");
+    await expect(describe_("madrasa-classes/registration-blocks/extra", { response: {} })).resolves.toBeNull();
+  });
+
   it("attendance: counts in the headline, people grouped by status (absent first)", async () => {
     prismaMock.student.findMany.mockResolvedValue([
       { id: 1, nameBn: "আব্দুল্লাহ", roll: 1 },

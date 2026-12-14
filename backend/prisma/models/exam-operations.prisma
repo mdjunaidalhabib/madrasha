@@ -116,10 +116,10 @@ model SeatAllocation {
   createdAt        DateTime               @default(now()) @map("created_at")
   updatedAt        DateTime               @default(now()) @updatedAt @map("updated_at")
 
-  madrasa       Madrasa        @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  examRoutine   ExamRoutine    @relation(fields: [examRoutineId], references: [id], onDelete: Cascade)
-  examCandidate ExamCandidate  @relation(fields: [examCandidateId], references: [id], onDelete: Cascade)
-  room          ExamRoom       @relation(fields: [roomId], references: [id], onDelete: Restrict)
+  madrasa       Madrasa       @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  examRoutine   ExamRoutine   @relation(fields: [examRoutineId], references: [id], onDelete: Cascade)
+  examCandidate ExamCandidate @relation(fields: [examCandidateId], references: [id], onDelete: Cascade)
+  room          ExamRoom      @relation(fields: [roomId], references: [id], onDelete: Restrict)
 
   /// One seat per candidate per slot - the core anti-double-booking rule.
   @@unique([examRoutineId, examCandidateId], map: "uniq_seat_per_candidate_per_slot")

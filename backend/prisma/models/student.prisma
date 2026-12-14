@@ -143,18 +143,18 @@ model Student {
   previousClass Class?   @relation("StudentPreviousClass", fields: [previousClassId], references: [id], onDelete: SetNull)
   sessionRef    Session  @relation(fields: [sessionId], references: [id], onDelete: Restrict)
 
-  resultsSummary       ResultSummary[]
-  marks                Mark[]
-  promotionRecords     PromotionRecord[]
-  invoices             Invoice[]
-  feeCarryForwards     FeeCarryForward[]
-  studentFeeDiscounts  StudentFeeDiscount[]
-  guardianLinks        GuardianStudent[]
-  sessionHistories     StudentSessionHistory[]
-  libraryBorrowRecords LibraryBorrowRecord[]
-  examCandidates       ExamCandidate[]
-  attendanceDeviceMaps AttendanceDeviceUserMap[]
-  attendanceDeviceLogs AttendanceDeviceLog[]
+  resultsSummary         ResultSummary[]
+  marks                  Mark[]
+  promotionRecords       PromotionRecord[]
+  invoices               Invoice[]
+  feeCarryForwards       FeeCarryForward[]
+  studentFeeDiscounts    StudentFeeDiscount[]
+  guardianLinks          GuardianStudent[]
+  sessionHistories       StudentSessionHistory[]
+  libraryBorrowRecords   LibraryBorrowRecord[]
+  examCandidates         ExamCandidate[]
+  attendanceDeviceMaps   AttendanceDeviceUserMap[]
+  attendanceDeviceLogs   AttendanceDeviceLog[]
   onlineClassAttendances OnlineClassAttendance[]
 
   /// A student in Trash still holds its roll - restoring it later must never

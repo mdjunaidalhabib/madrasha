@@ -30,7 +30,11 @@ export default function SessionSwitcher({ compact = false }: { compact?: boolean
   const activeSessions = sessions.filter((s) => s.isActive);
   const singleActive = activeSessions.length === 1 ? activeSessions[0] : null;
   const label = (name: string) => localizeDigits(name, lang);
-  const activeOptionLabel = singleActive ? `${label(sessionDisplayName(singleActive))} (${t.activeBadge})` : t.activeSessions;
+  // একাধিক সক্রিয় সেশন (যেমন বিভাগভেদে ২০২৬ ও ২০২৬-২৭) থাকলে জেনেরিক
+  // "সক্রিয় সেশন" না লিখে আসল নামগুলোই দেখাই।
+  const activeOptionLabel = activeSessions.length
+    ? `${activeSessions.map((s) => label(sessionDisplayName(s))).join(" · ")} (${t.activeBadge})`
+    : t.activeSessions;
   const others = sessions.filter((s) => s.id !== singleActive?.id);
   const value = singleActive && selection === String(singleActive.id) ? "active" : selection;
   const showsRunning =

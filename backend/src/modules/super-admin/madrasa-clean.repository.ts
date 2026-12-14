@@ -225,6 +225,10 @@ export class MadrasaCleanRepository {
           where: { madrasaId: id },
           data: { regNoLastIssued: null },
         });
+        await tx.madrasaClassRegExtraBlock.updateMany({
+          where: { madrasaId: id },
+          data: { regNoLastIssued: null },
+        });
       }
 
       // Notifications & activity log

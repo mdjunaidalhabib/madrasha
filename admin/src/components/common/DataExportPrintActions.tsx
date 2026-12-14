@@ -89,6 +89,8 @@ type Props<T> = {
   /** A4/A5, Portrait/Landscape ও প্রিন্ট বাটন লুকিয়ে শুধু Excel এক্সপোর্ট দেখাতে চাইলে true। */
   hidePrintOptions?: boolean;
   hidePageSetupOptions?: boolean;
+  /** true হলে Excel বাটন লুকানো থাকে - শুধু প্রিন্ট ও PDF। */
+  hideExcel?: boolean;
   serverPdfExport?: ServerPdfExportConfig;
   /** "inline" (ডিফল্ট): সব কন্ট্রোল এক flex-wrap সারিতে। "split": বাম দিকে পেজ সেটআপ
    * (+ `setupExtras`), ডান দিকে `summary` ও এক্সপোর্ট বাটন - রিপোর্ট টুলবারের ২য় লাইন। */
@@ -114,6 +116,7 @@ const DataExportPrintActions = <T extends Record<string, any>>({
   defaultMargins,
   hidePrintOptions = false,
   hidePageSetupOptions = false,
+  hideExcel = false,
   serverPdfExport,
   layout = "inline",
   setupExtras,
@@ -705,14 +708,16 @@ const DataExportPrintActions = <T extends Record<string, any>>({
 
   const exportButtons = (
     <>
-      <button
-        type="button"
-        onClick={downloadExcel}
-        className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[13px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400 dark:hover:bg-emerald-950/50 sm:flex-none"
-      >
-        <FileSpreadsheet className="h-3 w-3" />
-        Excel
-      </button>
+      {!hideExcel && (
+        <button
+          type="button"
+          onClick={downloadExcel}
+          className="flex h-8 flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-md border border-emerald-200 bg-emerald-50 px-2 text-[13px] font-semibold text-emerald-700 transition hover:bg-emerald-100 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-400 dark:hover:bg-emerald-950/50 sm:flex-none"
+        >
+          <FileSpreadsheet className="h-3 w-3" />
+          Excel
+        </button>
+      )}
 
       {!hidePrintOptions && (
         <>

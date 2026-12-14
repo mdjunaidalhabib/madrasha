@@ -356,6 +356,13 @@ number; inactive/trash rows reserve theirs until permanently removed. Surviving
 records keep their numbers, and database IDs are never recycled. Settings screens
 display `local_no`.
 
+`20261214100000_academic_renumber_by_serial` adds one explicit exception: the
+"সিরিয়াল অনুযায়ী আইডি" button (`PUT /api/academic-references/renumber`) re-lays every
+division/class/book `local_no` of the institution to 1..n per scope in `sort_order`
+(active, then inactive, then trash) and resets the scope counters to the new maximum.
+Only a transaction that sets `app.academic_renumber = 'on'` locally may change
+`local_no`; it can never change the institution or parent scope.
+
 `20261121020000_parent_scoped_academic_numbers` renumbers existing class and subject
 display numbers by parent, preserving primary IDs and every academic reference.
 `local_scope_id` is maintained by database triggers from `Class.divisionId` or

@@ -98,24 +98,24 @@ model AttendanceDevice {
 /// being typed by hand. Fallback resolution for students (no row here):
 /// Student.fingerprintId == deviceUserId. Nothing else is guessed.
 model AttendanceDeviceUserMap {
-  id           Int          @id @default(autoincrement())
-  madrasaId    Int          @map("madrasa_id")
-  deviceUserId String       @map("device_user_id") @db.VarChar(64)
-  attendeeType AttendeeType @default(STUDENT) @map("attendee_type")
-  studentId    Int?         @map("student_id")
-  teacherId    Int?         @map("teacher_id")
-  staffId      Int?         @map("staff_id")
+  id                   Int          @id @default(autoincrement())
+  madrasaId            Int          @map("madrasa_id")
+  deviceUserId         String       @map("device_user_id") @db.VarChar(64)
+  attendeeType         AttendeeType @default(STUDENT) @map("attendee_type")
+  studentId            Int?         @map("student_id")
+  teacherId            Int?         @map("teacher_id")
+  staffId              Int?         @map("staff_id")
   /// RFID card number (decimal, as the K40 stores it). Null = no card in the
   /// cloud; the connector then never touches a card set on the device itself.
-  cardNumber   String?      @map("card_number") @db.VarChar(32)
+  cardNumber           String?      @map("card_number") @db.VarChar(32)
   /// true = PIN allocated by the system, false = typed by an admin.
-  autoAssigned Boolean      @default(false) @map("auto_assigned")
+  autoAssigned         Boolean      @default(false) @map("auto_assigned")
   /// The PIN this person had before a PIN change (e.g. auto -> registration
   /// no). Punches still arriving under it resolve to this person, and the
   /// connector renames that K40 user in place so fingerprints survive.
-  previousDeviceUserId String? @map("previous_device_user_id") @db.VarChar(64)
-  createdAt    DateTime     @default(now()) @map("created_at")
-  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at")
+  previousDeviceUserId String?      @map("previous_device_user_id") @db.VarChar(64)
+  createdAt            DateTime     @default(now()) @map("created_at")
+  updatedAt            DateTime     @default(now()) @updatedAt @map("updated_at")
 
   madrasa Madrasa  @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   student Student? @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -183,14 +183,14 @@ model AttendanceDeviceSettings {
   lateGraceMinutes Int     @default(10) @map("late_grace_minutes")
 
   /// Auto absent: at absentCutoffTime every mapped person without a row gets ABSENT.
-  autoAbsentEnabled  Boolean   @default(false) @map("auto_absent_enabled")
-  absentCutoffTime   String    @default("10:30") @map("absent_cutoff_time") @db.VarChar(5)
+  autoAbsentEnabled        Boolean   @default(false) @map("auto_absent_enabled")
+  absentCutoffTime         String    @default("10:30") @map("absent_cutoff_time") @db.VarChar(5)
   /// Local date the auto-absent job last completed (idempotency).
-  lastAutoAbsentDate DateTime? @map("last_auto_absent_date") @db.Date
+  lastAutoAbsentDate       DateTime? @map("last_auto_absent_date") @db.Date
   /// Auto absent waits (up to this many minutes past the cutoff) while a
   /// device is offline or still has queued punches, so a late internet sync
   /// never marks people absent who actually punched in. 0 = never wait.
-  autoAbsentMaxWaitMinutes Int @default(120) @map("auto_absent_max_wait_minutes")
+  autoAbsentMaxWaitMinutes Int       @default(120) @map("auto_absent_max_wait_minutes")
 
   /// Guardian SMS for attendance marked by hand (today only, students only),
   /// using the same অটো নোটিফিকেশন templates as device punches.

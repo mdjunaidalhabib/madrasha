@@ -162,26 +162,26 @@ model Plan {
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
 
-  renewalPrice Decimal? @map("renewal_price") @db.Decimal(10, 2)
-  extraStudentPriceFirst Decimal? @map("extra_student_price_first") @db.Decimal(10, 2)
+  renewalPrice             Decimal? @map("renewal_price") @db.Decimal(10, 2)
+  extraStudentPriceFirst   Decimal? @map("extra_student_price_first") @db.Decimal(10, 2)
   extraStudentPriceRenewal Decimal? @map("extra_student_price_renewal") @db.Decimal(10, 2)
-  sortOrder Int @default(0) @map("sort_order")
-  nameBn String? @map("name_bn")
-  tagline String?
-  taglineBn String? @map("tagline_bn")
-  showOnLanding Int @default(1) @map("show_on_landing")
-  isFeatured Int @default(0) @map("is_featured")
-  accentColor String? @map("accent_color")
+  sortOrder                Int      @default(0) @map("sort_order")
+  nameBn                   String?  @map("name_bn")
+  tagline                  String?
+  taglineBn                String?  @map("tagline_bn")
+  showOnLanding            Int      @default(1) @map("show_on_landing")
+  isFeatured               Int      @default(0) @map("is_featured")
+  accentColor              String?  @map("accent_color")
   /// Which service package (Madrasa.servicePackage) this plan is sold for:
   /// "FULL" (student-count tiers) or "WEBSITE_ONLY" (public website only).
   /// An institution can only be given a plan of its own package.
-  servicePackage String @default("FULL") @map("service_package") @db.VarChar(20)
+  servicePackage           String   @default("FULL") @map("service_package") @db.VarChar(20)
   /// Display group (Starter, Basic, … Max) the plan is listed under. Plans
   /// come in 50-student steps; a group bundles the steps of one price tier.
   /// NULL = ungrouped (e.g. the website plan). Pricing never reads this.
-  groupId Int? @map("group_id")
+  groupId                  Int?     @map("group_id")
 
-  group         PlanGroup?            @relation(fields: [groupId], references: [id], onDelete: SetNull)
+  group         PlanGroup?             @relation(fields: [groupId], references: [id], onDelete: SetNull)
   subscriptions MadrasaSubscription[]
   regBlocks     PlanDivisionRegBlock[]
 

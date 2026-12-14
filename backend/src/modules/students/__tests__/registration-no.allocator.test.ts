@@ -10,11 +10,18 @@ type Block = {
   regNoStart: number | null;
   regNoEnd: number | null;
   regNoLastIssued: number | null;
+  regExtraBlocks?: Array<{ id: number; regNoStart: number; regNoEnd: number; regNoLastIssued: number | null }>;
 };
 
 /** Minimal fake of the Prisma tx calls the allocator makes. */
-const makeTx = (opts: { block: Block | null; regNos: number[]; maxBlockEnd?: number | null }) => {
+const makeTx = (opts: {
+  block: Block | null;
+  regNos: number[];
+  maxBlockEnd?: number | null;
+  maxExtraEnd?: number | null;
+}) => {
   const update = vi.fn(async () => ({}));
+  const extraUpdate = vi.fn(async () => ({}));
   const tx = {
     $queryRaw: vi.fn(async () => opts.regNos.map((number) => ({ number }))),
     madrasaClass: {
@@ -22,11 +29,15 @@ const makeTx = (opts: { block: Block | null; regNos: number[]; maxBlockEnd?: num
       update,
       aggregate: vi.fn(async () => ({ _max: { regNoEnd: opts.maxBlockEnd ?? null } })),
     },
+    madrasaClassRegExtraBlock: {
+      update: extraUpdate,
+      aggregate: vi.fn(async () => ({ _max: { regNoEnd: opts.maxExtraEnd ?? null } })),
+    },
     student: {
       findMany: vi.fn(async () => opts.regNos.map((registrationNo) => ({ registrationNo }))),
     },
   };
-  return { tx: tx as any, update };
+  return { tx: tx as any, update, extraUpdate };
 };
 
 describe("allocateStudentRegistrationNoOnTx", () => {
@@ -117,5 +128,74 @@ describe("createRegistrationNoBatchOnTx", () => {
     await expect(batch.next(5)).resolves.toBe(102);
     await batch.flush();
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("অতিরিক্ত ব্লক spill-over", () => {
+  it("drains the main block first, then extras in start order, each after its own high-water mark", async () => {
+    const { tx, update, extraUpdate } = makeTx({
+      block: {
+        id: 9,
+        regNoStart: 1,
+        regNoEnd: 3,
+        regNoLastIssued: 1,
+        // Already ordered by regNoStart asc, id asc (the query's orderBy).
+        regExtraBlocks: [
+          { id: 21, regNoStart: 901, regNoEnd: 904, regNoLastIssued: 902 },
+          { id: 20, regNoStart: 950, regNoEnd: 951, regNoLastIssued: null },
+        ],
+      },
+      regNos: [1, 3, 901, 904],
+    });
+    const batch = createRegistrationNoBatchOnTx(tx, 1);
+    await expect(batch.next(5)).resolves.toBe(2);
+    // 903 (after lastIssued 902), 904 taken -> then the next extra.
+    await expect(batch.next(5)).resolves.toBe(903);
+    await expect(batch.next(5)).resolves.toBe(950);
+    await expect(batch.next(5)).resolves.toBe(951);
+    await expect(batch.next(5)).rejects.toThrow("অতিরিক্ত ব্লক");
+    await batch.flush();
+    expect(update).toHaveBeenCalledWith({ where: { id: 9 }, data: { regNoLastIssued: 2 } });
+    expect(extraUpdate).toHaveBeenCalledTimes(2);
+    expect(extraUpdate).toHaveBeenCalledWith({ where: { id: 21 }, data: { regNoLastIssued: 903 } });
+    expect(extraUpdate).toHaveBeenCalledWith({ where: { id: 20 }, data: { regNoLastIssued: 951 } });
+    expect(tx.madrasaClass.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          regExtraBlocks: expect.objectContaining({ orderBy: [{ regNoStart: "asc" }, { id: "asc" }] }),
+        }),
+      }),
+    );
+  });
+
+  it("goes straight to an extra when the main block is already full", async () => {
+    const { tx, update, extraUpdate } = makeTx({
+      block: {
+        id: 9,
+        regNoStart: 1,
+        regNoEnd: 2,
+        regNoLastIssued: 2,
+        regExtraBlocks: [{ id: 21, regNoStart: 901, regNoEnd: 920, regNoLastIssued: null }],
+      },
+      regNos: [1, 2],
+    });
+    await expect(allocateStudentRegistrationNoOnTx(tx, 1, 5)).resolves.toBe(901);
+    expect(update).not.toHaveBeenCalled();
+    expect(extraUpdate).toHaveBeenCalledWith({ where: { id: 21 }, data: { regNoLastIssued: 901 } });
+  });
+
+  it("full error mentions adding an extra block", async () => {
+    const { tx } = makeTx({
+      block: { id: 9, regNoStart: 1, regNoEnd: 1, regNoLastIssued: 1, regExtraBlocks: [] },
+      regNos: [1],
+    });
+    const error = await allocateStudentRegistrationNoOnTx(tx, 1, 5).catch((e) => e);
+    expect(error).toBeInstanceOf(RegistrationBlockFullError);
+    expect(error.message).toContain("অতিরিক্ত ব্লক যোগ করে");
+  });
+
+  it("no-block fallback continues above the highest extra block", async () => {
+    const { tx } = makeTx({ block: null, regNos: [7], maxBlockEnd: 100, maxExtraEnd: 920 });
+    await expect(allocateStudentRegistrationNoOnTx(tx, 1, 5)).resolves.toBe(921);
   });
 });

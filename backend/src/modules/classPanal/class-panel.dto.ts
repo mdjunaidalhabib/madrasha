@@ -13,6 +13,20 @@ export interface UpdateClassRegistrationBlockRequestDto {
   reg_no_end: number | string | null;
 }
 
+/** Saves several classes' blocks at once (cascaded layout). Classes not
+ * listed keep their block. */
+export interface UpdateClassRegistrationBlocksRequestDto {
+  blocks: Array<{ class_id: number | string } & UpdateClassRegistrationBlockRequestDto>;
+}
+
+/** অতিরিক্ত ব্লক: either `size` (placed at the next free number after every
+ * block and issued number) or an explicit `reg_no_start` + `reg_no_end`. */
+export interface AddClassRegistrationExtraBlockRequestDto {
+  size?: number | string | null;
+  reg_no_start?: number | string | null;
+  reg_no_end?: number | string | null;
+}
+
 export interface AddDivisionRequestDto {
   name_bn: string;
 }

@@ -938,6 +938,8 @@ const ReportShell = ({
             <ReportFilterBar
               showSearch={showSearch}
               serverPdfExport={serverPdfExport}
+              // একাডেমিক রিপোর্টে Excel লাগে না - শুধু প্রিন্ট ও PDF।
+              hideExcel={reportsPageKey === "academic"}
               search={search}
               selectedDivision={selectedDivision}
               selectedClass={selectedClass}

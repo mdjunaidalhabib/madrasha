@@ -2,6 +2,7 @@ import type { InstitutionType } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { getReservedPersonnelNumbers } from "../../shared/utils/personnel-number.util";
 import { linkName } from "../../shared/utils/tenant-name.util";
+import { getActivePlanBlockSizeResolver } from "../students/registration-block.provisioner";
 import type { TransactionClient as Tx } from "../../shared/database/transaction";
 
 export class ClassPanelRepository {
@@ -109,8 +110,8 @@ export class ClassPanelRepository {
 
   /* ---- student registration-number blocks (see MadrasaClass.regNoStart) ---- */
 
-  findActiveClassRegistrationBlocks(madrasaId: number) {
-    return prisma.madrasaClass.findMany({
+  findActiveClassRegistrationBlocks(madrasaId: number, tx: Tx = prisma) {
+    return tx.madrasaClass.findMany({
       where: { madrasaId, isActive: 1 },
       select: {
         id: true,
@@ -121,33 +122,85 @@ export class ClassPanelRepository {
         regNoLastIssued: true,
         nameBn: true,
         class: { select: { nameBn: true, name: true, divisionId: true } },
+        regExtraBlocks: {
+          select: { id: true, regNoStart: true, regNoEnd: true, regNoLastIssued: true },
+          orderBy: [{ regNoStart: "asc" }, { id: "asc" }],
+        },
       },
       orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
   }
 
-  /** Issued numbers stay reserved after class changes and permanent deletion. */
-  async getRegistrationUsageInRange(madrasaId: number, start: number, end: number) {
-    const reserved = await getReservedPersonnelNumbers(prisma, madrasaId, "student-registration");
-    const numbers = reserved.filter((n) => n >= start && n <= end);
-    return { _count: { registrationNo: numbers.length }, numbers };
-  }
-
-  findOverlappingRegistrationBlock(madrasaId: number, classId: number, start: number, end: number) {
-    return prisma.madrasaClass.findFirst({
-      where: {
-        madrasaId,
-        isActive: 1,
-        classId: { not: classId },
-        regNoStart: { not: null, lte: end },
-        regNoEnd: { not: null, gte: start },
+  /** Every class link of the madrasa (active, inactive or trashed) with its
+   * main block and অতিরিক্ত ব্লক - the ranges a new range must not overlap. */
+  findAllRegistrationRanges(madrasaId: number, tx: Tx = prisma) {
+    return tx.madrasaClass.findMany({
+      where: { madrasaId },
+      select: {
+        classId: true,
+        regNoStart: true,
+        regNoEnd: true,
+        nameBn: true,
+        class: { select: { nameBn: true, name: true } },
+        regExtraBlocks: {
+          select: { id: true, regNoStart: true, regNoEnd: true },
+          orderBy: [{ regNoStart: "asc" }, { id: "asc" }],
+        },
       },
-      select: { regNoStart: true, regNoEnd: true, nameBn: true, class: { select: { nameBn: true, name: true } } },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
     });
   }
 
-  updateClassRegistrationBlock(madrasaId: number, classId: number, start: number | null, end: number | null) {
-    return prisma.madrasaClass.updateMany({
+  createRegistrationExtraBlock(
+    madrasaId: number,
+    madrasaClassId: number,
+    start: number,
+    end: number,
+    tx: Tx = prisma,
+  ) {
+    return tx.madrasaClassRegExtraBlock.create({
+      data: { madrasaId, madrasaClassId, regNoStart: start, regNoEnd: end },
+      select: { id: true, regNoStart: true, regNoEnd: true },
+    });
+  }
+
+  findRegistrationExtraBlock(madrasaId: number, id: number, tx: Tx = prisma) {
+    return tx.madrasaClassRegExtraBlock.findFirst({
+      where: { id, madrasaId },
+      select: {
+        id: true,
+        regNoStart: true,
+        regNoEnd: true,
+        madrasaClass: {
+          select: { classId: true, nameBn: true, class: { select: { nameBn: true, name: true } } },
+        },
+      },
+    });
+  }
+
+  deleteRegistrationExtraBlock(madrasaId: number, id: number, tx: Tx = prisma) {
+    return tx.madrasaClassRegExtraBlock.deleteMany({ where: { id, madrasaId } });
+  }
+
+  /** Every issued student registration number - reserved forever, even after
+   * class changes and permanent deletion. */
+  getReservedRegistrationNumbers(madrasaId: number, tx: Tx = prisma) {
+    return getReservedPersonnelNumbers(tx, madrasaId, "student-registration");
+  }
+
+  /** Active plan's block size per বিভাগ (see registration-block.provisioner). */
+  getPlanBlockSizeResolver(madrasaId: number, tx: Tx = prisma) {
+    return getActivePlanBlockSizeResolver(tx, madrasaId);
+  }
+
+  updateClassRegistrationBlock(
+    madrasaId: number,
+    classId: number,
+    start: number | null,
+    end: number | null,
+    tx: Tx = prisma,
+  ) {
+    return tx.madrasaClass.updateMany({
       where: { madrasaId, classId, isActive: 1 },
       data: { regNoStart: start, regNoEnd: end },
     });
@@ -581,6 +634,97 @@ export class ClassPanelRepository {
         });
       }
       return { bookId: book.id, classId: link.book.classId };
+    });
+  }
+
+  /**
+   * Re-lays every division/class/book ID (local_no) of one madrasa so it follows
+   * the settings-screen serial: 1, 2, 3… per scope (divisions per madrasa,
+   * classes per division, books per class). Active rows come first in their
+   * sort order, then inactive, then trash, so trash keeps a number too.
+   * Only database IDs are used as references, so nothing else moves; Excel
+   * workbooks carry their own hidden ID map. The per-scope counters are reset
+   * to the new maximum so the next new row gets the next serial.
+   * Needs migration 20261214100000_academic_renumber_by_serial (trigger bypass).
+   */
+  async renumberAcademicIds(madrasaId: number) {
+    return prisma.$transaction(async (tx) => {
+      // Serializes against concurrent inserts, which upsert these counter rows.
+      await tx.$queryRaw`SELECT 1 FROM academic_sequences WHERE madrasa_id = ${madrasaId} FOR UPDATE`;
+      await tx.$queryRaw`SELECT set_config('app.academic_renumber', 'on', true)`;
+
+      const before = await tx.$queryRaw<{ t: string; id: number; local_no: number | null }[]>`
+        SELECT 'd' AS t, id, local_no FROM madrasa_divisions WHERE madrasa_id = ${madrasaId}
+        UNION ALL SELECT 'c', id, local_no FROM madrasa_classes WHERE madrasa_id = ${madrasaId}
+        UNION ALL SELECT 'b', id, local_no FROM madrasa_books WHERE madrasa_id = ${madrasaId}`;
+
+      // Phase 1: park every row on a unique negative number so phase 2 never
+      // trips the (madrasa, scope, local_no) unique indexes mid-statement.
+      await tx.$executeRaw`UPDATE madrasa_divisions SET local_no = -id WHERE madrasa_id = ${madrasaId}`;
+      await tx.$executeRaw`UPDATE madrasa_classes SET local_no = -id WHERE madrasa_id = ${madrasaId}`;
+      await tx.$executeRaw`UPDATE madrasa_books SET local_no = -id WHERE madrasa_id = ${madrasaId}`;
+
+      // Phase 2: serial order.
+      await tx.$executeRaw`
+        UPDATE madrasa_divisions d SET local_no = r.rn
+        FROM (
+          SELECT id, ROW_NUMBER() OVER (
+            ORDER BY CASE WHEN deleted_at IS NOT NULL THEN 2 WHEN is_active = 1 THEN 0 ELSE 1 END, sort_order, id
+          ) AS rn
+          FROM madrasa_divisions WHERE madrasa_id = ${madrasaId}
+        ) r
+        WHERE d.id = r.id`;
+      await tx.$executeRaw`
+        UPDATE madrasa_classes c SET local_no = r.rn
+        FROM (
+          SELECT id, ROW_NUMBER() OVER (
+            PARTITION BY local_scope_id
+            ORDER BY CASE WHEN deleted_at IS NOT NULL THEN 2 WHEN is_active = 1 THEN 0 ELSE 1 END, sort_order, id
+          ) AS rn
+          FROM madrasa_classes WHERE madrasa_id = ${madrasaId}
+        ) r
+        WHERE c.id = r.id`;
+      await tx.$executeRaw`
+        UPDATE madrasa_books b SET local_no = r.rn
+        FROM (
+          SELECT id, ROW_NUMBER() OVER (
+            PARTITION BY local_scope_id
+            ORDER BY CASE WHEN deleted_at IS NOT NULL THEN 2 WHEN is_active = 1 THEN 0 ELSE 1 END, sort_order, book_id
+          ) AS rn
+          FROM madrasa_books WHERE madrasa_id = ${madrasaId}
+        ) r
+        WHERE b.id = r.id`;
+
+      // Counters follow the new maximum (0 for a scope that is now empty).
+      await tx.$executeRaw`
+        UPDATE academic_sequences s SET last_value = COALESCE(
+          (SELECT MAX(local_no) FROM madrasa_divisions WHERE madrasa_id = s.madrasa_id), 0)
+        WHERE s.madrasa_id = ${madrasaId} AND s.kind = 'division'`;
+      await tx.$executeRaw`
+        UPDATE academic_sequences s SET last_value = COALESCE(
+          (SELECT MAX(local_no) FROM madrasa_classes c
+            WHERE c.madrasa_id = s.madrasa_id AND 'class:' || c.local_scope_id = s.kind), 0)
+        WHERE s.madrasa_id = ${madrasaId} AND s.kind LIKE 'class:%'`;
+      await tx.$executeRaw`
+        UPDATE academic_sequences s SET last_value = COALESCE(
+          (SELECT MAX(local_no) FROM madrasa_books b
+            WHERE b.madrasa_id = s.madrasa_id AND 'book:' || b.local_scope_id = s.kind), 0)
+        WHERE s.madrasa_id = ${madrasaId} AND s.kind LIKE 'book:%'`;
+
+      const after = await tx.$queryRaw<{ t: string; id: number; local_no: number }[]>`
+        SELECT 'd' AS t, id, local_no FROM madrasa_divisions WHERE madrasa_id = ${madrasaId}
+        UNION ALL SELECT 'c', id, local_no FROM madrasa_classes WHERE madrasa_id = ${madrasaId}
+        UNION ALL SELECT 'b', id, local_no FROM madrasa_books WHERE madrasa_id = ${madrasaId}`;
+
+      const old = new Map(before.map((r) => [`${r.t}:${r.id}`, r.local_no]));
+      const changed = { divisions: 0, classes: 0, books: 0 };
+      for (const r of after) {
+        if (old.get(`${r.t}:${r.id}`) === r.local_no) continue;
+        if (r.t === "d") changed.divisions += 1;
+        else if (r.t === "c") changed.classes += 1;
+        else changed.books += 1;
+      }
+      return changed;
     });
   }
 }
