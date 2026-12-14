@@ -21,6 +21,7 @@ import {
 import { tutorialVideoApi, type TutorialVideoDto, type TutorialVideoPayload } from "../../../services/superAdminCatalogApi";
 import { tutorialVideosText } from "./tutorialVideos.text";
 import { parseYoutubeId } from "./youtubeId";
+import { durationFromBrowser } from "./youtubeBrowserDuration";
 
 type FormState = {
   youtube_url: string;
@@ -119,6 +120,10 @@ export default function TutorialVideoFormModal({ open, video, defaultModule = ""
       const res = await tutorialVideoApi.lookup(rawUrl);
       const info = res.data?.data;
       if (!info) return;
+      // Server on a datacenter IP is often bot-walled by YouTube (no length);
+      // the browser can still read it through the IFrame player.
+      if (!info.duration_sec) info.duration_sec = await durationFromBrowser(id);
+      if (lastLookedUp.current !== id) return;
       setChannel(info.channel);
       setForm((prev) => ({
         ...prev,
@@ -127,7 +132,15 @@ export default function TutorialVideoFormModal({ open, video, defaultModule = ""
       }));
       if (!info.title && !info.duration_sec) show(t.lookupFailed, "info");
     } catch {
-      show(t.lookupFailed, "error");
+      const seconds = await durationFromBrowser(id);
+      if (seconds && lastLookedUp.current === id) {
+        setForm((prev) => ({
+          ...prev,
+          duration: force || !prev.duration.trim() ? formatTutorialDuration(seconds) : prev.duration,
+        }));
+      } else {
+        show(t.lookupFailed, "error");
+      }
     } finally {
       setLookingUp(false);
     }
