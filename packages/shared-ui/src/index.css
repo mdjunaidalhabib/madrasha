@@ -1583,7 +1583,9 @@ html[data-print-size][data-print-orientation] .print-page-preview.report-own-mar
 
 @media print {
   @page {
-    size: auto;
+    /* size এখানে নয় - DataExportPrintActions (প্রিন্টের ঠিক আগেও) রিপোর্টের বেছে নেওয়া কাগজ (A4/A5 ×
+       পোর্ট্রেট/ল্যান্ডস্কেপ) @page size-এ বসায়। এখানে "size: auto" থাকলে CSS লোডের ক্রমে সেটা জিতে যেত,
+       তখন প্রিন্টার নিজের ডিফল্ট কাগজ নিত আর পাতা স্কেল/ভেঙে যেত। */
     margin: 0;
   }
 

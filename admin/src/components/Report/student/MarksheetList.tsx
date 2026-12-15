@@ -226,7 +226,7 @@ const MarksheetList = ({ rows, isFirstPage = true, isLastPage = true, templateId
             <table className="marksheet-table mt-4 w-full border-collapse text-black">
               <thead>
                 <tr className="bg-emerald-100/80 text-emerald-950">
-                  <th className="w-12 border border-emerald-400 px-2 py-2 text-center font-bold">{t.col.serialShort}</th>
+                  <th className="w-16 whitespace-nowrap border border-emerald-400 px-1 py-2 text-center font-bold">{t.col.serialShort}</th>
                   <th className="border border-emerald-400 px-3 py-2 text-start font-bold">{t.col.subjectName}</th>
                   <th className="w-24 border border-emerald-400 px-3 py-2 text-center font-bold">{t.col.obtainedMarks}</th>
                   <th className="w-24 border border-emerald-400 px-3 py-2 text-center font-bold">{t.col.fullMarks}</th>

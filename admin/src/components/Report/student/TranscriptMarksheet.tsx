@@ -23,6 +23,8 @@ const STAGE_W = 794;
 const STAGE_H = 1123;
 // লোগো-ওয়াটারমার্কের মাপ (px) - ভেতরের লেখার অংশ (৬৫৪px চওড়া) ছাড়িয়ে যায় না।
 const WATERMARK_SIZE = 540;
+// ওপরের লোগোর মাপ (px, বর্গ)।
+const LOGO_SIZE = 104;
 
 // রঙ: বর্ডারের নীলের সাথে মিলিয়ে এক থিম - গাঢ় নীল হেডার, হালকা নীল জেব্রা সারি, নরম নীলচে রেখা।
 const INK = "#0f172a";
@@ -224,8 +226,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
       >
         {/* প্রতিষ্ঠানের নাম ও ঠিকানা - পুরো চওড়ায়, একদম ওপরে */}
         <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 31, fontWeight: 800, lineHeight: 1.2, color: BLUE_DARK }}>{instituteName || " "}</div>
-          {address && <div style={{ fontSize: 16 * fz, color: MUTED, marginTop: 4 }}>{address}</div>}
+          <div style={{ fontSize: 34, fontWeight: 800, lineHeight: 1.2, color: BLUE_DARK }}>{instituteName || " "}</div>
+          {address && <div style={{ fontSize: 18 * fz, color: MUTED, marginTop: 4 }}>{address}</div>}
         </div>
 
         {/* লোগো + পরীক্ষার নাম + শিরোনাম সবসময় পাতার ঠিক মাঝখানে; ডানে নম্বর সীমা / গ্রেড টেবিল absolute।
@@ -237,11 +239,11 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
             <div style={{ position: "absolute", top: 0, right: -GRADE_PUSH, zIndex: 1 }}>{gradeTable}</div>
           )}
           {logo && (
-            <div style={{ position: "relative", height: 82 }}>
+            <div style={{ position: "relative", height: LOGO_SIZE }}>
               <img
                 src={logo}
                 alt=""
-                style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", height: 82, width: 82, objectFit: "contain" }}
+                style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", height: LOGO_SIZE, width: LOGO_SIZE, objectFit: "contain" }}
               />
             </div>
           )}
@@ -303,7 +305,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           <table style={{ width: "100%", borderCollapse: "collapse", marginTop: 22, border: `1px solid ${LINE}`, background: "transparent" }}>
             <thead>
               <tr>
-                <th style={headCell({ width: 56, textAlign: "center" })}>{t.col.serialShort}</th>
+                <th style={headCell({ width: 76, textAlign: "center", whiteSpace: "nowrap", padding: "0 6px" })}>{t.col.serialShort}</th>
                 <th style={headCell({ textAlign: "start" })}>{t.col.subjectName}</th>
                 <th style={headCell({ width: 96, textAlign: "center" })}>{t.col.fullMarks}</th>
                 <th style={headCell({ width: 104, textAlign: "center" })}>{t.col.obtainedMarks}</th>
@@ -346,11 +348,11 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
                 );
               })}
               <tr style={{ background: BLUE_SOFT }}>
-                <td colSpan={3} style={cell({ fontWeight: 600 })}>{t.col.totalMarks}</td>
+                <td colSpan={3} style={cell({ fontWeight: 600, paddingInlineStart: 44 })}>{t.col.totalMarks}</td>
                 <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 600 })}>{isAbsent ? "-" : printCell(row, "total")}</td>
               </tr>
               <tr style={{ background: "transparent" }}>
-                <td colSpan={3} style={cell({ fontWeight: 600 })}>{t.col.averageMark}</td>
+                <td colSpan={3} style={cell({ fontWeight: 600, paddingInlineStart: 44 })}>{t.col.averageMark}</td>
                 <td colSpan={2} style={cell({ textAlign: "center", fontWeight: 600 })}>{isAbsent ? "-" : printCell(row, "average")}</td>
               </tr>
             </tbody>
