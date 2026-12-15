@@ -216,7 +216,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           position: "absolute",
           inset: 0,
           // বর্ডার এখন কাগজের কিনারা থেকে ভেতরে (প্রিন্টারের না-ছাপা অংশ এড়াতে), তাই লেখাও একটু ভেতরে।
-          padding: "76px 84px 66px",
+          padding: "70px 78px 60px",
           display: "flex",
           flexDirection: "column",
           color: INK,
