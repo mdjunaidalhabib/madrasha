@@ -35,7 +35,7 @@ export const websiteTeachersText = defineText({
     emptyHint: "প্রথম {{teacher}} যোগ করুন — নাম, পদবি ও ছবি দিলেই ওয়েবসাইটে সুন্দর কার্ড আকারে দেখাবে।",
     nameRequired: "{{teacher}}ের নাম লিখুন",
     added: "{{teacher}} যোগ হয়েছে",
-    updated: "তথ্য হালনাগাদ হয়েছে",
+    updated: "তথ্য আপডেট হয়েছে",
     saveFailed: "সংরক্ষণ করা যায়নি। আবার চেষ্টা করুন।",
     deleteTitle: "{{teacher}} মুছবেন?",
     deleteMessage: (name: string) => `"${name}" কে ওয়েবসাইটের তালিকা থেকে স্থায়ীভাবে মুছে ফেলা হবে।`,

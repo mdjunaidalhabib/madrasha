@@ -45,7 +45,10 @@ import {
   trashMadrasa,
   updateMadrasa,
   type MadrasaCleanPayload,
+  type SuspensionReason,
 } from "../../../services/superAdminApi";
+import SuspendMadrasaModal from "../../../components/super-admin/SuspendMadrasaModal";
+import { suspendText } from "../../../components/super-admin/suspend.text";
 import SaPageHeader from "../../../components/ui/SaPageHeader";
 import InstitutionTypeBadge, { LanguageChip } from "../../../components/super-admin/InstitutionTypeBadge";
 import ServicePackageBadge from "../../../components/super-admin/ServicePackageBadge";
@@ -54,6 +57,7 @@ import CleanMadrasaModal from "../../../components/super-admin/CleanMadrasaModal
 import { superAdminText } from "../../../components/super-admin/superAdmin.text";
 import MadrasaSubscriptionCard from "../subscriptions/MadrasaSubscriptionCard";
 import EditMadrasaModal, { type EditSection } from "./EditMadrasaModal";
+import StudentLimitPanel from "./StudentLimitPanel";
 import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import type { Madrasa, MadrasaDetail, Plan } from "./madrasa.types";
@@ -93,7 +97,9 @@ export default function SuperAdminMadrasaDetailPage() {
   const [editing, setEditing] = useState<EditSection | "all" | null>(null);
   const [cleaning, setCleaning] = useState(false);
   const [cleanBusy, setCleanBusy] = useState(false);
+  const [suspending, setSuspending] = useState(false);
   const [subVersion, setSubVersion] = useState(0);
+  const sxt = useText(suspendText);
 
   const load = useCallback(async () => {
     if (!id) {
@@ -193,14 +199,44 @@ export default function SuperAdminMadrasaDetailPage() {
     plan_name: sub?.plan_name ?? null,
   };
 
-  const onToggleActive = async () => {
+  // Suspend asks for a reason (dialog); activate asks for a plain confirm.
+  const onToggleActive = () => {
+    if (active) {
+      setSuspending(true);
+      return;
+    }
+    const sx = getText(suspendText);
+    useConfirmStore.getState().show({
+      title: sx.activateTitle(m.name),
+      message: sx.activateMessage,
+      confirmText: ts.activate,
+      onConfirm: async () => {
+        setBusy(true);
+        try {
+          await activateMadrasa(m.id);
+          useToastStore.getState().show(sx.activated, "success");
+          await load();
+        } catch (err: any) {
+          logger.error("Activate failed:", err);
+          useToastStore.getState().show(err?.response?.data?.message || sx.failed, "error");
+        } finally {
+          setBusy(false);
+        }
+      },
+    });
+  };
+
+  const onSuspendConfirm = async (input: { reason: SuspensionReason; note?: string }) => {
+    const sx = getText(suspendText);
     setBusy(true);
     try {
-      if (active) await suspendMadrasa(m.id);
-      else await activateMadrasa(m.id);
+      await suspendMadrasa(m.id, input);
+      useToastStore.getState().show(sx.suspended, "success");
+      setSuspending(false);
       await load();
-    } catch (err) {
-      logger.error("Toggle active failed:", err);
+    } catch (err: any) {
+      logger.error("Suspend failed:", err);
+      useToastStore.getState().show(err?.response?.data?.message || sx.failed, "error");
     } finally {
       setBusy(false);
     }
@@ -313,6 +349,34 @@ export default function SuperAdminMadrasaDetailPage() {
           </div>
         </div>
       </SaPageHeader>
+
+      {!active && (
+        <section
+          role="status"
+          className="flex flex-wrap items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-100"
+        >
+          <CirclePause size={20} className="mt-0.5 shrink-0" aria-hidden="true" />
+          <div className="min-w-0 flex-1 space-y-1">
+            <p className="font-semibold">
+              {sxt.noticeTitle}
+              {m.suspension?.reason && <> · {sxt.reasons[m.suspension.reason] ?? m.suspension.reason}</>}
+              {m.suspension?.since && (
+                <span className="font-normal text-amber-800 dark:text-amber-300"> · {sxt.noticeSince(date(m.suspension.since))}</span>
+              )}
+            </p>
+            {m.suspension?.note && (
+              <p className="whitespace-pre-line text-amber-900 dark:text-amber-200">
+                <span className="font-medium">{sxt.noticeNote}:</span> {m.suspension.note}
+              </p>
+            )}
+          </div>
+          <Button onClick={onToggleActive} disabled={busy} className="!bg-emerald-600 hover:!bg-emerald-700">
+            {ts.activate}
+          </Button>
+        </section>
+      )}
+
+      {!websiteOnly && <StudentLimitPanel madrasaId={m.id} capacity={sub?.student_capacity} onChanged={load} />}
 
       {/* People */}
       <section aria-label={t.peopleSection} className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-6">
@@ -486,6 +550,15 @@ export default function SuperAdminMadrasaDetailPage() {
           busy={cleanBusy}
           onClose={() => !cleanBusy && setCleaning(false)}
           onConfirm={onCleanConfirm}
+        />
+      )}
+
+      {suspending && (
+        <SuspendMadrasaModal
+          madrasaName={m.name}
+          busy={busy}
+          onClose={() => !busy && setSuspending(false)}
+          onConfirm={onSuspendConfirm}
         />
       )}
 

@@ -22,7 +22,7 @@ export type NotificationEventKey = (typeof NOTIFICATION_EVENTS)[number];
 
 export const DEFAULT_NOTIFICATION_TEMPLATES: Record<NotificationEventKey, string> = {
   ADMISSION: "{name} কে {class} শ্রেণীতে ভর্তি করা হয়েছে। রোল: {roll}। ধন্যবাদ।",
-  INFO_UPDATE: "{name}-এর তথ্য হালনাগাদ করা হয়েছে। কোনো ভুল থাকলে অফিসে যোগাযোগ করুন।",
+  INFO_UPDATE: "{name}-এর তথ্য আপডেট করা হয়েছে। কোনো ভুল থাকলে অফিসে যোগাযোগ করুন।",
   FEE_PAYMENT: "{name}-এর পক্ষ থেকে {amount} টাকা ফি জমা নেওয়া হয়েছে। বকেয়া: {due} টাকা। ধন্যবাদ।",
   SALARY_PAYMENT: "{name}-এর {month} মাসের বেতন {amount} টাকা পরিশোধ করা হয়েছে। ধন্যবাদ।",
   RESULT_PUBLISHED: "{name}-এর {class} শ্রেণির {exam} পরীক্ষার ফলাফল প্রকাশিত হয়েছে। অভিভাবক পোর্টালে লগইন করে দেখুন।",

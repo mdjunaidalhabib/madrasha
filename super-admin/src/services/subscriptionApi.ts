@@ -52,6 +52,16 @@ export type SubscriptionSnapshot = {
   plan_status: string;
   student_limit: number;
   usage: { students: number; users: number };
+  /** Student-limit alert/enforcement (backend shared/subscription/student-limit.ts). */
+  student_capacity?: {
+    limit: number | null;
+    used: number;
+    remaining: number | null;
+    percent: number | null;
+    level: "OK" | "WARN_10" | "WARN_5" | "FULL" | "OVER";
+    enforced: boolean;
+    exempt_until: string | null;
+  };
   days_remaining: number | null;
   days_since_expiry: number | null;
   retention_warning_days: number;

@@ -79,7 +79,7 @@ const LISTS: Record<string, string> = {
 };
 const COUNTS: Record<string, string> = {
   created: "তৈরি হয়েছে",
-  updated: "হালনাগাদ হয়েছে",
+  updated: "আপডেট হয়েছে",
   deleted: "মুছে ফেলা হয়েছে",
   affectedRows: "প্রভাবিত রেকর্ড",
   count: "মোট রেকর্ড",

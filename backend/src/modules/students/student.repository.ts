@@ -226,8 +226,8 @@ export class StudentRepository {
   }
 
   /** Flips the Expel status (`isActive`) without moving the record to Trash. */
-  setActiveStatus(id: number, madrasaId: number, isActive: number) {
-    return prisma.student.updateMany({
+  setActiveStatus(id: number, madrasaId: number, isActive: number, tx?: TransactionClient) {
+    return (tx ?? prisma).student.updateMany({
       where: { id, madrasaId, deletedAt: null },
       data: { isActive },
     });

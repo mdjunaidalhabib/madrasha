@@ -95,8 +95,8 @@ export const attendanceAnalyticsText = defineText({
       hours: (h: string, m: string) => `${h} ঘ ${m} মি`,
       totals: "মোট",
       apply: "বেতনে প্রয়োগ করুন",
-      applyHint: "শুধু 'অপেক্ষমাণ' বেতন রেকর্ড থাকা {{teacher}}দের কর্তন হালনাগাদ হবে",
-      staffNoApply: "কর্মচারীদের বেতন রেকর্ড এই পাতা থেকে হালনাগাদ হয় না - তালিকাটি শুধু তথ্যের জন্য",
+      applyHint: "শুধু 'অপেক্ষমাণ' বেতন রেকর্ড থাকা {{teacher}}দের কর্তন আপডেট হবে",
+      staffNoApply: "কর্মচারীদের বেতন রেকর্ড এই পাতা থেকে আপডেট হয় না - তালিকাটি শুধু তথ্যের জন্য",
       nothingToApply: "প্রয়োগ করার মতো কোনো অপেক্ষমাণ রেকর্ড নেই",
       confirmTitle: "বেতনে কর্তন প্রয়োগ",
       confirmMessage: (n: string, total: string) =>
@@ -105,7 +105,7 @@ export const attendanceAnalyticsText = defineText({
       cancel: "বাতিল",
       applying: "প্রয়োগ হচ্ছে...",
       resultTitle: "ফলাফল",
-      applied: (n: string) => `${n} জনের রেকর্ড হালনাগাদ হয়েছে`,
+      applied: (n: string) => `${n} জনের রেকর্ড আপডেট হয়েছে`,
       skipped: (n: string) => `${n} জন বাদ পড়েছে`,
       skippedReason: "কারণ",
       skipReasons: {

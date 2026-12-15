@@ -16,6 +16,7 @@ import {
   startAttendanceDeviceJobs,
   startOnlineClassReminderJob,
 } from "./bootstrap";
+import { startSubscriptionExpiryReminderJob } from "../modules/super-admin/subscription-expiry-reminder.job";
 
 async function start() {
   registerProcessSafetyNets();
@@ -36,6 +37,7 @@ async function start() {
   startSmsQueueWorker();
   startAttendanceDeviceJobs();
   startOnlineClassReminderJob();
+  startSubscriptionExpiryReminderJob();
 }
 
 start();

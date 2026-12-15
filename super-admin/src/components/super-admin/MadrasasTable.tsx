@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import { SkeletonList, SkeletonTable } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { commonText, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { superAdminText } from "./superAdmin.text";
+import { suspendText } from "./suspend.text";
 import InstitutionTypeBadge from "./InstitutionTypeBadge";
 import ServicePackageBadge from "./ServicePackageBadge";
 import { madrasasText } from "../../features/super-admin/madrasa-management/madrasas.text";
@@ -35,6 +36,7 @@ export default function MadrasasTable({
   const t = useText(superAdminText);
   const tm = useText(madrasasText);
   const c = useText(commonText);
+  const sx = useText(suspendText);
   const lang = useLang();
   const allSelected = items.length > 0 && items.every((m) => selectedIds.has(m.id));
   const n = (v: number | undefined) => formatNumber(v ?? 0, lang);
@@ -71,7 +73,13 @@ export default function MadrasasTable({
     m.is_active ? (
       <span className="inline-block rounded-full bg-green-50 px-2 py-0.5 text-xs font-semibold text-green-700 dark:bg-green-950/40 dark:text-green-400">{c.active}</span>
     ) : (
-      <span className="inline-block rounded-full bg-red-50 px-2 py-0.5 text-xs font-semibold text-red-700 dark:bg-red-950/40 dark:text-red-400">{c.inactive}</span>
+      <span
+        title={m.suspension?.reason ? `${sx.reasons[m.suspension.reason] ?? m.suspension.reason}${m.suspension.note ? ` — ${m.suspension.note}` : ""}` : undefined}
+        className="inline-block rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+      >
+        {c.inactive}
+        {m.suspension?.reason && <span className="font-normal"> · {sx.reasons[m.suspension.reason] ?? m.suspension.reason}</span>}
+      </span>
     );
 
   const people = [

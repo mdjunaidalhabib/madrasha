@@ -17,7 +17,7 @@ const fields: Record<string, string> = {
   roleId: "রোল আইডি", role_id: "রোল আইডি", customDomain: "কাস্টম ডোমেইন", custom_domain: "কাস্টম ডোমেইন",
   admin_domain: "অ্যাডমিন ডোমেইন", adminDomain: "অ্যাডমিন ডোমেইন", amount: "পরিমাণ", price: "মূল্য",
   durationDays: "মেয়াদ (দিন)", duration_days: "মেয়াদ (দিন)", start_date: "শুরুর তারিখ", end_date: "শেষ তারিখ",
-  reason: "কারণ", note: "মন্তব্য", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য",
+  reason: "কারণ", note: "মন্তব্য", suspensionReason: "স্থগিতের কারণ", suspensionNote: "স্থগিতের নোট", suspendedAt: "স্থগিতের সময়", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য",
   channel: "মাধ্যম", quantity: "পরিমাণ", credits: "ক্রেডিট", credit: "ক্রেডিট", unit_price: "একক মূল্য",
   sortOrder: "ক্রম", sort_order: "ক্রম", url: "লিংক", type: "ধরন", mode: "ক্লিনের ধরন",
   enabled: "চালু", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
@@ -35,7 +35,15 @@ const fields: Record<string, string> = {
   host: "সার্ভারের ঠিকানা", port: "পোর্ট", secure: "নিরাপদ সংযোগ", from_email: "প্রেরকের ইমেইল",
   from_name: "প্রেরকের নাম", sender_id: "প্রেরকের আইডি", senderId: "প্রেরকের আইডি",
   theme_key: "থিম", allowed: "অনুমোদিত", success: "সফল", connected: "সংযুক্ত", configured: "কনফিগার করা আছে",
-  ok: "সফল", count: "রেকর্ডের সংখ্যা", created: "তৈরি হয়েছে", updated: "হালনাগাদ হয়েছে", deleted: "মুছে ফেলা হয়েছে",
+  ok: "সফল", count: "রেকর্ডের সংখ্যা", created: "তৈরি হয়েছে", updated: "আপডেট হয়েছে", deleted: "মুছে ফেলা হয়েছে",
+};
+
+// Institution suspension reasons (see shared/subscription/suspension.ts).
+const SUSPENSION_REASON_LABELS: Record<string, string> = {
+  PAYMENT_DUE: "বকেয়া পেমেন্ট",
+  OWNER_REQUEST: "প্রতিষ্ঠানের অনুরোধে",
+  POLICY_VIOLATION: "ব্যবহার নীতিমালা ভঙ্গ",
+  OTHER: "অন্যান্য",
 };
 
 export function safePlatformFields(value: unknown, depth = 0): Record<string, unknown> {
@@ -47,6 +55,7 @@ export function safePlatformFields(value: unknown, depth = 0): Record<string, un
     if (item === null || typeof item === "boolean" || typeof item === "number") result[label] = item;
     else if (item instanceof Date) result[label] = item.toISOString();
     else if (typeof item === "object" && "toNumber" in item && typeof item.toNumber === "function") result[label] = item.toNumber();
+    else if (typeof item === "string" && (key === "reason" || key === "suspensionReason") && SUSPENSION_REASON_LABELS[item]) result[label] = SUSPENSION_REASON_LABELS[item];
     else if (typeof item === "string" && !/^(data:|Bearer\s)/i.test(item)) result[label] = item.slice(0, 1000);
     else if (Array.isArray(item)) {
       result[label] = item.slice(0, 100).map((entry) => typeof entry === "object" && entry !== null
@@ -81,7 +90,7 @@ async function snapshot(path: string, id: number | null) {
     return prisma.role.findUnique({ where: { id }, select: { id: true, nameBn: true } });
   }
   if (/^super\/madrasas(?:\/(activate|suspend|restore|permanent|clean|assign-plan|renew|status|theme|reset|donations))?$/.test(entity)) {
-    return prisma.madrasa.findUnique({ where: { id }, select: { id: true, madrasaNo: true, name: true, slug: true, isActive: true, deletedAt: true, websiteStatus: true, customDomain: true, adminDomain: true, studentLimit: true, userLimit: true } });
+    return prisma.madrasa.findUnique({ where: { id }, select: { id: true, madrasaNo: true, name: true, slug: true, isActive: true, suspensionReason: true, suspensionNote: true, deletedAt: true, websiteStatus: true, customDomain: true, adminDomain: true, studentLimit: true, userLimit: true } });
   }
   if (/^super\/plans(?:\/(toggle|restore|permanent))?$/.test(entity)) return prisma.plan.findUnique({ where: { id }, select: { id: true, name: true, price: true, isActive: true, deletedAt: true } });
   if (/^super\/admins/.test(entity)) return prisma.superAdmin.findUnique({ where: { id }, select: { id: true, name: true, email: true, isActive: true } });

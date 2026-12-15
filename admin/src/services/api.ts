@@ -4,6 +4,7 @@ import { attachLanguageHeader, getLang, getText, localizeDigits } from "@madrash
 import { servicesText } from "./services.text";
 import { useAuthStore } from "../store/authStore";
 import { usePlanStore } from "../store/planStore";
+import { tenantBlockFromError } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
@@ -235,8 +236,13 @@ api.interceptors.response.use(
     const belongsToSession = currentAuth.token &&
       originalRequest?.headers?.Authorization === `Bearer ${currentAuth.token}` &&
       originalRequest?.headers?.["X-Madrasa-Slug"] === currentAuth.madrasaSlug;
+    // A manual suspension (TENANT_SUSPENDED) is handled the same way: the
+    // session stays, and PlanAccessBoundary shows the suspended screen (reason
+    // to the account owner, a neutral note to staff) instead of a logout.
     if (status === 423 && (
-      err.response?.data?.code === "SUBSCRIPTION_EXPIRED" || err.response?.data?.code === "SUBSCRIPTION_NONE"
+      err.response?.data?.code === "SUBSCRIPTION_EXPIRED" ||
+      err.response?.data?.code === "SUBSCRIPTION_NONE" ||
+      err.response?.data?.code === "TENANT_SUSPENDED"
     )) {
       if (belongsToSession) {
         clearGetCache();
@@ -353,7 +359,7 @@ api.interceptors.response.use(
         try {
           window.sessionStorage.setItem(
             TENANT_BLOCK_STORAGE_KEY,
-            JSON.stringify({ status, message: err?.response?.data?.message }),
+            JSON.stringify(tenantBlockFromError(err)),
           );
         } catch {
           // ignore storage errors (e.g. private browsing mode)

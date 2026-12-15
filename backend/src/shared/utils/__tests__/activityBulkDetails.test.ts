@@ -151,7 +151,7 @@ describe("activity bulk describers", () => {
       .mockResolvedValueOnce([{ id: 1, nameBn: "আব্দুল্লাহ", roll: 1, registrationNo: null, classId: 10 }]);
     const text = await describe_("students/names", { before });
     expect(text?.split("\n")).toEqual([
-      "মোট 1 জন শিক্ষার্থীর নাম হালনাগাদ করা হয়েছে",
+      "মোট 1 জন শিক্ষার্থীর নাম আপডেট করা হয়েছে",
       "• শ্রেণি: নাহবেমীর — 1 জন",
       "    1. আব্দুল্লাহ (রোল: 1)",
       "        নাম (বাংলা): আব্দুল্লা → আব্দুল্লাহ",

@@ -6,7 +6,7 @@ export const deviceCardsText = defineText({
     progPinsTitle: "পিন বরাদ্দ চলছে",
     progPinsStepAll: "পিন বরাদ্দ করা হচ্ছে",
     progPinsStepClass: (name: string, i: string, total: string) => `${i}/${total} — ${name}`,
-    progPinsStepRefresh: "হালনাগাদ তালিকা লোড করা হচ্ছে",
+    progPinsStepRefresh: "আপডেট তালিকা লোড করা হচ্ছে",
     title: "কার্ড এনরোলমেন্ট",
     subtitle:
       "প্রত্যেকের ডিভাইস আইডি স্বয়ংক্রিয়ভাবে তৈরি হয়। কার্ড যুক্ত করতে \"মেশিনে কার্ড দিন\" চাপুন, তারপর কার্ডটি K40 মেশিনে ছোঁয়ান — নম্বর নিজে থেকেই যুক্ত হবে।",

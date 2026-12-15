@@ -5,6 +5,7 @@ import { logger } from "../../shared/logger/logger";
 import { notificationService } from "../notifications/notification.service";
 import { resultPanelRepository, ResultPanelRepository } from "./result-panel.repository";
 import { logActivity } from "../../shared/utils/activity.util";
+import { describeRecalculation } from "./recalc-activity";
 import { hasFullMarksAuthority } from "../../shared/utils/rbac.util";
 import { resultWorkflowService } from "./result-workflow.service";
 import { assertExamCoversClass } from "../ExamPanel/exam-scope";
@@ -479,7 +480,8 @@ export class ResultPanelService {
     madrasaId: number,
     master: { id: number; examId: number; classId: number; status: ResultPublishStatus },
     grading: MadrasaGradingConfig,
-    opts: { apply: boolean; actorId: number | null; reason: string },
+    // log: false = the caller writes one summary row for the whole run.
+    opts: { apply: boolean; actorId: number | null; reason: string; log?: boolean },
   ): Promise<RecalcCoreOutcome> {
     const isFinal = FINAL_RESULT_STATUSES.has(master.status);
     const base = {
@@ -565,19 +567,21 @@ export class ResultPanelService {
       );
     }
 
-    await logActivity({
-      madrasa_id: madrasaId,
-      user_id: opts.actorId,
-      action: "RECALCULATE",
-      entity: "results/recalculate",
-      entity_id: master.id,
-      details: JSON.stringify({
-        reason: opts.reason,
-        previous_status: master.status,
-        changed_students: changed,
-        total_students: rows.length,
-      }),
-    });
+    if (opts.log !== false) {
+      await logActivity({
+        madrasa_id: madrasaId,
+        user_id: opts.actorId,
+        action: "RECALCULATE",
+        entity: "results/recalculate",
+        entity_id: master.id,
+        details: JSON.stringify({
+          reason: opts.reason,
+          previous_status: master.status,
+          changed_students: changed,
+          total_students: rows.length,
+        }),
+      });
+    }
 
     return { ...sized, outcome: "UPDATED" };
   }
@@ -631,6 +635,7 @@ export class ResultPanelService {
           apply: !dryRun && (!isFinal || includePublished),
           actorId,
           reason,
+          log: false,
         });
         results.push({ ...core, ...labels });
       } catch (err) {
@@ -662,6 +667,20 @@ export class ResultPanelService {
         .filter((r) => r.outcome === "UPDATED" || r.outcome === "WOULD_UPDATE")
         .reduce((sum, r) => sum + r.changed_students, 0),
     };
+
+    // ONE readable log row for the whole run (which exam/class changed and
+    // for how many students), only when something was actually written or
+    // failed - a preview or a no-change run touched nothing.
+    if (!dryRun && (totals.updated > 0 || totals.failed > 0)) {
+      await logActivity({
+        madrasa_id: madrasaId,
+        user_id: actorId,
+        action: "RECALCULATE",
+        entity: "results/recalculate",
+        entity_id: single || null,
+        details: describeRecalculation(results, reason),
+      });
+    }
 
     return { dry_run: dryRun, include_published: includePublished, totals, results };
   }
@@ -1088,7 +1107,7 @@ export class ResultPanelService {
     // changes).
     if (master.status === RESULT_STATUS.PUBLISHED) {
       throw new ConflictError(
-        t({ bn: "এই ফলাফল ইতিমধ্যে প্রকাশিত হয়ে গেছে — নম্বর বদলাতে 'ফলাফল সংশোধন' (correction) এবং ফেল মার্ক/গ্রেড বদলের পর হালনাগাদ করতে 'পুনঃগণনা' ব্যবহার করুন।", en: "This result is already published — use 'result correction' to change marks and 'recalculate' to refresh it after changing fail marks/grades." }),
+        t({ bn: "এই ফলাফল ইতিমধ্যে প্রকাশিত হয়ে গেছে — নম্বর বদলাতে 'ফলাফল সংশোধন' (correction) এবং ফেল মার্ক/গ্রেড বদলের পর আপডেট করতে 'পুনঃগণনা' ব্যবহার করুন।", en: "This result is already published — use 'result correction' to change marks and 'recalculate' to refresh it after changing fail marks/grades." }),
       );
     }
 

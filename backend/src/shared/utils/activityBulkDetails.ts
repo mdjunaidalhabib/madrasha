@@ -272,7 +272,7 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
       return describeStudentsByClass(
         madrasaId,
         [...changes.keys()],
-        `মোট ${changes.size} জন শিক্ষার্থীর নাম হালনাগাদ করা হয়েছে`,
+        `মোট ${changes.size} জন শিক্ষার্থীর নাম আপডেট করা হয়েছে`,
         undefined,
         changes,
       );
@@ -286,13 +286,13 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
       const preview = list(response?.preview);
       if (!preview.length) return null;
       const notes = new Map(
-        preview.map((p) => [Number(p.id), p.action === "update" ? "আগে থেকেই ছিল, হালনাগাদ" : "নতুন"] as const),
+        preview.map((p) => [Number(p.id), p.action === "update" ? "আগে থেকেই ছিল, আপডেট" : "নতুন"] as const),
       );
       const updated = preview.filter((p) => p.action === "update").length;
       return describeTeachersByDivision(
         madrasaId,
         ids(preview.map((p) => p.id)),
-        `মোট ${preview.length} জন শিক্ষক একসাথে যোগ করা হয়েছে (নতুন: ${preview.length - updated}, হালনাগাদ: ${updated})`,
+        `মোট ${preview.length} জন শিক্ষক একসাথে যোগ করা হয়েছে (নতুন: ${preview.length - updated}, আপডেট: ${updated})`,
         notes,
       );
     },
@@ -311,7 +311,7 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
         field === "divisionId" ? names.divisions.get(Number(v)) ?? showValue(v) : showValue(v);
 
       const lines = [
-        `মোট ${preview.length} সারি — হালনাগাদ: ${response?.updated ?? updatedRows.length}, অপরিবর্তিত: ${response?.unchanged ?? 0}, বাদ পড়েছে: ${response?.skipped ?? 0}`,
+        `মোট ${preview.length} সারি — আপডেট: ${response?.updated ?? updatedRows.length}, অপরিবর্তিত: ${response?.unchanged ?? 0}, বাদ পড়েছে: ${response?.skipped ?? 0}`,
       ];
       for (const row of updatedRows) {
         lines.push(`• ${row.name ?? `আইডি ${row.id}`}`);
@@ -499,7 +499,7 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
         .filter((r) => range(old.get(r.classId)) !== range(r))
         .map((r, i) => `    ${i + 1}. ${linkName(r, r.class)}: ${range(old.get(r.classId))} → ${range(r)}`);
       if (!lines.length) return `${old.size} টি শ্রেণির রেজি. নম্বরের ব্লক সংরক্ষণ করা হয়েছে — কোনো পরিবর্তন হয়নি`;
-      return [`মোট ${lines.length} টি শ্রেণির রেজি. নম্বরের ব্লক হালনাগাদ করা হয়েছে`, ...lines].join("\n");
+      return [`মোট ${lines.length} টি শ্রেণির রেজি. নম্বরের ব্লক আপডেট করা হয়েছে`, ...lines].join("\n");
     },
   },
 

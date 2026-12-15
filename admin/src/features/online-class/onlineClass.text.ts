@@ -61,7 +61,7 @@ export const onlineClassText = defineText({
       retry: "আবার চেষ্টা করুন",
       loadFailed: "তথ্য লোড করা যায়নি",
       refresh: "রিফ্রেশ",
-      updatedAt: (time: string) => `হালনাগাদ ${time}`,
+      updatedAt: (time: string) => `আপডেট ${time}`,
       dash: "—",
       period: {
         dawn: "ভোর",
@@ -113,7 +113,7 @@ export const onlineClassText = defineText({
       emptyFiltered: "এই ফিল্টারে কোনো ক্লাস মেলেনি",
       clearFilters: "ফিল্টার মুছুন",
       reminderNote:
-        "যেসব ক্লাসে SMS রিমাইন্ডার চালু, সেগুলো শুরুর ১৫ মিনিট আগে সংশ্লিষ্ট {{class}}র অভিভাবকদের SMS যাবে। তালিকা প্রতি ৪৫ সেকেন্ডে নিজে থেকে হালনাগাদ হয়।",
+        "যেসব ক্লাসে SMS রিমাইন্ডার চালু, সেগুলো শুরুর ১৫ মিনিট আগে সংশ্লিষ্ট {{class}}র অভিভাবকদের SMS যাবে। তালিকা প্রতি ৪৫ সেকেন্ডে নিজে থেকে আপডেট হয়।",
       pageOf: (p: string, total: string) => `পৃষ্ঠা ${p} / ${total}`,
       cancelModal: {
         title: "ক্লাস বাতিল করুন",
@@ -139,7 +139,7 @@ export const onlineClassText = defineText({
       titleNew: "নতুন অনলাইন ক্লাস",
       titleEdit: "অনলাইন ক্লাস সম্পাদনা",
       subtitleNew: "{{class}}, সময় আর মিটিং লিংক দিন — রিমাইন্ডার, “যোগ দিন” বাটন আর হাজিরা নিজে থেকে চলবে।",
-      subtitleEdit: "সময়, লিংক বা নিয়ম বদলান — অভিভাবক পোর্টালে সাথে সাথে হালনাগাদ হবে।",
+      subtitleEdit: "সময়, লিংক বা নিয়ম বদলান — অভিভাবক পোর্টালে সাথে সাথে আপডেট হবে।",
       sections: {
         info: "ক্লাসের তথ্য",
         schedule: "সময়সূচি",
@@ -199,7 +199,7 @@ export const onlineClassText = defineText({
       saving: "সংরক্ষণ হচ্ছে...",
       cancel: "বাতিল",
       created: (n: string) => `${n}টি ক্লাস তৈরি হয়েছে`,
-      updated: "ক্লাস হালনাগাদ হয়েছে",
+      updated: "ক্লাস আপডেট হয়েছে",
       noChanges: "কোনো পরিবর্তন করা হয়নি",
       previewTitle: "অভিভাবক পোর্টালে যেভাবে দেখাবে",
       join: "যোগ দিন",
@@ -254,7 +254,7 @@ export const onlineClassText = defineText({
       markAllTitle: "সবাইকে উপস্থিত করবেন?",
       markAllConfirm: (n: string) => `যারা এখনো উপস্থিত বা দেরিতে নয়, এমন ${n} জনকে উপস্থিত করা হবে।`,
       nothingToMark: "সবাই আগেই উপস্থিত",
-      attendanceSaved: "হাজিরা হালনাগাদ হয়েছে",
+      attendanceSaved: "হাজিরা আপডেট হয়েছে",
       notifyAbsent: "অনুপস্থিতদের অভিভাবককে SMS",
       notifyTitle: "অভিভাবককে SMS পাঠাবেন?",
       notifyConfirm: (n: string) => `${n} জন অনুপস্থিত {{student}}র অভিভাবককে SMS যাবে। খরচ SMS ব্যালেন্স থেকে কাটা হবে।`,

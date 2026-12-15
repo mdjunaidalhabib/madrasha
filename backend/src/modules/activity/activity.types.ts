@@ -13,6 +13,8 @@ export interface ActivityLogRow {
   name: string | null;
   // The acting user's role, displayed alongside their name.
   role_name: string | null;
+  // The acting user's profile photo (users.photo_url), if they set one.
+  photo_url: string | null;
 }
 
 export interface ActivityLogQuery {

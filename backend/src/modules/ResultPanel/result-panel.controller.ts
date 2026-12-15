@@ -85,6 +85,11 @@ export const recalculateResults = async (req: Request, res: Response) => {
       includePublished: Boolean(req.body?.include_published),
       dryRun: Boolean(req.body?.dry_run),
     });
+    // The service logs a real change itself; a preview (dry run) or a run
+    // that changed nothing must not leave a vague auto-logged row behind.
+    if (result.dry_run || (result.totals.updated === 0 && result.totals.failed === 0)) {
+      res.locals.skipActivityLog = true;
+    }
     res.json({ success: true, ...result });
   } catch (error) {
     respondError(res, error, "recalculateResults error:", "Failed to recalculate results");

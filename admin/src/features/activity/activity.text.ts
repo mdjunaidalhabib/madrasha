@@ -149,7 +149,7 @@ const ENTITY_NOUNS: Record<"bn" | "en", Record<string, string>> = {
 const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "staff|DELETE", bn: "স্টাফ ট্র্যাশে সরানো হয়েছে", en: "Staff moved to trash" },
   { key: "staff/bulk|CREATE", bn: "একাধিক স্টাফ যোগ করা হয়েছে", en: "Staff added in bulk" },
-  { key: "staff/names|UPDATE", bn: "স্টাফদের নাম হালনাগাদ করা হয়েছে", en: "Staff names updated" },
+  { key: "staff/names|UPDATE", bn: "স্টাফদের নাম আপডেট করা হয়েছে", en: "Staff names updated" },
   { key: "sessions/set-current|UPDATE", bn: "চলমান শিক্ষাবর্ষ নির্ধারণ করা হয়েছে", en: "Current session selected" },
   { key: "attendance-sessions/mark|CREATE", bn: "সেশন অনুযায়ী হাজিরা দেওয়া হয়েছে", en: "Session attendance marked" },
   { key: "attendance-leaves/approve|CREATE", bn: "ছুটির আবেদন অনুমোদন করা হয়েছে", en: "Leave approved" },
@@ -157,7 +157,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "attendance-leaves/cancel|CREATE", bn: "ছুটির আবেদন বাতিল করা হয়েছে", en: "Leave cancelled" },
   { key: "attendance-devices/devices/rotate-key|CREATE", bn: "ডিভাইসের সংযোগ কী পরিবর্তন করা হয়েছে", en: "Device connection key rotated" },
   { key: "attendance-devices/devices/request-test|CREATE", bn: "ডিভাইস পরীক্ষার অনুরোধ করা হয়েছে", en: "Device test requested" },
-  { key: "attendance-devices/mappings|UPDATE", bn: "ডিভাইসের শিক্ষার্থী ম্যাপিং হালনাগাদ করা হয়েছে", en: "Device student mapping updated" },
+  { key: "attendance-devices/mappings|UPDATE", bn: "ডিভাইসের শিক্ষার্থী ম্যাপিং আপডেট করা হয়েছে", en: "Device student mapping updated" },
   { key: "billing/purchase-requests|CREATE", bn: "প্যাকেজ কেনার অনুরোধ করা হয়েছে", en: "Package purchase requested" },
   { key: "billing/sms/preview|CREATE", bn: "এসএমএস খরচের প্রিভিউ দেখা হয়েছে", en: "SMS cost previewed" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.VERSION_RESTORE", bn: "টেমপ্লেটের পূর্বের সংস্করণ ফিরিয়ে আনা হয়েছে", en: "Template version restored" },
@@ -176,7 +176,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   },
   {
     key: "fee-structures/exam-fees|UPDATE",
-    bn: "পরীক্ষার ফি-এর পরিমাণ হালনাগাদ করা হয়েছে",
+    bn: "পরীক্ষার ফি-এর পরিমাণ আপডেট করা হয়েছে",
     en: "Exam fee amounts updated",
   },
   {
@@ -206,11 +206,11 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   },
   {
     key: "madrasa-books/miyari|UPDATE",
-    bn: "মিয়ারি {{subject}} হালনাগাদ করা হয়েছে",
+    bn: "মিয়ারি {{subject}} আপডেট করা হয়েছে",
     en: "Standard subjects updated",
   },
   { key: "auth/change-password|CREATE", bn: "পাসওয়ার্ড পরিবর্তন করা হয়েছে", en: "Password changed" },
-  { key: "auth/me|UPDATE", bn: "নিজের প্রোফাইল হালনাগাদ করা হয়েছে", en: "Own profile updated" },
+  { key: "auth/me|UPDATE", bn: "নিজের প্রোফাইল আপডেট করা হয়েছে", en: "Own profile updated" },
   { key: "auth/unlock|CREATE", bn: "স্ক্রিন আনলক করা হয়েছে", en: "Screen unlocked" },
   { key: "uploads/image|CREATE", bn: "ছবি আপলোড করা হয়েছে", en: "Image uploaded" },
   { key: "uploads/image|DELETE", bn: "ছবি মুছে ফেলা হয়েছে", en: "Image deleted" },
@@ -247,7 +247,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   // Students
   { key: "students/admission|CREATE", bn: "নতুন {{student}} ভর্তি করা হয়েছে", en: "{{student}} admitted" },
   { key: "students/admission/bulk|CREATE", bn: "একাধিক {{student}} একসাথে (বাল্ক) ভর্তি করা হয়েছে", en: "{{student}}s bulk admitted" },
-  { key: "students/bulk-update|CREATE", bn: "একাধিক {{student}}র তথ্য একসাথে হালনাগাদ করা হয়েছে", en: "{{student}}s bulk updated" },
+  { key: "students/bulk-update|CREATE", bn: "একাধিক {{student}}র তথ্য একসাথে আপডেট করা হয়েছে", en: "{{student}}s bulk updated" },
   { key: "students/approve|UPDATE", bn: "{{student}}র ভর্তি অনুমোদন করা হয়েছে", en: "{{student}} admission approved" },
   { key: "students/reject|UPDATE", bn: "{{student}}র ভর্তি বাতিল করা হয়েছে", en: "{{student}} admission rejected" },
   {
@@ -273,7 +273,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
     en: "Rejected admissions bulk re-approved",
   },
   { key: "students/admission/rejected-bulk|DELETE", bn: "একাধিক বাতিল হওয়া ভর্তি আবেদন মুছে ফেলা হয়েছে", en: "Rejected applications bulk deleted" },
-  { key: "students/names|UPDATE", bn: "একাধিক {{student}}র নাম একসাথে হালনাগাদ করা হয়েছে", en: "{{student}} names bulk updated" },
+  { key: "students/names|UPDATE", bn: "একাধিক {{student}}র নাম একসাথে আপডেট করা হয়েছে", en: "{{student}} names bulk updated" },
   { key: "exam-attendance/bulk|CREATE", bn: "পরীক্ষার হাজিরা একসাথে দেওয়া হয়েছে", en: "Exam attendance bulk marked" },
   { key: "invoices/exam-fee/bulk-pay|CREATE", bn: "পরীক্ষার ফি একসাথে গ্রহণ করা হয়েছে", en: "Exam fees collected in bulk" },
   { key: "account|DELETE", bn: "আয়-ব্যয়ের একাধিক এন্ট্রি একসাথে মুছে ফেলা হয়েছে", en: "Income/expense entries bulk deleted" },
@@ -281,7 +281,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
 
   // Teachers
   { key: "teachers/bulk|CREATE", bn: "একাধিক {{teacher}} একসাথে (বাল্ক) যোগ করা হয়েছে", en: "{{teacher}}s bulk added" },
-  { key: "teachers/bulk-update|CREATE", bn: "একাধিক {{teacher}}ের তথ্য একসাথে হালনাগাদ করা হয়েছে", en: "{{teacher}}s bulk updated" },
+  { key: "teachers/bulk-update|CREATE", bn: "একাধিক {{teacher}}ের তথ্য একসাথে আপডেট করা হয়েছে", en: "{{teacher}}s bulk updated" },
 
   // Teacher assignments
   { key: "teacher-assignments/delete|CREATE", bn: "{{teacher}} বণ্টন মুছে ফেলা হয়েছে", en: "{{teacher}} assignment deleted" },
@@ -298,10 +298,10 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
 
   // Library
   { key: "library/categories|CREATE", bn: "লাইব্রেরি ক্যাটাগরি যোগ করা হয়েছে", en: "Library category added" },
-  { key: "library/categories|UPDATE", bn: "লাইব্রেরি ক্যাটাগরি হালনাগাদ করা হয়েছে", en: "Library category updated" },
+  { key: "library/categories|UPDATE", bn: "লাইব্রেরি ক্যাটাগরি আপডেট করা হয়েছে", en: "Library category updated" },
   { key: "library/categories|DELETE", bn: "লাইব্রেরি ক্যাটাগরি মুছে ফেলা হয়েছে", en: "Library category deleted" },
   { key: "library/books|CREATE", bn: "লাইব্রেরিতে বই যোগ করা হয়েছে", en: "Library book added" },
-  { key: "library/books|UPDATE", bn: "বইয়ের তথ্য হালনাগাদ করা হয়েছে", en: "Library book updated" },
+  { key: "library/books|UPDATE", bn: "বইয়ের তথ্য আপডেট করা হয়েছে", en: "Library book updated" },
   { key: "library/books|DELETE", bn: "বই মুছে ফেলা হয়েছে", en: "Library book deleted" },
   { key: "library/borrow-records|CREATE", bn: "বই ইস্যু করা হয়েছে", en: "Book issued" },
   { key: "library/borrow-records/return|CREATE", bn: "বই ফেরত নেওয়া হয়েছে", en: "Book returned" },
@@ -311,27 +311,27 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
 
   // Online class (অনলাইন ক্লাস)
   { key: "online-classes|CREATE", bn: "অনলাইন ক্লাস তৈরি করা হয়েছে", en: "Online class scheduled" },
-  { key: "online-classes|UPDATE", bn: "অনলাইন ক্লাস হালনাগাদ করা হয়েছে", en: "Online class updated" },
+  { key: "online-classes|UPDATE", bn: "অনলাইন ক্লাস আপডেট করা হয়েছে", en: "Online class updated" },
   { key: "online-classes|DELETE", bn: "অনলাইন ক্লাস মুছে ফেলা হয়েছে", en: "Online class deleted" },
   { key: "online-classes/preview|CREATE", bn: "অনলাইন ক্লাসের সময়সূচি প্রিভিউ দেখা হয়েছে", en: "Online class schedule previewed" },
   { key: "online-classes/cancel|CREATE", bn: "অনলাইন ক্লাস বাতিল করা হয়েছে", en: "Online class cancelled" },
   { key: "online-classes/restore|CREATE", bn: "বাতিল অনলাইন ক্লাস আবার চালু করা হয়েছে", en: "Online class restored" },
-  { key: "online-classes/attendance|UPDATE", bn: "অনলাইন ক্লাসের হাজিরা হালনাগাদ করা হয়েছে", en: "Online class attendance updated" },
+  { key: "online-classes/attendance|UPDATE", bn: "অনলাইন ক্লাসের হাজিরা আপডেট করা হয়েছে", en: "Online class attendance updated" },
   { key: "online-classes/notify-absent|CREATE", bn: "অনলাইন ক্লাসে অনুপস্থিতদের অভিভাবককে SMS পাঠানো হয়েছে", en: "Absent guardians notified (online class)" },
-  { key: "online-classes/recording|UPDATE", bn: "অনলাইন ক্লাসের রেকর্ডিং লিংক হালনাগাদ করা হয়েছে", en: "Online class recording updated" },
+  { key: "online-classes/recording|UPDATE", bn: "অনলাইন ক্লাসের রেকর্ডিং লিংক আপডেট করা হয়েছে", en: "Online class recording updated" },
   { key: "online-classes/materials|CREATE", bn: "অনলাইন ক্লাসে উপকরণ যোগ করা হয়েছে", en: "Online class material added" },
   { key: "online-classes/materials|DELETE", bn: "অনলাইন ক্লাসের উপকরণ মুছে ফেলা হয়েছে", en: "Online class material deleted" },
 
   // Settings
-  { key: "settings/branding|UPDATE", bn: "ব্র্যান্ডিং সেটিংস হালনাগাদ করা হয়েছে", en: "Branding settings updated" },
+  { key: "settings/branding|UPDATE", bn: "ব্র্যান্ডিং সেটিংস আপডেট করা হয়েছে", en: "Branding settings updated" },
   { key: "settings/branding/logo|DELETE", bn: "লোগো মুছে ফেলা হয়েছে", en: "Logo removed" },
   { key: "settings/branding/banner|DELETE", bn: "ব্যানার মুছে ফেলা হয়েছে", en: "Banner removed" },
   { key: "settings/branding/watermark|DELETE", bn: "ওয়াটারমার্ক মুছে ফেলা হয়েছে", en: "Watermark removed" },
-  { key: "settings/document-templates|UPDATE", bn: "ডকুমেন্ট টেমপ্লেট সেটিংস হালনাগাদ করা হয়েছে", en: "Document template settings updated" },
-  { key: "settings/id-card-design|UPDATE", bn: "আইডি কার্ডের ডিজাইন হালনাগাদ করা হয়েছে", en: "ID card design updated" },
-  { key: "settings/admit-card-design|UPDATE", bn: "এডমিট কার্ডের ডিজাইন হালনাগাদ করা হয়েছে", en: "Admit card design updated" },
-  { key: "settings/letter-design|UPDATE", bn: "চিঠির ডিজাইন হালনাগাদ করা হয়েছে", en: "Letter design updated" },
-  { key: "settings/book-label-design|UPDATE", bn: "বই-লেবেলের ডিজাইন হালনাগাদ করা হয়েছে", en: "Book label design updated" },
+  { key: "settings/document-templates|UPDATE", bn: "ডকুমেন্ট টেমপ্লেট সেটিংস আপডেট করা হয়েছে", en: "Document template settings updated" },
+  { key: "settings/id-card-design|UPDATE", bn: "আইডি কার্ডের ডিজাইন আপডেট করা হয়েছে", en: "ID card design updated" },
+  { key: "settings/admit-card-design|UPDATE", bn: "এডমিট কার্ডের ডিজাইন আপডেট করা হয়েছে", en: "Admit card design updated" },
+  { key: "settings/letter-design|UPDATE", bn: "চিঠির ডিজাইন আপডেট করা হয়েছে", en: "Letter design updated" },
+  { key: "settings/book-label-design|UPDATE", bn: "বই-লেবেলের ডিজাইন আপডেট করা হয়েছে", en: "Book label design updated" },
 
   // Public website
   ...([
@@ -343,19 +343,19 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
     ["messages", "বাণী", "message"],
   ] as const).map(([section, bn, en]) => ({
     key: `website/admin/${section}|UPDATE`,
-    bn: `ওয়েবসাইটের ${bn} হালনাগাদ করা হয়েছে`,
+    bn: `ওয়েবসাইটের ${bn} আপডেট করা হয়েছে`,
     en: `Website ${en} updated`,
   })),
   { key: "website/admin/teachers|CREATE", bn: "ওয়েবসাইটে শিক্ষক যোগ করা হয়েছে", en: "Website teacher added" },
-  { key: "website/admin/teachers|UPDATE", bn: "ওয়েবসাইটের শিক্ষক তালিকা হালনাগাদ করা হয়েছে", en: "Website teacher list updated" },
+  { key: "website/admin/teachers|UPDATE", bn: "ওয়েবসাইটের শিক্ষক তালিকা আপডেট করা হয়েছে", en: "Website teacher list updated" },
   { key: "website/admin/teachers|DELETE", bn: "ওয়েবসাইট থেকে শিক্ষক মুছে ফেলা হয়েছে", en: "Website teacher deleted" },
   { key: "website/admin/videos|CREATE", bn: "ওয়েবসাইটে ভিডিও যোগ করা হয়েছে", en: "Website video added" },
   { key: "website/admin/videos|DELETE", bn: "ওয়েবসাইটের ভিডিও মুছে ফেলা হয়েছে", en: "Website video deleted" },
-  { key: "website/admin/donations|UPDATE", bn: "ওয়েবসাইটের অনুদান সেটিংস হালনাগাদ করা হয়েছে", en: "Website donation settings updated" },
+  { key: "website/admin/donations|UPDATE", bn: "ওয়েবসাইটের অনুদান সেটিংস আপডেট করা হয়েছে", en: "Website donation settings updated" },
   { key: "website/admin/reset|UPDATE", bn: "ওয়েবসাইট মূল ডেমোতে রিসেট করা হয়েছে", en: "Website reset to the main demo" },
   { key: "website/admin/reset|CREATE", bn: "ওয়েবসাইট মূল ডেমোতে রিসেট করা হয়েছে", en: "Website reset to the main demo" },
-  { key: "website/admin/settings|UPDATE", bn: "ওয়েবসাইট সেটিংস হালনাগাদ করা হয়েছে", en: "Website settings updated" },
-  { key: "website/admin/pages|UPDATE", bn: "ওয়েবসাইট পেজ হালনাগাদ করা হয়েছে", en: "Website page updated" },
+  { key: "website/admin/settings|UPDATE", bn: "ওয়েবসাইট সেটিংস আপডেট করা হয়েছে", en: "Website settings updated" },
+  { key: "website/admin/pages|UPDATE", bn: "ওয়েবসাইট পেজ আপডেট করা হয়েছে", en: "Website page updated" },
   { key: "website/admin/notices|CREATE", bn: "ওয়েবসাইট নোটিশ যোগ করা হয়েছে", en: "Website notice added" },
   { key: "website/admin/notices|DELETE", bn: "ওয়েবসাইট নোটিশ মুছে ফেলা হয়েছে", en: "Website notice deleted" },
   { key: "website/admin/gallery|CREATE", bn: "গ্যালারিতে ছবি যোগ করা হয়েছে", en: "Gallery photo added" },
@@ -373,7 +373,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "documenttemplate|DOCUMENT_TEMPLATE.CREATE", bn: "ডকুমেন্ট টেমপ্লেট তৈরি করা হয়েছে", en: "Document template created" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.CLONE", bn: "ডকুমেন্ট টেমপ্লেট কপি (ক্লোন) করা হয়েছে", en: "Document template cloned" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.PUBLISH", bn: "ডকুমেন্ট টেমপ্লেট প্রকাশ করা হয়েছে", en: "Document template published" },
-  { key: "documenttemplate|DOCUMENT_TEMPLATE.UPDATE", bn: "ডকুমেন্ট টেমপ্লেট হালনাগাদ করা হয়েছে", en: "Document template updated" },
+  { key: "documenttemplate|DOCUMENT_TEMPLATE.UPDATE", bn: "ডকুমেন্ট টেমপ্লেট আপডেট করা হয়েছে", en: "Document template updated" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.DELETE", bn: "ডকুমেন্ট টেমপ্লেট মুছে ফেলা হয়েছে", en: "Document template deleted" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.SET_SYSTEM_DEFAULT", bn: "সিস্টেম ডিফল্ট টেমপ্লেট নির্ধারণ করা হয়েছে", en: "System default template set" },
   { key: "documenttemplate|DOCUMENT_TEMPLATE.SET_TENANT_DEFAULT", bn: "{{institution}}র ডিফল্ট টেমপ্লেট নির্ধারণ করা হয়েছে", en: "{{institution}} default template set" },
@@ -390,17 +390,17 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
 
   // Super-admin actions visible in a tenant's own log
   { key: "madrasa|MADRASA_CREATED", bn: "{{institution}} তৈরি করা হয়েছে", en: "{{institution}} created" },
-  { key: "madrasa|SUPER_ADMIN_MADRASA_UPDATED", bn: "{{institution}}র তথ্য হালনাগাদ করা হয়েছে (সুপার এডমিন)", en: "{{institution}} updated (super admin)" },
-  { key: "madrasa|SUPER_ADMIN_MADRASA_DATA_CLEANED", bn: "{{institution}}র ডেটা ক্লিন করা হয়েছে (সুপার এডমিন)", en: "{{institution}} data cleaned (super admin)" },
-  { key: "user|SUPER_ADMIN_USER_CREATED", bn: "নতুন ইউজার তৈরি করা হয়েছে (সুপার এডমিন)", en: "User created (super admin)" },
-  { key: "user|SUPER_ADMIN_USER_DELETED", bn: "ইউজার মুছে ফেলা হয়েছে (সুপার এডমিন)", en: "User deleted (super admin)" },
-  { key: "user|SUPER_ADMIN_USER_CREDENTIALS_RESET", bn: "ইউজারের লগইন তথ্য হালনাগাদ করা হয়েছে (সুপার এডমিন)", en: "User login details updated (super admin)" },
-  { key: "user|SUPER_ADMIN_USER_ROLE_STATUS_UPDATED", bn: "ইউজারের রোল/স্ট্যাটাস পরিবর্তন করা হয়েছে (সুপার এডমিন)", en: "User role/status changed (super admin)" },
+  { key: "madrasa|SUPER_ADMIN_MADRASA_UPDATED", bn: "{{institution}}র তথ্য আপডেট করা হয়েছে (সাপোর্ট টিম)", en: "{{institution}} updated (support team)" },
+  { key: "madrasa|SUPER_ADMIN_MADRASA_DATA_CLEANED", bn: "{{institution}}র ডেটা রিসেট করা হয়েছে (সাপোর্ট টিম)", en: "{{institution}} data reset (support team)" },
+  { key: "user|SUPER_ADMIN_USER_CREATED", bn: "নতুন ইউজার তৈরি করা হয়েছে (সাপোর্ট টিম)", en: "User created (support team)" },
+  { key: "user|SUPER_ADMIN_USER_DELETED", bn: "ইউজার মুছে ফেলা হয়েছে (সাপোর্ট টিম)", en: "User deleted (support team)" },
+  { key: "user|SUPER_ADMIN_USER_CREDENTIALS_RESET", bn: "ইউজারের লগইন তথ্য আপডেট করা হয়েছে (সাপোর্ট টিম)", en: "User login details updated (support team)" },
+  { key: "user|SUPER_ADMIN_USER_ROLE_STATUS_UPDATED", bn: "ইউজারের রোল/স্ট্যাটাস পরিবর্তন করা হয়েছে (সাপোর্ট টিম)", en: "User role/status changed (support team)" },
 
   // Per-division fail mark (POST /fail-mark/divisions/:divisionId - the numeric
   // id is stripped by the backend, so the entity is "fail-mark/divisions"; the
   // same call both sets and clears a division's override)
-  { key: "fail-mark/divisions|CREATE", bn: "{{division}}ভিত্তিক ফেল মার্ক হালনাগাদ করা হয়েছে", en: "{{division}} fail mark updated" },
+  { key: "fail-mark/divisions|CREATE", bn: "{{division}}ভিত্তিক ফেল মার্ক আপডেট করা হয়েছে", en: "{{division}} fail mark updated" },
 
   // Talimat
   { key: "talimat/create|CREATE", bn: "{{academic}} যোগ করা হয়েছে", en: "{{academic}} added" },
@@ -422,23 +422,23 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "results/corrections|CREATE", bn: "প্রকাশিত ফলাফল সংশোধনের অনুরোধ করা হয়েছে", en: "Result correction requested" },
   { key: "results/corrections|APPLY", bn: "ফলাফল সংশোধন অনুমোদন করে প্রয়োগ করা হয়েছে", en: "Result correction applied" },
   { key: "results/corrections|REJECT", bn: "ফলাফল সংশোধনের অনুরোধ বাতিল করা হয়েছে", en: "Result correction rejected" },
-  { key: "results/mark-components|UPDATE", bn: "নম্বর বিভাজন (লিখিত/মৌখিক ইত্যাদি) হালনাগাদ করা হয়েছে", en: "Mark components updated" },
+  { key: "results/mark-components|UPDATE", bn: "নম্বর বিভাজন (লিখিত/মৌখিক ইত্যাদি) আপডেট করা হয়েছে", en: "Mark components updated" },
   { key: "results/undo-roll-by-rank|CREATE", bn: "মেধাক্রম অনুযায়ী দেওয়া রোল নম্বর ফিরিয়ে নেওয়া হয়েছে", en: "Rank-based roll numbers undone" },
   { key: "results|DELETE", bn: "ফলাফল ট্র্যাশে সরানো হয়েছে", en: "Result moved to trash" },
 
   // ---- Students ----
-  { key: "students|UPDATE", bn: "{{student}}র তথ্য হালনাগাদ করা হয়েছে", en: "{{student}} details updated" },
-  { key: "students/photo|UPDATE", bn: "{{student}}র ছবি হালনাগাদ করা হয়েছে", en: "{{student}} photo updated" },
+  { key: "students|UPDATE", bn: "{{student}}র তথ্য আপডেট করা হয়েছে", en: "{{student}} details updated" },
+  { key: "students/photo|UPDATE", bn: "{{student}}র ছবি আপডেট করা হয়েছে", en: "{{student}} photo updated" },
   { key: "students/inactive|UPDATE", bn: "{{student}}র অবস্থা (সক্রিয়/নিষ্ক্রিয়) পরিবর্তন করা হয়েছে", en: "{{student}} active status changed" },
   { key: "students/guardian/reset-password|CREATE", bn: "অভিভাবক পোর্টালের পাসওয়ার্ড রিসেট করা হয়েছে", en: "Guardian portal password reset" },
   { key: "students/fee-preview|UPDATE", bn: "ভর্তির আগে {{student}}র নির্ধারিত ফি-তে ছাড় দেওয়া হয়েছে", en: "Pre-admission fee discount set" },
 
   // ---- Teachers / staff / assignments ----
-  { key: "teachers|UPDATE", bn: "{{teacher}}ের তথ্য হালনাগাদ করা হয়েছে", en: "{{teacher}} details updated" },
-  { key: "teachers/names|UPDATE", bn: "{{teacher}}দের নাম একসাথে হালনাগাদ করা হয়েছে", en: "{{teacher}} names bulk updated" },
-  { key: "staff|UPDATE", bn: "স্টাফের তথ্য হালনাগাদ করা হয়েছে", en: "Staff details updated" },
+  { key: "teachers|UPDATE", bn: "{{teacher}}ের তথ্য আপডেট করা হয়েছে", en: "{{teacher}} details updated" },
+  { key: "teachers/names|UPDATE", bn: "{{teacher}}দের নাম একসাথে আপডেট করা হয়েছে", en: "{{teacher}} names bulk updated" },
+  { key: "staff|UPDATE", bn: "স্টাফের তথ্য আপডেট করা হয়েছে", en: "Staff details updated" },
   { key: "teacher-assignments/batch|CREATE", bn: "একাধিক {{teacher}} বণ্টন একসাথে সংরক্ষণ করা হয়েছে", en: "{{teacher}} assignments saved in bulk" },
-  { key: "teacher-assignments/batch|UPDATE", bn: "একাধিক {{teacher}} বণ্টন একসাথে হালনাগাদ করা হয়েছে", en: "{{teacher}} assignments updated in bulk" },
+  { key: "teacher-assignments/batch|UPDATE", bn: "একাধিক {{teacher}} বণ্টন একসাথে আপডেট করা হয়েছে", en: "{{teacher}} assignments updated in bulk" },
   { key: "teacher-assignments/delete-teacher|CREATE", bn: "একজন {{teacher}}ের সব বণ্টন মুছে ফেলা হয়েছে", en: "All assignments of a {{teacher}} removed" },
 
   // ---- Academic structure ----
@@ -448,9 +448,9 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "madrasa-divisions|DELETE", bn: "{{division}} ট্র্যাশে সরানো হয়েছে", en: "{{division}} moved to trash" },
   { key: "madrasa-classes|DELETE", bn: "{{class}} ট্র্যাশে সরানো হয়েছে", en: "{{class}} moved to trash" },
   { key: "madrasa-books|DELETE", bn: "{{subject}} ট্র্যাশে সরানো হয়েছে", en: "{{subject}} moved to trash" },
-  { key: "madrasa-books/optional|UPDATE", bn: "ঐচ্ছিক (৪র্থ) {{subject}} হালনাগাদ করা হয়েছে", en: "Optional (4th) subjects updated" },
-  { key: "madrasa-classes/registration-block|UPDATE", bn: "{{class}}র রেজিস্ট্রেশন নম্বরের ব্লক হালনাগাদ করা হয়েছে", en: "{{class}} registration number block updated" },
-  { key: "madrasa-classes/registration-blocks|UPDATE", bn: "{{class}}গুলোর রেজিস্ট্রেশন নম্বরের ব্লক একসাথে হালনাগাদ করা হয়েছে", en: "{{class}} registration number blocks updated in bulk" },
+  { key: "madrasa-books/optional|UPDATE", bn: "ঐচ্ছিক (৪র্থ) {{subject}} আপডেট করা হয়েছে", en: "Optional (4th) subjects updated" },
+  { key: "madrasa-classes/registration-block|UPDATE", bn: "{{class}}র রেজিস্ট্রেশন নম্বরের ব্লক আপডেট করা হয়েছে", en: "{{class}} registration number block updated" },
+  { key: "madrasa-classes/registration-blocks|UPDATE", bn: "{{class}}গুলোর রেজিস্ট্রেশন নম্বরের ব্লক একসাথে আপডেট করা হয়েছে", en: "{{class}} registration number blocks updated in bulk" },
   // POST /madrasa-classes/:classId/registration-blocks/extra and
   // DELETE /madrasa-classes/registration-blocks/extra/:id - numeric ids are
   // dropped from the entity (activityLogger deriveEntity), so both share it.
@@ -463,7 +463,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "sessions/unused-fee-structures|DELETE", bn: "{{session}}ের অব্যবহৃত ফি কাঠামো মুছে ফেলা হয়েছে", en: "Unused fee structures of {{session}} deleted" },
 
   // ---- Fee ----
-  { key: "fee-billing-rules|UPDATE", bn: "ফি আদায়ের নিয়ম (সেশন চার্জ/প্রমোশনে ভর্তি ফি) হালনাগাদ করা হয়েছে", en: "Fee billing rules updated" },
+  { key: "fee-billing-rules|UPDATE", bn: "ফি আদায়ের নিয়ম (সেশন চার্জ/প্রমোশনে ভর্তি ফি) আপডেট করা হয়েছে", en: "Fee billing rules updated" },
   { key: "fee-carry-forward/students|CREATE", bn: "{{student}}র আগের সেশনের বকেয়া নতুন সেশনে আনা হয়েছে", en: "{{student}} previous dues carried forward" },
   { key: "fee-carry-forward/sessions|CREATE", bn: "পুরো {{session}}ের বকেয়া নতুন সেশনে আনা হয়েছে", en: "{{session}} dues carried forward" },
   { key: "fee-carry-forward/students/pay|CREATE", bn: "আগের সেশনের বকেয়া পরিশোধ করা হয়েছে", en: "Previous session dues paid" },
@@ -471,10 +471,10 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "attendance-analytics/payroll-apply|CREATE", bn: "হাজিরা অনুযায়ী বেতন কর্তন প্রয়োগ করা হয়েছে", en: "Attendance deductions applied to payroll" },
 
   // ---- Attendance / devices ----
-  { key: "attendance/policy|UPDATE", bn: "উপস্থিতি সেটিংস হালনাগাদ করা হয়েছে", en: "Attendance settings updated" },
-  { key: "attendance-devices/settings|UPDATE", bn: "হাজিরার ডিভাইস সেটিংস হালনাগাদ করা হয়েছে", en: "Attendance device settings updated" },
+  { key: "attendance/policy|UPDATE", bn: "উপস্থিতি সেটিংস আপডেট করা হয়েছে", en: "Attendance settings updated" },
+  { key: "attendance-devices/settings|UPDATE", bn: "হাজিরার ডিভাইস সেটিংস আপডেট করা হয়েছে", en: "Attendance device settings updated" },
   { key: "attendance-devices/devices|CREATE", bn: "হাজিরার ডিভাইস যোগ করা হয়েছে", en: "Attendance device added" },
-  { key: "attendance-devices/devices|UPDATE", bn: "হাজিরার ডিভাইস হালনাগাদ করা হয়েছে", en: "Attendance device updated" },
+  { key: "attendance-devices/devices|UPDATE", bn: "হাজিরার ডিভাইস আপডেট করা হয়েছে", en: "Attendance device updated" },
   { key: "attendance-devices/devices|DELETE", bn: "হাজিরার ডিভাইস মুছে ফেলা হয়েছে", en: "Attendance device deleted" },
   { key: "attendance-devices/enrollments|CREATE", bn: "ডিভাইসে আঙুলের ছাপ/কার্ড নিবন্ধনের অনুরোধ পাঠানো হয়েছে", en: "Device enrollment requested" },
   { key: "attendance-devices/enrollments/cancel|CREATE", bn: "ডিভাইস নিবন্ধনের অনুরোধ বাতিল করা হয়েছে", en: "Device enrollment cancelled" },
@@ -487,7 +487,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "attendance-devices/people/card|DELETE", bn: "হাজিরার কার্ড নম্বর মুছে ফেলা হয়েছে", en: "Attendance card number removed" },
   { key: "attendance-devices/people/map|DELETE", bn: "ডিভাইসের সংযোগ (ম্যাপিং) মুছে ফেলা হয়েছে", en: "Device link removed" },
   { key: "attendance-sessions/sessions|CREATE", bn: "হাজিরার সেশন যোগ করা হয়েছে", en: "Attendance session added" },
-  { key: "attendance-sessions/sessions|UPDATE", bn: "হাজিরার সেশন হালনাগাদ করা হয়েছে", en: "Attendance session updated" },
+  { key: "attendance-sessions/sessions|UPDATE", bn: "হাজিরার সেশন আপডেট করা হয়েছে", en: "Attendance session updated" },
   { key: "attendance-sessions/sessions|DELETE", bn: "হাজিরার সেশন মুছে ফেলা হয়েছে", en: "Attendance session deleted" },
 
   // ---- Exam operations ----
@@ -498,27 +498,27 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
 
   // ---- Question papers ----
   { key: "question-papers/closing-templates|CREATE", bn: "প্রশ্নপত্রের সমাপনী বাক্য যোগ করা হয়েছে", en: "Question paper closing line added" },
-  { key: "question-papers/closing-templates|UPDATE", bn: "প্রশ্নপত্রের সমাপনী বাক্য হালনাগাদ করা হয়েছে", en: "Question paper closing line updated" },
+  { key: "question-papers/closing-templates|UPDATE", bn: "প্রশ্নপত্রের সমাপনী বাক্য আপডেট করা হয়েছে", en: "Question paper closing line updated" },
   { key: "question-papers/closing-templates|DELETE", bn: "প্রশ্নপত্রের সমাপনী বাক্য মুছে ফেলা হয়েছে", en: "Question paper closing line deleted" },
   { key: "question-papers/instruction-templates|CREATE", bn: "প্রশ্নপত্রের নির্দেশনা যোগ করা হয়েছে", en: "Question paper instruction added" },
-  { key: "question-papers/instruction-templates|UPDATE", bn: "প্রশ্নপত্রের নির্দেশনা হালনাগাদ করা হয়েছে", en: "Question paper instruction updated" },
+  { key: "question-papers/instruction-templates|UPDATE", bn: "প্রশ্নপত্রের নির্দেশনা আপডেট করা হয়েছে", en: "Question paper instruction updated" },
   { key: "question-papers/instruction-templates|DELETE", bn: "প্রশ্নপত্রের নির্দেশনা মুছে ফেলা হয়েছে", en: "Question paper instruction deleted" },
 
   // ---- Settings / notifications / reports / documents ----
   { key: "settings/branding|DELETE", bn: "ব্র্যান্ডিংয়ের ছবি (লোগো/ব্যানার/ওয়াটারমার্ক) মুছে ফেলা হয়েছে", en: "Branding image removed" },
-  { key: "settings/display|UPDATE", bn: "ভাষা ও থিমের ডিফল্ট সেটিংস হালনাগাদ করা হয়েছে", en: "Display & language defaults updated" },
-  { key: "settings/id-card-back|UPDATE", bn: "আইডি কার্ডের পেছনের অংশ হালনাগাদ করা হয়েছে", en: "ID card back side updated" },
-  { key: "settings/section-toggles|UPDATE", bn: "সেকশন চালু/বন্ধ সেটিংস হালনাগাদ করা হয়েছে", en: "Section toggles updated" },
+  { key: "settings/display|UPDATE", bn: "ভাষা ও থিমের ডিফল্ট সেটিংস আপডেট করা হয়েছে", en: "Display & language defaults updated" },
+  { key: "settings/id-card-back|UPDATE", bn: "আইডি কার্ডের পেছনের অংশ আপডেট করা হয়েছে", en: "ID card back side updated" },
+  { key: "settings/section-toggles|UPDATE", bn: "সেকশন চালু/বন্ধ সেটিংস আপডেট করা হয়েছে", en: "Section toggles updated" },
   { key: "settings/menu-labels|UPDATE", bn: "মেনুর নাম পরিবর্তন করা হয়েছে", en: "Menu names changed" },
   { key: "sidebar/labels|UPDATE", bn: "মেনুর নাম পরিবর্তন করা হয়েছে", en: "Menu names changed" },
-  { key: "notifications/settings|UPDATE", bn: "এসএমএস/নোটিফিকেশন সেটিংস হালনাগাদ করা হয়েছে", en: "Notification settings updated" },
+  { key: "notifications/settings|UPDATE", bn: "এসএমএস/নোটিফিকেশন সেটিংস আপডেট করা হয়েছে", en: "Notification settings updated" },
   { key: "notifications/settings/master|UPDATE", bn: "সব এসএমএস/নোটিফিকেশনের মূল সুইচ পরিবর্তন করা হয়েছে", en: "Notification master switch changed" },
   { key: "reports/export-pdf|CREATE", bn: "রিপোর্ট PDF হিসেবে ডাউনলোড করা হয়েছে", en: "Report exported as PDF" },
   { key: "document-templates/generate|CREATE", bn: "ডকুমেন্ট (আইডি কার্ড/সার্টিফিকেট ইত্যাদি) তৈরি করা হয়েছে", en: "Documents generated" },
   { key: "users/reset-password|CREATE", bn: "ইউজারের পাসওয়ার্ড রিসেট করা হয়েছে", en: "User password reset" },
   { key: "users/unlock|CREATE", bn: "ইউজারের লক করা অ্যাকাউন্ট খুলে দেওয়া হয়েছে", en: "User account unlocked" },
-  { key: "income|UPDATE", bn: "আয়ের এন্ট্রি হালনাগাদ করা হয়েছে", en: "Income entry updated" },
-  { key: "expense|UPDATE", bn: "ব্যয়ের এন্ট্রি হালনাগাদ করা হয়েছে", en: "Expense entry updated" },
+  { key: "income|UPDATE", bn: "আয়ের এন্ট্রি আপডেট করা হয়েছে", en: "Income entry updated" },
+  { key: "expense|UPDATE", bn: "ব্যয়ের এন্ট্রি আপডেট করা হয়েছে", en: "Expense entry updated" },
   { key: "income|DELETE", bn: "আয়ের এন্ট্রি মুছে ফেলা হয়েছে", en: "Income entry deleted" },
   { key: "expense|DELETE", bn: "ব্যয়ের এন্ট্রি মুছে ফেলা হয়েছে", en: "Expense entry deleted" },
 
@@ -528,9 +528,9 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "guardian/change-password|CREATE", bn: "অভিভাবক পোর্টালের পাসওয়ার্ড পরিবর্তন করা হয়েছে", en: "Guardian portal password changed" },
 
   // ---- Super-admin actions on this institution ----
-  { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_PURCHASED", bn: "সাবস্ক্রিপশন কেনা/নবায়ন করা হয়েছে (সুপার এডমিন)", en: "Subscription purchased (super admin)" },
-  { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_REFUNDED", bn: "সাবস্ক্রিপশন বাতিল ও রিফান্ড করা হয়েছে (সুপার এডমিন)", en: "Subscription refunded (super admin)" },
-  { key: "madrasa|SUPER_ADMIN_DOMAIN_UPDATED", bn: "ডোমেইন সংযোগ হালনাগাদ করা হয়েছে (সুপার এডমিন)", en: "Domain updated (super admin)" },
+  { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_PURCHASED", bn: "সাবস্ক্রিপশন কেনা/নবায়ন করা হয়েছে (সাপোর্ট টিম)", en: "Subscription purchased (support team)" },
+  { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_REFUNDED", bn: "সাবস্ক্রিপশন বাতিল ও রিফান্ড করা হয়েছে (সাপোর্ট টিম)", en: "Subscription refunded (support team)" },
+  { key: "madrasa|SUPER_ADMIN_DOMAIN_UPDATED", bn: "ডোমেইন সংযোগ আপডেট করা হয়েছে (সাপোর্ট টিম)", en: "Domain updated (support team)" },
 ];
 
 /** Colour family of a log row's badge: what kind of change it was. */
@@ -572,7 +572,8 @@ const DETAIL_LABELS: Record<Lang, Record<string, string>> = {
     plan_id: "প্ল্যান আইডি",
     plan: "প্ল্যান",
     mode: "ধরন",
-    superAdminId: "সুপার এডমিন আইডি",
+    sections: "মুছে ফেলা অংশ",
+    superAdminId: "সাপোর্ট টিম আইডি",
     result_master_id: "ফলাফল আইডি",
     exam_id: "পরীক্ষা আইডি",
     class_id: "{{class}} আইডি",
@@ -610,7 +611,8 @@ const DETAIL_LABELS: Record<Lang, Record<string, string>> = {
     plan_id: "Plan ID",
     plan: "Plan",
     mode: "Mode",
-    superAdminId: "Super admin ID",
+    sections: "Cleared sections",
+    superAdminId: "Support team ID",
     result_master_id: "Result ID",
     exam_id: "Exam ID",
     class_id: "{{class}} ID",
@@ -656,6 +658,57 @@ const DETAIL_VALUES: Record<Lang, Record<string, string>> = {
   },
 };
 
+// Values whose meaning depends on the key (e.g. "logs" in a clean's
+// `sections` list) - looked up before the generic DETAIL_VALUES.
+const DETAIL_KEY_VALUES: Record<Lang, Record<string, Record<string, string>>> = {
+  bn: {
+    mode: { operational: "আংশিক (নির্বাচিত অংশ)", full: "সম্পূর্ণ (ফ্যাক্টরি রিসেট)" },
+    reason: {
+      manual_recalculate: "নির্দিষ্ট একটি ফলাফল পুনঃগণনা",
+      bulk_recalculate: "সব প্রসেসকৃত ফলাফল পুনঃগণনা",
+      subject_config_change: "বিষয়ের নম্বর/সেটিং পরিবর্তন",
+    },
+    previous_status: { processing: "প্রসেসকৃত (অপ্রকাশিত)", published: "প্রকাশিত" },
+    sections: {
+      students: "{{student}} ও ভর্তি",
+      fees: "ফি",
+      accounts: "হিসাব",
+      exams: "পরীক্ষা ও ফলাফল",
+      attendance: "উপস্থিতি ও ছুটি",
+      personnel: "শিক্ষক, স্টাফ ও বেতন",
+      library: "লাইব্রেরি ইস্যু",
+      routines: "ক্লাস রুটিন",
+      structure: "বিভাগ/{{class}}/{{subject}} কাঠামো",
+      logs: "নোটিফিকেশন ও লগ",
+    },
+  },
+  en: {
+    mode: { operational: "Partial (selected sections)", full: "Full (factory reset)" },
+    reason: {
+      manual_recalculate: "Single result recalculated",
+      bulk_recalculate: "All processed results recalculated",
+      subject_config_change: "Subject marks/settings changed",
+    },
+    previous_status: { processing: "Processed (unpublished)", published: "Published" },
+    sections: {
+      students: "{{student}}s & admissions",
+      fees: "Fees",
+      accounts: "Accounts",
+      exams: "Exams & results",
+      attendance: "Attendance & leave",
+      personnel: "Teachers, staff & payroll",
+      library: "Library issues",
+      routines: "Class routines",
+      structure: "Division/{{class}}/{{subject}} structure",
+      logs: "Notifications & logs",
+    },
+  },
+};
+
+// Internal keys never shown to the institution: the user column already says
+// "support team", and a numeric account id means nothing to them.
+const HIDDEN_DETAIL_KEYS = new Set(["superAdminId"]);
+
 const DETAIL_TEXT: Record<Lang, { yes: string; no: string; active: string; inactive: string; changed: string }> = {
   bn: { yes: "হ্যাঁ", no: "না", active: "সক্রিয়", inactive: "নিষ্ক্রিয়", changed: "পরিবর্তিত" },
   en: { yes: "Yes", no: "No", active: "Active", inactive: "Inactive", changed: "Changed" },
@@ -677,7 +730,7 @@ export const activityText = defineText({
     retry: "আবার চেষ্টা করুন",
     refresh: "রিফ্রেশ",
     actionCreate: "তৈরি / যোগ",
-    actionUpdate: "হালনাগাদ",
+    actionUpdate: "আপডেট",
     actionDelete: "মুছে ফেলা",
     formerUser: "সাবেক ব্যবহারকারী",
     quickRangeLabel: "সময়সীমা",
@@ -707,7 +760,7 @@ export const activityText = defineText({
     colDetails: "বিস্তারিত",
     colTime: "সময়",
     systemUser: "সিস্টেম",
-    superAdminUser: "সুপার এডমিন",
+    superAdminUser: "সাপোর্ট টিম",
     guardianUser: "অভিভাবক (পোর্টাল)",
     noDetails: "—",
     empty: "এই সময়সীমায় কোনো অ্যাক্টিভিটি পাওয়া যায়নি",
@@ -723,12 +776,13 @@ export const activityText = defineText({
     entities: ENTITY_NOUNS.bn,
     verbs: {
       CREATE: (n) => `${n} যোগ করা হয়েছে`,
-      UPDATE: (n) => `${n} হালনাগাদ করা হয়েছে`,
+      UPDATE: (n) => `${n} আপডেট করা হয়েছে`,
       DELETE: (n) => `${n} মুছে ফেলা হয়েছে`,
     } as Verbs,
     special: specialFor("bn"),
     detailLabels: DETAIL_LABELS.bn,
     detailValues: DETAIL_VALUES.bn,
+    detailKeyValues: DETAIL_KEY_VALUES.bn,
     detailWords: DETAIL_TEXT.bn,
   },
   en: {
@@ -774,7 +828,7 @@ export const activityText = defineText({
     colDetails: "Details",
     colTime: "Time",
     systemUser: "System",
-    superAdminUser: "Super admin",
+    superAdminUser: "Support team",
     guardianUser: "Guardian (portal)",
     noDetails: "—",
     empty: "No activity found in this range",
@@ -796,6 +850,7 @@ export const activityText = defineText({
     special: specialFor("en"),
     detailLabels: DETAIL_LABELS.en,
     detailValues: DETAIL_VALUES.en as Record<string, string>,
+    detailKeyValues: DETAIL_KEY_VALUES.en,
     detailWords: DETAIL_TEXT.en,
   },
 });
@@ -865,12 +920,16 @@ export function formatJsonDetails(text: string, lang: Lang, t: ActivityLogText =
         .join(" – ");
     }
     const str = String(value);
-    return t.detailValues[str.toLowerCase()] ?? str;
+    return t.detailKeyValues[key]?.[str.toLowerCase()] ?? t.detailValues[str.toLowerCase()] ?? str;
   };
 
+  const record = data as Record<string, unknown>;
   const lines: string[] = [];
   const changed: string[] = [];
-  for (const [key, value] of Object.entries(data as Record<string, unknown>)) {
+  for (const [key, value] of Object.entries(record)) {
+    if (HIDDEN_DETAIL_KEYS.has(key)) continue;
+    // A factory reset clears every section - the "Full" mode line says it all.
+    if (key === "sections" && record.mode === "full") continue;
     // "<field>_changed": true flags collapse into one "Changed: name, email" line.
     const flag = key.match(/^(.+)_changed$/);
     if (flag) {

@@ -5,8 +5,12 @@ import { cachedGet } from "./api";
 
 export type PlanStatus = "trial" | "active" | "expired" | "suspended";
 
+export type SuspensionReason = "PAYMENT_DUE" | "OWNER_REQUEST" | "POLICY_VIOLATION" | "OTHER";
+
 export type MyPlan = {
   subscription_id?: number | null;
+  /** Manual suspension by the super admin (renewing does not lift it). */
+  suspension?: { reason: SuspensionReason | string; note: string | null; since: string | null } | null;
   plan_name_bn?: string | null;
   cycle?: "FIRST" | "RENEWAL" | null;
   renewal_price?: number | null;
@@ -49,6 +53,19 @@ export type MyPlan = {
     students: number;
     users: number;
   };
+  /** Student-limit alert: WARN_10 / WARN_5 = 10% / 5% seats left; FULL/OVER
+   * blocks new admissions & approvals while `enforced` (no exemption). */
+  student_capacity?: StudentCapacity;
+};
+
+export type StudentCapacity = {
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  percent: number | null;
+  level: "OK" | "WARN_10" | "WARN_5" | "FULL" | "OVER";
+  enforced: boolean;
+  exempt_until: string | null;
 };
 
 export async function getMyPlan(

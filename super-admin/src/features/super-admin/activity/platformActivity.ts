@@ -30,14 +30,14 @@ const operations: Record<string, string> = {
   approve: "অনুমোদন করেছেন", reject: "বাতিল করেছেন", "manual-credit": "ক্রেডিট সমন্বয় করেছেন", login: "লগইন করেছেন",
   reset: "ওয়েবসাইট নতুন করে সাজিয়েছেন", theme: "থিম পরিবর্তন করেছেন", status: "অবস্থা পরিবর্তন করেছেন", balance: "ব্যালেন্স পরীক্ষা করেছেন",
 };
-const verbs: Record<string, string> = { POST: "তৈরি করেছেন", CREATE: "তৈরি করেছেন", PUT: "হালনাগাদ করেছেন", PATCH: "হালনাগাদ করেছেন", UPDATE: "হালনাগাদ করেছেন", DELETE: "মুছে ফেলেছেন", LOGIN: "লগইন করেছেন", GET: "পরীক্ষা করেছেন" };
+const verbs: Record<string, string> = { POST: "তৈরি করেছেন", CREATE: "তৈরি করেছেন", PUT: "আপডেট করেছেন", PATCH: "আপডেট করেছেন", UPDATE: "আপডেট করেছেন", DELETE: "মুছে ফেলেছেন", LOGIN: "লগইন করেছেন", GET: "পরীক্ষা করেছেন" };
 const legacyActions: Record<string, string> = {
-  MADRASA_CREATED: "প্রতিষ্ঠান তৈরি করেছেন", SUPER_ADMIN_MADRASA_UPDATED: "প্রতিষ্ঠান হালনাগাদ করেছেন",
+  MADRASA_CREATED: "প্রতিষ্ঠান তৈরি করেছেন", SUPER_ADMIN_MADRASA_UPDATED: "প্রতিষ্ঠান আপডেট করেছেন",
   SUPER_ADMIN_MADRASA_DATA_CLEANED: "প্রতিষ্ঠানের ডেটা ক্লিন করেছেন", SUPER_ADMIN_DOMAIN_UPDATED: "ডোমেইন পরিবর্তন করেছেন",
   SUPER_ADMIN_SUBSCRIPTION_PURCHASED: "সাবস্ক্রিপশন কিনেছেন", SUPER_ADMIN_SUBSCRIPTION_REFUNDED: "সাবস্ক্রিপশনের টাকা ফেরত দিয়েছেন",
   SUPER_ADMIN_USER_CREATED: "ইউজার তৈরি করেছেন", SUPER_ADMIN_USER_DELETED: "ইউজার মুছে ফেলেছেন",
   SUPER_ADMIN_USER_CREDENTIALS_RESET: "ইউজারের লগইন তথ্য পরিবর্তন করেছেন", SUPER_ADMIN_USER_ROLE_STATUS_UPDATED: "ইউজারের রোল ও সক্রিয়তা পরিবর্তন করেছেন",
-  PLAN_CREATED: "প্ল্যান তৈরি করেছেন", PLAN_UPDATED: "প্ল্যান হালনাগাদ করেছেন", PLAN_DELETED: "প্ল্যান মুছে ফেলেছেন",
+  PLAN_CREATED: "প্ল্যান তৈরি করেছেন", PLAN_UPDATED: "প্ল্যান আপডেট করেছেন", PLAN_DELETED: "প্ল্যান মুছে ফেলেছেন",
   PLAN_RESTORED: "প্ল্যান ফিরিয়েছেন", PLAN_PERMANENT_DELETED: "প্ল্যান স্থায়ীভাবে মুছেছেন",
 };
 const labels: Record<string, string> = {
@@ -91,7 +91,7 @@ export function activityAction(row: PlatformActivity): string {
   if (/RESTORE/.test(code)) return "ট্র্যাশ থেকে ফিরিয়েছেন";
   if (/DELETE/.test(code)) return "মুছে ফেলেছেন";
   if (/CREATE/.test(code)) return "তৈরি করেছেন";
-  if (/UPDATE|SAVE/.test(code)) return "হালনাগাদ করেছেন";
+  if (/UPDATE|SAVE/.test(code)) return "আপডেট করেছেন";
   if (/TOGGLE/.test(code)) return "সক্রিয়তা পরিবর্তন করেছেন";
   if (/DEFAULT/.test(code)) return "ডিফল্ট নির্ধারণ করেছেন";
   return verbs[code] ?? "কাজ সম্পন্ন করেছেন";

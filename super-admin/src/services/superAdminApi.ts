@@ -194,9 +194,20 @@ export async function activateMadrasa(id: number) {
   return res.data;
 }
 
-export async function suspendMadrasa(id: number) {
-  const res = await api.post(`/super/madrasas/${id}/suspend`);
+export type SuspensionReason = "PAYMENT_DUE" | "OWNER_REQUEST" | "POLICY_VIOLATION" | "OTHER";
+export const SUSPENSION_REASONS: SuspensionReason[] = ["PAYMENT_DUE", "OWNER_REQUEST", "POLICY_VIOLATION", "OTHER"];
+
+/** reason + optional note (shown only to the institution's account owner). */
+export async function suspendMadrasa(id: number, input: { reason: SuspensionReason; note?: string }) {
+  const res = await api.post(`/super/madrasas/${id}/suspend`, input);
   return res.data;
+}
+
+/** Temporary student-limit exemption: admissions allowed past the limit for
+ * `days` days; 0 removes it (limit enforced again). */
+export async function setStudentLimitExemption(id: number, days: number) {
+  const res = await api.post(`/super/madrasas/${id}/student-limit-exemption`, { days });
+  return res.data as { message: string; data: { exempt_until: string | null } };
 }
 
 /* =========================

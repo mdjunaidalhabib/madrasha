@@ -5,6 +5,7 @@ import { t } from "../i18n";
 import { env } from "../config/env";
 import { getSubscriptionState, subscriptionSuspendedBody } from "../subscription/subscription-state";
 import { adminRequestHost } from "../utils/admin-domain.util";
+import { PUBLIC_CONTACT_SELECT, publicInstitutionContact } from "../subscription/suspension";
 
 function normalizeSlug(value: unknown) {
   return String(value || "")
@@ -71,7 +72,7 @@ const resolveTenant = (allowExpired: boolean) => async (req: Request, res: Respo
 
     const madrasa = await prisma.madrasa.findUnique({
       where: { slug },
-      select: { id: true, slug: true, name: true, isActive: true, deletedAt: true, websiteStatus: true },
+      select: { id: true, slug: true, isActive: true, deletedAt: true, websiteStatus: true, ...PUBLIC_CONTACT_SELECT },
     });
 
     // `code` lets clients tell a mistyped institution code (show a normal
@@ -94,9 +95,14 @@ const resolveTenant = (allowExpired: boolean) => async (req: Request, res: Respo
     }
 
     if (!madrasa.isActive && !allowExpired) {
+      // Manual suspension by the super admin. Its own code (not a
+      // subscription code) so clients never offer "renew" as the fix, and a
+      // neutral message - staff/guardians see this, the reason is owner-only.
       return res.status(423).json({
         ...await subscriptionSuspendedBody(madrasa.id),
-        message: t({ bn: "এই প্রতিষ্ঠানটি স্থগিত আছে", en: "This institution is suspended" }),
+        code: "TENANT_SUSPENDED",
+        message: t({ bn: "এই প্রতিষ্ঠানের সেবা সাময়িকভাবে বন্ধ আছে", en: "This institution's service is temporarily paused" }),
+        institution: publicInstitutionContact(madrasa),
       });
     }
 
@@ -107,7 +113,10 @@ const resolveTenant = (allowExpired: boolean) => async (req: Request, res: Respo
     if (env.subscriptionEnforcement && !allowExpired) {
       const state = await getSubscriptionState(madrasa.id);
       if (state !== "ACTIVE") {
-        return res.status(423).json(await subscriptionSuspendedBody(madrasa.id));
+        return res.status(423).json({
+          ...await subscriptionSuspendedBody(madrasa.id),
+          institution: publicInstitutionContact(madrasa),
+        });
       }
     }
 

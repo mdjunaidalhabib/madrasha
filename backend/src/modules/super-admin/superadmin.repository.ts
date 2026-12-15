@@ -115,6 +115,9 @@ export class SuperAdminRepository {
         studentLimit: true,
         userLimit: true,
         isActive: true,
+        suspendedAt: true,
+        suspensionReason: true,
+        suspensionNote: true,
         websiteStatus: true,
         customDomain: true,
         adminDomain: true,
@@ -286,11 +289,17 @@ export class SuperAdminRepository {
   }
 
   activateMadrasa(id: number) {
-    return prisma.madrasa.updateMany({ where: { id, deletedAt: null }, data: { isActive: 1 } });
+    return prisma.madrasa.updateMany({
+      where: { id, deletedAt: null },
+      data: { isActive: 1, suspendedAt: null, suspensionReason: null, suspensionNote: null },
+    });
   }
 
-  suspendMadrasa(id: number) {
-    return prisma.madrasa.updateMany({ where: { id, deletedAt: null }, data: { isActive: 0 } });
+  suspendMadrasa(id: number, input: { reason: string; note: string | null }) {
+    return prisma.madrasa.updateMany({
+      where: { id, deletedAt: null },
+      data: { isActive: 0, suspendedAt: new Date(), suspensionReason: input.reason, suspensionNote: input.note },
+    });
   }
 
   trashMadrasa(id: number) {
@@ -301,7 +310,10 @@ export class SuperAdminRepository {
   }
 
   restoreMadrasa(id: number) {
-    return prisma.madrasa.update({ where: { id }, data: { deletedAt: null, isActive: 1 } });
+    return prisma.madrasa.update({
+      where: { id },
+      data: { deletedAt: null, isActive: 1, suspendedAt: null, suspensionReason: null, suspensionNote: null },
+    });
   }
 
   /* ================= TRANSACTION-SCOPED (used by createMadrasa / updateMadrasa / assignPlan / permanentDelete) ================= */
@@ -339,6 +351,10 @@ export class SuperAdminRepository {
 
   updateMadrasaLimitsOnTx(tx: TransactionClient, madrasaId: number, studentLimit: number, userLimit: number | null) {
     return tx.madrasa.update({ where: { id: madrasaId }, data: { studentLimit, userLimit } });
+  }
+
+  setStudentLimitExemption(madrasaId: number, until: Date | null) {
+    return prisma.madrasa.updateMany({ where: { id: madrasaId, deletedAt: null }, data: { studentLimitExemptUntil: until } });
   }
 
   createMadrasaOnTx(tx: TransactionClient, data: Prisma.MadrasaUncheckedCreateInput) {
@@ -711,6 +727,9 @@ export class SuperAdminRepository {
         studentLimit: true,
         userLimit: true,
         isActive: true,
+        suspendedAt: true,
+        suspensionReason: true,
+        suspensionNote: true,
         websiteStatus: true,
         customDomain: true,
         adminDomain: true,

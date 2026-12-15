@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { RefreshCw, RotateCcw } from "lucide-react";
+import { Cpu, Headset, RefreshCw, RotateCcw, UserRound, Users } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import TableSkeleton from "@madrasha/shared-ui/src/components/ui/TableSkeleton";
@@ -92,6 +92,7 @@ type ActivityRow = {
   created_at: string;
   name: string | null;
   role_name: string | null;
+  photo_url?: string | null;
 };
 
 type FilterMode = "days" | "custom";
@@ -182,8 +183,39 @@ function ActivityDetails({ text, t }: { text: string; t: ActivityLogText }) {
   );
 }
 
-function initialOf(name: string) {
-  return Array.from(name.trim())[0] ?? "?";
+type ActorKind = "user" | "support" | "guardian" | "system";
+
+const ACTOR_ICON: Record<ActorKind, typeof UserRound> = {
+  user: UserRound,
+  support: Headset,
+  guardian: Users,
+  system: Cpu,
+};
+
+/** The user's photo, or - when there is none or it fails to load - an icon
+ * for who acted (staff user, support team, guardian, system). */
+function ActorAvatar({ photoUrl, kind }: { photoUrl?: string | null; kind: ActorKind }) {
+  const [failed, setFailed] = useState(false);
+  if (photoUrl && !failed) {
+    return (
+      <img
+        src={photoUrl}
+        alt=""
+        loading="lazy"
+        onError={() => setFailed(true)}
+        className="mt-0.5 h-8 w-8 shrink-0 rounded-full border border-slate-200 object-cover dark:border-slate-700"
+      />
+    );
+  }
+  const Icon = ACTOR_ICON[kind];
+  return (
+    <span
+      className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"
+      aria-hidden
+    >
+      <Icon size={16} />
+    </span>
+  );
 }
 
 export default function ActivityPage() {
@@ -444,11 +476,20 @@ export default function ActivityPage() {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                 {rows.map((r) => {
+                  const actorKind: ActorKind = r.name
+                    ? "user"
+                    : isSuperAdminAction(r.action)
+                      ? "support"
+                      : r.entity.startsWith("guardian/")
+                        ? "guardian"
+                        : r.user_id
+                          ? "user"
+                          : "system";
                   const actor =
                     r.name ||
-                    (isSuperAdminAction(r.action)
+                    (actorKind === "support"
                       ? t.superAdminUser
-                      : r.entity.startsWith("guardian/")
+                      : actorKind === "guardian"
                         ? t.guardianUser
                         : r.user_id
                         ? `${t.formerUser} #${r.user_id}`
@@ -458,12 +499,7 @@ export default function ActivityPage() {
                     <tr key={r.id} className="align-top transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                       <td className="px-4 py-3">
                         <div className="flex items-start gap-2.5">
-                          <span
-                            className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-50 text-sm font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                            aria-hidden
-                          >
-                            {initialOf(actor)}
-                          </span>
+                          <ActorAvatar photoUrl={r.photo_url} kind={actorKind} />
                           <div className="min-w-0">
                             <div className="font-medium text-slate-900 dark:text-slate-100">{actor}</div>
                             {r.role_name && (

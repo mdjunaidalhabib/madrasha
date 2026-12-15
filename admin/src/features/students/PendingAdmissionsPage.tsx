@@ -8,6 +8,7 @@ import { admissionFeeTotalsText } from "./AdmissionFeeTotals.text";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { refreshPlanUsage } from "../../components/plans/StudentLimitAlert";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonTable, SkeletonText } from "@madrasha/shared-ui/src/components/ui/Skeleton";
@@ -347,6 +348,8 @@ const PendingAdmissionsPage = () => {
       useToastStore.getState().show(msg, "error");
     } finally {
       setBusyId(null);
+      // Seat count changed (or the limit stopped it) - update the limit alert.
+      void refreshPlanUsage();
     }
   };
 
@@ -416,6 +419,7 @@ const PendingAdmissionsPage = () => {
           }
         } finally {
           setBulkBusy(false);
+          void refreshPlanUsage();
         }
       },
     });

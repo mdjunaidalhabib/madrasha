@@ -58,7 +58,11 @@ model Madrasa {
   address                     String?                      @db.VarChar(255)
   studentLimit                Int?                         @default(100) @map("student_limit")
   userLimit                   Int?                         @default(5) @map("user_limit")
-  websiteStatus               WebsiteStatus                @default(active) @map("website_status")
+  /// Super-admin grace: until this moment the student limit is NOT enforced
+  /// (new admissions/approvals allowed past studentLimit). Null = enforced.
+  /// See shared/subscription/student-limit.ts.
+  studentLimitExemptUntil     DateTime?                    @map("student_limit_exempt_until")
+  websiteStatus             WebsiteStatus                @default(active) @map("website_status")
   customDomain                String?                      @unique @map("custom_domain") @db.VarChar(190)
   adminDomain                 String?                      @unique @map("admin_domain") @db.VarChar(190)
   planStatus                  PlanStatus                   @default(active) @map("plan_status")
@@ -89,6 +93,12 @@ model Madrasa {
   /// admission fee on promotion OFF) - see FeeService.getBillingRules.
   feeBillingRules             Json?                        @map("fee_billing_rules")
   isActive                    Int?                         @default(1) @map("is_active")
+  /// Manual suspension by the super admin (isActive = 0). Cleared on activate.
+  /// reason: PAYMENT_DUE | OWNER_REQUEST | POLICY_VIOLATION | OTHER.
+  /// note: optional text shown ONLY to the institution's account owner.
+  suspendedAt                 DateTime?                    @map("suspended_at")
+  suspensionReason            String?                      @map("suspension_reason") @db.VarChar(30)
+  suspensionNote              String?                      @map("suspension_note") @db.Text
   deletedAt                   DateTime?                    @map("deleted_at")
   createdAt                   DateTime                     @default(now()) @map("created_at")
   updatedAt                   DateTime                     @default(now()) @updatedAt @map("updated_at")
@@ -326,6 +336,12 @@ model MadrasaSubscription {
   startDate           DateTime?         @map("start_date") @db.Date
   endDate             DateTime?         @map("end_date") @db.Date
   isActive            Int?              @default(1) @map("is_active")
+  /// Expiry-reminder SMS bookkeeping (subscription-expiry-reminder.job.ts):
+  /// the end date the reminders were sent for, and the smallest "days left"
+  /// stage already sent (7, then 3). A renewal moves endDate, which makes the
+  /// stored pair stale, so the next term's reminders go out again.
+  expiryReminderEndDate DateTime?       @map("expiry_reminder_end_date") @db.Date
+  expiryReminderStage   Int?            @map("expiry_reminder_stage")
   createdAt           DateTime          @default(now()) @map("created_at")
   updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at")
 

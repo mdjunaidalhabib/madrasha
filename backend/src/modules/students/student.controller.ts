@@ -517,7 +517,7 @@ export const setFeeDiscount = async (req: Request, res: Response) => {
       req.body,
       req.user?.id,
     );
-    return res.json({ success: true, message: t({ bn: "ফি হালনাগাদ করা হয়েছে", en: "Fees updated" }), data });
+    return res.json({ success: true, message: t({ bn: "ফি আপডেট করা হয়েছে", en: "Fees updated" }), data });
   } catch (error) {
     return respondWithError(res, error, "SET STUDENT FEE DISCOUNT ERROR:");
   }

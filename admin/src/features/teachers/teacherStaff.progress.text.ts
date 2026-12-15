@@ -2,7 +2,7 @@ import { defineText } from "@madrasha/shared-ui/src/i18n";
 
 export const teacherProgressText = defineText({
   bn: {
-    bulkUpdateTitle: "একসাথে তথ্য হালনাগাদ চলছে",
+    bulkUpdateTitle: "একসাথে তথ্য আপডেট চলছে",
     bulkUploadTitle: "একসাথে শিক্ষক আপলোড চলছে",
     stepValidate: "ফাইলের তথ্য যাচাই করা হচ্ছে",
     stepSave: "তথ্য সংরক্ষণ করা হচ্ছে",

@@ -19,7 +19,7 @@ import { UserService } from "../../../modules/users/user.service";
 import { PLAN_SEEDS } from "../../../../prisma/data/plans.seed";
 import { recommendOverLimitAction } from "../subscription-pricing";
 
-describe("subscription limits are advisory", () => {
+describe("subscription limits", () => {
   it("keeps the existing plan fields and uses only the caller's active-student count", async () => {
     const plus = PLAN_SEEDS.find((p) => p.name === "Plus")!;
     const endDate = new Date();
@@ -104,25 +104,40 @@ describe("subscription limits are advisory", () => {
     expect(repo.countActiveForTenant).not.toHaveBeenCalled();
   });
 
-  it("continues admitting students when an institution is over its plan limit", async () => {
-    const repo = {
+  const overLimitRepo = () => {
+    // Institution with limit 50 and 300 enrolled students.
+    const tx = {
+      $executeRaw: vi.fn(async () => 0),
+      madrasa: { findUnique: vi.fn(async () => ({ studentLimit: 50, studentLimitExemptUntil: null })) },
+      student: { count: vi.fn(async () => 300) },
+    };
+    return {
+      tx,
       findSessionByNameForTenant: vi.fn(async () => ({ id: 1, name: "2026" })),
-      runTransaction: vi.fn(async (fn) => fn({})),
+      runTransaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(tx)),
       createOnTx: vi.fn(async () => ({ id: 301, registrationNo: null })),
       findByIdForTenant: vi.fn(async () => null),
-      findMadrasaLimits: vi.fn(async () => ({ studentLimit: 50 })),
-      countActiveStudents: vi.fn(async () => 300),
     };
+  };
+  const applicant = { name_bn: "নতুন শিক্ষার্থী", division_id: 1, class_id: 1, academic_year: "2026" };
+
+  it("blocks admin admission entry once the student limit is full", async () => {
+    const repo = overLimitRepo();
     const service = new StudentService(repo as any);
-    await expect(
-      service.admitStudent(
-        { name_bn: "নতুন শিক্ষার্থী", division_id: 1, class_id: 1, academic_year: "2026" },
-        7,
-      ),
-    ).resolves.toMatchObject({ studentId: 301, action: "created", admissionStatus: "PENDING" });
-    expect(repo.createOnTx).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ madrasaId: 7 }),
-    );
+    await expect(service.admitStudent(applicant, 7)).rejects.toMatchObject({
+      statusCode: 403,
+      details: expect.objectContaining({ code: "STUDENT_LIMIT_REACHED", limit: 50, used: 300 }),
+    });
+    expect(repo.createOnTx).not.toHaveBeenCalled();
+  });
+
+  it("still accepts website applications (enforced at approval) and honours an exemption", async () => {
+    const repo = overLimitRepo();
+    const service = new StudentService(repo as any);
+    await expect(service.admitStudent(applicant, 7, undefined, "WEBSITE")).resolves.toMatchObject({
+      studentId: 301, action: "created", admissionStatus: "PENDING",
+    });
+    repo.tx.madrasa.findUnique.mockResolvedValueOnce({ studentLimit: 50, studentLimitExemptUntil: new Date(Date.now() + 86_400_000) } as any);
+    await expect(service.admitStudent(applicant, 7)).resolves.toMatchObject({ studentId: 301 });
   });
 });

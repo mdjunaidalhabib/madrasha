@@ -5,6 +5,8 @@ vi.mock("../../guardian/guardian.service", () => ({ guardianService: {} }));
 vi.mock("../../fee/fee.service", () => ({ feeService: {} }));
 vi.mock("../../notifications/notification.service", () => ({ notificationService: {} }));
 vi.mock("../../../shared/utils/activity.util", () => ({ logActivity: vi.fn() }));
+// Student-limit enforcement has its own tests (student-limit.test.ts).
+vi.mock("../../../shared/subscription/student-limit", () => ({ assertStudentCapacity: vi.fn() }));
 
 import { StudentService } from "../student.service";
 import { StudentNotFoundError, TenantNotResolvedError } from "../student.types";

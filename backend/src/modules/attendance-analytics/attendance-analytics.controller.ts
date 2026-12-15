@@ -35,6 +35,6 @@ export const applyPayrollDeductions = asyncHandler(async (req: Request, res: Res
   const data = await attendanceAnalyticsService.payrollApply(getMadrasaId(req), req.body || {});
   return ApiResponse.success(res, {
     data,
-    message: t({ bn: "বেতনের কর্তন হালনাগাদ হয়েছে", en: "Payroll deductions updated" }),
+    message: t({ bn: "বেতনের কর্তন আপডেট হয়েছে", en: "Payroll deductions updated" }),
   });
 });

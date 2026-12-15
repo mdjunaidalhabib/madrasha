@@ -1,4 +1,5 @@
 import { prisma } from "../../shared/database/prisma";
+import { assertStudentCapacity } from "../../shared/subscription/student-limit";
 import { resultPanelRepository } from "../ResultPanel/result-panel.repository";
 import { tenantClassNameSelect, tenantDivisionNameSelect, withTenantClassName, withTenantDivisionName } from "../../shared/utils/tenant-name.util";
 
@@ -179,6 +180,14 @@ export class TrashRepository {
     note: string,
   ) {
     return prisma.$transaction(async (tx) => {
+      // An enrolled (approved + active) student coming back takes a seat.
+      const trashed = await tx.student.findFirst({
+        where: { id, madrasaId, deletedAt: { not: null } },
+        select: { isActive: true, admissionStatus: true },
+      });
+      if (trashed?.isActive === 1 && trashed.admissionStatus === "APPROVED") {
+        await assertStudentCapacity(madrasaId, 1, tx);
+      }
       const restored = await tx.student.updateMany({
         where: { id, madrasaId, deletedAt: { not: null } },
         data: { deletedAt: null },

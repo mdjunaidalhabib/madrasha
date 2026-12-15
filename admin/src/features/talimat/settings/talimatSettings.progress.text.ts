@@ -28,9 +28,9 @@ export const talimatSettingsProgressText = defineText({
     deleteBookTitle: "{{subject}} ডিলিট করা হচ্ছে",
     deleteBookStepCheck: "{{subject}} যাচাই করা হচ্ছে",
     deleteBookStepMove: "ট্রাশে সরানো হচ্ছে",
-    deleteBookStepResults: "ফলাফল হালনাগাদ হচ্ছে",
+    deleteBookStepResults: "ফলাফল আপডেট হচ্ছে",
     // shared
-    stepReload: "তালিকা হালনাগাদ হচ্ছে",
+    stepReload: "তালিকা আপডেট হচ্ছে",
     deleteFailed: "ডিলিট করা যায়নি",
   },
   en: {

@@ -21,6 +21,7 @@ import {
   resolveDefaultLanguage,
 } from "../../shared/utils/institution.util";
 import { BadRequestError, NotFoundError } from "../../shared/errors";
+import { parseSuspendInput } from "../../shared/subscription/suspension";
 import { TransactionClient } from "../../shared/database/transaction";
 import { superAdminRepository, SuperAdminRepository } from "./superadmin.repository";
 import {
@@ -122,6 +123,9 @@ export class SuperAdminService {
         student_limit: m.studentLimit,
         user_limit: m.userLimit,
         is_active: m.isActive,
+        suspension: m.isActive === 0 && m.suspendedAt
+          ? { reason: m.suspensionReason, note: m.suspensionNote, since: m.suspendedAt }
+          : null,
         website_status: m.websiteStatus,
         institution_type: m.institutionType,
         service_package: normalizeServicePackage(m.servicePackage),
@@ -928,6 +932,9 @@ export class SuperAdminService {
       student_limit: madrasa.studentLimit,
       user_limit: madrasa.userLimit,
       is_active: madrasa.isActive,
+      suspension: madrasa.isActive === 0 && madrasa.suspendedAt
+        ? { reason: madrasa.suspensionReason, note: madrasa.suspensionNote, since: madrasa.suspendedAt }
+        : null,
       website_status: madrasa.websiteStatus,
       institution_type: madrasa.institutionType,
       service_package: normalizeServicePackage(madrasa.servicePackage),
@@ -965,8 +972,8 @@ export class SuperAdminService {
     }
   }
 
-  async suspendMadrasa(id: number) {
-    const result = await this.repository.suspendMadrasa(id);
+  async suspendMadrasa(id: number, body?: unknown) {
+    const result = await this.repository.suspendMadrasa(id, parseSuspendInput(body));
 
     if (!result.count) {
       const madrasa = await this.repository.findMadrasaDeletedAt(id);
@@ -980,6 +987,20 @@ export class SuperAdminService {
         );
       }
     }
+  }
+
+  /** Temporary student-limit exemption (shared/subscription/student-limit.ts):
+   * for `days` days new admissions/approvals are allowed past the limit.
+   * days = 0 removes it (limit enforced again). Returns the new end time. */
+  async setStudentLimitExemption(id: number, body: { days?: unknown } | undefined) {
+    const days = Number(body?.days);
+    if (!Number.isInteger(days) || days < 0 || days > 365) {
+      throw new BadRequestError(t({ bn: "ছাড়ের দিন ০ থেকে ৩৬৫ এর মধ্যে দিন", en: "Exemption days must be 0 to 365" }));
+    }
+    const until = days === 0 ? null : new Date(Date.now() + days * 86_400_000);
+    const result = await this.repository.setStudentLimitExemption(id, until);
+    if (!result.count) throw new MadrasaNotFoundError();
+    return { exempt_until: until };
   }
 
   async trashMadrasa(id: number) {

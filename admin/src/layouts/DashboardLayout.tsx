@@ -1,5 +1,6 @@
 import PlanAccessBoundary from "../components/plans/PlanAccessBoundary";
 import PlanRenewalBanner from "../components/plans/PlanRenewalBanner";
+import StudentLimitAlert from "../components/plans/StudentLimitAlert";
 import { Outlet, useLocation } from "react-router-dom";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 
@@ -154,7 +155,14 @@ function DashboardShell() {
           <div className="flex min-h-0 flex-1 flex-col">
             <RouteErrorBoundary key={`${location.pathname}:${refreshKey}`}>
               <>
-                {location.pathname === "/dashboard" && <PlanRenewalBanner />}
+                {/* Owner-only. Expiry warning on every page (dismissible for
+                    the session); the over-limit notice stays on the dashboard. */}
+                {location.pathname !== "/settings/plan" && (
+                  <PlanRenewalBanner showOverLimit={false} ownerOnly dismissible />
+                )}
+                {/* Student limit: 10% / 5% seats-left warnings, then the
+                    "admissions stopped" alert (pricing detail on /settings/plan). */}
+                <StudentLimitAlert />
                 <Outlet />
               </>
             </RouteErrorBoundary>

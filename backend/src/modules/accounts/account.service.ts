@@ -433,7 +433,7 @@ export class AccountService {
       entity:
         existing.type === "income" ? ACCOUNT_ACTIVITY_ENTITY.INCOME : ACCOUNT_ACTIVITY_ENTITY.EXPENSE,
       entity_id: updated.id,
-      details: `${existing.type === "income" ? "আয়" : "ব্যয়"} হালনাগাদ করা হয়েছে — ${existing.type === "income" ? "দাতা" : "গ্রহীতা"}: ${updatedName || "অজানা"}, পরিমাণ: ${updated.amount} টাকা, ফান্ড: ${updated.fund || "অজানা"}, খাত: ${updated.category || "অজানা"}, পদ্ধতি: ${updated.paymentMethod || "অজানা"}`,
+      details: `${existing.type === "income" ? "আয়" : "ব্যয়"} আপডেট করা হয়েছে — ${existing.type === "income" ? "দাতা" : "গ্রহীতা"}: ${updatedName || "অজানা"}, পরিমাণ: ${updated.amount} টাকা, ফান্ড: ${updated.fund || "অজানা"}, খাত: ${updated.category || "অজানা"}, পদ্ধতি: ${updated.paymentMethod || "অজানা"}`,
     });
 
     return { message: ACCOUNT_UPDATE_SUCCESS_MESSAGE(), id: updated.id };

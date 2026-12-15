@@ -119,7 +119,7 @@ export class UserService {
       entity: USER_ACTIVITY_ENTITY,
       entity_id: id,
       details: [
-        `ইউজার: ${existing.name ?? `আইডি ${id}`} হালনাগাদ করা হয়েছে`,
+        `ইউজার: ${existing.name ?? `আইডি ${id}`} আপডেট করা হয়েছে`,
         ...(data.name !== undefined && data.name !== existing.name ? [`নাম: ${existing.name ?? "—"} → ${data.name}`] : []),
       ].join("\n"),
     });

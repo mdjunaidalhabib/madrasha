@@ -120,6 +120,8 @@ export interface BookLabelDesignData {
 
 export interface MyPlanData {
   subscription_id: number | null;
+  /** Manual suspension by the super admin; null when not suspended. */
+  suspension: { reason: string; note: string | null; since: Date | null } | null;
   over_limit: (ReturnType<typeof import("../../shared/subscription/subscription-pricing").recommendOverLimitAction> & {
     extra_students: number; extra_charge: number;
     upgrade_to: { plan_name: string; charge: number } | null; recommended: "EXTRA" | "UPGRADE";
@@ -152,6 +154,16 @@ export interface MyPlanData {
   usage: {
     students: number;
     users: number;
+  };
+  /** Student-limit alert level + enforcement (shared/subscription/student-limit.ts). */
+  student_capacity: {
+    limit: number | null;
+    used: number;
+    remaining: number | null;
+    percent: number | null;
+    level: "OK" | "WARN_10" | "WARN_5" | "FULL" | "OVER";
+    enforced: boolean;
+    exempt_until: Date | null;
   };
 }
 

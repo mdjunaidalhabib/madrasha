@@ -41,7 +41,7 @@ export const createSession = asyncHandler(async (req: Request, res: Response) =>
 
 export const updateSession = asyncHandler(async (req: Request, res: Response) => {
   const data = await attendanceSessionService.update(getMadrasaId(req), getId(req), req.body || {});
-  return ApiResponse.success(res, { data, message: t({ bn: "সেশন হালনাগাদ হয়েছে", en: "Session updated" }) });
+  return ApiResponse.success(res, { data, message: t({ bn: "সেশন আপডেট হয়েছে", en: "Session updated" }) });
 });
 
 export const deleteSession = asyncHandler(async (req: Request, res: Response) => {

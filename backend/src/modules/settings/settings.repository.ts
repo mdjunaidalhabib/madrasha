@@ -132,7 +132,7 @@ export class SettingsRepository {
   findMadrasaLimits(madrasaId: number) {
     return prisma.madrasa.findUnique({
       where: { id: madrasaId },
-      select: { studentLimit: true, userLimit: true, planStatus: true, isActive: true },
+      select: { studentLimit: true, studentLimitExemptUntil: true, userLimit: true, planStatus: true, isActive: true, suspendedAt: true, suspensionReason: true, suspensionNote: true },
     });
   }
 

@@ -5,6 +5,7 @@ import { useGuardianAuthStore } from "../store/guardianAuthStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import { getTenantSlugFromPath, getTenantGuardianBase } from "../utils/tenantSlug";
+import { tenantBlockFromError } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 
 declare module "axios" {
   interface AxiosRequestConfig {
@@ -61,7 +62,7 @@ guardianApi.interceptors.response.use(
           try {
             window.sessionStorage.setItem(
               GUARDIAN_TENANT_BLOCK_STORAGE_KEY,
-              JSON.stringify({ status, message: err?.response?.data?.message }),
+              JSON.stringify(tenantBlockFromError(err)),
             );
           } catch {
             // ignore storage errors (e.g. private browsing mode)

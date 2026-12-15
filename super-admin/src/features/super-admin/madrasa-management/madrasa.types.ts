@@ -18,6 +18,8 @@ export type Madrasa = {
   name: string;
   slug: string;
   is_active: number;
+  /** Set while suspended by a super admin (null for older rows / active). */
+  suspension?: { reason: string | null; note: string | null; since: string | null } | null;
   plan_id?: number | null;
   plan_name: string | null;
   student_limit: number;

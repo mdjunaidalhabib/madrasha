@@ -550,7 +550,7 @@ export class AuthService {
       entity: USER_ACTIVITY_ENTITY,
       entity_id: userId,
       details: [
-        `নিজের প্রোফাইল হালনাগাদ: ${before?.name ?? `আইডি ${userId}`}`,
+        `নিজের প্রোফাইল আপডেট: ${before?.name ?? `আইডি ${userId}`}`,
         ...(data.name !== undefined && data.name !== before?.name ? [`নাম: ${before?.name ?? "—"} → ${data.name}`] : []),
         ...(data.mobile !== undefined && data.mobile !== before?.mobile ? [`মোবাইল: ${before?.mobile ?? "—"} → ${data.mobile ?? "—"}`] : []),
         ...(data.photoUrl !== undefined && data.photoUrl !== before?.photoUrl ? ["ছবি পরিবর্তন করা হয়েছে"] : []),

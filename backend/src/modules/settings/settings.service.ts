@@ -1,5 +1,6 @@
 import { DATA_RETENTION_WARNING_DAYS, retentionNotice, customDomainPricesFor, SUBSCRIPTION_INCLUDES, SUBSCRIPTION_EXCLUDES } from "../../shared/subscription/subscription.constants";
 import { getServicePackage } from "../../shared/subscription/service-package";
+import { studentCapacityState } from "../../shared/subscription/student-limit";
 import { recommendOverLimitAction, pickPlanForStudents, priceForCycle, isRefundEligible, REFUND_DAYS, daysRemainingInTerm } from "../../shared/subscription/subscription-pricing";
 import { Prisma } from "@prisma/client";
 import { vendorPromoService } from "../super-admin/vendor-promo.service";
@@ -1268,6 +1269,12 @@ export class SettingsService {
       days_remaining: daysRemaining,
       plan_status: active ? madrasa.planStatus : "suspended",
       has_active_subscription: active,
+      // Manual suspension by the super admin (not plan expiry): renewing does
+      // not lift it. The client shows a dedicated screen - reason and note to
+      // the account owner only, a neutral message to everyone else.
+      suspension: madrasa.isActive === 0
+        ? { reason: madrasa.suspensionReason ?? "OTHER", note: madrasa.suspensionNote ?? null, since: madrasa.suspendedAt ?? null }
+        : null,
       plan_name_bn: subscription?.plan?.nameBn ?? null,
       cycle: subscription?.cycle ?? null,
       renewal_price: subscription?.plan ? priceForCycle(subscription.plan, "RENEWAL") : null,
@@ -1300,6 +1307,9 @@ export class SettingsService {
       student_limit: madrasa.studentLimit ?? 0,
       user_limit: madrasa.userLimit ?? 0,
       usage: { students, users },
+      student_capacity: (({ exemptUntil, ...rest }) => ({ ...rest, exempt_until: exemptUntil }))(
+        studentCapacityState({ limit: madrasa.studentLimit, used: students, exemptUntil: madrasa.studentLimitExemptUntil }),
+      ),
     };
   }
 

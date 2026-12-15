@@ -12,6 +12,9 @@ import PlanBadge from "../topbar/PlanBadge";
 import { prefetchAdminRoute } from "../../app/routePrefetch";
 import type { MyPlan } from "../../services/planApi";
 import PlanUnavailableScreen from "./PlanUnavailableScreen";
+import SuspendedAccountScreen from "./SuspendedAccountScreen";
+import { suspendedText } from "./suspended.text";
+import { hasPermission } from "../../utils/permissions";
 import AdminShellSkeleton from "../common/AdminShellSkeleton";
 import { probeConnection } from "@madrasha/shared-ui/src/pwa/NetworkStatus";
 
@@ -62,6 +65,13 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
   const [failed, setFailed] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [planOpen, setPlanOpen] = useState(false);
+  const st = useText(suspendedText);
+  // The account owner (MUHTAMIM / settings manager) sees the reason, billing
+  // and support contact; other staff get a neutral notice only.
+  const user = useAuthStore((s) => s.user);
+  const permissions = useAuthStore((s) => s.permissions);
+  const isOwner = hasPermission(user, permissions, "settings.manage");
   const sequence = useRef(0);
   const blocked = block !== null;
 
@@ -169,10 +179,18 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
     );
   }
   if (suspended) {
+    // Manual suspension (super admin): from the plan, or - for the moment
+    // before the refreshed plan arrives - from the 423 that set the block.
+    const manual =
+      plan?.suspension ??
+      (block?.code === "TENANT_SUSPENDED" ? { reason: "OTHER", note: null, since: null } : null);
+    // The plan & payment page is the owner's - and for a manual suspension
+    // only when the reason is an unpaid bill and they chose to open it.
+    const showPlanPage = isOwner && (!manual || (manual.reason === "PAYMENT_DUE" && planOpen));
     return (
       <div className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
         <div className="mx-auto mb-6 flex max-w-5xl flex-wrap items-center justify-end gap-3">
-          <PlanBadge />
+          {isOwner && <PlanBadge />}
           <LanguageSwitcher />
           <button
             type="button"
@@ -190,11 +208,36 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
             {t.logout}
           </button>
         </div>
-        {/* DECISION: while suspended render only the authenticated plan view.
-          The normal shell, protected pages and their API effects stay unmounted. */}
-        <Suspense fallback={<PageLoader />}>
-          <PlanSettingsPage suspended onRefresh={() => void refresh()} />
-        </Suspense>
+        {/* DECISION: while suspended render only the authenticated plan view
+          (owner) or the suspended notice. The normal shell, protected pages
+          and their API effects stay unmounted. */}
+        {showPlanPage ? (
+          <>
+            {manual && (
+              <div className="mx-auto mb-4 max-w-5xl">
+                <button
+                  type="button"
+                  onClick={() => setPlanOpen(false)}
+                  className="text-sm font-medium text-teal-700 hover:underline dark:text-teal-400"
+                >
+                  ← {st.backToNotice}
+                </button>
+              </div>
+            )}
+            <Suspense fallback={<PageLoader />}>
+              <PlanSettingsPage suspended onRefresh={() => void refresh()} />
+            </Suspense>
+          </>
+        ) : (
+          <SuspendedAccountScreen
+            suspension={manual}
+            isOwner={isOwner}
+            contact={plan?.renewal_contact}
+            refreshing={refreshing}
+            onRefresh={() => void refresh()}
+            onViewPlan={() => setPlanOpen(true)}
+          />
+        )}
       </div>
     );
   }

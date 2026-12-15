@@ -22,9 +22,13 @@ export default function PlanBadge({ size = "sm" }: { size?: "sm" | "md" }) {
 
   const expired = isPlanSuspended(plan);
   const nearExpiry = !expired && plan.days_remaining !== null && plan.days_remaining <= 7;
-  const tone: "green" | "yellow" | "red" = expired
+  const cap = plan.student_capacity;
+  // Full student limit (no exemption) stops admissions -> red, like expiry.
+  const studentsBlocked = !!cap?.enforced && (cap.level === "FULL" || cap.level === "OVER");
+  const studentsWarn = !!cap && cap.level !== "OK";
+  const tone: "green" | "yellow" | "red" = expired || studentsBlocked
     ? "red"
-    : nearExpiry || plan.over_limit
+    : nearExpiry || plan.over_limit || studentsWarn
       ? "yellow"
       : "green";
   const name = plan.plan_name_bn || plan.plan_name || t.noSubscription;

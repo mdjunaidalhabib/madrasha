@@ -208,8 +208,8 @@ export default function LoginPage() {
 
         {tenantBlock && (
           <TenantBlockedScreen
-            status={tenantBlock.status}
-            message={tenantBlock.message}
+            {...tenantBlock}
+            audience="staff"
             onBack={openManualForm}
           />
         )}

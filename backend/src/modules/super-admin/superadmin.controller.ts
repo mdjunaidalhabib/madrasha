@@ -101,8 +101,22 @@ export const activateMadrasa = async (req: Request, res: Response) => {
 
 export const suspendMadrasa = async (req: Request, res: Response) => {
   try {
-    await superAdminService.suspendMadrasa(Number(req.params.id));
+    await superAdminService.suspendMadrasa(Number(req.params.id), req.body);
     res.json({ message: t({ bn: "স্থগিত করা হয়েছে", en: "Suspended" }) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
+export const setStudentLimitExemption = async (req: Request, res: Response) => {
+  try {
+    const data = await superAdminService.setStudentLimitExemption(Number(req.params.id), req.body);
+    res.json({
+      message: data.exempt_until
+        ? t({ bn: "শিক্ষার্থী সীমায় সাময়িক ছাড় দেওয়া হয়েছে", en: "Student limit exemption granted" })
+        : t({ bn: "শিক্ষার্থী সীমার ছাড় তুলে নেওয়া হয়েছে", en: "Student limit exemption removed" }),
+      data,
+    });
   } catch (error) {
     respondError(res, error);
   }

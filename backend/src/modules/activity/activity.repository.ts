@@ -16,7 +16,7 @@ const ACTIVITY_MODULE_ALIASES: Record<string, string[]> = {
 };
 
 /** A UI action filter covers the service-specific verbs that mean the same
- * kind of change (ফলাফল প্রকাশ/প্রসেস = হালনাগাদ, টেমপ্লেট তৈরি = যোগ, ...). */
+ * kind of change (ফলাফল প্রকাশ/প্রসেস = আপডেট, টেমপ্লেট তৈরি = যোগ, ...). */
 const ACTIVITY_ACTION_GROUPS: Record<string, string[]> = {
   CREATE: [
     "CREATE",
@@ -103,7 +103,7 @@ export class ActivityRepository {
 
     const [rows, totalRows] = await Promise.all([
       prisma.$queryRaw<ActivityLogRow[]>`
-        SELECT a.*, u.name, r.name_bn AS role_name
+        SELECT a.*, u.name, u.photo_url, r.name_bn AS role_name
         FROM activity_logs a
         LEFT JOIN users u ON u.id = a.user_id
         LEFT JOIN roles r ON r.id = u.role_id

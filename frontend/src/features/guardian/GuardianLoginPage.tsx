@@ -199,8 +199,8 @@ export default function GuardianLoginPage() {
 
           {tenantBlock && (
             <TenantBlockedScreen
-              status={tenantBlock.status}
-              message={tenantBlock.message}
+              {...tenantBlock}
+              audience="guardian"
               onBack={() => setTenantBlock(null)}
               backLabel={t.tryAgain}
             />

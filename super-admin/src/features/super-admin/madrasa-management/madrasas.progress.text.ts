@@ -10,18 +10,18 @@ export const madrasasProgressText = defineText({
     createStepPlan: "প্ল্যান ও মডিউল সক্রিয় করা হচ্ছে",
     createStepSetup: "বিভাগ, শ্রেণি ও কিতাব সাজানো হচ্ছে",
     createStepUsers: "ডিফল্ট ইউজার তৈরি করা হচ্ছে",
-    createStepReload: "তালিকা হালনাগাদ হচ্ছে",
+    createStepReload: "তালিকা আপডেট হচ্ছে",
 
     trashTitle: "ট্র্যাশে পাঠানো হচ্ছে",
     trashStepMove: "ট্র্যাশে সরানো হচ্ছে",
     trashStepSuspend: "যাচাই ও প্রস্তুতি",
-    trashStepReload: "তালিকা হালনাগাদ হচ্ছে",
+    trashStepReload: "তালিকা আপডেট হচ্ছে",
     trashItem: (i: string, n: string) => `${i} / ${n} — ট্র্যাশে সরানো হচ্ছে`,
 
     restoreTitle: "ফিরিয়ে আনা হচ্ছে",
     restoreStepRestore: "প্রতিষ্ঠান পুনরুদ্ধার করা হচ্ছে",
     restoreStepAccess: "ডেটা সচল করা হচ্ছে",
-    restoreStepReload: "তালিকা হালনাগাদ হচ্ছে",
+    restoreStepReload: "তালিকা আপডেট হচ্ছে",
 
     deleteTitle: "স্থায়ীভাবে মুছে ফেলা হচ্ছে",
     deleteStepStudents: "শিক্ষার্থী ও একাডেমিক ডেটা মোছা হচ্ছে",
@@ -34,7 +34,7 @@ export const madrasasProgressText = defineText({
     cleanStepVerify: "পাসওয়ার্ড ও নাম যাচাই",
     cleanStepWipe: "ডেটা মোছা হচ্ছে",
     cleanStepFinal: "চূড়ান্ত পরিষ্কার ও যাচাই",
-    cleanStepReload: "তালিকা হালনাগাদ হচ্ছে",
+    cleanStepReload: "তালিকা আপডেট হচ্ছে",
   },
   en: {
     createTitle: "Creating institution",

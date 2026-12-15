@@ -20,7 +20,7 @@ describe("activity request details", () => {
     expect(result).toContain("বেতন: 5000");
     expect(result).toContain("সক্রিয়: না");
     expect(result).toContain("এন্ট্রি: 1 টি");
-    expect(result).toContain("হালনাগাদ হয়েছে: 1");
+    expect(result).toContain("আপডেট হয়েছে: 1");
     expect(result).not.toMatch(/secret|private|hidden|nested/);
   });
 

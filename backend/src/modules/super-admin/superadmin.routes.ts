@@ -14,6 +14,7 @@ import {
   updateMadrasa,
   activateMadrasa,
   suspendMadrasa,
+  setStudentLimitExemption,
   trashMadrasa,
   listTrash,
   restoreMadrasa,
@@ -188,6 +189,7 @@ router.post("/madrasas", superAdminMiddleware, createMadrasa);
 router.put("/madrasas/:id", superAdminMiddleware, updateMadrasa);
 router.post("/madrasas/:id/activate", superAdminMiddleware, activateMadrasa);
 router.post("/madrasas/:id/suspend", superAdminMiddleware, suspendMadrasa);
+router.post("/madrasas/:id/student-limit-exemption", superAdminMiddleware, setStudentLimitExemption);
 router.delete("/madrasas/:id", superAdminMiddleware, trashMadrasa);
 router.get("/madrasas/trash", superAdminMiddleware, listTrash);
 router.post("/madrasas/:id/restore", superAdminMiddleware, restoreMadrasa);

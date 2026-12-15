@@ -4,7 +4,7 @@ export const examFeeTableText = defineText({
   bn: {
     progSaveTitle: "পরীক্ষা ফি সংরক্ষণ চলছে",
     progSaveStepAmounts: "ফির পরিমাণ সংরক্ষণ করা হচ্ছে",
-    progSaveStepInvoices: "ইনভয়েস তৈরি ও হালনাগাদ করা হচ্ছে",
+    progSaveStepInvoices: "ইনভয়েস তৈরি ও আপডেট করা হচ্ছে",
     progEnableTitle: "পরীক্ষা ফি চালু হচ্ছে",
     progEnableStepStatus: "পরীক্ষা ফি চালু করা হচ্ছে",
     progEnableStepInvoices: "সব {{student}}র ইনভয়েস তৈরি করা হচ্ছে",

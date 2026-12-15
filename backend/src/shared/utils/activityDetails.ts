@@ -212,7 +212,7 @@ export const describeStudentBulkUpdate = async (madrasaId: number, result: {
   const byId = new Map(students.map((s) => [s.id, s]));
 
   const lines = [
-    `মোট ${result.preview.length} সারি — হালনাগাদ: ${result.updated}, অপরিবর্তিত: ${result.unchanged}, বাদ পড়েছে: ${result.skipped}`,
+    `মোট ${result.preview.length} সারি — আপডেট: ${result.updated}, অপরিবর্তিত: ${result.unchanged}, বাদ পড়েছে: ${result.skipped}`,
   ];
   for (const row of updatedRows) {
     const student = byId.get(row.id);

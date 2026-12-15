@@ -4,7 +4,7 @@ export const trashText = defineText({
   bn: {
     progRestoreTitle: "পুনরুদ্ধার চলছে",
     progRestoreOneStep1: "তথ্য পুনরুদ্ধার করা হচ্ছে",
-    progRestoreOneStep2: "সংশ্লিষ্ট ফলাফল হালনাগাদ করা হচ্ছে",
+    progRestoreOneStep2: "সংশ্লিষ্ট ফলাফল আপডেট করা হচ্ছে",
     progBulkRestoreTitle: "একসাথে পুনরুদ্ধার চলছে",
     progBulkDeleteTitle: "স্থায়ীভাবে মুছে ফেলা হচ্ছে",
     progItemRestore: (name: string, i: string, total: string) => `${i}/${total} — ${name} পুনরুদ্ধার`,

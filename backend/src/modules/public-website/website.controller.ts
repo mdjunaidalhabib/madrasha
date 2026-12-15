@@ -74,7 +74,11 @@ export const updateDefaultWebsiteTemplate = async (req: Request, res: Response) 
 
 const respondError = (res: Response, error: unknown) => {
   if (error instanceof ApiError) {
-    return res.status(error.statusCode).json({ message: error.message });
+    // The "site unavailable" block carries a code + the institution's public
+    // contact for the maintenance page; other errors stay message-only.
+    const details = error.details as { code?: unknown } | undefined;
+    const extra = details && typeof details === "object" && details.code === "WEBSITE_UNAVAILABLE" ? details : {};
+    return res.status(error.statusCode).json({ message: error.message, ...extra });
   }
   return res.status(HttpStatus.INTERNAL_SERVER_ERROR).json({ message: (error as Error)?.message });
 };

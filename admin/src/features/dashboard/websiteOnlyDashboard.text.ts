@@ -20,7 +20,7 @@ export const websiteOnlyDashboardText = defineText({
     copyFailed: "কপি করা যায়নি",
     open: "ওয়েবসাইট দেখুন",
     manage: "ওয়েবসাইট সেটিংস",
-    lastUpdated: (when: string) => `সর্বশেষ হালনাগাদ: ${when}`,
+    lastUpdated: (when: string) => `সর্বশেষ আপডেট: ${when}`,
     contentTitle: "ওয়েবসাইটের কনটেন্ট",
     contentSubtitle: "কোন সেকশনে কতগুলো আইটেম আছে",
     stats: {

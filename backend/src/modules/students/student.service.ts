@@ -27,6 +27,11 @@ import { logActivity } from "../../shared/utils/activity.util";
 import { describeStudentsByClass } from "../../shared/utils/activityDetails";
 import { t } from "../../shared/i18n";
 import { publishSidebarChange } from "../sidebar/sidebar.events";
+import { assertStudentCapacity } from "../../shared/subscription/student-limit";
+
+/** Counted against the plan's student limit (see shared/subscription/student-limit.ts). */
+const isCountedStudent = (s: { isActive?: number | null; admissionStatus?: string | null } | null | undefined) =>
+  !!s && s.isActive === 1 && s.admissionStatus === "APPROVED";
 
 /** API key -> Prisma column for every name the নাম (৩ ভাষা) page may edit. */
 /** Bulk admission writes every row in one all-or-nothing transaction; Prisma's
@@ -312,6 +317,13 @@ export class StudentService {
         if (!existing) throw new StudentNotFoundError();
       }
 
+      // Admin-entered admissions stop at the student limit (an application
+      // that could never be approved). Website applications still arrive and
+      // wait - approval is where the limit is enforced for them.
+      if (admissionSource === "ADMIN" && !isCountedStudent(existing)) {
+        await assertStudentCapacity(madrasaId, 1, tx);
+      }
+
       const data = makeStudentData(body, madrasaId) as Record<string, any>;
       data.sessionId = session.id;
       data.academicYear = academicYear;
@@ -489,6 +501,13 @@ export class StudentService {
       for (const nid of uniqueNids) {
         existingByNid.set(nid, await this.repository.findByNidOnTx(tx, madrasaId, nid));
       }
+
+      // Rows that would become new counted students once approved.
+      const adding = prepared.filter(({ student }) => {
+        const nid = clean(student.nid) as string | null;
+        return !isCountedStudent(nid ? existingByNid.get(nid) : null);
+      }).length;
+      await assertStudentCapacity(madrasaId, adding, tx);
 
       let inserted = 0;
       let updated = 0;
@@ -1061,9 +1080,7 @@ export class StudentService {
   async setExpelStatus(id: number, madrasaId: number | undefined, expelled: boolean) {
     if (!madrasaId) throw new TenantNotResolvedError();
 
-    const result = await this.repository.setActiveStatus(id, madrasaId, expelled ? 0 : 1);
-    if (result.count === 0) throw new StudentNotFoundError();
-    return result.count;
+    return this.setActiveFlag(id, madrasaId, expelled ? 0 : 1);
   }
 
   /** Flips the Inactive (নিষ্ক্রিয়, isActive = 2) status without touching Trash.
@@ -1072,9 +1089,26 @@ export class StudentService {
   async setInactiveStatus(id: number, madrasaId: number | undefined, inactive: boolean) {
     if (!madrasaId) throw new TenantNotResolvedError();
 
-    const result = await this.repository.setActiveStatus(id, madrasaId, inactive ? 2 : 1);
-    if (result.count === 0) throw new StudentNotFoundError();
-    return result.count;
+    return this.setActiveFlag(id, madrasaId, inactive ? 2 : 1);
+  }
+
+  /** Writes isActive; turning an approved student back to active (1) takes a
+   * seat, so it is checked against the student limit first. */
+  private async setActiveFlag(id: number, madrasaId: number, isActive: number) {
+    const count = await this.repository.runTransaction(async (tx) => {
+      if (isActive === 1) {
+        await this.repository.lockStudentRecordOnTx(tx, madrasaId, id);
+        const current = await this.repository.findByIdForTenantOnTx(tx, id, madrasaId);
+        if (!current) throw new StudentNotFoundError();
+        if (current.admissionStatus === "APPROVED" && current.isActive !== 1) {
+          await assertStudentCapacity(madrasaId, 1, tx);
+        }
+      }
+      const result = await this.repository.setActiveStatus(id, madrasaId, isActive, tx);
+      return result.count;
+    });
+    if (count === 0) throw new StudentNotFoundError();
+    return count;
   }
 
   /** Sets (or clears, with null/"") only the student's photo - used by the
@@ -1263,6 +1297,9 @@ export class StudentService {
         await this.repository.lockRegistrationScopeOnTx(tx, madrasaId);
         registrationNo = await this.repository.allocateRegistrationNoOnTx(tx, madrasaId, locked.classId);
       }
+
+      // Last lock of this transaction (after record/roll/registration).
+      if (locked.isActive === 1) await assertStudentCapacity(madrasaId, 1, tx);
 
       const result = await this.repository.updateManyForTenantOnTx(tx, id, madrasaId, {
         admissionStatus: "APPROVED",

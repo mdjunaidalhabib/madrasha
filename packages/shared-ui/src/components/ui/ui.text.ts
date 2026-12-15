@@ -36,7 +36,12 @@ export const uiText = defineText({
     tenantDeletedText:
       "এই {{institution}} অ্যাকাউন্টটি বর্তমানে বন্ধ রয়েছে। অ্যাকাউন্টটি পুনরায় চালু করতে বা বিস্তারিত জানতে অনুগ্রহ করে আমাদের সাপোর্ট টিমের সাথে যোগাযোগ করুন।",
     tenantSuspendedText:
-      "আপনার {{institution}} অ্যাকাউন্টের সেবা সাময়িকভাবে বন্ধ রাখা হয়েছে। পুনরায় চালু করতে অনুগ্রহ করে আমাদের সাপোর্ট টিমের সাথে যোগাযোগ করুন।",
+      "এই প্রতিষ্ঠানের সফটওয়্যার সেবা সাময়িকভাবে বন্ধ রয়েছে। বিস্তারিত জানতে অনুগ্রহ করে প্রতিষ্ঠানের কর্তৃপক্ষের সাথে যোগাযোগ করুন।",
+    guardianSuspendedHeading: "অভিভাবক পোর্টাল সাময়িকভাবে বন্ধ আছে",
+    guardianSuspendedText:
+      "কিছু সময়ের জন্য পোর্টালের সেবা বন্ধ রয়েছে। বিস্তারিত জানতে অনুগ্রহ করে প্রতিষ্ঠানের অফিসে যোগাযোগ করুন।",
+    dataSafeNote: "সব তথ্য নিরাপদে সংরক্ষিত আছে। সেবা চালু হলে সবকিছু আগের মতোই পাওয়া যাবে।",
+    contactInstitution: "প্রতিষ্ঠানের যোগাযোগ",
     loginWithOther: "অন্য {{institution}} দিয়ে লগইন করুন",
     // ThemeToggle
     enableLight: "লাইট মোড চালু করুন",
@@ -79,7 +84,12 @@ export const uiText = defineText({
     tenantDeletedText:
       "This {{institution}} account is currently closed. To reactivate it or learn more, please contact our support team.",
     tenantSuspendedText:
-      "Service for your {{institution}} account has been temporarily paused. Please contact our support team to restore access.",
+      "This institution's software service is temporarily paused. Please contact the institution's authority for details.",
+    guardianSuspendedHeading: "The guardian portal is temporarily unavailable",
+    guardianSuspendedText:
+      "The portal is paused for a while. Please contact the institution's office for details.",
+    dataSafeNote: "All information is safely stored. Everything will be available as before once service resumes.",
+    contactInstitution: "Institution contact",
     loginWithOther: "Log in with another {{institution}}",
     enableLight: "Switch to light mode",
     enableDark: "Switch to dark mode",

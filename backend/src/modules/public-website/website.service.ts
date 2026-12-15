@@ -4,7 +4,9 @@ import { publicDonationConfig } from "./website-donation.service";
 import { createHash } from "crypto";
 import { publicDemoTeachers } from "./website-demo-teachers";
 import { Prisma, WebsiteAdmissionStatus, WebsiteStatus } from "@prisma/client";
-import { BadRequestError, ForbiddenError, NotFoundError } from "../../shared/errors";
+import { ApiError, BadRequestError, ForbiddenError, NotFoundError } from "../../shared/errors";
+import { HttpStatus } from "../../shared/constants";
+import { publicInstitutionContact } from "../../shared/subscription/suspension";
 import { websiteRepository, WebsiteRepository } from "./website.repository";
 import { studentService } from "../students/student.service";
 import { uploadService } from "../uploads/upload.service";
@@ -245,13 +247,22 @@ export class WebsiteService {
 
   /** Public site is down when the madrasa is suspended, its website is disabled,
    * or its subscription has lapsed (auto-suspension). */
-  private async assertWebsiteAvailable(madrasa: { id: number; isActive: unknown; websiteStatus: unknown }) {
+  private async assertWebsiteAvailable(
+    madrasa: { id: number; isActive: unknown; websiteStatus: unknown } & Parameters<typeof publicInstitutionContact>[0],
+  ) {
     const blocked =
       !madrasa.isActive ||
       madrasa.websiteStatus === "disabled" ||
       (env.subscriptionEnforcement && (await getSubscriptionState(madrasa.id)) !== "ACTIVE");
     if (blocked) {
-      throw new ForbiddenError(t({ bn: "এই ওয়েবসাইটটি বর্তমানে বন্ধ আছে", en: "This website is currently disabled" }));
+      // Visitors never learn WHY (suspension, unpaid plan, switched off): one
+      // neutral "temporarily unavailable" page with the institution's own
+      // public name/logo/contact, so it reads like maintenance, not a fault.
+      throw new ApiError(
+        t({ bn: "ওয়েবসাইটটি সাময়িকভাবে বন্ধ আছে", en: "This website is temporarily unavailable" }),
+        HttpStatus.FORBIDDEN,
+        { code: "WEBSITE_UNAVAILABLE", institution: publicInstitutionContact(madrasa) },
+      );
     }
   }
 

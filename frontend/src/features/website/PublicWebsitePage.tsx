@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { getPublicWebsite, resolvePublicFeatures } from "../../services/publicWebsiteApi";
+import WebsiteMaintenancePage, { type WebsiteUnavailableInstitution } from "./WebsiteMaintenancePage";
 import TeacherCard from "./TeacherCard";
 import ServiceUnavailableNotice from "./ServiceUnavailableNotice";
 import { getResolvedDomainSlugSync } from "../../services/domainResolve";
@@ -338,6 +339,9 @@ export default function PublicWebsitePage({
   const [data, setData] = useState<any>(() => websiteCache.get(slug) ?? null);
   const [loading, setLoading] = useState(() => !websiteCache.has(slug));
   const [error, setError] = useState("");
+  // Set when the server says the site is switched off: shows the neutral
+  // maintenance page (institution name/logo/contact) instead of an error.
+  const [unavailable, setUnavailable] = useState<{ institution: WebsiteUnavailableInstitution | null } | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [showTop, setShowTop] = useState(false);
@@ -352,6 +356,7 @@ export default function PublicWebsitePage({
     setLoading(!cached);
     setData(cached ?? null);
     setError("");
+    setUnavailable(null);
     getPublicWebsite(slug)
       .then((res) => {
         websiteCache.set(slug, res);
@@ -362,7 +367,9 @@ export default function PublicWebsitePage({
         // earlier in this tab.
         websiteCache.delete(slug);
         setData(null);
-        setError(err?.response?.data?.message || t.siteUnavailable);
+        const body = err?.response?.data;
+        if (body?.code === "WEBSITE_UNAVAILABLE") setUnavailable({ institution: body.institution ?? null });
+        setError(body?.message || t.siteUnavailable);
       })
       .finally(() => setLoading(false));
   }, [slug]);
@@ -659,11 +666,13 @@ export default function PublicWebsitePage({
     );
   }
 
+  if (unavailable) return <WebsiteMaintenancePage institution={unavailable.institution} />;
+
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 px-4">
         <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-red-50 text-red-500">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
             <Info size={26} />
           </div>
           <h1 className="mt-4 text-lg font-bold text-slate-900">{error}</h1>

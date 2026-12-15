@@ -258,7 +258,7 @@ export const reorderSubjects = async (req: Request, res: Response) => {
 export const addSubject = async (req: Request, res: Response) => {
   try {
     await classPanelService.addSubject(req.tenant?.madrasa_id, req.body);
-    res.json({ message: t({ bn: "বিষয় যোগ করা হয়েছে এবং সংশ্লিষ্ট ফলাফল হালনাগাদ হয়েছে", en: "Subject added and affected results refreshed" }) });
+    res.json({ message: t({ bn: "বিষয় যোগ করা হয়েছে এবং সংশ্লিষ্ট ফলাফল আপডেট হয়েছে", en: "Subject added and affected results refreshed" }) });
   } catch (error) {
     respondError(res, error, "❌ Add subject error:", "Failed to add subject");
   }
