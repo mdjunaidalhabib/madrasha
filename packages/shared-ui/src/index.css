@@ -2241,3 +2241,23 @@ html[data-print-size][data-print-orientation] .print-page-preview.report-own-mar
   transform-origin: top center;
   animation: quickNavPop 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
+
+/* "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট নিজের টেবিল-মাপ নিজেই ঠিক করে (প্রিভিউতে যা, প্রিন্টেও তা)।
+   ওপরের প্রিন্ট-নিয়ম (সব টেবিল width 100% + table-layout fixed + word-break) প্রিন্টে গ্রেড টেবিলকে
+   পুরো কলাম জুড়ে টেনে লেখা ভেঙে দিত - তাই এখানে সেগুলো বাতিল, প্রিন্ট হুবহু প্রিভিউর মতো। */
+@media print {
+  .print-page-preview .transcript-sheet table {
+    table-layout: auto !important;
+  }
+
+  .print-page-preview .transcript-sheet table.transcript-grade-table {
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  .print-page-preview .transcript-sheet th,
+  .print-page-preview .transcript-sheet td {
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+  }
+}

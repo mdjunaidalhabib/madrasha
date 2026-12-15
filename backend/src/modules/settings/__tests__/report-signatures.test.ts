@@ -34,6 +34,7 @@ describe("report signature images", () => {
       authority: null,
       class_teachers: {},
       labels: {},
+      sizes: {},
     });
   });
 
@@ -83,6 +84,34 @@ describe("report signature captions", () => {
     async (labels) => {
       const { repository, service } = setup();
       await expect(service.updateBranding(1, 2, { report_signatures: { labels } as never })).rejects.toThrow();
+      expect(repository.updateBranding).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe("report signature sizes", () => {
+  it("saves sizes, drops 100% (default), and keeps images", async () => {
+    const { service } = setup({ head: "https://cdn/head.png", sizes: { authority: 80 } });
+    await service.updateBranding(1, 2, {
+      report_signatures: { sizes: { head: 150, class_teacher: 120, authority: 100 } },
+    });
+    const sig = (await service.getBranding(1)).report_signatures;
+    expect(sig.sizes).toEqual({ head: 150, class_teacher: 120 });
+    expect(sig.head).toBe("https://cdn/head.png");
+    await service.updateBranding(1, 2, { report_signatures: { sizes: { head: null } } });
+    expect((await service.getBranding(1)).report_signatures.sizes).toEqual({ class_teacher: 120 });
+  });
+
+  it("ignores malformed stored sizes on read", async () => {
+    const { service } = setup({ sizes: { head: 999, authority: "120", foo: 120, exam_controller: 60 } });
+    expect((await service.getBranding(1)).report_signatures.sizes).toEqual({ exam_controller: 60 });
+  });
+
+  it.each([{ head: 49 }, { head: 251 }, { head: 120.5 }, { head: "150" }, { foo: 120 }])(
+    "rejects invalid size %j",
+    async (sizes) => {
+      const { repository, service } = setup();
+      await expect(service.updateBranding(1, 2, { report_signatures: { sizes } as never })).rejects.toThrow();
       expect(repository.updateBranding).not.toHaveBeenCalled();
     },
   );

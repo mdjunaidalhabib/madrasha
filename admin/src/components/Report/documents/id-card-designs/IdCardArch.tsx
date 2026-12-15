@@ -68,7 +68,7 @@ const IdCardArch = ({ row, madrasaName }: Props) => {
 
       <div className="flex shrink-0 items-center justify-between px-[3mm] py-[1.5mm] text-[7px] text-[#1e5c3f]">
         <span>{t.col.sessionShort} {toBanglaDigits(printCell(row, "academic_year"))}</span>
-        <SignedLabel source="head" height="4mm" label={t.sign.head} labelClassName="border-t border-[#6b5a2e] pt-[0.4mm] italic" />
+        <SignedLabel source="head" height="4mm" maxScale={1.5} label={t.sign.head} labelClassName="border-t border-[#6b5a2e] pt-[0.4mm] italic" />
       </div>
     </div>
   </div>

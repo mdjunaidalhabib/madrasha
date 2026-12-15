@@ -20,6 +20,11 @@ export const uploadImage = asyncHandler(async (req: Request, res: Response) => {
   });
 });
 
+export const imageSource = asyncHandler(async (req: Request, res: Response) => {
+  const data = await uploadService.imageSource(requireTenant(req), req.body);
+  return ApiResponse.success(res, { message: "OK", data });
+});
+
 export const deleteImage = asyncHandler(async (req: Request, res: Response) => {
   const data = await uploadService.deleteImage(requireTenant(req), req.body);
   return ApiResponse.success(res, { message: t({ bn: "প্রক্রিয়া সম্পন্ন হয়েছে", en: "Processed" }), data });

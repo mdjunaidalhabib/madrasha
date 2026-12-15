@@ -5,6 +5,7 @@ import { uploadApi, type UploadFolder } from "../../services/phase4Api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { commonText, getText, localizeDigits, getLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { settingsUiText } from "./settingsUi.text";
+import SignatureCropDialog from "./SignatureCropDialog";
 
 type Props = {
   label: string;
@@ -29,6 +30,9 @@ type Props = {
    * of any size/ratio and it still lands at the exact dimensions the
    * public site expects. */
   resizeTo?: { width: number; height: number };
+  /** "signature": ফাইল বাছাইয়ের পর আপলোডের আগে কোন অংশ দেখাবে মার্ক করার ডায়ালগ
+   * (অটো-খোঁজা + কাগজের পটভূমি মোছা), পূর্ণ রেজোলিউশনে কাটা। */
+  cropMode?: "signature";
 };
 
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -83,10 +87,12 @@ export default function BrandImageBox({
   ratioLabel: ratioLabelProp,
   folder = "branding",
   resizeTo,
+  cropMode,
 }: Props) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [uploading, setUploading] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<string | null>(null);
   const t = useText(settingsUiText);
   const c = useText(commonText);
 
@@ -124,6 +130,12 @@ export default function BrandImageBox({
     };
     reader.onload = async () => {
       let base64 = reader.result as string;
+      if (cropMode) {
+        // আপলোড শুরু হবে ডায়ালগে "আপলোড করুন" চাপলে।
+        updateUploading(false);
+        setCropSource(base64);
+        return;
+      }
       if (resizeTo) {
         try {
           base64 = await resizeImageToJpeg(base64, resizeTo.width, resizeTo.height);
@@ -131,30 +143,34 @@ export default function BrandImageBox({
           logger.error("IMAGE RESIZE ERROR:", err);
         }
       }
-      setPreview(base64);
-
-      try {
-        const res = await uploadApi.uploadImage(base64, folder);
-        const data = res.data?.data;
-        if (data?.uploaded && data.url) {
-          onChange(data.url);
-          await onUploaded?.(data.url);
-        } else {
-          throw new Error(getText(settingsUiText).uploadFailed);
-        }
-      } catch (err) {
-        logger.error("BRANDING IMAGE UPLOAD ERROR:", err);
-        const error = err as { response?: { data?: { message?: string } }; message?: string };
-        useToastStore.getState().show(error.response?.data?.message || error.message || getText(settingsUiText).uploadFailed, "error");
-        await onUploaded?.(null);
-      } finally {
-        setPreview(null);
-        updateUploading(false);
-      }
+      await upload(base64);
     };
     reader.readAsDataURL(file);
 
     e.target.value = "";
+  };
+
+  const upload = async (base64: string) => {
+    setPreview(base64);
+    updateUploading(true);
+    try {
+      const res = await uploadApi.uploadImage(base64, folder);
+      const data = res.data?.data;
+      if (data?.uploaded && data.url) {
+        onChange(data.url);
+        await onUploaded?.(data.url);
+      } else {
+        throw new Error(getText(settingsUiText).uploadFailed);
+      }
+    } catch (err) {
+      logger.error("BRANDING IMAGE UPLOAD ERROR:", err);
+      const error = err as { response?: { data?: { message?: string } }; message?: string };
+      useToastStore.getState().show(error.response?.data?.message || error.message || getText(settingsUiText).uploadFailed, "error");
+      await onUploaded?.(null);
+    } finally {
+      setPreview(null);
+      updateUploading(false);
+    }
   };
 
   const ratioLabel = ratioLabelProp ?? (shape === "wide" ? t.ratioWide : t.ratioSquare);
@@ -232,6 +248,17 @@ export default function BrandImageBox({
         accept="image/png,image/jpeg,image/webp"
         onChange={handleFile}
       />
+
+      {cropSource && (
+        <SignatureCropDialog
+          src={cropSource}
+          onCancel={() => setCropSource(null)}
+          onConfirm={(cropped) => {
+            setCropSource(null);
+            void upload(cropped);
+          }}
+        />
+      )}
     </div>
   );
 }

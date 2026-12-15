@@ -4,7 +4,7 @@ import sharp from "sharp";
 vi.mock("../../../shared/database/prisma", () => ({ prisma: {} }));
 vi.mock("../../../shared/storage/image-references", () => ({ findReferencedImageKeys: vi.fn(async () => new Set<string>()) }));
 
-const { creds, resolveStorageCredentials, putObject, deleteObject } = vi.hoisted(() => {
+const { creds, resolveStorageCredentials, putObject, deleteObject, getObject } = vi.hoisted(() => {
   const creds = {
     accountId: "a".repeat(32),
     accessKeyId: "AK",
@@ -17,6 +17,7 @@ const { creds, resolveStorageCredentials, putObject, deleteObject } = vi.hoisted
     resolveStorageCredentials: vi.fn(async () => creds as typeof creds | null),
     putObject: vi.fn(async (_c: unknown, key: string, _b: Buffer, _t: string) => `https://files.example.com/${key}`),
     deleteObject: vi.fn(async (_c: unknown, _key: string) => true),
+    getObject: vi.fn(async (_c: unknown, _key: string) => null as { body: Buffer; contentType: string } | null),
   };
 });
 vi.mock("../../super-admin/platform-settings.service", () => ({
@@ -25,7 +26,7 @@ vi.mock("../../super-admin/platform-settings.service", () => ({
 
 vi.mock("../../../shared/storage/r2.service", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../../../shared/storage/r2.service")>();
-  return { ...actual, r2Service: { putObject, deleteObject } };
+  return { ...actual, r2Service: { putObject, deleteObject, getObject } };
 });
 
 import { uploadService } from "../upload.service";
@@ -136,5 +137,33 @@ describe("key helpers", () => {
     expect(safeSegment("../Evil/Slug")).toBe("evil-slug");
     expect(tenantPrefix("Darul Uloom")).toBe("madrasas/darul-uloom/");
     expect(safeSegment("")).toBe("unknown");
+  });
+});
+
+describe("image source (own image → data URI for in-browser editing)", () => {
+  it("returns the madrasa's own image as a data URI", async () => {
+    getObject.mockResolvedValueOnce({ body: Buffer.from("abc"), contentType: "image/webp" });
+    const key = `${tenantPrefix(tenant.slug)}branding/x.webp`;
+    const res = await uploadService.imageSource(tenant, { url: `https://files.example.com/${key}` });
+    expect(res.data_uri).toBe(`data:image/webp;base64,${Buffer.from("abc").toString("base64")}`);
+    expect(getObject.mock.calls.at(-1)?.[1]).toBe(key);
+  });
+
+  it.each([
+    "https://files.example.com/madrasas/other-madrasa/branding/x.webp",
+    "https://files.example.com/madrasas/darul-uloom/../other/x.webp",
+    "https://evil.example.com/madrasas/darul-uloom/branding/x.webp",
+    "",
+  ])("refuses %s without reading storage", async (url) => {
+    getObject.mockClear();
+    await expect(uploadService.imageSource(tenant, { url })).rejects.toThrow();
+    expect(getObject).not.toHaveBeenCalled();
+  });
+
+  it("refuses a non-image object", async () => {
+    getObject.mockResolvedValueOnce({ body: Buffer.from("<html>"), contentType: "text/html" });
+    await expect(
+      uploadService.imageSource(tenant, { url: `https://files.example.com/${tenantPrefix(tenant.slug)}branding/x.webp` }),
+    ).rejects.toThrow();
   });
 });

@@ -4,6 +4,9 @@ import { defineText } from "@madrasha/shared-ui/src/i18n";
 export const settingsUiText = defineText({
   bn: {
     uploadFailed: "ছবি আপলোড হয়নি। আবার চেষ্টা করুন।",
+    fixImage: "ব্যাকগ্রাউন্ড মুছুন / অংশ ঠিক করুন",
+    fixImageHint: "আপলোড করা ছবির ব্যাকগ্রাউন্ড মুছে ফেলুন বা কোন অংশ দেখাবে আবার মার্ক করুন",
+    fixLoadFailed: "ছবিটি খোলা যায়নি। নতুন করে আপলোড করুন।",
     fileLimits: (kb: string) => `ইনপুট সর্বোচ্চ ১০ MB · সেভ হওয়ার পরে সর্বোচ্চ ${kb} KB`,
     notAdded: "যোগ করা হয়নি",
     editTitle: "সম্পাদনা",
@@ -41,6 +44,9 @@ export const settingsUiText = defineText({
   },
   en: {
     uploadFailed: "Image upload failed. Please try again.",
+    fixImage: "Remove background / fix area",
+    fixImageHint: "Remove the uploaded image's background or mark again which part to show",
+    fixLoadFailed: "Could not open this image. Please upload it again.",
     fileLimits: (kb) => `Input up to 10 MB · Stored image up to ${kb} KB`,
     notAdded: "Not added",
     editTitle: "Edit",

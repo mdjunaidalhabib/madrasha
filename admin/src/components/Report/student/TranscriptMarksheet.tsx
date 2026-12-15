@@ -36,6 +36,8 @@ const LINE_STRONG = "#1f2937";
 const FAIL = "#b91c1c";
 // তথ্য-অংশ (নাম, শ্রেণি, রোল...) বাম কিনারা থেকে একটু ভেতরে - দুই ভাগে একই, তাই কোলন এক লাইনে থাকে।
 const INFO_INDENT = 36;
+// গ্রেড টেবিল ডানে কতটা সরে (px) - ০ মানে ডান বর্ডারের ভেতরের রেখা থেকে ~১৭px ফাঁকা।
+const GRADE_PUSH = 0;
 const SERIF = '"Noto Serif Bengali", "Noto Serif", Georgia, "Times New Roman", serif';
 
 type SubjectMark = {
@@ -107,13 +109,12 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
   const cellFont = Math.min(Math.round((rowH < 30 ? 16 : 18) * fz), Math.floor(rowH * 0.74));
   const labelStyle: CSSProperties = { fontSize: 18 * fz, color: MUTED, fontWeight: 500, whiteSpace: "nowrap" };
   const valueStyle: CSSProperties = { fontSize: 19 * fz, color: INK, fontWeight: 700 };
-  // ওপরের সারির দুই পাশের কলাম (ডানে গ্রেড টেবিল, বামে সমান ফাঁকা - শিরোনাম ঠিক মাঝখানে)।
-  // A5-এ পুরো মঞ্চ ~৭০%-এ ছোট হয়, তাই সেখানে টেবিল আরও চওড়া ও বড়, মোটা ফন্টে।
-  const sideW = fz > 1 ? 214 : 172;
   // ফন্ট প্রতিটি th/td-তে বসে - রিপোর্টের সাধারণ CSS `table { font-size: … !important }` টেবিল-স্তরের
   // ফন্ট বাতিল করে (তাই আগে ২১ দিলেও ১১.৫px হতো), কিন্তু ঘরের নিজস্ব ফন্ট মানে।
   // বাকি লেখার (তথ্য ১৮-১৯, টেবিল ১৬-১৮ × fz) চেয়ে সামান্য ছোট - সহায়ক তথ্য, তাই মানানসই।
   const gradeFont = 14 * fz;
+  // A5-এ ঘরের পাশের ফাঁকা একটু কম - টেবিল সরু থাকে, মাঝখানের পরীক্ষার নামের পাশে জায়গা থাকে।
+  const gradePadX = fz > 1 ? 5 : 8;
 
   // নাম/পিতার নাম/মাতার নাম এক কলামে পুরো চওড়ায় (মার্কশিট সেটিং মেনে - বন্ধ থাকলে বাদ, সেটিং-এর
   // ক্রমে); বাকি সব (শ্রেণি + অন্য ফিল্ড) নিচে দুই কলামে। প্রতিষ্ঠানের নাম ওপরের শিরোনামেই আছে, তাই এখানে নয়।
@@ -126,6 +127,40 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     { label: t.classTerm, value: printCell(row, "class_name") },
     ...infoFields.filter((f) => !identityKeys.has(f.key)).map(({ label, value }) => ({ label, value })),
   ];
+
+  // নম্বর সীমা / গ্রেড টেবিল - ডানে দেখায়; বামে একই টেবিল অদৃশ্যভাবে বসে দুই পাশ সমান রাখে।
+  const gradeTable =
+    showGradeScale && gradeScale.length > 0 ? (
+      <table className="transcript-grade-table"
+        style={{
+          borderCollapse: "collapse",
+          // কনটেন্ট-মাপের ছোট ঘর। রিপোর্টের সাধারণ CSS (table: width 100%, table-layout fixed) এখানে খাটে না।
+          width: "auto",
+          tableLayout: "auto",
+          whiteSpace: "nowrap",
+          border: `1.5px solid ${LINE_STRONG}`,
+          textAlign: "center",
+          background: "transparent",
+        }}
+      >
+        <thead>
+          <tr>
+            <th style={{ border: `1px solid ${LINE_STRONG}`, padding: `2px ${gradePadX}px`, fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.classInterval}</th>
+            <th style={{ border: `1px solid ${LINE_STRONG}`, padding: `2px ${gradePadX}px`, fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.letterGrade}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {gradeScale.map((grade) => (
+            <tr key={`${grade.name}-${grade.min}`} style={{ background: "transparent" }}>
+              <td style={{ border: `1px solid ${LINE}`, padding: `1px ${gradePadX}px`, fontSize: gradeFont, lineHeight: 1.35, fontWeight: 600, color: INK }}>
+                {toBanglaDigits(`${grade.min}-${grade.max}`)}
+              </td>
+              <td style={{ border: `1px solid ${LINE}`, padding: `1px ${gradePadX}px`, fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, color: INK }}>{grade.name}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : null;
 
   const cell = (extra?: CSSProperties): CSSProperties => ({
     border: `1px solid ${LINE}`,
@@ -140,7 +175,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     cell({ fontWeight: 600, background: BLUE_SOFT, color: INK, ...extra });
 
   const sheet = (
-    <div
+    <div className="transcript-sheet"
       style={{
         position: "relative",
         width: STAGE_W,
@@ -180,7 +215,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
         style={{
           position: "absolute",
           inset: 0,
-          padding: "62px 70px 58px",
+          // বর্ডার এখন কাগজের কিনারা থেকে ভেতরে (প্রিন্টারের না-ছাপা অংশ এড়াতে), তাই লেখাও একটু ভেতরে।
+          padding: "76px 84px 66px",
           display: "flex",
           flexDirection: "column",
           color: INK,
@@ -192,66 +228,36 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           {address && <div style={{ fontSize: 16 * fz, color: MUTED, marginTop: 4 }}>{address}</div>}
         </div>
 
-        {/* এর নিচের সারি: মাঝে লোগো + পরীক্ষা ও শিরোনাম, ডানে নম্বর সীমা / গ্রেড
-            (বাম কলাম ফাঁকা কিন্তু ডানের সমান চওড়া - তাই লোগো ও শিরোনাম পাতার ঠিক মাঝখানে থাকে) */}
-        <div style={{ display: "grid", gridTemplateColumns: `${sideW}px 1fr ${sideW}px`, columnGap: 10, alignItems: "start", marginTop: 10 }}>
-          <div aria-hidden="true" />
-
-          <div style={{ textAlign: "center", minWidth: 0 }}>
-            {logo && (
-              <div style={{ display: "flex", justifyContent: "center" }}>
-                <img src={logo} alt="" style={{ height: 82, width: 82, objectFit: "contain" }} />
-              </div>
-            )}
-            {/* পরীক্ষার নাম এক লাইনে (ভাঙে না)। flex-কেন্দ্রিক, তাই মাঝের কলামের চেয়ে লম্বা হলে দুই পাশে
-                সমানভাবে ছড়ায় - বাম পাশ ফাঁকা, ডানের গ্রেড টেবিল কিনারায় চাপানো, তাই জায়গা থাকে। */}
-            <div style={{ display: "flex", justifyContent: "center", marginTop: logo ? 8 : 4 }}>
-              <div style={{ fontSize: 22 * fz, fontWeight: 800, lineHeight: 1.25, color: INK, whiteSpace: "nowrap", flex: "none" }}>
-                {printCell(row, "exam_name")} - {printCell(row, "exam_year")}
+        {/* লোগো + পরীক্ষার নাম + শিরোনাম সবসময় পাতার ঠিক মাঝখানে; ডানে নম্বর সীমা / গ্রেড টেবিল absolute।
+            টেবিল absolute বলে কোনো লেখাকে ঠেলে না বা সরায় না - পরীক্ষার নাম লোগোর ঠিক নিচে, মাঝখানেই।
+            (টেবিল লেখা-অংশের চেয়ে খাটো, তাই নিচের তথ্য-অংশের সাথে মেশে না।)
+            A4 ও A5 দুটোতেই টেবিল ঠিকানার নিচ থেকে শুরু, ডান বর্ডার থেকে ফাঁকা রেখে। */}
+        <div style={{ position: "relative", marginTop: 10, marginInline: -22 }}>
+          {gradeTable && (
+            <div style={{ position: "absolute", top: 0, right: -GRADE_PUSH, zIndex: 1 }}>{gradeTable}</div>
+          )}
+          {logo && (
+            <div style={{ position: "relative", height: 82 }}>
+              <img
+                src={logo}
+                alt=""
+                style={{ position: "absolute", top: 0, left: "50%", transform: "translateX(-50%)", height: 82, width: 82, objectFit: "contain" }}
+              />
+            </div>
+          )}
+          <div style={{ textAlign: "center" }}>
+            <div style={{ marginTop: logo ? 8 : 4, fontSize: 22 * fz, fontWeight: 800, lineHeight: 1.25, color: INK }}>
+              {printCell(row, "exam_name")}{" "}
+              <span style={{ whiteSpace: "nowrap" }}>
+                - {printCell(row, "exam_year")}
                 {t.yearSuffix}
-              </div>
+              </span>
             </div>
             <div style={{ fontFamily: SERIF, fontSize: 40, fontWeight: 800, lineHeight: 1.2, marginTop: 10, letterSpacing: 0.5, color: BLUE }}>
               {t.title.marksheet}
             </div>
             {/* শিরোনামের নিচের ছোট, সরু দাগ */}
             <div style={{ width: 110, height: 0, margin: "8px auto 10px", borderTop: `1.5px solid ${BLUE}` }} />
-          </div>
-
-          {/* গ্রেড টেবিল ডান কিনারার দিকে চাপানো, তবে বর্ডার থেকে যথেষ্ট ফাঁকা রেখে। */}
-          <div style={{ display: "flex", justifyContent: "flex-end", marginRight: -12 }}>
-            {showGradeScale && gradeScale.length > 0 && (
-              <table
-                style={{
-                  borderCollapse: "collapse",
-                  // কনটেন্ট-মাপের ছোট ঘর, কলামের ডান কিনারায় চাপানো (justifyContent: flex-end)।
-                  // রিপোর্টের সাধারণ CSS (table: width 100%, table-layout fixed) এখানে খাটে না।
-                  width: "auto",
-                  tableLayout: "auto",
-                  whiteSpace: "nowrap",
-                  border: `1.5px solid ${LINE_STRONG}`,
-                  textAlign: "center",
-                  background: "transparent",
-                }}
-              >
-                <thead>
-                  <tr>
-                    <th style={{ border: `1px solid ${LINE_STRONG}`, padding: "2px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.classInterval}</th>
-                    <th style={{ border: `1px solid ${LINE_STRONG}`, padding: "2px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, background: BLUE_SOFT, color: INK }}>{t.col.letterGrade}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {gradeScale.map((grade, index) => (
-                    <tr key={`${grade.name}-${grade.min}`} style={{ background: "transparent" }}>
-                      <td style={{ border: `1px solid ${LINE}`, padding: "1px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 600, color: INK }}>
-                        {toBanglaDigits(`${grade.min}-${grade.max}`)}
-                      </td>
-                      <td style={{ border: `1px solid ${LINE}`, padding: "1px 8px", fontSize: gradeFont, lineHeight: 1.35, fontWeight: 700, color: INK }}>{grade.name}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
           </div>
         </div>
 

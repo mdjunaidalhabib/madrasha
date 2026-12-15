@@ -8,6 +8,11 @@ export interface UploadImageRequestDto {
   folder?: string;
 }
 
+export interface ImageSourceRequestDto {
+  /// Public URL of an image this madrasa already uploaded.
+  url: string;
+}
+
 export interface DeleteImageRequestDto {
   public_id: string;
 }

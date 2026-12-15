@@ -3,11 +3,14 @@ import { ChevronDown } from "lucide-react";
 import SectionCard from "../../../components/settings/SectionCard";
 import InlineImageField from "../../../components/settings/InlineImageField";
 import InlineTextField from "../../../components/settings/InlineTextField";
+import NumberStepper from "../../../components/settings/NumberStepper";
 import {
   REPORT_SIGNATURE_ROLES,
+  REPORT_SIGNATURE_SIZE_LIMITS,
   saveReportSignatures,
   type ReportSignatureLabelKey,
   type ReportSignatureRole,
+  type ReportSignatureSizeKey,
   type ReportSignatures,
   type ReportSignaturesPatch,
 } from "../../../services/brandingApi";
@@ -27,7 +30,52 @@ const EMPTY: ReportSignatures = {
   authority: null,
   class_teachers: {},
   labels: {},
+  sizes: {},
 };
+
+/** স্টোরে সাথে সাথে মাপ বসায় - লাইভ প্রিভিউ ও খোলা রিপোর্ট তৎক্ষণাৎ বদলায়। */
+function setStoredSize(key: ReportSignatureSizeKey, percent: number) {
+  const branding = useBrandingStore.getState().branding;
+  const current = branding?.report_signatures ?? EMPTY;
+  const sizes = { ...current.sizes };
+  if (percent === 100) delete sizes[key];
+  else sizes[key] = percent;
+  useBrandingStore.getState().setBranding({ ...branding, report_signatures: { ...current, sizes } });
+}
+
+/** "ছাপার মাপ" সারি: −/+ চাপলে প্রিভিউ সাথে সাথে, সেভ একটু থামলে। */
+function SignatureSizeRow({
+  label,
+  hint,
+  value,
+  onCommit,
+  sizeKey,
+}: {
+  label: string;
+  hint: string;
+  value: number;
+  sizeKey: ReportSignatureSizeKey;
+  onCommit: (v: number) => void;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 px-4 py-3 dark:border-slate-800">
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium text-gray-500 dark:text-slate-400">{label}</p>
+        <p className="mt-0.5 text-xs text-gray-400 dark:text-slate-500">{hint}</p>
+      </div>
+      <NumberStepper
+        label={label}
+        value={value}
+        unit="%"
+        min={REPORT_SIGNATURE_SIZE_LIMITS.min}
+        max={REPORT_SIGNATURE_SIZE_LIMITS.max}
+        step={REPORT_SIGNATURE_SIZE_LIMITS.step}
+        onDraft={(v) => setStoredSize(sizeKey, v)}
+        onCommit={onCommit}
+      />
+    </div>
+  );
+}
 
 /** একটি স্বাক্ষরের নিজস্ব ঘর: শিরোনাম, নিচের লেখা (এডিটযোগ্য) ও ছবি। */
 function SignatureGroup({ title, children }: { title: string; children: ReactNode }) {
@@ -106,7 +154,12 @@ export default function ReportSignatureSettings({
         ...current,
         class_teachers: { ...current.class_teachers },
         labels: { ...current.labels },
+        sizes: { ...current.sizes },
       };
+      for (const [key, value] of Object.entries(patch.sizes ?? {})) {
+        if (value && value !== 100) next.sizes![key as ReportSignatureSizeKey] = value;
+        else delete next.sizes![key as ReportSignatureSizeKey];
+      }
       for (const [key, value] of Object.entries(patch.labels ?? {})) {
         if (value) next.labels[key as ReportSignatureLabelKey] = value;
         else delete next.labels[key as ReportSignatureLabelKey];
@@ -119,7 +172,7 @@ export default function ReportSignatureSettings({
       const branding = useBrandingStore.getState().branding;
       useBrandingStore.getState().setBranding({ ...branding, report_signatures: next });
       const removed =
-        !patch.labels && Object.values({ ...patch, ...patch.class_teachers }).some((v) => v === null);
+        !patch.labels && !patch.sizes && Object.values({ ...patch, ...patch.class_teachers }).some((v) => v === null);
       useToastStore.getState().show(getText(brandingText)[removed ? "imageDeleted" : "saved"], "success");
     } catch {
       useToastStore.getState().show(getText(brandingText).saveFailed, "error");
@@ -137,6 +190,21 @@ export default function ReportSignatureSettings({
   }, [classes]);
 
   const classTeacherCount = Object.keys(signatures.class_teachers).length;
+  const sizeOf = (key: ReportSignatureSizeKey) => signatures.sizes?.[key] ?? 100;
+  const sizeRow = (key: ReportSignatureSizeKey, hint: string) => (
+    <SignatureSizeRow
+      label={t.sigSize}
+      hint={hint}
+      sizeKey={key}
+      value={sizeOf(key)}
+      onCommit={(v) => {
+        save({ sizes: { [key]: v === 100 ? null : v } }).catch(() => {
+          // সেভ না হলে সার্ভারের মান ফিরিয়ে আনি।
+          void useBrandingStore.getState().fetchBranding(true);
+        });
+      }}
+    />
+  );
   return (
     <SectionCard title={t.sigImagesTitle} hint={t.sigImagesHint}>
       <div className="space-y-2">
@@ -145,17 +213,20 @@ export default function ReportSignatureSettings({
             {captionField(role, roleInfo[role].defaultCaption)}
             <InlineImageField
               label={t.sigImage}
-              hint={roleInfo[role].hint}
+              hint={`${roleInfo[role].hint} · ${t.sigUploadHint}`}
               value={signatures[role]}
               folder="branding"
               shape="wide"
+              cropMode="signature"
               onSave={(v) => save({ [role]: v || null })}
             />
+            {signatures[role] && sizeRow(role, t.sigSizeHint)}
           </SignatureGroup>
         ))}
 
         <SignatureGroup title={t.sigClassTeacherTitle}>
         {captionField("class_teacher", sign.classTeacher)}
+        {classTeacherCount > 0 && sizeRow("class_teacher", `${t.sigClassTeacherSizeHint} ${t.sigSizeHint}`)}
         <div className="rounded-xl border border-gray-100 dark:border-slate-800">
           <button
             type="button"
@@ -194,6 +265,7 @@ export default function ReportSignatureSettings({
                         value={signatures.class_teachers[String(c.class_id)] ?? null}
                         folder="branding"
                         shape="wide"
+                        cropMode="signature"
                         onSave={(v) => save({ class_teachers: { [String(c.class_id)]: v || null } })}
                       />
                     ))}

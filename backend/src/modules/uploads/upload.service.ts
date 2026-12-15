@@ -1,8 +1,8 @@
 import { BadRequestError, ForbiddenError } from "../../shared/errors";
-import { buildObjectKey, r2Service, tenantPrefix } from "../../shared/storage/r2.service";
-import { decodeImageDataUri, presetFor, processImage } from "../../shared/storage/image-processing";
+import { buildObjectKey, publicUrlFor, r2Service, tenantPrefix } from "../../shared/storage/r2.service";
+import { decodeImageDataUri, MAX_INPUT_BYTES, presetFor, processImage } from "../../shared/storage/image-processing";
 import { platformSettingsService } from "../super-admin/platform-settings.service";
-import { UploadImageRequestDto, DeleteImageRequestDto } from "./upload.dto";
+import { UploadImageRequestDto, DeleteImageRequestDto, ImageSourceRequestDto } from "./upload.dto";
 import { t } from "../../shared/i18n";
 import { findReferencedImageKeys } from "../../shared/storage/image-references";
 import { imageCleanupBlockReason } from "../../shared/storage/image-cleanup";
@@ -48,6 +48,31 @@ export class UploadService {
     } catch (err) {
       throw new BadRequestError((err as Error)?.message || "Image upload failed");
     }
+  }
+
+  /**
+   * An image this madrasa already uploaded, as a data URI - so the browser can
+   * edit it on a canvas (e.g. signature crop / background removal) without the
+   * bucket needing CORS. Only the madrasa's own prefix; nothing else is fetched.
+   */
+  async imageSource(tenant: UploadTenant, dto: ImageSourceRequestDto) {
+    const notFound = () =>
+      new BadRequestError(t({ bn: "ছবিটি খুঁজে পাওয়া যায়নি, আবার আপলোড করুন", en: "Image not found, please upload it again" }));
+    if (typeof dto.url !== "string" || !dto.url) throw notFound();
+    const credentials = await platformSettingsService.resolveStorageCredentials();
+    if (!credentials) throw notFound();
+    const base = publicUrlFor(credentials, "");
+    if (!dto.url.startsWith(base)) throw notFound();
+    const key = decodeURIComponent(dto.url.slice(base.length).split(/[?#]/)[0]);
+    if (!key.startsWith(tenantPrefix(tenant.slug)) || key.includes("..")) {
+      throw new ForbiddenError(t({ bn: "এই ছবি দেখার অনুমতি নেই", en: "Not allowed to read this image" }));
+    }
+    const object = await r2Service.getObject(credentials, key);
+    const type = object?.contentType.split(";")[0].trim().toLowerCase() ?? "";
+    if (!object || !["image/webp", "image/png", "image/jpeg"].includes(type) || object.body.length > MAX_INPUT_BYTES) {
+      throw notFound();
+    }
+    return { data_uri: `data:${type};base64,${object.body.toString("base64")}` };
   }
 
   async deleteImage(tenant: UploadTenant, dto: DeleteImageRequestDto) {

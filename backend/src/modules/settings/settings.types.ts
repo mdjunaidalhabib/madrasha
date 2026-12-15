@@ -78,7 +78,12 @@ export type ReportSignaturesData = Record<ReportSignatureRole, string | null> & 
   class_teachers: Record<string, string>;
   /** স্বাক্ষরের নিচের লেখা (কাস্টম); না থাকলে ভাষা অনুযায়ী ডিফল্ট। প্রধানের লেখা report_brand_layout.signature_text-এ। */
   labels: Partial<Record<ReportSignatureLabelKey, string>>;
+  /** ছাপার মাপ, শতাংশে (১০০ = রিপোর্টের নিজস্ব মাপ)। শুধু ১০০ ছাড়া মানগুলো রাখা হয়। */
+  sizes: Partial<Record<ReportSignatureSizeKey, number>>;
 };
+export const REPORT_SIGNATURE_SIZE_KEYS = [...REPORT_SIGNATURE_ROLES, "class_teacher"] as const;
+export type ReportSignatureSizeKey = (typeof REPORT_SIGNATURE_SIZE_KEYS)[number];
+export const REPORT_SIGNATURE_SIZE_LIMITS = { min: 50, max: 250 } as const;
 export const REPORT_SIGNATURE_LABEL_KEYS = ["exam_controller", "education_secretary", "authority", "class_teacher"] as const;
 export type ReportSignatureLabelKey = (typeof REPORT_SIGNATURE_LABEL_KEYS)[number];
 

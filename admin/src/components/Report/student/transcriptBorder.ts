@@ -5,13 +5,14 @@
  */
 const toUri = (svg: string) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 
-const BLUE_DARK = "#4f9fcf";
-const BLUE_MID = "#86c3e6";
-const BLUE_LIGHT = "#cfe8f7";
+const BLUE_DARK = "#2f7fb5";
+const BLUE_MID = "#5aa5d6";
+const BLUE_LIGHT = "#b5daf1";
 const BLUE_PALE = "#eaf5fc";
 
 export const transcriptBorderUri = (w: number, h: number): string => {
-  const o = 8; // বাইরের মার্জিন
+  // বাইরের মার্জিন: কাগজের কিনারা থেকে ~৭.৫মিমি (A4) - প্রিন্টারের না-ছাপা অংশে (৩-৫মিমি) বর্ডার কাটা পড়ে না।
+  const o = 28;
   const B = 12; // ব্যান্ডের প্রস্থ
   const e = o + B; // ব্যান্ডের ভেতরের কিনারা
   const mid = o + B / 2; // ব্যান্ডের মাঝরেখা

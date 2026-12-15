@@ -50,6 +50,7 @@ export interface UpdateBrandingRequestDto {
     authority?: unknown;
     class_teachers?: Record<string, unknown>;
     labels?: Record<string, unknown>;
+    sizes?: Record<string, unknown>;
   };
 }
 

@@ -23,6 +23,16 @@ export function useSignatureImage(source: SignatureSource, classId?: number | st
 }
 
 /**
+ * সেটিংসে দেওয়া ছাপার মাপ (১০০% = রিপোর্টের নিজস্ব মাপ) → গুণক। সব শ্রেণি শিক্ষকের
+ * একটাই মাপ। `maxScale` দিয়ে ছোট জায়গা (যেমন আইডি কার্ড) সীমিত রাখা যায়।
+ */
+export function useSignatureScale(source: SignatureSource, maxScale = Infinity): number {
+  const percent = useBrandingStore((s) => s.branding?.report_signatures?.sizes?.[source]);
+  const scale = typeof percent === "number" && percent > 0 ? percent / 100 : 1;
+  return Math.min(scale, maxScale);
+}
+
+/**
  * স্বাক্ষরের নিচের লেখা: সেটিংসে কাস্টম লেখা দিলে সেটা, না হলে `fallback` (ভাষা অনুযায়ী ডিফল্ট)।
  * প্রধানের লেখা report_brand_layout.signature_text, বাকিগুলো report_signatures.labels।
  */
@@ -43,16 +53,22 @@ export default function SignatureImage({
   source,
   classId,
   height = "12mm",
+  maxScale,
   className = "",
 }: {
   source: SignatureSource;
   classId?: number | string | null;
+  /** রিপোর্টের নিজস্ব (১০০%) উচ্চতা; সেটিংসের মাপ এর উপর গুণ হয়। */
   height?: string;
+  maxScale?: number;
   className?: string;
 }) {
   const url = useSignatureImage(source, classId);
+  const scale = useSignatureScale(source, maxScale);
   if (!url) return null;
-  return <SignatureImg url={url} height={height} className={className} />;
+  return (
+    <SignatureImg url={url} height={scale === 1 ? height : `calc(${height} * ${scale})`} className={className} />
+  );
 }
 
 /** ছবি + তার নিচে লেখা (দাগসহ লেখার নিজস্ব className), এক কলামে মাঝ বরাবর। */
@@ -61,6 +77,7 @@ export function SignedLabel({
   classId,
   label,
   height = "8mm",
+  maxScale,
   className = "",
   labelClassName,
 }: {
@@ -68,13 +85,14 @@ export function SignedLabel({
   classId?: number | string | null;
   label: string;
   height?: string;
+  maxScale?: number;
   className?: string;
   labelClassName?: string;
 }) {
   const caption = useSignatureCaption(source, label);
   return (
     <span className={`inline-flex flex-col items-center ${className}`}>
-      <SignatureImage source={source} classId={classId} height={height} />
+      <SignatureImage source={source} classId={classId} height={height} maxScale={maxScale} />
       <span className={labelClassName}>{caption}</span>
     </span>
   );

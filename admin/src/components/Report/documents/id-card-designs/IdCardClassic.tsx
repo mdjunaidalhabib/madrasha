@@ -83,7 +83,7 @@ const IdCardClassic = ({ row, madrasaName }: Props) => {
       style={{ height: "10mm", background: "linear-gradient(180deg, #6c1d27, #571620)" }}
     >
       <span>{t.col.sessionShort} {toBanglaDigits(printCell(row, "academic_year"))}</span>
-      <SignedLabel source="head" height="4mm" label={t.sign.head} labelClassName="border-t border-[#e9c98f] pt-[0.5mm]" />
+      <SignedLabel source="head" height="4mm" maxScale={1.5} label={t.sign.head} labelClassName="border-t border-[#e9c98f] pt-[0.5mm]" />
     </div>
   </div>
 );

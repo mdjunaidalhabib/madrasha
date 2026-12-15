@@ -66,7 +66,7 @@ const IdCardCustom = ({ row, backgroundImage }: Props) => {
 
       <div className="mt-[1.5mm] flex w-full items-center justify-between text-[7px] text-slate-500">
         <span>{t.col.sessionShort} {toBanglaDigits(printCell(row, "academic_year"))}</span>
-        <SignedLabel source="head" height="4mm" label={t.sign.head} labelClassName="border-t border-slate-400 pt-[0.4mm] text-slate-600" />
+        <SignedLabel source="head" height="4mm" maxScale={1.5} label={t.sign.head} labelClassName="border-t border-slate-400 pt-[0.4mm] text-slate-600" />
       </div>
     </div>
   </div>

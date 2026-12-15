@@ -27,6 +27,9 @@ import {
   REPORT_SIGNATURE_ROLES,
   REPORT_SIGNATURE_LABEL_KEYS,
   ReportSignatureLabelKey,
+  REPORT_SIGNATURE_SIZE_KEYS,
+  REPORT_SIGNATURE_SIZE_LIMITS,
+  ReportSignatureSizeKey,
 } from "./settings.types";
 import {
   UpdateBrandingRequestDto,
@@ -553,10 +556,23 @@ const REPORT_SIGNATURE_LABEL_NAMES_BN: Record<ReportSignatureLabelKey, string> =
   class_teacher: "শ্রেণি শিক্ষক",
 };
 
+const isValidSignatureSize = (v: unknown): v is number =>
+  typeof v === "number" &&
+  Number.isInteger(v) &&
+  v >= REPORT_SIGNATURE_SIZE_LIMITS.min &&
+  v <= REPORT_SIGNATURE_SIZE_LIMITS.max;
+
 /** Read-side: stored JSON → full shape, anything malformed dropped. */
 function fillReportSignatures(stored: unknown): ReportSignaturesData {
   const src = (stored && typeof stored === "object" ? stored : {}) as Record<string, unknown>;
-  const out = { class_teachers: {}, labels: {} } as ReportSignaturesData;
+  const out = { class_teachers: {}, labels: {}, sizes: {} } as ReportSignaturesData;
+  const sizes = src.sizes;
+  if (sizes && typeof sizes === "object" && !Array.isArray(sizes)) {
+    for (const key of REPORT_SIGNATURE_SIZE_KEYS) {
+      const v = (sizes as Record<string, unknown>)[key];
+      if (isValidSignatureSize(v) && v !== 100) out.sizes[key] = v;
+    }
+  }
   const labels = src.labels;
   if (labels && typeof labels === "object" && !Array.isArray(labels)) {
     for (const key of REPORT_SIGNATURE_LABEL_KEYS) {
@@ -591,6 +607,7 @@ function mergeReportSignatures(
     ...current,
     class_teachers: { ...current.class_teachers },
     labels: { ...current.labels },
+    sizes: { ...current.sizes },
   };
   const lines: string[] = [];
   const describe = (label: string, before: string | null | undefined, after: string | null) => {
@@ -638,6 +655,31 @@ function mergeReportSignatures(
       }
       if (after) next.labels[k] = after;
       else delete next.labels[k];
+    }
+  }
+
+  if (patch.sizes !== undefined) {
+    const sizes = patch.sizes;
+    const badSize = () =>
+      new BadRequestError(
+        t({
+          bn: `স্বাক্ষরের মাপ ${REPORT_SIGNATURE_SIZE_LIMITS.min}%–${REPORT_SIGNATURE_SIZE_LIMITS.max}% হতে হবে`,
+          en: `Signature size must be ${REPORT_SIGNATURE_SIZE_LIMITS.min}%–${REPORT_SIGNATURE_SIZE_LIMITS.max}%`,
+        }),
+      );
+    if (!sizes || typeof sizes !== "object" || Array.isArray(sizes)) throw badSize();
+    for (const [key, value] of Object.entries(sizes)) {
+      if (!(REPORT_SIGNATURE_SIZE_KEYS as readonly string[]).includes(key)) throw badSize();
+      if (value !== null && !isValidSignatureSize(value)) throw badSize();
+      const k = key as ReportSignatureSizeKey;
+      const before = current.sizes[k] ?? 100;
+      const after = value ?? 100;
+      if (before !== after) {
+        const name = k === "class_teacher" ? REPORT_SIGNATURE_LABEL_NAMES_BN.class_teacher : REPORT_SIGNATURE_LABELS_BN[k];
+        lines.push(`${name}-এর স্বাক্ষরের মাপ: ${before}% → ${after}%`);
+      }
+      if (after === 100) delete next.sizes[k];
+      else next.sizes[k] = after;
     }
   }
   return { next, lines };

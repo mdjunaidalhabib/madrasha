@@ -1,5 +1,5 @@
 import { randomUUID } from "crypto";
-import { S3Client, PutObjectCommand, DeleteObjectCommand, HeadBucketCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, HeadBucketCommand, ListObjectsV2Command } from "@aws-sdk/client-s3";
 import { logger } from "../logger/logger";
 import { env } from "../config/env";
 
@@ -90,6 +90,18 @@ export const r2Service = {
     );
     logger.info("[STORAGE:r2] uploaded", { key, bytes: body.length });
     return publicUrlFor(c, key);
+  },
+
+  /** Reads an object's bytes (null if it does not exist). */
+  async getObject(c: R2Credentials, key: string): Promise<{ body: Buffer; contentType: string } | null> {
+    try {
+      const res = await clientFor(c).send(new GetObjectCommand({ Bucket: c.bucket, Key: key }));
+      if (!res.Body) return null;
+      return { body: Buffer.from(await res.Body.transformToByteArray()), contentType: res.ContentType || "" };
+    } catch (err) {
+      if ((err as { name?: string })?.name === "NoSuchKey") return null;
+      throw err;
+    }
   },
 
   async deleteObject(c: R2Credentials, key: string): Promise<boolean> {

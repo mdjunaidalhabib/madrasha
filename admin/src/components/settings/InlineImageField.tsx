@@ -1,11 +1,14 @@
 import { useState } from "react";
-import { Pencil, Images, ZoomIn } from "lucide-react";
+import { Pencil, Images, ZoomIn, Eraser, Loader2 } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import BrandImageBox from "./BrandImageBox";
 import ImageLightbox from "./ImageLightbox";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
-import { type UploadFolder } from "../../services/phase4Api";
-import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
+import { uploadApi, type UploadFolder } from "../../services/phase4Api";
+import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { logger } from "@madrasha/shared-ui/src/utils/logger";
+import SignatureCropDialog from "./SignatureCropDialog";
+import { commonText, getText, useText } from "@madrasha/shared-ui/src/i18n";
 import { settingsUiText } from "./settingsUi.text";
 
 export default function InlineImageField({
@@ -15,6 +18,7 @@ export default function InlineImageField({
   folder,
   shape,
   ratioLabel,
+  cropMode,
   onSave,
 }: {
   label: string;
@@ -23,12 +27,17 @@ export default function InlineImageField({
   folder?: UploadFolder;
   shape?: "square" | "wide";
   ratioLabel?: string;
+  /** BrandImageBox-এর cropMode - আপলোডের আগে অংশ মার্ক করা। */
+  cropMode?: "signature";
   onSave: (value: string) => Promise<void>;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value || "");
   const [saving, setSaving] = useState(false);
   const [viewing, setViewing] = useState(false);
+  /** আগের ছবি আবার এডিট (ব্যাকগ্রাউন্ড মোছা / অংশ ঠিক করা): লোড হচ্ছে বা ডায়ালগে খোলা। */
+  const [fixing, setFixing] = useState(false);
+  const [fixSource, setFixSource] = useState<string | null>(null);
   const t = useText(settingsUiText);
   const c = useText(commonText);
 
@@ -52,6 +61,41 @@ export default function InlineImageField({
       // error toast already shown by onSave
     } finally {
       setSaving(false);
+    }
+  };
+
+  const errorMessage = (err: unknown, fallback: string) =>
+    (err as { response?: { data?: { message?: string } } })?.response?.data?.message || fallback;
+
+  const startFix = async () => {
+    if (!value || fixing) return;
+    setFixing(true);
+    try {
+      setFixSource(await uploadApi.imageSource(value));
+    } catch (err) {
+      logger.error("IMAGE SOURCE LOAD ERROR:", err);
+      useToastStore.getState().show(errorMessage(err, getText(settingsUiText).fixLoadFailed), "error");
+    } finally {
+      setFixing(false);
+    }
+  };
+
+  const saveFixed = async (dataUrl: string) => {
+    setFixSource(null);
+    setFixing(true);
+    try {
+      const res = await uploadApi.uploadImage(dataUrl, folder);
+      const url = res.data?.data?.uploaded ? res.data.data.url : null;
+      if (!url) throw new Error("upload failed");
+      await onSave(url);
+    } catch (err) {
+      // onSave নিজের টোস্ট দেখায়; আপলোড ব্যর্থ হলে এখানে।
+      if (!(err instanceof Error && err.message === "save failed")) {
+        logger.error("IMAGE FIX UPLOAD ERROR:", err);
+        useToastStore.getState().show(errorMessage(err, getText(settingsUiText).uploadFailed), "error");
+      }
+    } finally {
+      setFixing(false);
     }
   };
 
@@ -108,6 +152,18 @@ export default function InlineImageField({
             {value ? t.uploaded : <span className="text-gray-400 dark:text-slate-500">{t.notAdded}</span>}
           </p>
         </div>
+        {cropMode && value && (
+          <button
+            type="button"
+            onClick={startFix}
+            disabled={fixing}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-blue-200 px-2.5 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-50 disabled:opacity-60 dark:border-blue-900/60 dark:text-blue-300 dark:hover:bg-blue-950/40"
+            title={t.fixImageHint}
+          >
+            {fixing ? <Loader2 size={14} className="animate-spin" /> : <Eraser size={14} />}
+            <span className="hidden sm:inline">{t.fixImage}</span>
+          </button>
+        )}
         <button
           type="button"
           onClick={startEdit}
@@ -118,6 +174,9 @@ export default function InlineImageField({
         </button>
         {viewing && value && (
           <ImageLightbox src={value} alt={label} onClose={() => setViewing(false)} />
+        )}
+        {fixSource && (
+          <SignatureCropDialog src={fixSource} onCancel={() => setFixSource(null)} onConfirm={saveFixed} />
         )}
       </div>
     );
@@ -132,6 +191,7 @@ export default function InlineImageField({
           folder={folder}
           shape={shape}
           ratioLabel={ratioLabel}
+          cropMode={cropMode}
           value={draft}
           onChange={setDraft}
           onUploaded={handleUploaded}

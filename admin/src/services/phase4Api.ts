@@ -126,4 +126,12 @@ export const uploadApi = {
 
   deleteImage: (publicId: string) =>
     api.delete("/uploads/image", { data: { public_id: publicId } }),
+
+  /** আগে আপলোড করা নিজের ছবি data URI হিসেবে - ব্রাউজারে আবার এডিট করার জন্য
+   * (R2-তে CORS নেই, তাই সরাসরি canvas-এ আঁকা যায় না)। data: URI হলে সেটাই ফেরত। */
+  imageSource: async (url: string): Promise<string> => {
+    if (url.startsWith("data:image/")) return url;
+    const res = await api.post<{ success: boolean; data: { data_uri: string } }>("/uploads/image/source", { url });
+    return res.data.data.data_uri;
+  },
 };

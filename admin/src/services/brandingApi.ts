@@ -166,12 +166,18 @@ export type ReportSignatures = Record<ReportSignatureRole, string | null> & {
   class_teachers: Record<string, string>;
   /** কাস্টম স্বাক্ষরের লেখা; প্রধানের লেখা report_brand_layout.signature_text-এ থাকে। */
   labels: Partial<Record<ReportSignatureLabelKey, string>>;
+  /** ছাপার মাপ শতাংশে (১০০ = রিপোর্টের নিজস্ব মাপ); ১০০ হলে key থাকে না। */
+  sizes?: Partial<Record<ReportSignatureSizeKey, number>>;
 };
 export type ReportSignatureLabelKey = "exam_controller" | "education_secretary" | "authority" | "class_teacher";
+export type ReportSignatureSizeKey = ReportSignatureRole | "class_teacher";
+export const REPORT_SIGNATURE_SIZE_LIMITS = { min: 50, max: 250, step: 10 } as const;
 /** Partial save: only the keys sent change; null removes that image. */
 export type ReportSignaturesPatch = Partial<Record<ReportSignatureRole, string | null>> & {
   class_teachers?: Record<string, string | null>;
   labels?: Partial<Record<ReportSignatureLabelKey, string | null>>;
+  /** null = ১০০% (ডিফল্ট)। */
+  sizes?: Partial<Record<ReportSignatureSizeKey, number | null>>;
 };
 
 export type BrandingPayload = {
