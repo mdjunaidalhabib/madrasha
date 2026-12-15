@@ -24,6 +24,14 @@ import { queueTenantImageCleanup } from "../../shared/storage/image-cleanup";
 import { tenantPrefix } from "../../shared/storage/r2.service";
 import { logger } from "../../shared/logger/logger";
 
+// অদৃশ্য পার্থক্য (ইউনিকোড রূপ, zero-width, বাড়তি/nbsp স্পেস) উপেক্ষা — CleanMadrasaModal-এর সাথে একই নিয়ম।
+const normalizeConfirmName = (value: string | null | undefined) =>
+  (value || "")
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 export class MadrasaCleanService {
   constructor(
     private readonly repository: MadrasaCleanRepository = madrasaCleanRepository,
@@ -59,7 +67,7 @@ export class MadrasaCleanService {
       throw new TrashedMadrasaOperationError(t({ bn: "ট্র্যাশে থাকা প্রতিষ্ঠানের ডেটা ক্লিন করা যাবে না", en: "A trashed institution's data cannot be cleaned" }));
     }
 
-    if ((dto.confirm_name || "").trim() !== madrasa.name) {
+    if (normalizeConfirmName(dto.confirm_name) !== normalizeConfirmName(madrasa.name)) {
       throw new CleanConfirmNameMismatchError();
     }
 

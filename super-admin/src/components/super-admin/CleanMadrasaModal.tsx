@@ -8,6 +8,15 @@ import { superAdminText } from "./superAdmin.text";
 
 type CleanMode = "operational" | "full";
 
+// নাম মেলানোর সময় অদৃশ্য পার্থক্য উপেক্ষা: ইউনিকোড রূপ (য়/ড় ইত্যাদি), zero-width অক্ষর,
+// non-breaking/বাড়তি স্পেস। ব্যাকএন্ডেও একই নিয়ম (madrasa-clean.service.ts)।
+const normalizeConfirmName = (value: string) =>
+  (value || "")
+    .normalize("NFC")
+    .replace(/[\u200B-\u200D\u2060\uFEFF]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 const EMPTY_STATS: MadrasaCleanStats = {
   students: 0,
   invoices: 0,
@@ -73,7 +82,7 @@ export default function CleanMadrasaModal({
     setPassword("");
   };
 
-  const nameValid = confirmName.trim() === madrasaName;
+  const nameValid = normalizeConfirmName(confirmName) === normalizeConfirmName(madrasaName);
   const effectiveSections = resolveCleanSections(sections);
   const canSubmit = nameValid && acknowledged && password.length > 0 && !busy && (mode === "full" || sections.length > 0);
   const changeSections = (next: MadrasaCleanSection[]) => {
@@ -83,13 +92,37 @@ export default function CleanMadrasaModal({
     setPassword("");
   };
 
+  // কপি = মেলানোর জন্য যে রূপ লাগে হুবহু সেটাই (normalized), যাতে পেস্ট করলেই মিলে যায়।
+  // http/পুরনো ব্রাউজারে navigator.clipboard না থাকলে execCommand ফলব্যাক।
   const copyName = async () => {
+    const text = normalizeConfirmName(madrasaName);
+    let copied = false;
     try {
-      await navigator.clipboard.writeText(madrasaName);
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      }
+    } catch (err) {
+      logger.error("Clipboard API copy failed, falling back:", err);
+    }
+    if (!copied) {
+      const area = document.createElement("textarea");
+      area.value = text;
+      area.setAttribute("readonly", "");
+      area.style.position = "fixed";
+      area.style.opacity = "0";
+      document.body.appendChild(area);
+      area.select();
+      try {
+        copied = document.execCommand("copy");
+      } catch (err) {
+        logger.error("Failed to copy madrasa name:", err);
+      }
+      document.body.removeChild(area);
+    }
+    if (copied) {
       setNameCopied(true);
       setTimeout(() => setNameCopied(false), 1500);
-    } catch (err) {
-      logger.error("Failed to copy madrasa name:", err);
     }
   };
 
@@ -270,7 +303,7 @@ export default function CleanMadrasaModal({
             variant="danger"
             className="flex-1 sm:flex-none"
             disabled={!canSubmit}
-            onClick={() => onConfirm({ mode, confirm_name: confirmName.trim(), password, ...(mode === "operational" ? { sections: effectiveSections } : {}) })}
+            onClick={() => onConfirm({ mode, confirm_name: normalizeConfirmName(confirmName), password, ...(mode === "operational" ? { sections: effectiveSections } : {}) })}
           >
             {busy ? (
               <span className="flex items-center gap-2">
