@@ -28,6 +28,7 @@ import { describeStudentsByClass } from "../../shared/utils/activityDetails";
 import { t } from "../../shared/i18n";
 import { publishSidebarChange } from "../sidebar/sidebar.events";
 import { assertStudentCapacity } from "../../shared/subscription/student-limit";
+import { normalizeStudentPhoneFields, validateStudentFieldLimits } from "./student.field-limits";
 
 /** Counted against the plan's student limit (see shared/subscription/student-limit.ts). */
 const isCountedStudent = (s: { isActive?: number | null; admissionStatus?: string | null } | null | undefined) =>
@@ -261,6 +262,8 @@ export class StudentService {
   ): Promise<AdmissionResult> {
     if (!madrasaId) throw new TenantNotResolvedError();
 
+    normalizeStudentPhoneFields(body as Record<string, any>);
+
     if (!body || Object.keys(body).length === 0) {
       throw new BadRequestError(t({ bn: "অনুরোধের বডি খালি", en: "Empty request body (Check express.json())" }));
     }
@@ -327,6 +330,7 @@ export class StudentService {
       const data = makeStudentData(body, madrasaId) as Record<string, any>;
       data.sessionId = session.id;
       data.academicYear = academicYear;
+      validateStudentFieldLimits(data);
 
       // Auto-derived, never a manual client input (see AdmissionType doc-comment
       // on the Prisma model): a matching NID lookup means this is a returning
@@ -439,6 +443,8 @@ export class StudentService {
       throw new BadRequestError(t({ bn: "শিক্ষার্থীদের তালিকা আবশ্যক", en: "Students array is required" }));
     }
 
+    students.forEach((student) => normalizeStudentPhoneFields(student as Record<string, any>));
+
     const prepared: { student: StudentAdmissionRequestDto; classId: number; academicYear: string; sessionId: number }[] =
       [];
     for (let index = 0; index < students.length; index++) {
@@ -520,6 +526,7 @@ export class StudentService {
         const data = makeStudentData(student, madrasaId) as Record<string, any>;
         data.sessionId = sessionId;
         data.academicYear = academicYear;
+        validateStudentFieldLimits(data, index + 1);
         data.admissionType = existing ? "RE_ADMISSION" : "NEW";
         // Same as admitStudent: every bulk row lands PENDING too and waits on
         // a Muhtamim. Roll, registration number, guardian, invoices and the
@@ -645,6 +652,8 @@ export class StudentService {
       throw new BadRequestError(t({ bn: "শিক্ষার্থীদের তালিকা আবশ্যক", en: "Students array is required" }));
     }
 
+    rows.forEach((row) => normalizeStudentPhoneFields(row as Record<string, any>));
+
     if (!rows.some((r) => toNumber(r.id) !== null)) {
       throw new BadRequestError(
         t({ bn: "id কলাম পাওয়া যায়নি বা সব সারি খালি — সঠিক এক্সপোর্ট করা ফাইল আপলোড করুন", en: "The id column was not found or all rows are empty — upload a correctly exported file" }),
@@ -713,6 +722,18 @@ export class StudentService {
 
       if (!data.nameBn || !String(data.nameBn).trim()) {
         return { row: rowNumber, id, data: {}, notes, skipReason: "নাম (name_bn) খালি রাখা যাবে না" };
+      }
+
+      try {
+        validateStudentFieldLimits(data, rowNumber);
+      } catch (error) {
+        return {
+          row: rowNumber,
+          id,
+          data: {},
+          notes,
+          skipReason: error instanceof Error ? error.message : "তথ্যের দৈর্ঘ্য অনুমোদিত সীমা ছাড়িয়েছে",
+        };
       }
 
       return { row: rowNumber, id, data, notes, skipReason: null };
@@ -854,6 +875,8 @@ export class StudentService {
   async updateStudent(id: number, madrasaId: number | undefined, body: Record<string, any>) {
     if (!madrasaId) throw new TenantNotResolvedError();
 
+    normalizeStudentPhoneFields(body);
+
     if (body.dob && !isValidDate(body.dob)) {
       throw new BadRequestError(t({ bn: "জন্মতারিখ সঠিক নয়", en: "Invalid DOB" }));
     }
@@ -921,6 +944,7 @@ export class StudentService {
       }
 
       const targetClassId = Number(data.classId ?? existing.classId);
+      validateStudentFieldLimits(data);
       const scopeChanged = targetClassId !== existing.classId || targetSessionId !== existing.sessionId;
 
       if (scopeChanged || requestedRoll !== undefined) {
