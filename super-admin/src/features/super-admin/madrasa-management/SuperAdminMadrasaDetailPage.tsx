@@ -33,6 +33,7 @@ import {
   formatDate,
   formatNumber,
   getText,
+  formatDateTime,
   useLang,
   useText,
 } from "@madrasha/shared-ui/src/i18n";
@@ -44,6 +45,7 @@ import {
   suspendMadrasa,
   trashMadrasa,
   updateMadrasa,
+  getMadrasaAdminOverview,
   type MadrasaCleanPayload,
   type SuspensionReason,
 } from "../../../services/superAdminApi";
@@ -61,6 +63,13 @@ import StudentLimitPanel from "./StudentLimitPanel";
 import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import type { Madrasa, MadrasaDetail, Plan } from "./madrasa.types";
+import {
+  activityKind,
+  activityText,
+  formatJsonDetails,
+  translateActivityAction,
+  translateEntityName,
+} from "../../../../../admin/src/features/activity/activity.text";
 import "./institutions.css";
 
 type Tone = "teal" | "indigo" | "amber" | "violet" | "emerald" | "rose";
@@ -99,6 +108,9 @@ export default function SuperAdminMadrasaDetailPage() {
   const [cleanBusy, setCleanBusy] = useState(false);
   const [suspending, setSuspending] = useState(false);
   const [subVersion, setSubVersion] = useState(0);
+  const [adminOverview, setAdminOverview] = useState<any>(null);
+  const [overviewLoading, setOverviewLoading] = useState(false);
+  const [activityPage, setActivityPage] = useState(1);
   const sxt = useText(suspendText);
 
   const load = useCallback(async () => {
@@ -133,6 +145,15 @@ export default function SuperAdminMadrasaDetailPage() {
       })
       .catch((err) => logger.error("Failed to fetch plans:", err));
   }, []);
+
+  useEffect(() => {
+    if (!id) return;
+    setOverviewLoading(true);
+    getMadrasaAdminOverview(id, activityPage)
+      .then(setAdminOverview)
+      .catch((err) => logger.error("Load institution admin overview failed:", err))
+      .finally(() => setOverviewLoading(false));
+  }, [id, activityPage]);
 
   const n = (v: number | undefined | null) => formatNumber(v ?? 0, lang);
   const date = (v?: string | null) => (v ? formatDate(v, lang, { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -539,6 +560,8 @@ export default function SuperAdminMadrasaDetailPage() {
         </div>
       </div>
 
+      {!websiteOnly && <AdminOverviewSection overview={adminOverview} loading={overviewLoading} onPageChange={setActivityPage} />}
+
       {editing === "all" && (
         <EditMadrasaModal madrasa={asRow} plans={plans} busy={busy} onClose={() => setEditing(null)} onSubmit={onEditSave} />
       )}
@@ -565,6 +588,107 @@ export default function SuperAdminMadrasaDetailPage() {
       <ProgressOverlay {...progressTask.overlayProps} />
     </div>
   );
+}
+
+function AdminOverviewSection({ overview, loading, onPageChange }: { overview: any; loading: boolean; onPageChange: (page: number) => void }) {
+  const activityLabels = useText(activityText);
+  const lang = useLang();
+  const blocks = Array.isArray(overview?.registrationBlocks) ? overview.registrationBlocks : [];
+  const blockRows = blocks.flatMap((division: any) => (division.classes || []).map((cl: any) => {
+    const hasBlock = cl.reg_no_start != null && cl.reg_no_end != null;
+    const size = hasBlock ? cl.reg_no_end - cl.reg_no_start + 1 : null;
+    return {
+      key: cl.class_id,
+      label: `${division.division_name_bn} · ${cl.class_name_bn}`,
+      value: hasBlock ? (
+        <span className="flex flex-wrap justify-end gap-x-3 gap-y-1 text-xs sm:text-sm">
+          <span><span className="text-slate-500">শুরু </span>{formatNumber(cl.reg_no_start, "bn")}</span>
+          <span><span className="text-slate-500">শেষ </span>{formatNumber(cl.reg_no_end, "bn")}</span>
+          <span><span className="text-slate-500">ব্লক সাইজ </span>{formatNumber(size, "bn")}</span>
+        </span>
+      ) : "ব্লক নেই",
+    };
+  }));
+  const logs = overview?.activity?.rows ?? [];
+  return (
+    <section className="space-y-4">
+      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">প্রতিষ্ঠানের কার্যক্রম ও রেজিস্ট্রেশন নম্বর</h2>
+      {loading && !overview ? <div className="h-32 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" /> : (
+        <div className="grid gap-4 lg:grid-cols-3">
+          <div className="lg:col-span-2">
+          <SectionCard title="ইহতিমামের সাম্প্রতিক কার্যক্রম" icon={CalendarDays} editLabel="" contentAsList={false}>
+            {logs.length ? (
+              <div className="-mx-4 overflow-x-auto sm:mx-0">
+                <table className="w-full min-w-[640px] text-sm">
+                  <thead className="bg-slate-50 text-xs font-semibold text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
+                    <tr>
+                      <th className="px-4 py-2.5 text-start">ব্যবহারকারী</th>
+                      <th className="px-4 py-2.5 text-start">কার্যক্রম</th>
+                      <th className="px-4 py-2.5 text-start">বিস্তারিত</th>
+                      <th className="px-4 py-2.5 text-end">সময়</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                    {logs.map((row: any) => {
+                      const kind = activityKind(row.entity, row.action);
+                      const style = activityKindStyle(kind);
+                      const detailLines = row.details ? formatJsonDetails(row.details, lang, activityLabels) : null;
+                      return (
+                        <tr key={row.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-4 py-3">
+                            <div className="font-medium text-slate-900 dark:text-slate-100">{row.name || (row.user_id ? `সাবেক ব্যবহারকারী #${formatNumber(row.user_id, lang)}` : "স্বয়ংক্রিয় কার্যক্রম")}</div>
+                            {row.role_name && <div className="text-xs text-slate-500 dark:text-slate-400">{row.role_name}</div>}
+                          </td>
+                          <td className="min-w-[180px] max-w-[260px] px-4 py-3">
+                            <div className="flex items-start gap-2">
+                              <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
+                              <div className="min-w-0">
+                                <div className={`font-medium leading-snug ${style.text}`}>{translateActivityAction(row.entity, row.action, activityLabels)}</div>
+                                <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">{translateEntityName(row.entity, activityLabels)}</span>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 text-[13px]">
+                            {row.details ? detailLines ? <ul className="space-y-0.5">{detailLines.slice(0, 4).map((line: string, i: number) => <li key={i}>{line}</li>)}</ul> : row.details : "কোনো বিবরণ নেই"}
+                          </td>
+                          <td className="whitespace-nowrap px-4 py-3 text-end text-xs text-slate-500 dark:text-slate-400">{formatDateTime(row.created_at, lang)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            ) : <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">গত ৩ দিনে কোনো কার্যক্রম নেই</div>}
+            {!!overview?.activity?.total && (
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
+                <span className="text-slate-500 dark:text-slate-400">মোট {formatNumber(overview.activity.total, lang)}টি কার্যক্রম</span>
+                <div className="flex items-center gap-2">
+                  <button type="button" className={sectionLinkCls} disabled={overview.activity.page <= 1 || loading} onClick={() => onPageChange(Math.max(1, overview.activity.page - 1))}>আগের পৃষ্ঠা</button>
+                  <span className="text-xs text-slate-500 dark:text-slate-400">{formatNumber(overview.activity.page, lang)} / {formatNumber(Math.max(1, Math.ceil(overview.activity.total / overview.activity.limit)), lang)}</span>
+                  <button type="button" className={sectionLinkCls} disabled={overview.activity.page * overview.activity.limit >= overview.activity.total || loading} onClick={() => onPageChange(overview.activity.page + 1)}>পরের পৃষ্ঠা</button>
+                </div>
+              </div>
+            )}
+          </SectionCard>
+          </div>
+          <SectionCard title="রেজিস্ট্রেশন নম্বরের ব্লক" icon={KeyRound} editLabel="">
+            {blockRows.length ? blockRows.map((row: any) => <Info key={row.key} label={row.label} value={row.value} />) : <Info label="কোনো রেজিস্ট্রেশন নম্বরের ব্লক নেই" value="—" />}
+          </SectionCard>
+        </div>
+      )}
+    </section>
+  );
+}
+
+function activityKindStyle(kind: ReturnType<typeof activityKind>) {
+  const styles = {
+    create: { dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
+    update: { dot: "bg-sky-500", text: "text-slate-800 dark:text-slate-100" },
+    delete: { dot: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" },
+    security: { dot: "bg-amber-500", text: "text-amber-800 dark:text-amber-300" },
+    danger: { dot: "bg-rose-600 ring-2 ring-rose-200 dark:ring-rose-900", text: "text-rose-700 dark:text-rose-400" },
+  };
+  return styles[kind];
 }
 
 const TOOL_TONES = {
@@ -777,6 +901,7 @@ function SectionCard({
   editLabel,
   disabled,
   extra,
+  contentAsList = true,
   children,
 }: {
   title: string;
@@ -785,6 +910,7 @@ function SectionCard({
   editLabel: string;
   disabled?: boolean;
   extra?: ReactNode;
+  contentAsList?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -811,7 +937,9 @@ function SectionCard({
           )}
         </div>
       </div>
-      <dl className="divide-y divide-slate-100 px-4 dark:divide-slate-800">{children}</dl>
+      {contentAsList ? (
+        <dl className="divide-y divide-slate-100 px-4 dark:divide-slate-800">{children}</dl>
+      ) : children}
     </section>
   );
 }

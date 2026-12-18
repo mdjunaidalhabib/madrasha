@@ -665,17 +665,18 @@ export default function RegistrationBlockSettingsPage() {
       {!loading && visibleDivisions.length === 0 && <EmptyState title={t.noClasses} />}
 
       {!loading && editing && visibleDivisions.length > 0 && (
-        <div className="flex flex-col gap-3 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 lg:flex-row lg:items-center lg:justify-between">
-          <p className="text-sm text-blue-900 dark:text-blue-200">{t.editAllHint}</p>
-          <div className="flex flex-wrap items-center gap-2">
+        <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/90 to-white p-4 shadow-sm dark:border-blue-900/50 dark:from-blue-950/35 dark:to-slate-900 sm:p-5">
+          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-center">
+          <p className="max-w-xl text-sm leading-6 text-blue-950 dark:text-blue-100">{t.editAllHint}</p>
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
             <form
-              className="flex items-center gap-2"
+              className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (typeof allSizeNo === "number") applySize(flat.map((c) => c.class_id), allSizeNo);
               }}
             >
-              <span className="text-sm text-gray-700 dark:text-slate-300">{t.sameSizeAll}</span>
+              <span className="w-full text-sm font-medium text-gray-700 dark:text-slate-300">{t.sameSizeAll}</span>
               <Input
                 type="number"
                 inputMode="numeric"
@@ -687,9 +688,9 @@ export default function RegistrationBlockSettingsPage() {
                 onChange={(e) => setAllSize(e.target.value)}
                 placeholder={t.sizePlaceholder}
                 aria-label={t.sameSizeAllLabel}
-                className="h-9 w-24 min-w-0"
+              className="h-10 w-24 min-w-0 rounded-xl"
               />
-              <button type="submit" disabled={saving || typeof allSizeNo !== "number"} className={secondaryBtn}>
+              <button type="submit" disabled={saving || typeof allSizeNo !== "number"} className={`${secondaryBtn} h-10 rounded-xl px-4`}>
                 {t.apply}
               </button>
             </form>
@@ -698,11 +699,12 @@ export default function RegistrationBlockSettingsPage() {
               onClick={applyPlanSizes}
               disabled={saving || !hasPlanSizes}
               title={hasPlanSizes ? t.planSizesHint : t.noPlanSizes}
-              className={secondaryBtn}
+              className={`${secondaryBtn} h-10 self-end rounded-xl px-4`}
             >
               <Layers size={15} />
               {t.planSizes}
             </button>
+          </div>
           </div>
         </div>
       )}

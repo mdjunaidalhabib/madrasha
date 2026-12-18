@@ -164,6 +164,7 @@ import {
   checkPlatformEmailConnection,
 } from "./platform-settings.controller";
 import { getPlatformAdminLogo, savePlatformAdminLogo, deletePlatformAdminLogo, previewPlatformAdminLogo } from "./platform-brand.controller";
+import { getMadrasaAdminOverview } from "./madrasa-overview.controller";
 
 const router = Router();
 router.get("/activity", superAdminMiddleware, getPlatformActivities);
@@ -196,6 +197,7 @@ router.post("/madrasas/:id/restore", superAdminMiddleware, restoreMadrasa);
 
 // NOTE: kept after "/madrasas/trash" so "trash" doesn't get matched as :id
 router.get("/madrasas/:id", superAdminMiddleware, getMadrasaDetail);
+router.get("/madrasas/:id/admin-overview", superAdminMiddleware, getMadrasaAdminOverview);
 
 router.delete("/madrasas/:id/permanent", superAdminMiddleware, permanentDeleteMadrasa);
 

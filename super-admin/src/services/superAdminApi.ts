@@ -49,6 +49,11 @@ export async function getMadrasa(id: number) {
   return res.data;
 }
 
+export async function getMadrasaAdminOverview(id: number, page = 1) {
+  const res = await cachedGet(`/super/madrasas/${id}/admin-overview`, { params: { page, limit: 10, days: 3 } });
+  return res.data?.data;
+}
+
 /* =========================
    PLANS
 ========================= */
