@@ -11,6 +11,7 @@ import {
   listMadrasas,
   createMadrasa,
   getNextInstitutionCode,
+  checkInstitutionCode,
   updateMadrasa,
   activateMadrasa,
   suspendMadrasa,
@@ -186,6 +187,7 @@ router.delete("/madrasas/:id/domain-setup/:kind", superAdminMiddleware, disconne
 router.post("/madrasas/:id/domain-setup/:kind/redeploy", superAdminMiddleware, redeployDomainApp);
 router.get("/madrasas", superAdminMiddleware, listMadrasas);
 router.get("/madrasas/next-code", superAdminMiddleware, getNextInstitutionCode);
+router.get("/madrasas/check-code", superAdminMiddleware, checkInstitutionCode);
 router.post("/madrasas", superAdminMiddleware, createMadrasa);
 router.put("/madrasas/:id", superAdminMiddleware, updateMadrasa);
 router.post("/madrasas/:id/activate", superAdminMiddleware, activateMadrasa);

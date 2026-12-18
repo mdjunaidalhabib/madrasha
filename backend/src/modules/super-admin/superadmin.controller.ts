@@ -62,6 +62,15 @@ export const getNextInstitutionCode = async (_req: Request, res: Response) => {
   }
 };
 
+export const checkInstitutionCode = async (req: Request, res: Response) => {
+  try {
+    const excludeId = Number(req.query.excludeId);
+    res.json({ data: await superAdminService.checkInstitutionCode(req.query.code, Number.isInteger(excludeId) && excludeId > 0 ? excludeId : undefined) });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
 /* ================= CREATE MADRASA ================= */
 export const createMadrasa = async (req: Request, res: Response) => {
   try {

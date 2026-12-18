@@ -8,17 +8,17 @@ type FormData = {
   name: string;
   address: string;
   phone: string;
+  loginCode: string;
 };
 
 type Props = {
   data: FormData;
-  /** Preview of the automatic login code this institution will get. */
-  nextCode: string;
   errors: Record<string, string>;
+  codeAvailability: "idle" | "checking" | "available" | "taken" | "invalid";
   onChange: (field: keyof FormData, value: string) => void;
 };
 
-export default function BasicInfoSection({ data, nextCode, errors, onChange }: Props) {
+export default function BasicInfoSection({ data, errors, codeAvailability, onChange }: Props) {
   const t = useText(createMadrasaText);
   // 16px text on phones: iOS Safari zooms the page into inputs smaller than that.
   const inputCls = "text-base sm:text-sm";
@@ -58,16 +58,26 @@ export default function BasicInfoSection({ data, nextCode, errors, onChange }: P
           />
         </div>
 
-        {/* The login code is assigned by the server (501, 502, ...): shown, not typed. */}
         <div>
-          <span className={labelCls}>{t.loginCode}</span>
-          <div className="flex min-h-[46px] items-center gap-3 rounded-xl border border-dashed border-indigo-200 bg-indigo-50/60 px-3 py-2 dark:border-indigo-900 dark:bg-indigo-950/30">
-            <KeyRound className="h-4 w-4 shrink-0 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
-            <span className="font-mono text-base font-bold tracking-wider text-indigo-800 dark:text-indigo-200">
-              {nextCode || "…"}
-            </span>
-            <span className="ms-auto truncate text-xs text-indigo-700/80 dark:text-indigo-300/80">{t.loginCodeAuto}</span>
+          <label htmlFor="create-login-code" className={labelCls}>{t.loginCode}</label>
+          <div className="relative">
+            <KeyRound className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-indigo-500 dark:text-indigo-400" aria-hidden="true" />
+            <Input
+              id="create-login-code"
+              name="slug"
+              autoComplete="off"
+              className={`${inputCls} ps-10 font-mono tracking-wider`}
+              value={data.loginCode}
+              onChange={(e) => onChange("loginCode", e.target.value)}
+            />
           </div>
+          {errors.loginCode ? (
+            <FieldError id="create-login-code-error">{errors.loginCode}</FieldError>
+          ) : codeAvailability !== "idle" ? (
+            <p aria-live="polite" className={`mt-1.5 text-xs font-medium ${codeAvailability === "taken" ? "text-rose-600 dark:text-rose-400" : codeAvailability === "available" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+              {codeAvailability === "taken" ? t.loginCodeTaken : codeAvailability === "invalid" ? t.loginCodeInvalid : codeAvailability === "available" ? t.loginCodeAvailable : t.loginCodeChecking}
+            </p>
+          ) : null}
         </div>
 
         <div className="sm:col-span-2">

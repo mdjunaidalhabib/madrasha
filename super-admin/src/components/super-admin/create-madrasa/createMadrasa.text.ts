@@ -65,6 +65,10 @@ export const createMadrasaText = defineBilingualText({
     institutionNameRequired: "প্রতিষ্ঠানের নাম *",
     loginCode: "লগইন কোড",
     loginCodeAuto: "স্বয়ংক্রিয়ভাবে দেওয়া হবে",
+    loginCodeChecking: "কোড যাচাই হচ্ছে…",
+    loginCodeAvailable: "এই কোডটি ব্যবহার করা যাবে",
+    loginCodeTaken: "এই কোডটি অন্য প্রতিষ্ঠান ব্যবহার করছে",
+    loginCodeInvalid: "ইংরেজি অক্ষর, সংখ্যা বা হাইফেন ব্যবহার করুন",
     addressOptional: "ঠিকানা (ঐচ্ছিক)",
     contactNumber: "মোবাইল / যোগাযোগ নম্বর",
 
@@ -118,6 +122,7 @@ export const createMadrasaText = defineBilingualText({
 
     // Validation
     errInstitutionName: "প্রতিষ্ঠানের নাম দিন",
+    errLoginCode: "লগইন কোড দিন",
     errName: "নাম দিন",
     errEmail: "ইমেইল দিন",
     errPassword: "পাসওয়ার্ড দিন",
@@ -203,6 +208,10 @@ export const createMadrasaText = defineBilingualText({
     institutionNameRequired: "Institution Name *",
     loginCode: "Login code",
     loginCodeAuto: "Assigned automatically",
+    loginCodeChecking: "Checking code…",
+    loginCodeAvailable: "This code is available",
+    loginCodeTaken: "This code is already used by another institution",
+    loginCodeInvalid: "Use English letters, digits, or hyphens",
     addressOptional: "Address (optional)",
     contactNumber: "Mobile / Contact Number",
 
@@ -251,6 +260,7 @@ export const createMadrasaText = defineBilingualText({
     hidePassword: "Hide password",
 
     errInstitutionName: "Institution name required",
+    errLoginCode: "Enter a login code",
     errName: "Name required",
     errEmail: "Email required",
     errPassword: "Password required",

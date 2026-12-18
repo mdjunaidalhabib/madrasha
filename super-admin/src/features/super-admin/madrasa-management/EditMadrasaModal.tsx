@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 const InlineSectionContext = createContext(false);
 import { Link } from "react-router-dom";
@@ -6,7 +6,7 @@ import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { commonText, formatNumber, getLang, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
-import { cachedGet } from "../../../services/adminApi";
+import adminApi, { cachedGet } from "../../../services/adminApi";
 import { getMadrasa, normalizeServicePackage, type ServicePackage } from "../../../services/superAdminApi";
 import ServicePackageSection, {
   WebsiteOnlySetupSummary,
@@ -87,6 +87,30 @@ export default function EditMadrasaModal({
 
   const update = (key: keyof typeof form, value: string | number) =>
     setForm((prev) => ({ ...prev, [key]: value }));
+
+  const [codeAvailability, setCodeAvailability] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
+  const codeCheckRequest = useRef(0);
+  useEffect(() => {
+    const code = String(form.slug || "").trim();
+    const requestId = ++codeCheckRequest.current;
+    if (!code) {
+      setCodeAvailability("idle");
+      return;
+    }
+    setCodeAvailability("checking");
+    const timer = window.setTimeout(() => {
+      adminApi.get("/super/madrasas/check-code", { params: { code, excludeId: madrasa.id } })
+        .then((res) => {
+          if (requestId !== codeCheckRequest.current) return;
+          const result = res.data?.data;
+          setCodeAvailability(!result?.valid ? "invalid" : result.available ? "available" : "taken");
+        })
+        .catch(() => {
+          if (requestId === codeCheckRequest.current) setCodeAvailability("idle");
+        });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [form.slug, madrasa.id]);
 
   // প্ল্যান বাছলে সেই প্ল্যানের নিজের student/user limit দিয়ে ফিল্ড সাথে সাথে
   // ওভাররাইট হবে (Create Madrasa-র handlePlanChange-এর সাথে consistent) - এতে
@@ -460,6 +484,9 @@ export default function EditMadrasaModal({
               autoCapitalize="off"
               spellCheck={false}
             />
+            {codeAvailability !== "idle" && <p aria-live="polite" className={`mt-1.5 text-xs font-medium ${codeAvailability === "taken" || codeAvailability === "invalid" ? "text-rose-600 dark:text-rose-400" : codeAvailability === "available" ? "text-emerald-600 dark:text-emerald-400" : "text-slate-500 dark:text-slate-400"}`}>
+              {codeAvailability === "taken" ? tc.loginCodeTaken : codeAvailability === "invalid" ? tc.loginCodeInvalid : codeAvailability === "available" ? tc.loginCodeAvailable : tc.loginCodeChecking}
+            </p>}
           </div>
           <div>
             <label className="mb-1 block text-sm font-semibold dark:text-slate-200">{t.address}</label>
@@ -645,7 +672,7 @@ export default function EditMadrasaModal({
                     }),
               } as any)
             }
-            disabled={busy || loadingSetup || setupError || upgradeIncomplete || switchPlanMissing}
+            disabled={busy || loadingSetup || setupError || upgradeIncomplete || switchPlanMissing || codeAvailability === "taken" || codeAvailability === "invalid"}
           >
             <Save size={17} aria-hidden="true" />
             {busy ? c.saving : t.saveChanges}

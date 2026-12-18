@@ -92,9 +92,9 @@ export default function SuperAdminCreateMadrasaPage() {
   const navigate = useNavigate();
   const progressTask = useProgressTask();
 
-  const [form, setForm] = useState({ name: "", address: "", phone: "" });
-  // The server assigns the login code itself; this is only a preview.
-  const [nextCode, setNextCode] = useState("");
+  const [form, setForm] = useState({ name: "", address: "", phone: "", loginCode: "" });
+  const [codeAvailability, setCodeAvailability] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
+  const codeCheckRequest = useRef(0);
 
   const [servicePackage, setServicePackage] = useState<ServicePackage>("FULL");
   const websiteOnly = servicePackage === "WEBSITE_ONLY";
@@ -165,9 +165,32 @@ export default function SuperAdminCreateMadrasaPage() {
     // Plain get, not cachedGet: the number moves with every new institution.
     adminApi
       .get("/super/madrasas/next-code")
-      .then((res) => setNextCode(String(res.data?.data?.code || "")))
-      .catch(() => setNextCode(""));
+      .then((res) => setForm((prev) => ({ ...prev, loginCode: String(res.data?.data?.code || "") })))
+      .catch(() => {});
   }, []);
+
+  useEffect(() => {
+    const code = form.loginCode.trim();
+    const requestId = ++codeCheckRequest.current;
+    if (!code) {
+      setCodeAvailability("idle");
+      return;
+    }
+    setCodeAvailability("checking");
+    const timer = window.setTimeout(() => {
+      adminApi.get("/super/madrasas/check-code", { params: { code } })
+        .then((res) => {
+          if (requestId === codeCheckRequest.current) {
+            const result = res.data?.data;
+            setCodeAvailability(!result?.valid ? "invalid" : result.available ? "available" : "taken");
+          }
+        })
+        .catch(() => {
+          if (requestId === codeCheckRequest.current) setCodeAvailability("idle");
+        });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [form.loginCode]);
 
   useEffect(() => {
     listPlans()
@@ -292,6 +315,9 @@ export default function SuperAdminCreateMadrasaPage() {
   const stepErrors = (key: StepKey) => {
     const e: Record<string, string> = {};
     if (key === "basic" && !form.name.trim()) e.name = t.errInstitutionName;
+    if (key === "basic" && !form.loginCode.trim()) e.loginCode = t.errLoginCode;
+    if (key === "basic" && codeAvailability === "taken") e.loginCode = t.loginCodeTaken;
+    if (key === "basic" && codeAvailability === "invalid") e.loginCode = t.loginCodeInvalid;
     if (key === "plan" && !selectedPlan) e.plan = t.errPlanRequired;
     if (key === "academic" && !websiteOnly) {
       if (divisionItems.length && !divisions.length) e.divisions = t.errDivisionsRequired;
@@ -341,7 +367,10 @@ export default function SuperAdminCreateMadrasaPage() {
     }
 
     const payload: CreateMadrasaPayload = {
-      ...form,
+      name: form.name,
+      address: form.address,
+      phone: form.phone,
+      slug: form.loginCode.trim(),
       institution_type: institutionType,
       default_language: defaultLanguage || null,
       service_package: servicePackage,
@@ -449,14 +478,16 @@ export default function SuperAdminCreateMadrasaPage() {
         {/* ===== Side rail (lg+): title, steps, live preview ===== */}
         <aside className="hidden lg:flex lg:min-h-0 lg:flex-col lg:gap-3 lg:overflow-y-auto">
           <div className="flex items-start gap-3 px-1">
-            <Link
-              to="/madrasas"
-              aria-label={c.cancel}
-              title={c.cancel}
-              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
+            <button
+              type="button"
+              onClick={() => (stepIndex > 0 ? goTo(stepIndex - 1) : navigate("/madrasas"))}
+              aria-label={stepIndex > 0 ? t.back : c.cancel}
+              title={stepIndex > 0 ? t.back : c.cancel}
+              disabled={saving}
+              className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             >
               <ArrowLeft size={16} aria-hidden="true" className="rtl:rotate-180" />
-            </Link>
+            </button>
             <div className="min-w-0">
               <h1 className="text-lg font-bold leading-tight text-slate-900 dark:text-slate-50">{t.newInstitution}</h1>
               <p className="mt-0.5 text-xs leading-5 text-slate-500 dark:text-slate-400">{t.wizardSubtitle}</p>
@@ -521,7 +552,7 @@ export default function SuperAdminCreateMadrasaPage() {
                 <p className={`truncate text-sm font-semibold ${form.name ? "text-slate-900 dark:text-slate-100" : "text-slate-400"}`}>
                   {form.name || t.namePlaceholder}
                 </p>
-                <p className="font-mono text-xs text-slate-500 dark:text-slate-400">#{nextCode || "…"}</p>
+                <p className="font-mono text-xs text-slate-500 dark:text-slate-400">#{form.loginCode || "…"}</p>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-slate-200/80 pt-3 dark:border-slate-800">
@@ -638,8 +669,8 @@ export default function SuperAdminCreateMadrasaPage() {
                 <>
                   <BasicInfoSection
                     data={form}
-                    nextCode={nextCode}
                     errors={errors}
+                    codeAvailability={codeAvailability}
                     onChange={(field, value) => setForm((prev) => ({ ...prev, [field]: value }))}
                   />
                   <FormGroup title={t.typeAndLanguage}>
@@ -706,7 +737,7 @@ export default function SuperAdminCreateMadrasaPage() {
                     <SummaryCard title={t.sumInstitution} icon={Building2} onEdit={editStep("basic")} disabled={saving}>
                       <SummaryRow label={t.sumName}>{form.name || <Missing>{t.notGiven}</Missing>}</SummaryRow>
                       <SummaryRow label={t.loginCode}>
-                        <span className="font-mono font-bold tracking-wider">{nextCode || t.loginCodeAuto}</span>
+                        <span className="font-mono font-bold tracking-wider">{form.loginCode || t.loginCodeAuto}</span>
                       </SummaryRow>
                       <SummaryRow label={t.sumPhone}>{form.phone || <Missing>{t.notGiven}</Missing>}</SummaryRow>
                       <SummaryRow label={t.sumAddress}>{form.address || <Missing>{t.notGiven}</Missing>}</SummaryRow>

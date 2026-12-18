@@ -197,17 +197,33 @@ export class SuperAdminService {
     // given a full-software plan, or the other way round.
     if (dto.plan_id) await this.assertPlanForPackage(Number(dto.plan_id), servicePackage);
 
-    // The login code is always assigned automatically (501, 502, ...); any
-    // code sent by the client is ignored. Two creates racing for the same
-    // number hit the unique index - the loser just takes the next number.
+    const rawRequestedCode = dto.slug === undefined || dto.slug === null ? "" : String(dto.slug).trim();
+    const requestedCode = rawRequestedCode ? slugify(rawRequestedCode) : "";
+    if (rawRequestedCode && !requestedCode) {
+      throw new BadRequestError(t({
+        bn: "লগইন কোডে ইংরেজি অক্ষর, সংখ্যা ও হাইফেন ব্যবহার করুন",
+        en: "Use English letters, digits, and hyphens in the login code",
+      }));
+    }
+    if (requestedCode && (await this.repository.findAllMadrasaSlugs()).some(({ slug }) => slug === requestedCode)) {
+      throw new BadRequestError(t({ bn: "এই লগইন কোডটি ইতিমধ্যে ব্যবহৃত হচ্ছে। অন্য কোড দিন।", en: "This login code is already in use. Choose another code." }));
+    }
+    // Automatic codes remain the default. Explicit codes are checked against
+    // every institution, including trashed ones, because slugs are unique.
     for (let attempt = 1; ; attempt++) {
-      const finalSlug = await this.nextInstitutionCode();
+      const finalSlug = requestedCode || await this.nextInstitutionCode();
       try {
         return await this.createMadrasaWithSlug(dto, finalSlug, {
           institutionType, servicePackage, divisionIds, moduleIds, classIds, bookIds, default_users,
         });
       } catch (err: any) {
         const slugTaken = err?.code === "P2002" && String(err?.meta?.target ?? "").includes("slug");
+        if (slugTaken && requestedCode) {
+          throw new BadRequestError(t({
+            bn: "এই লগইন কোডটি ইতিমধ্যে ব্যবহৃত হচ্ছে। অন্য কোড দিন।",
+            en: "This login code is already in use. Choose another code.",
+          }));
+        }
         if (!slugTaken || attempt >= 5) throw err;
       }
     }
@@ -220,6 +236,16 @@ export class SuperAdminService {
     const rows = await this.repository.findAllMadrasaSlugs();
     const highest = rows.reduce((max, { slug }) => (/^\d+$/.test(slug) ? Math.max(max, Number(slug)) : max), FIRST_INSTITUTION_CODE - 1);
     return String(highest + 1);
+  }
+
+  async checkInstitutionCode(rawCode: unknown, excludeId?: number) {
+    const raw = String(rawCode ?? "").trim();
+    const code = slugify(raw);
+    if (!raw || !code) return { code, valid: false, available: false };
+    const used = excludeId
+      ? await this.repository.findSlugConflict(code, excludeId)
+      : (await this.repository.findAllMadrasaSlugs()).some(({ slug }) => slug === code);
+    return { code, valid: true, available: !used };
   }
 
   private async createMadrasaWithSlug(
