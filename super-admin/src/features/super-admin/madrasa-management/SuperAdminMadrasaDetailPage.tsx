@@ -63,13 +63,6 @@ import StudentLimitPanel from "./StudentLimitPanel";
 import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import type { Madrasa, MadrasaDetail, Plan } from "./madrasa.types";
-import {
-  activityKind,
-  activityText,
-  formatJsonDetails,
-  translateActivityAction,
-  translateEntityName,
-} from "../../../../../admin/src/features/activity/activity.text";
 import "./institutions.css";
 
 type Tone = "teal" | "indigo" | "amber" | "violet" | "emerald" | "rose";
@@ -591,7 +584,6 @@ export default function SuperAdminMadrasaDetailPage() {
 }
 
 function AdminOverviewSection({ overview, loading, onPageChange }: { overview: any; loading: boolean; onPageChange: (page: number) => void }) {
-  const activityLabels = useText(activityText);
   const lang = useLang();
   const blocks = Array.isArray(overview?.registrationBlocks) ? overview.registrationBlocks : [];
   const blockRows = blocks.flatMap((division: any) => (division.classes || []).map((cl: any) => {
@@ -630,9 +622,9 @@ function AdminOverviewSection({ overview, loading, onPageChange }: { overview: a
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                     {logs.map((row: any) => {
-                      const kind = activityKind(row.entity, row.action);
+                      const kind = getActivityKind(row.entity, row.action);
                       const style = activityKindStyle(kind);
-                      const detailLines = row.details ? formatJsonDetails(row.details, lang, activityLabels) : null;
+                      const detailLines = row.details ? activityDetailLines(row.details) : null;
                       return (
                         <tr key={row.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                           <td className="px-4 py-3">
@@ -643,8 +635,8 @@ function AdminOverviewSection({ overview, loading, onPageChange }: { overview: a
                             <div className="flex items-start gap-2">
                               <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
                               <div className="min-w-0">
-                                <div className={`font-medium leading-snug ${style.text}`}>{translateActivityAction(row.entity, row.action, activityLabels)}</div>
-                                <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">{translateEntityName(row.entity, activityLabels)}</span>
+                                <div className={`font-medium leading-snug ${style.text}`}>{translateActivity(row.entity, row.action)}</div>
+                                <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">{translateActivityEntity(row.entity)}</span>
                               </div>
                             </div>
                           </td>
@@ -680,7 +672,65 @@ function AdminOverviewSection({ overview, loading, onPageChange }: { overview: a
   );
 }
 
-function activityKindStyle(kind: ReturnType<typeof activityKind>) {
+type ActivityKind = "create" | "update" | "delete" | "security" | "danger";
+
+function getActivityKind(entity: string, action: string): ActivityKind {
+  const e = (entity || "").toLowerCase();
+  const a = (action || "").toUpperCase();
+  if (e === "security") return a === "LOGIN_FAILED" || a === "ACCOUNT_LOCKED" ? "danger" : "security";
+  if (/DELETE|REFUNDED|CLEANED/.test(a) || /\/(delete|delete-teacher|clear|bulk-delete)$/.test(e)) return "delete";
+  if (a === "REJECT") return "danger";
+  if (/CREATE|CLONE|PURCHASED/.test(a) && !e.includes("/")) return "create";
+  return "update";
+}
+
+function translateActivity(entity: string, action: string) {
+  const noun = translateActivityEntity(entity);
+  const a = (action || "").toUpperCase();
+  if (/DELETE|REMOVE|TRASH/.test(a)) return `${noun} মুছে ফেলা হয়েছে`;
+  if (/CREATE|ADD|CLONE/.test(a)) return `${noun} যোগ করা হয়েছে`;
+  if (/LOGIN/.test(a)) return a === "LOGIN_FAILED" ? "প্রবেশের চেষ্টা ব্যর্থ হয়েছে" : "প্রবেশ করা হয়েছে";
+  if (/LOGOUT/.test(a)) return "প্রস্থান করা হয়েছে";
+  if (/SUSPEND/.test(a)) return "প্রতিষ্ঠান স্থগিত করা হয়েছে";
+  if (/ACTIVATE|RESTORE/.test(a)) return `${noun} সক্রিয় করা হয়েছে`;
+  if (/REJECT/.test(a)) return `${noun} প্রত্যাখ্যান করা হয়েছে`;
+  if (/APPROVE/.test(a)) return `${noun} অনুমোদন করা হয়েছে`;
+  if (/REFUND/.test(a)) return "ফেরত প্রদান করা হয়েছে";
+  return `${noun} হালনাগাদ করা হয়েছে`;
+}
+
+function translateActivityEntity(entity: string) {
+  const key = (entity || "").toLowerCase().split("/")[0];
+  const names: Record<string, string> = {
+    student: "শিক্ষার্থী", students: "শিক্ষার্থী", teacher: "শিক্ষক", teachers: "শিক্ষক",
+    staff: "কর্মী", user: "ব্যবহারকারী", users: "ব্যবহারকারী", "madrasa-classes": "শ্রেণি",
+    "madrasa-divisions": "বিভাগ", exams: "পরীক্ষা", results: "ফলাফল", attendance: "হাজিরা",
+    fees: "ফি", accounts: "হিসাব", settings: "সেটিংস", madrasa: "প্রতিষ্ঠান", security: "নিরাপত্তা",
+    auth: "প্রোফাইল", talimat: "তালিমাত", "class-routine": "শ্রেণির রুটিন", sessions: "শিক্ষাবর্ষ",
+  };
+  return names[key] || "কার্যক্রম";
+}
+
+function activityDetailLines(text: string): string[] | null {
+  const trimmed = text.trim();
+  if (!trimmed.startsWith("{")) return null;
+  try {
+    const value = JSON.parse(trimmed);
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const labels: Record<string, string> = {
+      name: "নাম", nameBn: "বাংলা নাম", email: "ইমেইল", phone: "ফোন", user_id: "ব্যবহারকারী আইডি",
+      from: "আগে", to: "পরে", reason: "কারণ", note: "মন্তব্য", action: "কার্যক্রম", sections: "নির্বাচিত অংশ",
+      student_id: "শিক্ষার্থী আইডি", class_id: "শ্রেণি আইডি", registration_no: "রেজিস্ট্রেশন নম্বর",
+    };
+    return Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item == null || ["string", "number", "boolean"].includes(typeof item))
+      .map(([key, item]) => `${labels[key] || "বিবরণ"}: ${item == null ? "—" : String(item)}`);
+  } catch {
+    return null;
+  }
+}
+
+function activityKindStyle(kind: ActivityKind) {
   const styles = {
     create: { dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
     update: { dot: "bg-sky-500", text: "text-slate-800 dark:text-slate-100" },
