@@ -110,9 +110,16 @@ export class ClassPanelRepository {
 
   /* ---- student registration-number blocks (see MadrasaClass.regNoStart) ---- */
 
+  /** Active class links whose বিভাগ is also active here. A class left behind
+   * by a trashed (or permanently deleted) বিভাগ is hidden everywhere in the
+   * UI, so its block must not block the visible classes either. */
   findActiveClassRegistrationBlocks(madrasaId: number, tx: Tx = prisma) {
     return tx.madrasaClass.findMany({
-      where: { madrasaId, isActive: 1 },
+      where: {
+        madrasaId,
+        isActive: 1,
+        class: { division: { madrasaDivisions: { some: { madrasaId, isActive: 1, deletedAt: null } } } },
+      },
       select: {
         id: true,
         classId: true,

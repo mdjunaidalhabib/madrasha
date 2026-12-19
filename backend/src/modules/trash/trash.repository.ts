@@ -336,8 +336,20 @@ export class TrashRepository {
   // children of their own (Mark/ResultMaster reference the global
   // Class/Book directly, not these join tables) — a plain delete is safe
   // and never touches the shared catalog row other tenants still use.
-  permanentDeleteDivision(id: number, madrasaId: number) {
-    return prisma.madrasaDivision.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+  /** Also removes this madrasa's class links under the বিভাগ: once the বিভাগ
+   * is gone they can never be shown again, yet would keep occupying their
+   * রেজি. নম্বর ব্লক. */
+  async permanentDeleteDivision(id: number, madrasaId: number) {
+    const link = await prisma.madrasaDivision.findFirst({
+      where: { id, madrasaId, deletedAt: { not: null } },
+      select: { divisionId: true },
+    });
+    if (!link) return { count: 0 };
+    const [, deleted] = await prisma.$transaction([
+      prisma.madrasaClass.deleteMany({ where: { madrasaId, class: { divisionId: link.divisionId } } }),
+      prisma.madrasaDivision.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } }),
+    ]);
+    return deleted;
   }
 
   permanentDeleteClass(id: number, madrasaId: number) {
@@ -396,7 +408,10 @@ export class TrashRepository {
         prisma.student.findMany({ where: { deletedAt: { lt: cutoff } }, select: { id: true } }),
         prisma.teacher.findMany({ where: { deletedAt: { lt: cutoff } }, select: { id: true } }),
         prisma.exam.findMany({ where: { deletedAt: { lt: cutoff } }, select: { id: true } }),
-        prisma.madrasaDivision.findMany({ where: { deletedAt: { lt: cutoff } }, select: { id: true } }),
+        prisma.madrasaDivision.findMany({
+          where: { deletedAt: { lt: cutoff } },
+          select: { id: true, madrasaId: true, divisionId: true },
+        }),
         prisma.madrasaClass.findMany({ where: { deletedAt: { lt: cutoff } }, select: { id: true } }),
         prisma.madrasaBook.findMany({
           where: { deletedAt: { lt: cutoff } },
@@ -426,9 +441,15 @@ export class TrashRepository {
       ]);
     }
     if (expiredDivisions.length) {
-      await prisma.madrasaDivision.deleteMany({
-        where: { id: { in: expiredDivisions.map((d) => d.id) } },
-      });
+      // Same as the manual delete: the বিভাগ's class links go with it.
+      await prisma.$transaction([
+        prisma.madrasaClass.deleteMany({
+          where: { OR: expiredDivisions.map((d) => ({ madrasaId: d.madrasaId, class: { divisionId: d.divisionId } })) },
+        }),
+        prisma.madrasaDivision.deleteMany({
+          where: { id: { in: expiredDivisions.map((d) => d.id) } },
+        }),
+      ]);
     }
     if (expiredClasses.length) {
       await prisma.madrasaClass.deleteMany({
