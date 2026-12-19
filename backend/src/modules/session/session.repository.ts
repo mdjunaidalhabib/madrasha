@@ -1,29 +1,64 @@
 import { prisma } from "../../shared/database/prisma";
 import { TransactionClient } from "../../shared/database/transaction";
 import { tenantDivisionNameSelect, withTenantDivisionName } from "../../shared/utils/tenant-name.util";
+import {
+  findCurrentSessionForDivision,
+  findSessionByNameForDivision,
+  sameBucketWhere,
+  sessionUsableForDivisionWhere,
+  studentOutsideDivisionsWhere,
+} from "../../shared/session/session-scope";
+
+const divisionsInclude = (madrasaId: number) => ({
+  divisions: {
+    select: { divisionId: true, division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } },
+  },
+});
+
+type RawSession = {
+  divisions: Array<{ divisionId: number; division: Parameters<typeof withTenantDivisionName>[0] & { id: number } }>;
+};
+
+/** API shape: `divisionIds` (empty = সকল বিভাগ) + their names, in the
+ *  tenant's own বিভাগ order. */
+const withDivisions = <T extends RawSession>(row: T, order: Map<number, number>) => {
+  const divisions = row.divisions
+    .map((d) => withTenantDivisionName(d.division)!)
+    .sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9) || a.id - b.id);
+  return { ...row, divisionIds: divisions.map((d) => d.id), divisions };
+};
 
 export class SessionRepository {
+  private async divisionOrder(madrasaId: number) {
+    const rows = await prisma.madrasaDivision.findMany({ where: { madrasaId }, select: { divisionId: true, sortOrder: true } });
+    return new Map(rows.map((r) => [r.divisionId, r.sortOrder]));
+  }
+
   /** activeOnly -> only current sessions; forAdmission -> current sessions
    *  plus any session with admissions open (the set the admission form and
-   *  fee-structure pickers offer). forAdmission wins when both are passed. */
+   *  fee-structure pickers offer). forAdmission wins when both are passed.
+   *  divisionId: null -> only সকল বিভাগ sessions; a number -> sessions usable
+   *  for that বিভাগ (its own + সকল বিভাগ). */
   async findSessions(madrasaId: number, activeOnly = false, divisionId?: number | null, forAdmission = false) {
-    const rows = await prisma.session.findMany({
-      where: {
-        madrasaId,
-        ...(forAdmission
-          ? { OR: [{ isActive: true }, { isAdmissionOpen: true }] }
-          : activeOnly
-            ? { isActive: true }
-            : {}),
-        ...(divisionId !== undefined ? { divisionId } : {}),
-      },
-      include: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } },
-      orderBy: [{ startDate: "desc" }, { id: "desc" }],
-    });
+    const [rows, order] = await Promise.all([
+      prisma.session.findMany({
+        where: {
+          madrasaId,
+          ...(forAdmission
+            ? { OR: [{ isActive: true }, { isAdmissionOpen: true }] }
+            : activeOnly
+              ? { isActive: true }
+              : {}),
+          ...(divisionId !== undefined ? { AND: [sessionUsableForDivisionWhere(divisionId)] } : {}),
+        },
+        include: divisionsInclude(madrasaId),
+        orderBy: [{ startDate: "desc" }, { id: "desc" }],
+      }),
+      this.divisionOrder(madrasaId),
+    ]);
     const pending = await this.countStudentsLeftInEndedSessions(madrasaId, rows);
     return rows.map((r) => ({
-      ...r,
-      division: withTenantDivisionName(r.division),
+      ...withDivisions(r, order),
       ...(pending.has(r.id) ? { studentsLeftAfterEnd: pending.get(r.id) } : {}),
     }));
   }
@@ -48,38 +83,99 @@ export class SessionRepository {
   }
 
   async findSessionForTenant(id: number, madrasaId: number) {
-    const row = await prisma.session.findFirst({
-      where: { id, madrasaId },
-      include: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } },
-    });
-    return row && { ...row, division: withTenantDivisionName(row.division) };
+    const [row, order] = await Promise.all([
+      prisma.session.findFirst({ where: { id, madrasaId }, include: divisionsInclude(madrasaId) }),
+      this.divisionOrder(madrasaId),
+    ]);
+    return row && withDivisions(row, order);
   }
 
-  /** divisionId omitted/undefined -> only the legacy shared (divisionId: null) current session.
-   *  divisionId given -> that division's own current session, falling back to the shared
-   *  (divisionId: null) current session if the division has none of its own yet. */
+  /** The current session of a বিভাগ - its own, else the সকল বিভাগ one.
+   *  divisionId omitted -> only the সকল বিভাগ current session. */
   findCurrentSession(madrasaId: number, divisionId?: number | null) {
-    if (divisionId != null) {
-      return prisma.session.findFirst({ where: { madrasaId, divisionId, isActive: true } }).then((scoped) =>
-        scoped ?? prisma.session.findFirst({ where: { madrasaId, divisionId: null, isActive: true } }),
-      );
-    }
-    return prisma.session.findFirst({ where: { madrasaId, divisionId: null, isActive: true } });
+    return findCurrentSessionForDivision(prisma, madrasaId, divisionId);
   }
 
-  /** divisionId omitted -> search across all divisions for this name (name is no longer
-   *  globally unique per madrasa, only per madrasa+division, so prefer passing divisionId
-   *  when the caller knows it). */
+  /** Latest current session of any kind - for madrasa-wide callers that just
+   *  need "this year" when there is no সকল বিভাগ session. */
+  findLatestCurrentSession(madrasaId: number) {
+    return prisma.session.findFirst({ where: { madrasaId, isActive: true }, orderBy: [{ startDate: "desc" }, { id: "desc" }] });
+  }
+
+  /** divisionId omitted -> any session of this name; given -> that বিভাগ's
+   *  own session of this name, else a সকল বিভাগ one. */
   findByNameForTenant(madrasaId: number, name: string, divisionId?: number | null) {
-    return prisma.session.findFirst({ where: { madrasaId, name, ...(divisionId !== undefined ? { divisionId } : {}) } });
+    return findSessionByNameForDivision(prisma, madrasaId, name, divisionId);
   }
 
-  createSession(madrasaId: number, data: Record<string, unknown>) {
-    return prisma.session.create({ data: { ...data, madrasaId } as any });
+  /** madrasa's own (active-link) বিভাগ ids among `ids`. */
+  async findTenantDivisionIds(madrasaId: number, ids: number[]) {
+    if (!ids.length) return [];
+    const rows = await prisma.madrasaDivision.findMany({
+      where: { madrasaId, divisionId: { in: ids } },
+      select: { divisionId: true },
+    });
+    return rows.map((r) => r.divisionId);
   }
 
-  updateSession(id: number, madrasaId: number, data: Record<string, unknown>) {
-    return prisma.session.updateMany({ where: { id, madrasaId }, data });
+  /** Other sessions with this name whose বিভাগ overlap `divisionIds` (or,
+   *  for a সকল বিভাগ session, any session of that name - a shared session
+   *  overlaps everything). */
+  findNameClash(madrasaId: number, name: string, divisionIds: number[], excludeId?: number) {
+    return prisma.session.findFirst({
+      where: {
+        madrasaId,
+        name,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+        ...(divisionIds.length ? { OR: [sameBucketWhere(divisionIds), { divisions: { none: {} } }] } : {}),
+      },
+      select: { id: true },
+    });
+  }
+
+  /** Other sessions in the same state (current / admission-open) whose বিভাগ
+   *  overlap - the candidates a switch would replace. */
+  findOverlappingOnTx(
+    tx: TransactionClient,
+    madrasaId: number,
+    divisionIds: number[],
+    state: "isActive" | "isAdmissionOpen",
+    excludeId: number,
+  ) {
+    return tx.session.findMany({
+      where: { madrasaId, [state]: true, id: { not: excludeId }, ...sameBucketWhere(divisionIds) },
+      include: divisionsInclude(madrasaId),
+    });
+  }
+
+  /** Students of this session in a বিভাগ outside `divisionIds` - they would be
+   *  orphaned if the session stopped covering their বিভাগ. */
+  countStudentsOutsideDivisions(id: number, madrasaId: number, divisionIds: number[]) {
+    return prisma.student.groupBy({
+      by: ["divisionId"],
+      where: { madrasaId, sessionId: id, ...studentOutsideDivisionsWhere(divisionIds) },
+      _count: { _all: true },
+    });
+  }
+
+  findDivisionNames(madrasaId: number, ids: number[]) {
+    return prisma.division
+      .findMany({ where: { id: { in: ids } }, select: { id: true, ...tenantDivisionNameSelect(madrasaId) } })
+      .then((rows) => new Map(rows.map((r) => [r.id, withTenantDivisionName(r)?.nameBn ?? String(r.id)])));
+  }
+
+  replaceDivisionsOnTx(tx: TransactionClient, sessionId: number, divisionIds: number[]) {
+    return tx.sessionDivision
+      .deleteMany({ where: { sessionId } })
+      .then(() =>
+        divisionIds.length
+          ? tx.sessionDivision.createMany({ data: divisionIds.map((divisionId) => ({ sessionId, divisionId })) })
+          : null,
+      );
+  }
+
+  updateSessionOnTx(tx: TransactionClient, id: number, madrasaId: number, data: Record<string, unknown>) {
+    return tx.session.updateMany({ where: { id, madrasaId }, data });
   }
 
   deleteSession(id: number, madrasaId: number) {
@@ -165,21 +261,16 @@ export class SessionRepository {
     return prisma.$transaction(fn);
   }
 
-  unsetCurrentOnTx(tx: TransactionClient, madrasaId: number, divisionId: number | null) {
-    return tx.session.updateMany({ where: { madrasaId, divisionId, isActive: true }, data: { isActive: false } });
+  /** Turns off a state (current / admission-open) on the given sessions. */
+  clearStateOnTx(tx: TransactionClient, ids: number[], state: "isActive" | "isAdmissionOpen") {
+    if (!ids.length) return Promise.resolve({ count: 0 });
+    return tx.session.updateMany({ where: { id: { in: ids } }, data: { [state]: false } });
   }
 
   /** A session that becomes current stops being the "upcoming admission"
    *  session - admissions into it simply continue as current-session ones. */
   setCurrentOnTx(tx: TransactionClient, id: number) {
     return tx.session.update({ where: { id }, data: { isActive: true, isAdmissionOpen: false } });
-  }
-
-  closeAdmissionOnTx(tx: TransactionClient, madrasaId: number, divisionId: number | null) {
-    return tx.session.updateMany({
-      where: { madrasaId, divisionId, isAdmissionOpen: true },
-      data: { isAdmissionOpen: false },
-    });
   }
 
   setAdmissionOpenOnTx(tx: TransactionClient, id: number, open: boolean) {

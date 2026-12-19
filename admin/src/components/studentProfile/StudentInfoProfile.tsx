@@ -9,6 +9,7 @@ import { useText, commonText, useIsMadrasa, useLang, formatDate } from "@madrash
 import { admissionText } from "../admission/admission.text";
 import { studentProfileText } from "./studentProfile.text";
 import { useAllClassGroups, usePreviousDivision } from "@madrasha/shared-ui/src/components/admission/useAllClassGroups";
+import { sessionUsableForDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
 /* =============================
    TYPES
@@ -64,9 +65,7 @@ const StudentInfoProfile = ({
   }, [isEditMode, loadSessions]);
 
   const divisionId = student.division_id || student.academicDivision;
-  const availableSessions = sessions.filter(
-    (session) => session.divisionId == null || String(session.divisionId) === String(divisionId),
-  );
+  const availableSessions = sessions.filter((session) => sessionUsableForDivision(session, divisionId));
   const selectedSessionId = student.session_id ?? availableSessions.find(
     (session) => session.name === student.academic_year,
   )?.id ?? "";

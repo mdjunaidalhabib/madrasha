@@ -1,9 +1,9 @@
-import { Prisma } from "@prisma/client";
 import { ApiError, BadRequestError, ConflictError, NotFoundError } from "../../shared/errors";
 import { logger } from "../../shared/logger/logger";
 import { sessionRepository, SessionRepository } from "./session.repository";
 import { CreateSessionRequestDto, UpdateSessionRequestDto } from "./session.dto";
 import { t } from "../../shared/i18n";
+import { TransactionClient } from "../../shared/database/transaction";
 
 const isEmpty = (value: unknown) => value === undefined || value === null || String(value).trim() === "";
 
@@ -36,6 +36,87 @@ export class SessionService {
     }
   }
 
+  /** division_ids (or legacy division_id) -> sorted unique ids of বিভাগ this
+   *  madrasa really has; undefined when the request doesn't touch them. */
+  private async parseDivisionIds(madrasaId: number, dto: UpdateSessionRequestDto): Promise<number[] | undefined> {
+    let raw: unknown[];
+    if (dto.division_ids !== undefined) raw = Array.isArray(dto.division_ids) ? dto.division_ids : [];
+    else if (dto.division_id !== undefined) raw = isEmpty(dto.division_id) ? [] : [dto.division_id];
+    else return undefined;
+    const ids = [...new Set(raw.filter((v) => !isEmpty(v)).map(Number))];
+    if (ids.some((id) => !Number.isSafeInteger(id) || id <= 0)) {
+      throw new BadRequestError(t({ bn: "সঠিক বিভাগ নির্বাচন করুন", en: "Select valid divisions" }));
+    }
+    const owned = new Set(await this.repository.findTenantDivisionIds(madrasaId, ids));
+    if (ids.some((id) => !owned.has(id))) {
+      throw new BadRequestError(t({ bn: "নির্বাচিত একটি বিভাগ এই প্রতিষ্ঠানে নেই", en: "A selected division does not belong to this institution" }));
+    }
+    return ids.sort((a, b) => a - b);
+  }
+
+  private async divisionNames(madrasaId: number, ids: number[]) {
+    const names = await this.repository.findDivisionNames(madrasaId, ids);
+    return ids.map((id) => names.get(id) ?? String(id)).join(", ");
+  }
+
+  /** One name may repeat only across sessions whose বিভাগ don't overlap
+   *  (e.g. "২০২৬" for নূরানী and a separate "২০২৬" for স্কুল শাখা). */
+  private async assertNameFree(madrasaId: number, name: string, divisionIds: number[], excludeId?: number) {
+    if (await this.repository.findNameClash(madrasaId, name, divisionIds, excludeId)) {
+      throw new ConflictError(
+        t({
+          bn: `"${name}" নামে এই বিভাগের একটি শিক্ষাবর্ষ আগে থেকেই আছে — অন্য নাম দিন বা আগেরটিতেই বিভাগ যুক্ত করুন`,
+          en: `A session named "${name}" already exists for these divisions — use another name or add the divisions to the existing one`,
+        }),
+      );
+    }
+  }
+
+  /** Makes `session` the one current (or admission-open) session for each
+   *  বিভাগ it covers. Sessions it fully replaces are switched off; one that
+   *  also covers other বিভাগ can't be half switched off, so that is refused
+   *  with the exact fix instead of silently leaving those বিভাগ without a
+   *  current session. */
+  private async takeOverStateOnTx(
+    tx: TransactionClient,
+    madrasaId: number,
+    session: { id: number; divisionIds: number[] },
+    state: "isActive" | "isAdmissionOpen",
+    { dryRun = false }: { dryRun?: boolean } = {},
+  ) {
+    const others = await this.repository.findOverlappingOnTx(tx, madrasaId, session.divisionIds, state, session.id);
+    const mine = new Set(session.divisionIds);
+    const replaced: number[] = [];
+    for (const other of others) {
+      const otherIds = other.divisions.map((d) => d.divisionId);
+      const extra = otherIds.filter((id) => !mine.has(id));
+      if (session.divisionIds.length && extra.length) {
+        const shared = otherIds.filter((id) => mine.has(id));
+        const [extraNames, sharedNames] = await Promise.all([
+          this.divisionNames(madrasaId, extra),
+          this.divisionNames(madrasaId, shared),
+        ]);
+        const what = state === "isActive"
+          ? { bn: "চলতি শিক্ষাবর্ষ", en: "current session" }
+          : { bn: "ভর্তি চালু থাকা শিক্ষাবর্ষ", en: "admission-open session" };
+        throw new BadRequestError(
+          t({
+            bn: `"${other.name}" শিক্ষাবর্ষটি ${extraNames} বিভাগেরও ${what.bn} — তাই এটি পুরোপুরি বদলানো যাচ্ছে না। হয় এই শিক্ষাবর্ষে ${extraNames} বিভাগও যুক্ত করুন, নয়তো "${other.name}" থেকে ${sharedNames} বিভাগ সরিয়ে নিন (দরকার হলে আগে ওই বিভাগের শিক্ষার্থীদের প্রমোশন করুন)।`,
+            en: `"${other.name}" is also the ${what.en} of ${extraNames} — it can't be replaced only partly. Either add ${extraNames} to this session too, or remove ${sharedNames} from "${other.name}" (promote those students first if needed).`,
+          }),
+        );
+      }
+      replaced.push(other.id);
+    }
+    if (!dryRun) await this.repository.clearStateOnTx(tx, replaced, state);
+  }
+
+  /** Runs the takeover checks without changing anything - so a refused
+   *  switch never leaves half-done side effects (e.g. copied fees). */
+  private assertCanTakeOver(madrasaId: number, session: { id: number; divisionIds: number[] }, state: "isActive" | "isAdmissionOpen") {
+    return this.repository.runTransaction((tx) => this.takeOverStateOnTx(tx, madrasaId, session, state, { dryRun: true }));
+  }
+
   async create(madrasaId: number, dto: CreateSessionRequestDto) {
     if (isEmpty(dto.name) || isEmpty(dto.start_date) || isEmpty(dto.end_date)) {
       throw new BadRequestError(t({ bn: "নাম, start_date ও end_date আবশ্যক", en: "name, start_date and end_date are required" }));
@@ -44,39 +125,30 @@ export class SessionService {
     const endDate = parseDate(dto.end_date, "end_date");
     if (startDate >= endDate) throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
 
-    const divisionId =
-      dto.division_id === undefined || dto.division_id === null || dto.division_id === ""
-        ? null
-        : Number(dto.division_id);
+    const name = String(dto.name).trim();
+    const divisionIds = (await this.parseDivisionIds(madrasaId, dto)) ?? [];
+    await this.assertNameFree(madrasaId, name, divisionIds);
 
+    let created: { id: number };
     try {
-      const created = await this.repository.runTransaction(async (tx) => {
-        const session = await tx.session.create({
-          data: {
-            madrasaId,
-            divisionId,
-            name: String(dto.name).trim(),
-            startDate,
-            endDate,
-          },
-        });
+      created = await this.repository.runTransaction(async (tx) => {
+        const session = await tx.session.create({ data: { madrasaId, name, startDate, endDate } });
+        await this.repository.replaceDivisionsOnTx(tx, session.id, divisionIds);
         if (dto.is_active) {
-          await this.repository.unsetCurrentOnTx(tx, madrasaId, divisionId);
+          await this.takeOverStateOnTx(tx, madrasaId, { id: session.id, divisionIds }, "isActive");
           return this.repository.setCurrentOnTx(tx, session.id);
         }
         return session;
       });
-      // Created straight as the current session: start it with the previous
-      // session's fees (an upcoming one gets them when admission opens / it
-      // is made current instead).
-      if (dto.is_active) await this.carryFeesInto(madrasaId, created.id, "create");
-      return created;
     } catch (err) {
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-        throw new ConflictError(t({ bn: "এই নামে একটি সেশন ইতিমধ্যে আছে", en: "A session with this name already exists" }));
-      }
+      if (err instanceof ApiError) throw err;
       return friendlyFailure("createSession error:", err, t({ bn: "সেশন তৈরি করা যায়নি", en: "Failed to create session" }));
     }
+    // Created straight as the current session: start it with the previous
+    // session's fees (an upcoming one gets them when admission opens / it
+    // is made current instead).
+    if (dto.is_active) await this.carryFeesInto(madrasaId, created.id, "create");
+    return this.repository.findSessionForTenant(created.id, madrasaId);
   }
 
   /** নতুন সেশন ডিফল্টভাবে আগের সেশনের ফি নিয়ে শুরু হয় (see
@@ -95,39 +167,64 @@ export class SessionService {
     if (dto.name !== undefined) data.name = String(dto.name).trim();
     if (dto.start_date !== undefined) data.startDate = parseDate(dto.start_date, "start_date");
     if (dto.end_date !== undefined) data.endDate = parseDate(dto.end_date, "end_date");
-    if (dto.division_id !== undefined) {
-      data.divisionId = dto.division_id === null || dto.division_id === "" ? null : Number(dto.division_id);
+    const nextDivisionIds = await this.parseDivisionIds(madrasaId, dto);
+
+    if (!Object.keys(data).length && nextDivisionIds === undefined) {
+      throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
     }
 
-    if (!Object.keys(data).length) throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
+    const existing = await this.repository.findSessionForTenant(id, madrasaId);
+    if (!existing) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
 
     // Only one date sent: check it against the stored other date, so an edit
     // can never leave end before start (which would silently stop billing).
-    if (data.startDate || data.endDate || data.name !== undefined) {
-      const existing = await this.repository.findSessionForTenant(id, madrasaId);
-      if (!existing) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
-      const startDate = (data.startDate as Date | undefined) ?? existing.startDate;
-      const endDate = (data.endDate as Date | undefined) ?? existing.endDate;
-      if (startDate >= endDate) {
-        throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
-      }
-      await this.assertEditKeepsHistory(id, madrasaId, existing, {
-        name: (data.name as string | undefined) ?? existing.name,
-        startDate,
-        endDate,
-      });
+    const name = (data.name as string | undefined) ?? existing.name;
+    const startDate = (data.startDate as Date | undefined) ?? existing.startDate;
+    const endDate = (data.endDate as Date | undefined) ?? existing.endDate;
+    if (startDate >= endDate) {
+      throw new BadRequestError(t({ bn: "শুরুর তারিখ অবশ্যই শেষের তারিখের আগে হতে হবে", en: "start_date must be before end_date" }));
     }
+    await this.assertEditKeepsHistory(id, madrasaId, existing, { name, startDate, endDate });
+
+    const divisionIds = nextDivisionIds ?? existing.divisionIds;
+    const divisionsChanged = nextDivisionIds !== undefined && divisionIds.join(",") !== existing.divisionIds.join(",");
+    if (divisionsChanged) await this.assertDivisionChangeKeepsStudents(id, madrasaId, existing.name, divisionIds);
+    if (data.name !== undefined || divisionsChanged) await this.assertNameFree(madrasaId, name, divisionIds, id);
 
     try {
-      const result = await this.repository.updateSession(id, madrasaId, data);
-      if (!result.count) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
+      await this.repository.runTransaction(async (tx) => {
+        if (Object.keys(data).length) {
+          const result = await this.repository.updateSessionOnTx(tx, id, madrasaId, data);
+          if (!result.count) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
+        }
+        if (!divisionsChanged) return;
+        await this.repository.replaceDivisionsOnTx(tx, id, divisionIds);
+        // A current / admission-open session that now covers more বিভাগ
+        // takes that role over for them too (same rule as set-current).
+        if (existing.isActive) await this.takeOverStateOnTx(tx, madrasaId, { id, divisionIds }, "isActive");
+        if (existing.isAdmissionOpen) await this.takeOverStateOnTx(tx, madrasaId, { id, divisionIds }, "isAdmissionOpen");
+      });
     } catch (err) {
-      if (err instanceof NotFoundError) throw err;
-      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002") {
-        throw new ConflictError(t({ bn: "এই নামে একটি সেশন ইতিমধ্যে আছে", en: "A session with this name already exists" }));
-      }
+      if (err instanceof ApiError) throw err;
       return friendlyFailure("updateSession error:", err, t({ bn: "সেশন আপডেট করা যায়নি", en: "Failed to update session" }));
     }
+  }
+
+  /** A বিভাগ can't be taken off a session while its students still study in
+   *  that session - they would be left in a session that isn't theirs. */
+  private async assertDivisionChangeKeepsStudents(id: number, madrasaId: number, sessionName: string, divisionIds: number[]) {
+    if (!divisionIds.length) return; // সকল বিভাগ covers every student
+    const groups = await this.repository.countStudentsOutsideDivisions(id, madrasaId, divisionIds);
+    if (!groups.length) return;
+    const names = await this.repository.findDivisionNames(madrasaId, groups.map((g) => g.divisionId));
+    const bn = groups.map((g) => `${names.get(g.divisionId) ?? g.divisionId} (${g._count._all} জন)`).join(", ");
+    const en = groups.map((g) => `${names.get(g.divisionId) ?? g.divisionId} (${g._count._all})`).join(", ");
+    throw new BadRequestError(
+      t({
+        bn: `"${sessionName}" শিক্ষাবর্ষে এখনও এই বিভাগের শিক্ষার্থী আছে: ${bn} — তাই এই বিভাগ সরানো যাবে না। আগে তাদের প্রমোশন/অন্য শিক্ষাবর্ষে স্থানান্তর করুন (ট্র্যাশে থাকা শিক্ষার্থীরাও গণনায় আছে)।`,
+        en: `Session "${sessionName}" still has students of: ${en} — so that division can't be removed. Promote or move them to another session first (trashed students count too).`,
+      }),
+    );
   }
 
   /** A session that already holds a year's records (students, fee
@@ -207,16 +304,19 @@ export class SessionService {
     const session = await this.repository.findSessionForTenant(id, madrasaId);
     if (!session) throw new NotFoundError(t({ bn: "সেশন পাওয়া যায়নি", en: "Session not found" }));
 
+    await this.assertCanTakeOver(madrasaId, session, "isActive");
+
     // Before switching, while the outgoing session is still current: a new
     // session without fees starts with the current session's fees.
     if (!session.isActive) await this.carryFeesInto(madrasaId, id, "set-current");
 
     try {
       await this.repository.runTransaction(async (tx) => {
-        await this.repository.unsetCurrentOnTx(tx, madrasaId, session.divisionId);
+        await this.takeOverStateOnTx(tx, madrasaId, session, "isActive");
         await this.repository.setCurrentOnTx(tx, id);
       });
     } catch (err) {
+      if (err instanceof ApiError) throw err;
       return friendlyFailure("setCurrentSession error:", err, t({ bn: "চলতি সেশন নির্ধারণ করা যায়নি", en: "Failed to set current session" }));
     }
 
@@ -238,8 +338,8 @@ export class SessionService {
 
   /** Opens (or closes) admissions for an upcoming session while the
    * current session keeps running. Opening is transactional and exclusive
-   * per division bucket - any other admission-open session there is closed
-   * first - and is refused for the current session itself, since admissions
+   * per বিভাগ - an admission-open session it fully replaces is closed
+   * first (see takeOverStateOnTx) - and is refused for the current session itself, since admissions
    * into the current session never need a switch. */
   async setAdmissionOpen(id: number, madrasaId: number, open: boolean) {
     const session = await this.repository.findSessionForTenant(id, madrasaId);
@@ -255,10 +355,11 @@ export class SessionService {
 
     try {
       await this.repository.runTransaction(async (tx) => {
-        if (open) await this.repository.closeAdmissionOnTx(tx, madrasaId, session.divisionId);
+        if (open) await this.takeOverStateOnTx(tx, madrasaId, session, "isAdmissionOpen");
         await this.repository.setAdmissionOpenOnTx(tx, id, open);
       });
     } catch (err) {
+      if (err instanceof ApiError) throw err;
       return friendlyFailure(
         "setAdmissionOpen error:",
         err,

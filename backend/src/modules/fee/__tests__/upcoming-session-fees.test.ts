@@ -4,8 +4,8 @@ import { FeeService } from "../fee.service";
 afterEach(() => vi.restoreAllMocks());
 
 const MADRASA_ID = 7;
-const CURRENT = { id: 1, name: "2026", divisionId: null, isActive: true, startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") };
-const UPCOMING = { id: 5, name: "2027", divisionId: null, isActive: false, startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31") };
+const CURRENT = { id: 1, name: "2026", divisionIds: [], isActive: true, startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") };
+const UPCOMING = { id: 5, name: "2027", divisionIds: [], isActive: false, startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31") };
 
 function setup({
   target = UPCOMING as Record<string, unknown> | null,
@@ -61,7 +61,7 @@ describe("FeeService.ensureSessionFeeStructures", () => {
     const { repository, service, backfill } = setup({ target: { ...UPCOMING, isActive: true }, previous: OLD });
     await expect(service.ensureSessionFeeStructures(MADRASA_ID, 5)).resolves.toEqual({ copied: 2, invoicesCreated: 2 });
     expect(repository.findCurrentSessionForBucket).not.toHaveBeenCalled();
-    expect(repository.findPreviousSessionWithFees).toHaveBeenCalledWith(MADRASA_ID, null, 5, UPCOMING.startDate);
+    expect(repository.findPreviousSessionWithFees).toHaveBeenCalledWith(MADRASA_ID, [], 5, UPCOMING.startDate);
     expect(repository.findCopyableStructuresOnTx).toHaveBeenCalledWith(expect.anything(), MADRASA_ID, 1);
     expect(backfill).toHaveBeenCalledWith(MADRASA_ID, undefined, 5);
   });
@@ -84,9 +84,9 @@ describe("FeeService.ensureSessionFeeStructures", () => {
   });
 
   it("looks up the current session in the upcoming session's own বিভাগ bucket", async () => {
-    const { repository, service } = setup({ target: { ...UPCOMING, divisionId: 4 } });
+    const { repository, service } = setup({ target: { ...UPCOMING, divisionIds: [4] } });
     await service.ensureSessionFeeStructures(MADRASA_ID, 5);
-    expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(MADRASA_ID, 4);
+    expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(MADRASA_ID, [4]);
   });
 });
 

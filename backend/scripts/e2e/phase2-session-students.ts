@@ -18,7 +18,7 @@ async function getCurrentSharedSession(slug: string, token: string) {
   const list = await get("/sessions", { slug, token });
   check(`List sessions for ${slug}`, list.status === 200, { status: list.status, body: list.body });
   const rows: any[] = list.body?.data ?? list.body ?? [];
-  const shared = rows.find((r) => r.division_id == null || r.divisionId == null);
+  const shared = rows.find((r) => !r.divisionIds?.length);
   check(`Found existing shared (division-less) active session for ${slug}`, !!shared, { rows });
   return shared?.id;
 }

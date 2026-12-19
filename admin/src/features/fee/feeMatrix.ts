@@ -1,6 +1,7 @@
 import type { FeeFrequency } from "../../services/phase2Api";
 import type { Session } from "../../services/sessionApi";
 import { feeKey, type FeeStructureRow } from "./feeStructure.types";
+import { isSharedSession, sessionCoversDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
 /* ফি ম্যাট্রিক্সের ডেটা মডেল - কোনো UI নেই, শুধু হিসাব।
  *
@@ -44,7 +45,7 @@ export const sessionNames = (sessions: Session[]) => {
 };
 
 export const defaultSessionName = (sessions: Session[]) =>
-  sessions.find((s) => s.isActive && s.divisionId === null)?.name ??
+  sessions.find((s) => s.isActive && isSharedSession(s))?.name ??
   sessions.find((s) => s.isActive)?.name ??
   sessionNames(sessions)[0] ??
   "";
@@ -55,12 +56,12 @@ export function buildBuckets(
   divisions: Array<{ id: number; name: string; classes: MatrixClass[] }>,
 ): MatrixBucket[] {
   const named = sessions.filter((s) => s.name === sessionName);
-  const shared = named.find((s) => s.divisionId === null);
+  const shared = named.find(isSharedSession);
   const buckets = new Map<number, MatrixBucket>();
   for (const d of divisions) {
-    const session = named.find((s) => s.divisionId === d.id) ?? shared;
+    const session = named.find((s) => sessionCoversDivision(s, d.id)) ?? shared;
     if (!session) continue;
-    if (!buckets.has(session.id)) buckets.set(session.id, { session, shared: session.divisionId === null, divisions: [] });
+    if (!buckets.has(session.id)) buckets.set(session.id, { session, shared: isSharedSession(session), divisions: [] });
     buckets.get(session.id)!.divisions.push(d);
   }
   // A shared session with no division yet still gets its সাধারণ row.

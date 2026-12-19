@@ -17,6 +17,7 @@ import {
 import {
   DEFAULT_ID_CARD_BACK_ID,
   getDefaultBuiltinBackDesign,
+  getDefaultBuiltinDesign,
   listBuiltinBackDesigns,
   listBuiltinDesigns,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
@@ -158,6 +159,10 @@ const ReportFilterBar = ({
 }: ReportFilterBarProps) => {
   const ui = useText(reportUiText);
   const builtinDesigns = activeReport.documentType ? listBuiltinDesigns(activeReport.documentType) : [];
+  // ID_CARD/ADMIT_CARD/MARKSHEET-এ ডিফল্টটা কোন ডিজাইন তা ড্রপডাউনেই দেখায় (যেমন "ডিফল্ট ডিজাইন (ডিপ ব্লু ক্লাসিক)")।
+  const defaultDesignName = activeReport.documentType
+    ? getDefaultBuiltinDesign(activeReport.documentType)?.name
+    : undefined;
   const cardLayoutOptions = activeReport.printable ? CARD_LAYOUT_OPTIONS[activeReport.printable] : undefined;
 
   // ডিজাইন বাছাই ও ডিজাইন-সেটিং (মার্কশিট/প্রবেশপত্র/আইডি কার্ড) - ২য় লাইনে পেজ সেটআপের পাশে;
@@ -173,7 +178,9 @@ const ReportFilterBar = ({
             selectClassName={selectFieldClass}
             iconClassName={selectIconClass}
           >
-            <option value="">{ui.defaultDesign}</option>
+            <option value="">
+              {defaultDesignName ? `${ui.defaultDesign} (${defaultDesignName})` : ui.defaultDesign}
+            </option>
             {builtinDesigns.length > 0 && (
               <optgroup label={ui.readyDesigns}>
                 {builtinDesigns.map((design) => (

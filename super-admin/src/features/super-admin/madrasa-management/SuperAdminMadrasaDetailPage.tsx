@@ -588,7 +588,7 @@ function AdminOverviewSection({ overview, loading, onPageChange }: { overview: a
   const blocks = Array.isArray(overview?.registrationBlocks) ? overview.registrationBlocks : [];
   const blockRows = blocks.flatMap((division: any) => (division.classes || []).map((cl: any) => {
     const hasBlock = cl.reg_no_start != null && cl.reg_no_end != null;
-    const size = hasBlock ? cl.reg_no_end - cl.reg_no_start + 1 : null;
+    const size = hasBlock ? cl.reg_no_end - cl.reg_no_start + 1 : 0;
     return {
       key: cl.class_id,
       label: `${division.division_name_bn} · ${cl.class_name_bn}`,

@@ -14,17 +14,17 @@ beforeEach(() => vi.resetAllMocks());
 describe("public website teachers", () => {
   it("maps schema names to the public contract without exposing private fields", async () => {
     findMany.mockResolvedValue([
-      { id: 4, nameBn: "Teacher", designation: "Principal", salary: 50000 },
-      { id: 3, nameBn: "Another teacher", designation: null },
+      { id: 4, nameBn: "Teacher", designation: "Principal", image: "https://cdn/t4.webp", salary: 50000 },
+      { id: 3, nameBn: "Another teacher", designation: null, image: null },
     ]);
 
     await expect(repository.findTeachersOptional(16)).resolves.toEqual([
-      { id: 4, name: "Teacher", designation: "Principal", subject: null },
-      { id: 3, name: "Another teacher", designation: null, subject: null },
+      { id: 4, name: "Teacher", designation: "Principal", subject: null, photo_url: "https://cdn/t4.webp" },
+      { id: 3, name: "Another teacher", designation: null, subject: null, photo_url: null },
     ]);
     expect(findMany).toHaveBeenCalledWith({
       where: { madrasaId: 16, deletedAt: null },
-      select: { id: true, nameBn: true, designation: true },
+      select: { id: true, nameBn: true, designation: true, image: true },
       orderBy: [{ registrationNo: "asc" }, { id: "asc" }],
       take: PUBLIC_TEACHERS_LIMIT,
     });

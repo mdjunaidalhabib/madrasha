@@ -1,4 +1,4 @@
-import type { CanvasBackground, DocumentLayer } from "../types";
+import type { CanvasBackground, DocumentLayer, WatermarkBox } from "../types";
 import type { BackendDocumentType } from "../documentTypeMap";
 
 /**
@@ -19,6 +19,8 @@ export type BuiltinDesign = {
   height: number;
   background?: CanvasBackground;
   layers: DocumentLayer[];
+  /** প্রবেশপত্র: ওয়াটারমার্ক বসার জায়গা (তথ্য-ফিল্ড এরিয়া) - দেখুন DocumentLayout.watermarkBox। */
+  watermarkBox?: WatermarkBox;
   /** true = "ডিফল্ট (সাধারণ)" ডিজাইন - ড্রপডাউনের আলাদা তালিকায় নয়, কোনো ডিজাইন নির্বাচন না থাকলে এটাই ব্যবহৃত হয়। */
   isDefault?: boolean;
   /** "back" = আইডি কার্ডের পিছনের পাতা - সামনের ডিজাইন-তালিকায় আসে না, আলাদা "পিছনের পাতা" ড্রপডাউনে দেখায় (দেখুন registry.ts)। */

@@ -12,10 +12,16 @@ const makeService = (opts: { isActive?: boolean; name?: string; usage?: Usage } 
       isActive: opts.isActive ?? false,
       startDate: new Date("2026-01-01"),
       endDate: new Date("2026-12-31"),
+      divisionIds: [],
     }),
     findUsageForEdit: vi.fn().mockResolvedValue(opts.usage ?? { hasData: false, firstDue: null, lastDue: null }),
+    findNameClash: vi.fn().mockResolvedValue(null),
+    runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn({})),
+    // Kept as `updateSession` so the assertions below read as before.
     updateSession: vi.fn().mockResolvedValue({ count: 1 }),
+    updateSessionOnTx: vi.fn(),
   };
+  repo.updateSessionOnTx.mockImplementation((_tx: unknown, ...args: unknown[]) => repo.updateSession(...args));
   return { repo, service: new SessionService(repo as unknown as SessionRepository) };
 };
 

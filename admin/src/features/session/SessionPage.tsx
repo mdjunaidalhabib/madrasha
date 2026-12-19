@@ -4,6 +4,8 @@ import {
   AlertTriangle,
   ArrowRight,
   CalendarClock,
+  Check,
+  Layers,
   CalendarPlus,
   DoorClosed,
   DoorOpen,
@@ -21,6 +23,7 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { commonText, formatDate as formatLocalDate, getText, LOCALE_MAP, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
+import { pickSessionForDivision, sessionsOverlap } from "@madrasha/shared-ui/src/utils/sessionScope";
 import { sessionText } from "./session.text";
 import { sessionProgressText } from "./session.progress.text";
 
@@ -38,7 +41,45 @@ const normalizeDivisions = (payload: any): Division[] => {
 
 const GENERIC_DIVISION_KEY = "generic";
 
-const emptyForm = { name: "", division_id: "", start_date: "", end_date: "" };
+type SessionForm = { name: string; division_ids: number[]; start_date: string; end_date: string };
+const emptyForm: SessionForm = { name: "", division_ids: [], start_date: "", end_date: "" };
+
+/** "সকল বিভাগ" chip + one toggle chip per বিভাগ. Nothing picked = সকল বিভাগ. */
+const DivisionPicker = ({
+  divisions,
+  value,
+  onChange,
+  allLabel,
+}: {
+  divisions: Division[];
+  value: number[];
+  onChange: (next: number[]) => void;
+  allLabel: string;
+}) => {
+  const chip = (active: boolean) =>
+    `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition ${
+      active
+        ? "border-blue-600 bg-blue-600 text-white shadow-sm"
+        : "border-gray-300 bg-white text-gray-700 hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+    }`;
+  const toggle = (id: number) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
+  return (
+    <div className="flex flex-wrap gap-1.5" role="group">
+      <button type="button" aria-pressed={!value.length} onClick={() => onChange([])} className={chip(!value.length)}>
+        {allLabel}
+      </button>
+      {divisions.map((d) => {
+        const active = value.includes(d.division_id);
+        return (
+          <button key={d.division_id} type="button" aria-pressed={active} onClick={() => toggle(d.division_id)} className={chip(active)}>
+            {active && <Check size={12} />}
+            {d.division_name_bn}
+          </button>
+        );
+      })}
+    </div>
+  );
+};
 
 const formatDate = (value: string, lang: Lang) => {
   const date = new Date(value);
@@ -97,37 +138,59 @@ const SessionPage = () => {
     loadDivisions();
   }, [loadSessions, loadDivisions]);
 
-  // বিভাগ অনুযায়ী গ্রুপ করা সেশন তালিকা — "সাধারণ (সকল বিভাগ)" সবসময় প্রথমে
-  // (divisionId null), তারপর যেসব বিভাগে অন্তত একটি সেশন আছে সেগুলো নাম
-  // অনুযায়ী ক্রমানুসারে। খালি বিভাগ সেকশন দেখানো হয় না।
+  const divisionName = useCallback(
+    (id: number, session?: Session) => {
+      const own = session?.divisions?.find((d) => d.id === id);
+      return (
+        own?.nameBn ||
+        own?.name ||
+        divisions.find((d) => d.division_id === id)?.division_name_bn ||
+        t.divisionN(String(id))
+      );
+    },
+    [divisions, t],
+  );
+
+  // একই বিভাগ-সেট অনুযায়ী গ্রুপ (যেমন "নূরানী · নাজেরা") — "সাধারণ (সকল
+  // বিভাগ)" সবসময় প্রথমে, তারপর বিভাগের ক্রম অনুযায়ী। খালি গ্রুপ দেখানো হয় না।
   const groupedSessions = useMemo(() => {
-    type Group = { key: string; label: string; items: Session[] };
-
-    const generic = sessions.filter((s) => s.divisionId === null || s.divisionId === undefined);
-    const byDivision = new Map<number, Session[]>();
+    type Group = { key: string; label: string; order: number; items: Session[] };
+    const order = new Map(divisions.map((d, i) => [d.division_id, i]));
+    const groups = new Map<string, Group>();
     sessions.forEach((s) => {
-      if (s.divisionId === null || s.divisionId === undefined) return;
-      if (!byDivision.has(s.divisionId)) byDivision.set(s.divisionId, []);
-      byDivision.get(s.divisionId)!.push(s);
+      const ids = [...(s.divisionIds ?? [])].sort((a, b) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9));
+      const key = ids.length ? ids.join("-") : GENERIC_DIVISION_KEY;
+      if (!groups.has(key)) {
+        groups.set(key, {
+          key,
+          label: ids.length ? ids.map((id) => divisionName(id, s)).join(" · ") : t.generic,
+          order: ids.length ? Math.min(...ids.map((id) => order.get(id) ?? 1e9)) : -1,
+          items: [],
+        });
+      }
+      groups.get(key)!.items.push(s);
     });
+    return [...groups.values()].sort((a, b) => a.order - b.order || a.label.localeCompare(b.label, "bn"));
+  }, [sessions, divisions, divisionName, t]);
 
-    const divisionGroups: Group[] = Array.from(byDivision.entries())
-      .map(([divisionId, items]) => {
-        const label =
-          items[0]?.division?.nameBn ||
-          items[0]?.division?.name ||
-          divisions.find((d) => d.division_id === divisionId)?.division_name_bn ||
-          t.divisionN(String(divisionId));
-        return { key: String(divisionId), label, items };
-      })
-      .sort((a, b) => a.label.localeCompare(b.label, "bn"));
-
-    const groups: Group[] = [];
-    if (generic.length > 0) {
-      groups.push({ key: GENERIC_DIVISION_KEY, label: t.generic, items: generic });
-    }
-    return [...groups, ...divisionGroups];
-  }, [sessions, divisions, t]);
+  // প্রতিটি বিভাগ এখন কোন চলতি সেশনে, আর নতুন ভর্তি কোথায় যাচ্ছে — একাধিক
+  // শিক্ষাবর্ষ চালানো প্রতিষ্ঠানের জন্য এক নজরের মানচিত্র।
+  const coverage = useMemo(
+    () =>
+      divisions.map((d) => {
+        const current = pickSessionForDivision(sessions, d.division_id, (s) => s.isActive);
+        const admission = pickSessionForDivision(sessions, d.division_id, (s) => !!s.isAdmissionOpen);
+        return {
+          id: d.division_id,
+          name: d.division_name_bn,
+          current,
+          viaShared: !!current && !current.divisionIds?.length,
+          admission,
+        };
+      }),
+    [divisions, sessions],
+  );
+  const showCoverage = divisions.length > 1 && sessions.some((s) => s.divisionIds?.length);
 
   const handleCreate = async () => {
     if (!form.name.trim() || !form.start_date || !form.end_date) {
@@ -145,7 +208,7 @@ const SessionPage = () => {
           name: form.name.trim(),
           start_date: form.start_date,
           end_date: form.end_date,
-          division_id: form.division_id ? Number(form.division_id) : null,
+          division_ids: form.division_ids,
         },
         { silent: true },
       );
@@ -165,7 +228,7 @@ const SessionPage = () => {
     setEditError("");
     setEditForm({
       name: session.name,
-      division_id: session.divisionId != null ? String(session.divisionId) : "",
+      division_ids: [...(session.divisionIds ?? [])],
       start_date: session.startDate.slice(0, 10),
       end_date: session.endDate.slice(0, 10),
     });
@@ -190,7 +253,7 @@ const SessionPage = () => {
           name: editForm.name.trim(),
           start_date: editForm.start_date,
           end_date: editForm.end_date,
-          division_id: editForm.division_id ? Number(editForm.division_id) : null,
+          division_ids: editForm.division_ids,
         },
         { silent: true },
       );
@@ -211,9 +274,7 @@ const SessionPage = () => {
   // সেশনে চলে যায়), তাই আগে নিশ্চিত করা হয় — একই বিভাগ-বাকেটের বর্তমান
   // চলতি সেশনের নাম বার্তায় দেখানো হয় যাতে কী বদলাচ্ছে তা স্পষ্ট থাকে।
   const handleSetCurrent = (session: Session) => {
-    const prev = sessions.find(
-      (s) => s.isActive && (s.divisionId ?? null) === (session.divisionId ?? null) && s.id !== session.id,
-    );
+    const prev = sessions.find((s) => s.isActive && s.id !== session.id && sessionsOverlap(s, session));
     useConfirmStore.getState().show({
       title: t.setCurrentConfirmTitle(session.name),
       message: t.setCurrentConfirmMessage(session.name, prev?.name || ""),
@@ -334,18 +395,6 @@ const SessionPage = () => {
               onChange={(e) => setForm((p) => ({ ...p, name: e.target.value }))}
               className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-[180px]"
             />
-            <select
-              value={form.division_id}
-              onChange={(e) => setForm((p) => ({ ...p, division_id: e.target.value }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-[170px]"
-            >
-              <option value="">{t.generic}</option>
-              {divisions.map((d) => (
-                <option key={d.division_id} value={d.division_id}>
-                  {d.division_name_bn}
-                </option>
-              ))}
-            </select>
             <input
               type="date"
               value={form.start_date}
@@ -367,7 +416,62 @@ const SessionPage = () => {
               {c.create}
             </button>
           </div>
+          {divisions.length > 0 && (
+            <div className="mt-3 border-t border-gray-100 pt-3 dark:border-slate-800">
+              <div className="mb-1.5 text-xs font-medium text-gray-600 dark:text-slate-400">{t.divisionsLabel}</div>
+              <DivisionPicker
+                divisions={divisions}
+                value={form.division_ids}
+                onChange={(division_ids) => setForm((p) => ({ ...p, division_ids }))}
+                allLabel={t.allDivisions}
+              />
+              <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">{t.divisionsHint}</p>
+            </div>
+          )}
         </div>
+
+        {showCoverage && (
+          <div className="mb-4 rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
+            <div className="mb-2.5 flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-slate-800 text-white dark:bg-slate-700">
+                <Layers size={14} />
+              </span>
+              <div>
+                <h2 className="text-sm font-semibold text-gray-800 dark:text-slate-100">{t.coverageTitle}</h2>
+                <p className="text-[11px] text-gray-500 dark:text-slate-400">{t.coverageHint}</p>
+              </div>
+            </div>
+            <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+              {coverage.map((row) => (
+                <li
+                  key={row.id}
+                  className="flex flex-wrap items-center justify-between gap-1.5 rounded-lg border border-gray-100 px-3 py-2 text-sm dark:border-slate-800"
+                >
+                  <span className="font-medium text-gray-800 dark:text-slate-200">{row.name}</span>
+                  <span className="flex flex-wrap items-center gap-1 text-[11px]">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset ${
+                        row.current
+                          ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-400 dark:ring-emerald-900"
+                          : "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-400 dark:ring-rose-900"
+                      }`}
+                    >
+                      <Star size={10} className="fill-current" />
+                      {row.current?.name || t.summaryNone}
+                      {row.viaShared && <span className="font-normal opacity-75">({t.coverageViaShared})</span>}
+                    </span>
+                    {row.admission && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-violet-50 px-2 py-0.5 font-medium text-violet-700 ring-1 ring-inset ring-violet-200 dark:bg-violet-950/40 dark:text-violet-300 dark:ring-violet-900">
+                        <GraduationCap size={11} />
+                        {t.coverageAdmissionTo(row.admission.name)}
+                      </span>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         {/* আগামী বছরের ভর্তির ৩-ধাপ গাইড — চলতি সেশন না বদলেই ভর্তি নেওয়ার পথটা
             প্রথম দেখাতেই বোঝা যায়। */}
@@ -555,19 +659,14 @@ const SessionPage = () => {
             />
           </div>
           <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.division}</label>
-            <select
-              value={editForm.division_id}
-              onChange={(e) => setEditForm((p) => ({ ...p, division_id: e.target.value }))}
-              className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            >
-              <option value="">{t.generic}</option>
-              {divisions.map((d) => (
-                <option key={d.division_id} value={d.division_id}>
-                  {d.division_name_bn}
-                </option>
-              ))}
-            </select>
+            <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.divisionsLabel}</label>
+            <DivisionPicker
+              divisions={divisions}
+              value={editForm.division_ids}
+              onChange={(division_ids) => setEditForm((p) => ({ ...p, division_ids }))}
+              allLabel={t.allDivisions}
+            />
+            <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">{t.divisionsHint}</p>
           </div>
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">{t.startDate}</label>

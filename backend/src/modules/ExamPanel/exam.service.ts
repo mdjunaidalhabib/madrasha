@@ -129,14 +129,10 @@ export class ExamService {
       throw new BadRequestError(t({ bn: "নাম আবশ্যক", en: "Name is required" }));
     }
 
-    const currentSession = await this.sessions.findCurrentSession(madrasaId);
-    if (!currentSession) {
-      throw new BadRequestError(t({ bn: "কোনো চলতি সেশন পাওয়া যায়নি। আগে একটি চলতি সেশন নির্ধারণ করুন।", en: "No current session found. Please set a current session first." }));
-    }
-
     const extra = this.buildExamMasterFields(dto);
     const name = String(dto.name).trim();
     const divisionIds = await this.parseDivisionIds(madrasaId, dto.division_ids ?? []);
+    const currentSession = await this.resolveExamSession(madrasaId, divisionIds);
     await this.assertNoOverlappingExam(madrasaId, name, currentSession.name, divisionIds);
 
     let examId: number;
@@ -225,6 +221,33 @@ export class ExamService {
    * madrasa's active divisions. Empty = সকল বিভাগ. Selecting every active
    * division is also normalised to empty, so a division activated later is
    * automatically covered by an exam that was meant for "everyone". */
+  /** The শিক্ষাবর্ষ an exam belongs to: the current session of the বিভাগ it
+   *  covers. Those বিভাগ must share one current session (an exam has one
+   *  year); an all-বিভাগ exam uses the সকল বিভাগ session, else the latest
+   *  current one. */
+  private async resolveExamSession(madrasaId: number, divisionIds: number[]) {
+    const noSession = () =>
+      new BadRequestError(t({ bn: "কোনো চলতি সেশন পাওয়া যায়নি। আগে একটি চলতি সেশন নির্ধারণ করুন।", en: "No current session found. Please set a current session first." }));
+    if (!divisionIds.length) {
+      const session =
+        (await this.sessions.findCurrentSession(madrasaId)) ?? (await this.sessions.findLatestCurrentSession(madrasaId));
+      if (!session) throw noSession();
+      return session;
+    }
+    const sessions = await Promise.all(divisionIds.map((id) => this.sessions.findCurrentSession(madrasaId, id)));
+    if (sessions.some((s) => !s)) throw noSession();
+    const names = [...new Set(sessions.map((s) => s!.name))];
+    if (names.length > 1) {
+      throw new BadRequestError(
+        t({
+          bn: `নির্বাচিত বিভাগগুলোর চলতি শিক্ষাবর্ষ আলাদা (${names.join(", ")}) — প্রতিটি শিক্ষাবর্ষের জন্য আলাদা পরীক্ষা তৈরি করুন`,
+          en: `The selected divisions are in different current sessions (${names.join(", ")}) — create a separate exam for each session`,
+        }),
+      );
+    }
+    return sessions[0]!;
+  }
+
   private async parseDivisionIds(madrasaId: number, raw: unknown[]): Promise<number[]> {
     const ids = [...new Set(raw.map((v) => Number(v)))];
     if (ids.some((id) => !Number.isInteger(id) || id <= 0)) {

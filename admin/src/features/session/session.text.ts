@@ -67,6 +67,14 @@ export const sessionText = defineText({
     endedPending: (n: string) =>
       `{{session}} শেষ হয়ে গেছে, কিন্তু এখনও ${n} জন {{student}}র প্রমোশন বাকি — প্রমোশন না হওয়া পর্যন্ত তাদের মাসিক ফি তৈরি হবে না।`,
     goToPromotion: "প্রমোশন করুন",
+    allDivisions: "সকল {{division}}",
+    divisionsLabel: "কোন কোন {{division}}ের জন্য",
+    divisionsHint:
+      "একাধিক {{division}} বাছাই করা যায়। কিছু না বাছাই করলে {{session}}টি সকল {{division}}ের জন্য হবে — যেসব {{division}}ের নিজস্ব {{session}} নেই, তারা এটিই ব্যবহার করবে।",
+    coverageTitle: "কোন {{division}} কোন {{session}}ে",
+    coverageHint: "প্রতিটি {{division}}ের চলতি {{session}} ও ভর্তি কোথায় যাচ্ছে",
+    coverageViaShared: "সাধারণ থেকে",
+    coverageAdmissionTo: (name: string) => `ভর্তি: ${name}`,
   },
   en: {
     divisionN: (id) => `{{division}} #${id}`,
@@ -134,5 +142,13 @@ export const sessionText = defineText({
     endedPending: (n) =>
       `This {{session}} has ended, but ${n} {{student}}(s) are still awaiting promotion — their monthly fees won't be billed until they are promoted.`,
     goToPromotion: "Promote",
+    allDivisions: "All {{division}}s",
+    divisionsLabel: "For which {{division}}s",
+    divisionsHint:
+      "Pick one or more {{division}}s. Pick none and the {{session}} is for all {{division}}s — every {{division}} without its own {{session}} uses it.",
+    coverageTitle: "Which {{division}} is in which {{session}}",
+    coverageHint: "Each {{division}}'s current {{session}} and where admissions go",
+    coverageViaShared: "via general",
+    coverageAdmissionTo: (name) => `Admission: ${name}`,
   },
 });

@@ -30,7 +30,7 @@ model Division {
   classes          Class[]
   students         Student[]
   teachers         Teacher[]
-  sessions         Session[]
+  sessionDivisions SessionDivision[]
   examCandidates   ExamCandidate[]
   examRoutines     ExamRoutine[]
   examDivisions    ExamDivision[]

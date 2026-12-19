@@ -47,7 +47,11 @@ function setup() {
     $queryRaw: vi.fn(async (): Promise<{ number: number }[]> => []),
     class: { findMany: vi.fn(async () => classes) },
     session: {
-      findFirst: vi.fn(async ({ where }: any) => ({ id: where.divisionId === 1 ? 101 : 201 })),
+      // Each বিভাগ has its own session of the destination year.
+      findMany: vi.fn(async ({ where }: any) => {
+        const divisionId = where.OR[0].divisions.some.divisionId;
+        return [{ id: divisionId === 1 ? 101 : 201, divisions: [{ divisionId }] }];
+      }),
     },
     student: {
       findMany: vi.fn(async ({ where, select }: any) => {
@@ -219,7 +223,7 @@ describe("selected student promotion and destination preview", () => {
     const { service, dto, tx } = setup();
     tx.class.findMany.mockResolvedValueOnce([]);
     await expect(service.targetPreview(1, dto)).rejects.toThrow();
-    tx.session.findFirst.mockResolvedValue(null);
+    tx.session.findMany.mockResolvedValue([]);
     await expect(service.targetPreview(1, dto)).rejects.toThrow();
   });
 });

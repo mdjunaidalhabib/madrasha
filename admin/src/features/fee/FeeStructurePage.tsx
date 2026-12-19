@@ -42,6 +42,7 @@ import InvoiceSyncFields from "./InvoiceSyncFields";
 import { useSyncableCount } from "./useSyncableCount";
 import { defaultSyncValue, savedMessage, syncPayload, type InvoiceSyncValue } from "./feeSync";
 import { feeSummaryText } from "./FeeSummary.text";
+import { isSharedSession, pickSessionForDivision, sessionCoversDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
 // পেজের নিজস্ব সাইড মেনু - সেটিংস পেজের (SettingsLayout.tsx) মতো একই স্টাইল।
 // "link" থাকা আইটেম অন্য পেজে যায়, বাকিগুলো ?tab= দিয়ে এই পেজেরই অংশ বদলায়।
@@ -154,15 +155,13 @@ const FeeStructurePage = () => {
   }, []);
 
   // নির্বাচিত বিভাগ অনুযায়ী ডিফল্ট সেশন — সেই বিভাগের নিজস্ব চলমান সেশন থাকলে
-  // সেটা, নাহলে "সাধারণ" (divisionId null) চলমান সেশন। ফিল্ড আগে থেকে খালি
+  // সেটা, নাহলে "সাধারণ" (সকল বিভাগ) চলমান সেশন। ফিল্ড আগে থেকে খালি
   // থাকলেই কেবল বসানো হয় (existing prev.session_id ? prev : ... ধরন), যাতে
   // ব্যবহারকারীর ম্যানুয়াল বাছাই মুছে না যায়।
   const defaultSessionId = useCallback(
     (divisionValue: string) => {
       const divisionIdNum = divisionValue ? Number(divisionValue) : null;
-      const current =
-        (divisionIdNum !== null && sessions.find((s) => s.isActive && s.divisionId === divisionIdNum)) ||
-        sessions.find((s) => s.isActive && s.divisionId === null);
+      const current = pickSessionForDivision(sessions, divisionIdNum, (s) => s.isActive);
       return current ? String(current.id) : "";
     },
     [sessions],
@@ -453,8 +452,8 @@ const FeeStructurePage = () => {
     const generalAppliesTo = (row: FeeStructureRow, divisionId: number | null) => {
       const session = row.sessionId != null ? sessionById.get(row.sessionId) : undefined;
       if (!session) return true;
-      if (session.divisionId != null) return session.divisionId === divisionId;
-      return !sessions.some((s) => s.name === session.name && s.divisionId != null && s.divisionId === divisionId);
+      if (!isSharedSession(session)) return sessionCoversDivision(session, divisionId);
+      return !sessions.some((s) => s.name === session.name && sessionCoversDivision(s, divisionId));
     };
     const activeGeneral = structures.filter((row) => !row.classId && row.isActive);
     const inheritedFor = (classId: number, divisionId: number | null) =>

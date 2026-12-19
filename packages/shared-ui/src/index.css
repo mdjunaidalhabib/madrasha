@@ -468,6 +468,28 @@ input[type="number"]::-webkit-inner-spin-button {
   object-fit: contain;
 }
 
+/* প্রবেশপত্র: প্রতিটি কার্ডের মাঝে আলাদা ওয়াটারমার্ক - কার্ডের নিজের জমিন (সাদা/গ্রেডিয়েন্ট) অস্বচ্ছ,
+   তাই নিচে নয়, ওপরে multiply করে হালকা ছাপ (লেখা ঢাকে না)। */
+.report-card-watermark {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+}
+
+/* বক্সটা কার্ডের সমান মাপের, কেন্দ্র তথ্য-ফিল্ডের মাঝে (inline style) - লোগোর মাপ কার্ডের অনুপাতে। */
+.report-card-watermark > .report-watermark img {
+  max-width: 55%;
+  max-height: 60%;
+}
+
+/* আইডি কার্ড সরু (পোর্ট্রেট) - প্রস্থের ৫৫% এ লোগো খুব ছোট দেখায়, তাই প্রস্থের ৮০% পর্যন্ত (নিচে না কাটতে CardSheet-এ বেশি তোলা)। */
+.report-card-watermark[data-kind="id-card"] > .report-watermark img {
+  max-width: 80%;
+  max-height: 50%;
+}
+
 .report-brand-header,
 .report-content-body {
   position: relative;

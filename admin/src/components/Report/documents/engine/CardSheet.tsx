@@ -1,9 +1,15 @@
+import { ReportWatermark } from "../../ReportBranding";
 import DocumentPreview from "@madrasha/shared-ui/src/components/DocumentDesigner/DocumentPreview";
 import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { usePageContentBoxMm, usePageSheetMm } from "../../pagination/PageGeometryContext";
 import { PX_TO_MM, computeContentGrid, computeFillScale, computePaperSplit, computeSingleScale } from "./cardSheetLayout";
 
 type Row = Record<string, any>;
+
+/** ওয়াটারমার্ক তথ্য-ফিল্ডের ঠিক মাঝ থেকে এতটা (কার্ডের উচ্চতার %) ওপরে - চোখে বেশি মানানসই। */
+const WATERMARK_LIFT_PCT = 6;
+/** আইডি কার্ডে লোগো বড় (প্রায় পুরো প্রস্থ) - তথ্য-তালিকা কার্ডের একদম নিচে, তাই বেশি তোলা, নইলে নিচে কেটে যায়। */
+const ID_CARD_WATERMARK_LIFT_PCT = 10;
 
 /** নির্দিষ্ট স্কেলে আঁকা ক্যানভাস - বাইরের বক্সের মাপ স্কেল-করা মাপেই থাকে (CSS transform লেআউট বদলায় না, তাই আলাদা র‍্যাপার)। */
 export const ScaledCanvas = ({
@@ -12,6 +18,7 @@ export const ScaledCanvas = ({
   scale,
   scaleY = scale,
   className,
+  watermark = false,
 }: {
   layout: DocumentLayout;
   row: Row;
@@ -20,16 +27,45 @@ export const ScaledCanvas = ({
   /** উল্লম্ব স্কেল - পূর্ণ-জায়গা মোডে সামান্য আলাদা হতে পারে (দেখুন computeFillScale)। */
   scaleY?: number;
   className?: string;
+  /** কার্ডের ঠিক মাঝে প্রতিষ্ঠানের ওয়াটারমার্ক (প্রবেশপত্র) - কার্ডের জমিনের ওপরে হালকা (multiply) করে। */
+  watermark?: boolean;
 }) => (
   <div
     className={className}
-    style={{ width: layout.width * scale, height: layout.height * scaleY, overflow: "hidden", flex: "none" }}
+    style={{
+      position: "relative",
+      width: layout.width * scale,
+      height: layout.height * scaleY,
+      overflow: "hidden",
+      flex: "none",
+    }}
   >
     {Math.abs(scaleY - scale) < 1e-6 ? (
       <DocumentPreview layout={layout} row={row} zoom={scale} />
     ) : (
       <div style={{ transform: `scaleY(${scaleY / scale})`, transformOrigin: "top left" }}>
         <DocumentPreview layout={layout} row={row} zoom={scale} />
+      </div>
+    )}
+    {watermark && (
+      <div
+        className="report-card-watermark"
+        data-kind={layout.kind}
+        aria-hidden="true"
+        // মাপ পুরো কার্ডের সমান (লোগো আগের মতোই বড়), শুধু কেন্দ্রটা সরে ডিজাইনের তথ্য-ফিল্ডের
+        // জায়গার (watermarkBox) মাঝে - % এ, তাই যেকোনো স্কেলে একই জায়গায়।
+        style={
+          layout.watermarkBox
+            ? {
+                left: `${((layout.watermarkBox.x + layout.watermarkBox.width / 2) / layout.width) * 100 - 50}%`,
+                top: `${((layout.watermarkBox.y + layout.watermarkBox.height / 2) / layout.height) * 100 - 50 - (layout.kind === "id-card" ? ID_CARD_WATERMARK_LIFT_PCT : WATERMARK_LIFT_PCT)}%`,
+                width: "100%",
+                height: "100%",
+              }
+            : undefined
+        }
+      >
+        <ReportWatermark />
       </div>
     )}
   </div>
@@ -63,6 +99,8 @@ type CardSheetProps = {
   /** প্রবেশপত্র: কার্ড মার্জিনের ভেতরের পুরো জায়গা জুড়ে বসে (আসল মাপের চেয়ে বড়ও হয়) - মার্জিন ০ হলে
    * কাগজ/অর্ধেকের কিনারা পর্যন্ত, চারপাশে কোনো ফাঁকা থাকে না। না দিলে আগের মতো (≤ ১০০%, মাঝখানে)। */
   fill?: boolean;
+  /** প্রতিটি কার্ডের মাঝে প্রতিষ্ঠানের ওয়াটারমার্ক (প্রবেশপত্র) - পাতার মাঝে একটি নয়। */
+  watermark?: boolean;
 };
 
 const GUIDE = "0.25mm dashed #b8b8b8";
@@ -86,10 +124,12 @@ const CardPairSheet = ({
   layout,
   backLayout,
   row,
+  watermark,
 }: {
   layout: DocumentLayout;
   backLayout: DocumentLayout;
   row: Row;
+  watermark: boolean;
 }) => {
   const box = usePageContentBoxMm();
   const sheet = usePageSheetMm();
@@ -121,7 +161,7 @@ const CardPairSheet = ({
     >
       {[layout, backLayout].map((cardLayout, slot) => (
         <div key={slot} className="print-page-break">
-          <ScaledCanvas layout={cardLayout} row={row} scale={scale} />
+          <ScaledCanvas layout={cardLayout} row={row} scale={scale} watermark={watermark} />
         </div>
       ))}
     </div>
@@ -134,12 +174,12 @@ const CardPairSheet = ({
  * মাঝখানে বসে - চার পাশে অন্তত পাতার মার্জিন পরিমাণ ফাঁকা, আর মাঝ বরাবর কাগজ-জোড়া
  * ডটেড কাটার-রেখা; ফলে কাটলে চার পাশে (প্রায়) সমান জায়গা থাকে, যেকোনো কাগজে।
  */
-export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: CardSheetProps) => {
+export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, watermark = false }: CardSheetProps) => {
   const box = usePageContentBoxMm();
   const sheet = usePageSheetMm();
   if (!box || !sheet) return null;
 
-  if (backLayout && rows[0]) return <CardPairSheet layout={layout} backLayout={backLayout} row={rows[0]} />;
+  if (backLayout && rows[0]) return <CardPairSheet layout={layout} backLayout={backLayout} row={rows[0]} watermark={watermark} />;
 
   const cardWidthMm = layout.width * PX_TO_MM;
   const cardHeightMm = layout.height * PX_TO_MM;
@@ -171,7 +211,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: C
               top: `${originTopMm + (areaHeightMm - cardHeightMm * scaleY) / 2}mm`,
             }}
           >
-            <ScaledCanvas layout={layout} row={rows[0]} scale={scaleX} scaleY={scaleY} />
+            <ScaledCanvas layout={layout} row={rows[0]} scale={scaleX} scaleY={scaleY} watermark={watermark} />
           </div>
         )}
       </div>
@@ -193,7 +233,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: C
       >
         {rows[0] && (
           <div className="print-page-break">
-            <ScaledCanvas layout={layout} row={rows[0]} scale={scale} />
+            <ScaledCanvas layout={layout} row={rows[0]} scale={scale} watermark={watermark} />
           </div>
         )}
       </div>
@@ -226,7 +266,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: C
               className="print-page-break"
               style={{ position: "absolute", left: `${left}mm`, top: `${top}mm` }}
             >
-              <ScaledCanvas layout={layout} row={row} scale={grid.scale} />
+              <ScaledCanvas layout={layout} row={row} scale={grid.scale} watermark={watermark} />
             </div>
           );
         })}
@@ -294,7 +334,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false }: C
             className="print-page-break"
             style={{ position: "absolute", left: `${left}mm`, top: `${top}mm` }}
           >
-            <ScaledCanvas layout={layout} row={row} scale={fillScale.scaleX} scaleY={fillScale.scaleY} />
+            <ScaledCanvas layout={layout} row={row} scale={fillScale.scaleX} scaleY={fillScale.scaleY} watermark={watermark} />
           </div>
         );
       })}

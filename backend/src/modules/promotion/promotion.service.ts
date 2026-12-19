@@ -9,6 +9,7 @@ import { createRegistrationNoBatchOnTx } from "../students/registration-no.alloc
 import { studentRepository } from "../students/student.repository";
 import { tenantClassName, tenantClassNameSelect } from "../../shared/utils/tenant-name.util";
 import { getReservedPersonnelNumbers } from "../../shared/utils/personnel-number.util";
+import { findSessionByNameForDivision } from "../../shared/session/session-scope";
 
 const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string): never => {
   logger.error(logTag, err);
@@ -169,11 +170,7 @@ export class PromotionService {
       let sessionId = student.sessionId;
       if (decision.status !== "TRANSFERRED") {
         if (!sessionIds.has(targetClassId)) {
-          const session =
-            (await tx.session.findFirst({
-              where: { madrasaId, name: year, divisionId: targetClass.divisionId },
-            })) ??
-            (await tx.session.findFirst({ where: { madrasaId, name: year, divisionId: null } }));
+          const session = await findSessionByNameForDivision(tx, madrasaId, year, targetClass.divisionId);
           if (!session)
             throw new BadRequestError(
               t({

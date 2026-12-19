@@ -24,6 +24,7 @@ import { type Session } from "../../services/sessionApi";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
 import { UserRound } from "lucide-react";
 import SearchInput from "../../components/common/SearchInput";
+import { pickSessionForDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
 type StudentColumnKey =
   | "roll"
@@ -375,7 +376,7 @@ const StudentListPage = () => {
       return;
     }
     const divisionIdNum = Number(selectedDivision);
-    const current = sessions.find((s) => s.isActive && s.divisionId === divisionIdNum);
+    const current = pickSessionForDivision(sessions, divisionIdNum, (s) => s.isActive);
     setSelectedSessionId(current ? String(current.id) : "");
   }, [selectedDivision, sessions, sessionsLoaded, urlSessionId]);
 

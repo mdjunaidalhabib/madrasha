@@ -1,5 +1,6 @@
 import { useDocumentLayout, useBrandedRows } from "./engine/useDocumentLayout";
 import { CardSheet } from "./engine/CardSheet";
+import { useBrandingStore } from "../../../store/brandingStore";
 
 type AdmitCardGridProps = {
   /** এই পাতার প্রবেশপত্রগুলো (≤ cardsPerSheet) - পাতা ভাগ করে PaginatedReportPreview। */
@@ -20,11 +21,18 @@ type AdmitCardGridProps = {
 const AdmitCardGrid = ({ rows, templateId, cardsPerSheet }: AdmitCardGridProps) => {
   const { layout, loaded } = useDocumentLayout("ADMIT_CARD", templateId);
   const brandedRows = useBrandedRows(rows);
+  const branding = useBrandingStore((s) => s.branding);
+  // "লেটারহেড" মোডে কাগজ আগেই ছাপানো - কোনো ওয়াটারমার্ক নয় (পাতার ওয়াটারমার্কের নিয়মের মতোই)।
+  const isLetterhead =
+    !!branding?.report_header_footer_enabled && branding?.report_print_mode === "letterhead";
 
   if (!layout || !loaded) return null;
 
   // fill: কার্ড মার্জিনের ভেতরের পুরো জায়গা জুড়ে - রেডিমেড ডিজাইনে (মার্জিন ০) কাগজের কিনারা পর্যন্ত।
-  return <CardSheet layout={layout} rows={brandedRows} perPage={cardsPerSheet || 1} fill />;
+  // watermark: পাতার মাঝে নয়, প্রতিটি প্রবেশপত্রের ঠিক মাঝে।
+  return (
+    <CardSheet layout={layout} rows={brandedRows} perPage={cardsPerSheet || 1} fill watermark={!isLetterhead} />
+  );
 };
 
 export default AdmitCardGrid;

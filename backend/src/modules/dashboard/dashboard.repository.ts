@@ -37,15 +37,17 @@ export class DashboardRepository {
       select: {
         id: true,
         name: true,
-        divisionId: true,
         startDate: true,
         endDate: true,
         isActive: true,
-        division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } },
+        divisions: { select: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } } },
       },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
     });
-    return rows.map((row) => ({ ...row, division: withTenantDivisionName(row.division) }));
+    return rows.map(({ divisions, ...row }) => {
+      const named = divisions.map((d) => withTenantDivisionName(d.division)!);
+      return { ...row, divisionIds: named.map((d) => d.id), divisions: named };
+    });
   }
   // A PENDING admission isn't a real enrolled student yet (see
   // student.service.ts:admitStudent), and a REJECTED one never became one -
@@ -340,8 +342,8 @@ export class DashboardRepository {
           ? {
               OR: scope.selected.map((session) => ({
                 examDate: { gte: session.startDate, lte: session.endDate },
-                ...(session.divisionId != null
-                  ? { class: { divisionId: session.divisionId } }
+                ...(session.divisionIds.length
+                  ? { class: { divisionId: { in: session.divisionIds } } }
                   : {}),
               })),
             }

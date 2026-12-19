@@ -4,7 +4,8 @@ import { BadRequestError, NotFoundError } from "../../shared/errors";
 export interface DashboardSession {
   id: number;
   name: string;
-  divisionId: number | null;
+  /** বিভাগ the session covers; empty = সকল বিভাগ. */
+  divisionIds: number[];
   startDate: Date;
   endDate: Date;
   isActive: boolean;

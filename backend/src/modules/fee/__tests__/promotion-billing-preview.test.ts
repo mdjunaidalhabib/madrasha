@@ -3,8 +3,8 @@ import { FeeService } from "../fee.service";
 
 const M = 7;
 const TODAY = new Date("2027-03-15T10:00:00Z");
-const S2026 = { id: 1, name: "2026", divisionId: null, isActive: true, startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") };
-const S2027 = { id: 5, name: "2027", divisionId: null, isActive: false, startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31") };
+const S2026 = { id: 1, name: "2026", divisionIds: [], isActive: true, startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31") };
+const S2027 = { id: 5, name: "2027", divisionIds: [], isActive: false, startDate: new Date("2027-01-01"), endDate: new Date("2027-12-31") };
 
 const fee = (id: number, name: string, feeType: string, frequency: string, amount: number, examId: number | null = null) => ({
   id,
@@ -95,7 +95,7 @@ describe("FeeService.previewPromotionBilling", () => {
     const { service, repository, ensure } = setup({ targetCount: 0 });
     const [g] = await service.previewPromotionBilling(M, [GROUP], TODAY);
 
-    expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(M, null);
+    expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(M, []);
     expect(repository.findActiveStructuresForBilling).toHaveBeenCalledWith(M, 20, 1);
     expect(ensure).not.toHaveBeenCalled();
     expect(repository.createStructuresOnTx).not.toHaveBeenCalled();
@@ -111,7 +111,7 @@ describe("FeeService.previewPromotionBilling", () => {
     repository.findPreviousSessionWithFees.mockResolvedValue({ ...S2026, isActive: false });
     const [g] = await service.previewPromotionBilling(M, [GROUP], TODAY);
     expect(repository.findCurrentSessionForBucket).not.toHaveBeenCalled();
-    expect(repository.findPreviousSessionWithFees).toHaveBeenCalledWith(M, null, 5, S2027.startDate);
+    expect(repository.findPreviousSessionWithFees).toHaveBeenCalledWith(M, [], 5, S2027.startDate);
     expect(g.fees_copied_from).toBe("2026");
   });
 

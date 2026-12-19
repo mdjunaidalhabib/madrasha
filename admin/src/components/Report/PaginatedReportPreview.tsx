@@ -721,8 +721,12 @@ const PaginatedReportPreview = ({
 
   const branding = useBrandingStore((s) => s.branding);
   // মার্কশিট সেটিং-এ "ওয়াটারমার্ক দেখাবে" বন্ধ থাকলে সাধারণ মার্কশিটেও ওয়াটারমার্ক নয়।
+  // প্রবেশপত্র/আইডি কার্ড: পাতার মাঝে একটি ওয়াটারমার্ক নয় (একাধিক কার্ডের পাতায় সেটা কার্ডগুলোর মাঝে পড়ে) -
+  // প্রতিটি কার্ডের মাঝে আলাদা ওয়াটারমার্ক CardSheet নিজেই আঁকে।
   const hideMarksheetWatermark =
-    report.printable === "marksheet" && !isMarksheetWatermarkVisible(branding?.marksheet_fields);
+    (report.printable === "marksheet" && !isMarksheetWatermarkVisible(branding?.marksheet_fields)) ||
+    report.printable === "admit-card" ||
+    report.printable === "id-card";
   // "লেটারহেড" print mode: the physical paper is already pre-printed at a
   // press, so nothing decorative (logo/background/watermark/header/footer)
   // should print - only the main content text.

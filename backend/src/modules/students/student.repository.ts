@@ -9,6 +9,7 @@ import {
   lockStudentRegistrationScopeOnTx,
 } from "./registration-no.allocator";
 import { tenantClassNameSelect, withTenantClassName, tenantClassName } from "../../shared/utils/tenant-name.util";
+import { findSessionByNameForDivision } from "../../shared/session/session-scope";
 
 /** Student row with its classRef name resolved to this madrasa's own name. */
 type TenantClassRow = { nameBn: string | null; name: string | null; madrasaClasses: { nameBn: string | null }[] };
@@ -75,15 +76,10 @@ export class StudentRepository {
     return prisma.session.findFirst({ where: { id, madrasaId } });
   }
 
-  /** divisionId given -> that division's own session by name, falling back to the legacy
-   *  shared (divisionId: null) session of the same name if the division has none of its
-   *  own yet (mirrors SessionRepository.findCurrentSession's fallback). */
-  async findSessionByNameForTenant(madrasaId: number, name: string, divisionId?: number | null) {
-    const session = await prisma.session.findFirst({
-      where: { madrasaId, name, ...(divisionId !== undefined ? { divisionId } : {}) },
-    });
-    if (session || divisionId == null) return session;
-    return prisma.session.findFirst({ where: { madrasaId, name, divisionId: null } });
+  /** divisionId given -> that বিভাগ's own session by name, falling back to a
+   *  সকল বিভাগ session of the same name (see shared/session/session-scope). */
+  findSessionByNameForTenant(madrasaId: number, name: string, divisionId?: number | null) {
+    return findSessionByNameForDivision(prisma, madrasaId, name, divisionId);
   }
 
   create(data: Prisma.StudentUncheckedCreateInput) {
@@ -287,18 +283,9 @@ export class StudentRepository {
     return tx.session.findFirst({ where: { id, madrasaId } });
   }
 
-  /** See findSessionByNameForTenant - same divisionId -> null fallback, on a tx client. */
-  async findSessionByNameForTenantOnTx(
-    tx: TransactionClient,
-    madrasaId: number,
-    name: string,
-    divisionId?: number | null,
-  ) {
-    const session = await tx.session.findFirst({
-      where: { madrasaId, name, ...(divisionId !== undefined ? { divisionId } : {}) },
-    });
-    if (session || divisionId == null) return session;
-    return tx.session.findFirst({ where: { madrasaId, name, divisionId: null } });
+  /** See findSessionByNameForTenant - same fallback, on a tx client. */
+  findSessionByNameForTenantOnTx(tx: TransactionClient, madrasaId: number, name: string, divisionId?: number | null) {
+    return findSessionByNameForDivision(tx, madrasaId, name, divisionId);
   }
 
   createSessionHistoryOnTx(tx: TransactionClient, data: Record<string, unknown>) {

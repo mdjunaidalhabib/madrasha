@@ -7,6 +7,7 @@ import { admissionText } from "./admission.text";
 import ScriptInput from "@madrasha/shared-ui/src/components/ui/ScriptInput";
 import NumericInput from "@madrasha/shared-ui/src/components/ui/NumericInput";
 import { useAllClassGroups, usePreviousDivision } from "./useAllClassGroups";
+import { pickSessionForDivision } from "../../utils/sessionScope";
 
 export interface StudentInfoProps {
   loadData: (path: string, options?: { signal: AbortSignal }) => Promise<any>;
@@ -39,7 +40,8 @@ interface SessionItem {
   name: string;
   isActive: boolean;
   isAdmissionOpen?: boolean;
-  divisionId: number | null;
+  /** বিভাগ the session covers; empty = সকল বিভাগ. */
+  divisionIds?: number[];
 }
 
 const StudentInfo: React.FC<StudentInfoProps> = ({
@@ -206,11 +208,10 @@ const StudentInfo: React.FC<StudentInfoProps> = ({
   }, [formData.academicDivision, loadData]);
 
   const selectedDivisionId = formData.academicDivision ? Number(formData.academicDivision) : null;
-  // বিভাগের নিজস্ব সেশন আগে, না থাকলে সাধারণ (divisionId:null) সেশন —
+  // বিভাগের নিজস্ব সেশন আগে, না থাকলে সাধারণ (সকল বিভাগ) সেশন —
   // চলতি আর ভর্তি-চালু সেশন দুটোর জন্যই একই fallback নিয়ম।
   const pickForDivision = (match: (s: SessionItem) => boolean) =>
-    sessions.find((s) => match(s) && s.divisionId === selectedDivisionId) ||
-    sessions.find((s) => match(s) && s.divisionId === null);
+    pickSessionForDivision(sessions, selectedDivisionId, match);
   const currentSession = selectedDivisionId ? pickForDivision((s) => s.isActive) : undefined;
   const admissionSession = selectedDivisionId
     ? pickForDivision((s) => Boolean(s.isAdmissionOpen) && !s.isActive)

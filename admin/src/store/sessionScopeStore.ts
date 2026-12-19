@@ -78,8 +78,8 @@ useAuthStore.subscribe((state, prev) => {
   useSessionScopeStore.setState({ selection: readStored(state.madrasaSlug), sessions: [], loaded: false });
 });
 
-/** "সেশন ২০২৬ · নূরানী" - name plus বিভাগ for division-scoped sessions. */
+/** "সেশন ২০২৬ · নূরানী, নাজেরা" - name plus বিভাগ for division-scoped sessions. */
 export const sessionDisplayName = (session: Session) => {
-  const division = session.division?.nameBn || session.division?.name;
-  return division ? `${session.name} · ${division}` : session.name;
+  const divisions = (session.divisions ?? []).map((d) => d.nameBn || d.name).filter(Boolean);
+  return divisions.length ? `${session.name} · ${divisions.join(", ")}` : session.name;
 };

@@ -1,5 +1,12 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
+import {
+  divisionIdsOf,
+  findSessionByNameForDivision,
+  sameBucketWhere,
+  sessionDivisionIdsSelect,
+  sharedSessionWhere,
+} from "../../shared/session/session-scope";
 import { TransactionClient } from "../../shared/database/transaction";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
 import { FEE_CATEGORY_DEFAULTS } from "./fee.constants";
@@ -59,27 +66,35 @@ export class FeeRepository {
     return prisma.feeStructure.findFirst({ where: { id, madrasaId } });
   }
 
-  findSessionForTenant(madrasaId: number, id: number) {
-    return prisma.session.findFirst({ where: { id, madrasaId } });
+  async findSessionForTenant(madrasaId: number, id: number) {
+    const row = await prisma.session.findFirst({ where: { id, madrasaId }, include: sessionDivisionIdsSelect });
+    return row && { ...row, divisionIds: divisionIdsOf(row) };
   }
 
-  /** The running (isActive) session for a বিভাগ bucket, falling back to the
-   * shared (divisionId null) one - same lookup order as everywhere else. */
-  async findCurrentSessionForBucket(madrasaId: number, divisionId: number | null) {
-    if (divisionId != null) {
-      const own = await prisma.session.findFirst({ where: { madrasaId, divisionId, isActive: true } });
-      if (own) return own;
+  /** The running (isActive) session sharing a বিভাগ with `divisionIds` - the
+   * one sharing the most wins - falling back to the সকল বিভাগ one; same
+   * lookup order as everywhere else. */
+  async findCurrentSessionForBucket(madrasaId: number, divisionIds: number[]) {
+    if (divisionIds.length) {
+      const rows = await prisma.session.findMany({
+        where: { madrasaId, isActive: true, ...sameBucketWhere(divisionIds) },
+        include: sessionDivisionIdsSelect,
+        orderBy: [{ startDate: "desc" }, { id: "desc" }],
+      });
+      const overlap = (r: (typeof rows)[number]) => r.divisions.filter((d) => divisionIds.includes(d.divisionId)).length;
+      const best = rows.sort((a, b) => overlap(b) - overlap(a))[0];
+      if (best) return best;
     }
-    return prisma.session.findFirst({ where: { madrasaId, divisionId: null, isActive: true } });
+    return prisma.session.findFirst({ where: { madrasaId, isActive: true, ...sharedSessionWhere } });
   }
 
   /** Latest session before `before` in the same বিভাগ bucket that has fees to
    * carry over - the source for a session that is already current. */
-  findPreviousSessionWithFees(madrasaId: number, divisionId: number | null, excludeId: number, before: Date) {
+  findPreviousSessionWithFees(madrasaId: number, divisionIds: number[], excludeId: number, before: Date) {
     return prisma.session.findFirst({
       where: {
         madrasaId,
-        divisionId,
+        ...sameBucketWhere(divisionIds),
         id: { not: excludeId },
         startDate: { lt: before },
         feeStructures: { some: { isActive: true, examId: null } },
@@ -135,9 +150,7 @@ export class FeeRepository {
   }
 
   findSessionByNameForTenant(madrasaId: number, name: string, divisionId?: number | null) {
-    return prisma.session.findFirst({
-      where: { madrasaId, name, ...(divisionId !== undefined ? { divisionId } : {}) },
-    });
+    return findSessionByNameForDivision(prisma, madrasaId, name, divisionId);
   }
 
   createStructure(madrasaId: number, data: Record<string, unknown>) {

@@ -6,35 +6,31 @@
 // mirrored display string derived from Session.name - sessionId is now the
 // authoritative link.
 //
-// Sessions are division-scoped: `divisionId` lets each বিভাগ (e.g. Nurani
-// on a Jan-Dec calendar year vs Kitab/Hifz on an Arabic/Hijri year starting
-// ~March/April) keep its own "current" session. `divisionId = null` means
-// "সাধারণ/সকল বিভাগের জন্য" - a legacy/shared session that also acts as the
-// fallback current session for any division that has not yet been given its
-// own division-specific current session. Every pre-existing session row has
-// an implicit null divisionId, so this is a zero-behavior-change migration
-// for madrasas that don't opt into per-division sessions.
+// Sessions are division-scoped through SessionDivision: one session can
+// cover several বিভাগ (e.g. নূরানী + নাজেরা on a Jan-Dec year) while another
+// covers the rest (হিফজ + কিতাব on a Hijri year starting ~Shawwal). A
+// session with NO SessionDivision rows is "সকল বিভাগ" - the shared session,
+// which is also the fallback current session for any বিভাগ that has no
+// current session of its own.
+// Rule (SessionService): a বিভাগ is in at most one current session and at
+// most one admission-open session at a time.
 // ============================================================
 
 model Session {
   id         Int      @id @default(autoincrement())
   madrasaId  Int      @map("madrasa_id")
-  divisionId Int?     @map("division_id")
   name       String   @db.VarChar(50)
   startDate  DateTime @map("start_date") @db.Date
   endDate    DateTime @map("end_date") @db.Date
 
-  /// Exactly one session per madrasa+division bucket should be active at a
-  /// time (the null-division bucket is its own "shared" active session) -
-  /// enforced in the service layer (unset the old one inside the same
-  /// transaction as setting the new one), not at the DB level. This is the
-  /// current/default session for the division; an inactive session is just
-  /// a past/other one kept for record-keeping.
+  /// The current/default session for the বিভাগ it covers (see the rule
+  /// above - enforced in SessionService.setCurrent inside one transaction,
+  /// not at the DB level). Inactive = a past/other session kept for record.
   isActive Boolean @default(false) @map("is_active")
 
   /// The upcoming session that new admissions go into while the current
   /// (isActive) session is still running - e.g. 2026 is current but
-  /// admissions for 2027 are open. At most one per madrasa+division bucket
+  /// admissions for 2027 are open. A বিভাগ is in at most one such session
   /// (enforced in SessionService.setAdmissionOpen, like isActive), never
   /// the current session itself, and cleared automatically when the
   /// session is made current.
@@ -44,7 +40,7 @@ model Session {
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
   madrasa              Madrasa                 @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  division             Division?               @relation(fields: [divisionId], references: [id], onDelete: SetNull)
+  divisions            SessionDivision[]
   students             Student[]
   feeStructures        FeeStructure[]
   historyFrom          StudentSessionHistory[] @relation("SessionHistoryFrom")
@@ -54,9 +50,24 @@ model Session {
   feeCarryForwardsFrom FeeCarryForward[]       @relation("FeeCarryForwardFrom")
   feeCarryForwardsTo   FeeCarryForward[]       @relation("FeeCarryForwardTo")
 
-  @@unique([madrasaId, divisionId, name], map: "uniq_session_madrasa_division_name")
-  @@index([madrasaId, divisionId, isActive], map: "idx_session_madrasa_division_current")
+  @@index([madrasaId, isActive], map: "idx_session_madrasa_current")
+  @@index([madrasaId, name], map: "idx_session_madrasa_name")
   @@map("sessions")
+}
+
+/// Which বিভাগ a session covers (no rows = সকল বিভাগ, see Session above).
+/// A session name may repeat only for sessions whose বিভাগ don't overlap -
+/// checked in SessionService (a set-overlap rule the DB can't express).
+model SessionDivision {
+  sessionId  Int @map("session_id")
+  divisionId Int @map("division_id")
+
+  session  Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  division Division @relation(fields: [divisionId], references: [id], onDelete: Cascade)
+
+  @@id([sessionId, divisionId])
+  @@index([divisionId], map: "idx_session_division_division")
+  @@map("session_divisions")
 }
 
 /// Audit trail for direct session-to-session student transfers (distinct

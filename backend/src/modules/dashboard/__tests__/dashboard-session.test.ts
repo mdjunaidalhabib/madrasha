@@ -18,7 +18,7 @@ const sessions = [
   {
     id: 11,
     name: "2026",
-    divisionId: null,
+    divisionIds: [],
     isActive: true,
     startDate: new Date("2026-01-01"),
     endDate: new Date("2026-12-31"),
@@ -26,7 +26,7 @@ const sessions = [
   {
     id: 12,
     name: "1448",
-    divisionId: 2,
+    divisionIds: [2],
     isActive: true,
     startDate: new Date("2026-04-01"),
     endDate: new Date("2027-03-31"),
@@ -34,7 +34,7 @@ const sessions = [
   {
     id: 9,
     name: "2025",
-    divisionId: null,
+    divisionIds: [],
     isActive: false,
     startDate: new Date("2025-01-01"),
     endDate: new Date("2025-12-31"),

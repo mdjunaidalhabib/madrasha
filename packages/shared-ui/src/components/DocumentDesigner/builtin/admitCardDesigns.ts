@@ -104,7 +104,7 @@ const buildFieldRows = (
   });
 };
 
-/** ডিফল্ট - সাদামাটা কালো-সাদা, বর্ডারসহ। QR ও ছবি নেই (আগে ছিল, বাদ দেওয়া হয়েছে) -
+/** সাধারণ (রেডিমেড তালিকায়; ডিফল্ট = আধুনিক) - সাদামাটা কালো-সাদা, বর্ডারসহ। QR ও ছবি নেই (আগে ছিল, বাদ দেওয়া হয়েছে) -
  * তথ্য-ফিল্ড তাই পুরো প্রস্থ জুড়ে বসে। নিচে শুধু মুহতামিমের স্বাক্ষর (আগে
  * পরীক্ষার্থী + পরীক্ষা নিয়ন্ত্রক দুটো ছিল)। */
 const plain = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): BuiltinDesign => {
@@ -115,11 +115,11 @@ const plain = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): Bui
     id: -201,
     key: "admit-plain",
     type: "ADMIT_CARD",
-    name: "সাধারণ (ডিফল্ট)",
+    name: "সাধারণ",
     description: "সাদামাটা কালো-সাদা প্রবেশপত্র",
     width: W,
     height: H,
-    isDefault: true,
+    watermarkBox: { x: 36, y: 174, width: 646, height: 272 },
     background: { color: "#ffffff" },
     layers: [
       k.rect(4, 4, W - 8, H - 8, "transparent", { stroke: "#111827", strokeWidth: 2 }),
@@ -162,6 +162,7 @@ const formalBlue = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS)
     description: "নেভি হেডার ব্যান্ড ও তথ্য-প্যানেল",
     width: W,
     height: H,
+    watermarkBox: { x: 24, y: 190, width: 670, height: 270 },
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, W, 116, "linear-gradient(120deg,#0b2a5b 0%,#1d4ed8 100%)"),
@@ -210,6 +211,7 @@ const islamicGreen = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
     description: "সবুজ-সোনালি দ্বৈত ফ্রেম ও বিসমিল্লাহ",
     width: W,
     height: H,
+    watermarkBox: { x: 44, y: 204, width: 630, height: 242 },
     background: { color: "#fbfaf2" },
     layers: [
       k.rect(8, 8, W - 16, H - 16, "transparent", { stroke: "#0a4d31", strokeWidth: 3 }),
@@ -255,6 +257,7 @@ const modernSidebar = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIEL
     description: "বাঁয়ে টিল প্যানেল, ডানে তথ্য-গ্রিড",
     width: W,
     height: H,
+    watermarkBox: { x: SIDEBAR_W + 26, y: 132, width: W - SIDEBAR_W - 56, height: 308 },
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, SIDEBAR_W, H, "linear-gradient(180deg,#0f766e 0%,#115e59 100%)"),
@@ -313,6 +316,7 @@ const heritage = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): 
     description: "ক্রিম জমিনে দ্বৈত সবুজ-সোনালি ফ্রেম ও আট-কোণা তারকা অলংকার",
     width: W,
     height: H,
+    watermarkBox: { x: 58, y: 240, width: W - 116, height: 206 },
     background: { color: T.cream },
     layers: [
       ...heritageFrame(k, W, H, 0.85),
@@ -384,10 +388,14 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
     description: "টিল হেডার, ছেঁড়া কিনারা, রঙিন সেমিস্টার-চিপ ও হালকা নীল জমিন",
     width: W,
     height: H,
+    // তথ্য-ঘরগুলোর জায়গা (তারিখের সারি থেকে স্বাক্ষরের রেখা পর্যন্ত)।
+    // y ৩০px উপরে সরানো - ইউজার ওয়াটারমার্ক আরেকটু উপরে চেয়েছেন (মাঝ ≈ ৩১৭px)।
+    watermarkBox: { x: areaX, y: 228, width: areaW, height: 178 },
+    isDefault: true,
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, W, H, "linear-gradient(180deg,#ffffff 0%,#e3f3fb 55%,#c9e6f4 100%)"),
-      k.logo(W / 2 - 120, 262, 240, { opacity: 0.07 }),
+      // ওয়াটারমার্ক ডিজাইনে আঁকা নয় - প্রিন্টে CardSheet প্রতিটি কার্ডের watermarkBox-এ প্রতিষ্ঠানের ওয়াটারমার্ক বসায়।
       header,
       k.rect(16, 0, 94, 108, "#ffffff", { style: { borderRadius: "0 0 8px 8px" } }),
       k.logo(24, 10, 78),
@@ -427,14 +435,22 @@ const COLOURED_ADMIT_CARD_BUILDERS: Record<number, (fields: AdmitCardFieldSettin
   [-206]: tealSemester,
 };
 
-/** id-টা "সাধারণ (ডিফল্ট)" ডিজাইনে গিয়ে পড়ে কি না (null/অচেনা id-ও সাধারণ) - পাতার
- * ডিফল্ট মার্জিন এটার ওপর নির্ভর করে (দেখুন getReportDefaultMargins)। */
-export const isPlainAdmitCardDesign = (id: number | null | undefined): boolean =>
-  id == null || !COLOURED_ADMIT_CARD_BUILDERS[id];
+const PLAIN_ADMIT_CARD_ID = -201;
+/** কোনো ডিজাইন বাছা না থাকলে (null/অচেনা id) - "আধুনিক"। */
+const DEFAULT_ADMIT_CARD_ID = -206;
+
+/** id-টা "সাধারণ" ডিজাইনে গিয়ে পড়ে কি না (শুধু স্পষ্টভাবে বাছলে; null/অচেনা id = আধুনিক) -
+ * পাতার ডিফল্ট মার্জিন এটার ওপর নির্ভর করে (দেখুন getReportDefaultMargins)। */
+export const isPlainAdmitCardDesign = (id: number | null | undefined): boolean => id === PLAIN_ADMIT_CARD_ID;
 
 export const buildAdmitCardDesign = (
   id: number | null | undefined,
   fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS,
-): BuiltinDesign => (isPlainAdmitCardDesign(id) ? plain : COLOURED_ADMIT_CARD_BUILDERS[id as number])(fields);
+): BuiltinDesign =>
+  (isPlainAdmitCardDesign(id)
+    ? plain
+    : (id != null ? COLOURED_ADMIT_CARD_BUILDERS[id] : undefined) ?? COLOURED_ADMIT_CARD_BUILDERS[DEFAULT_ADMIT_CARD_ID])(
+    fields,
+  );
 
 export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), tealSemester(), formalBlue(), modernSidebar()];

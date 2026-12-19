@@ -31,9 +31,9 @@ export class WebsiteRepository {
       // Current sessions plus any upcoming session with admissions open -
       // the shared admission form prefers the latter when both exist.
       where: { madrasaId, OR: [{ isActive: true }, { isAdmissionOpen: true }] },
-      select: { id: true, name: true, divisionId: true, isActive: true, isAdmissionOpen: true },
+      select: { id: true, name: true, isActive: true, isAdmissionOpen: true, divisions: { select: { divisionId: true } } },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
-    });
+    }).then((rows) => rows.map(({ divisions, ...row }) => ({ ...row, divisionIds: divisions.map((d) => d.divisionId) })));
   }
 
   findWebsiteInstitution(id: number) {

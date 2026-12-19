@@ -138,16 +138,28 @@ export const extendedSnapshotLoaders: Record<
         isActive: "অবস্থা",
       },
     ),
-  sessions: async (id) =>
-    snapshot(
-      await prisma.session.findUnique({
-        where: { id },
-        select: { madrasaId: true, name: true, startDate: true, endDate: true, isActive: true },
-      }),
+  sessions: async (id) => {
+    const row = await prisma.session.findUnique({
+      where: { id },
+      select: {
+        madrasaId: true,
+        name: true,
+        startDate: true,
+        endDate: true,
+        isActive: true,
+        divisions: { select: { division: { select: { nameBn: true, name: true, madrasaDivisions: { select: { madrasaId: true, nameBn: true } } } } } },
+      },
+    });
+    const divisionNames = row?.divisions.map(({ division: d }) =>
+      d.madrasaDivisions.find((m) => m.madrasaId === row.madrasaId)?.nameBn || d.nameBn || d.name,
+    );
+    return snapshot(
+      row && { ...row, divisions: divisionNames?.length ? divisionNames.join(", ") : "সকল বিভাগ" },
       "শিক্ষাবর্ষ",
       "name",
-      { name: "নাম", startDate: "শুরুর তারিখ", endDate: "শেষ তারিখ", isActive: "সক্রিয়" },
-    ),
+      { name: "নাম", divisions: "বিভাগ", startDate: "শুরুর তারিখ", endDate: "শেষ তারিখ", isActive: "সক্রিয়" },
+    );
+  },
   "exam-rooms": async (id) =>
     snapshot(
       await prisma.examRoom.findUnique({

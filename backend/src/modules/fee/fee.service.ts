@@ -997,12 +997,12 @@ export class FeeService {
   async ensureSessionFeeStructures(madrasaId: number, sessionId: number) {
     const target = await this.repository.findSessionForTenant(madrasaId, sessionId);
     if (!target) return { copied: 0, invoicesCreated: 0 };
-    const divisionId = target.divisionId ?? null;
-    const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionId);
+    const divisionIds = target.divisionIds;
+    const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionIds);
     const source =
       current && current.id !== target.id
         ? current
-        : await this.repository.findPreviousSessionWithFees(madrasaId, divisionId, target.id, target.startDate);
+        : await this.repository.findPreviousSessionWithFees(madrasaId, divisionIds, target.id, target.startDate);
     if (!source || source.id === target.id) return { copied: 0, invoicesCreated: 0 };
 
     const copied = await this.repository.runTransaction(async (tx) => {
@@ -1076,12 +1076,12 @@ export class FeeService {
       const target = await this.repository.findSessionForTenant(madrasaId, sessionId);
       let plan: SessionPlan = { session: target, billFromId: target ? target.id : null, copiedFrom: null };
       if (target && (await this.repository.countStructuresForSession(madrasaId, target.id)) === 0) {
-        const divisionId = target.divisionId ?? null;
-        const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionId);
+        const divisionIds = target.divisionIds;
+        const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionIds);
         const source =
           current && current.id !== target.id
             ? current
-            : await this.repository.findPreviousSessionWithFees(madrasaId, divisionId, target.id, target.startDate);
+            : await this.repository.findPreviousSessionWithFees(madrasaId, divisionIds, target.id, target.startDate);
         plan =
           source && source.id !== target.id
             ? { session: target, billFromId: source.id, copiedFrom: { id: source.id, name: source.name } }

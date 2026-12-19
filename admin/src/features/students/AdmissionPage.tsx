@@ -30,6 +30,7 @@ import { academicExcelId, appendAcademicExcelIds } from "../../utils/academicExc
 
 import type { AdmissionFormData, AdmissionFormErrors } from "@madrasha/shared-ui/src/components/admission/types";
 import SearchInput from "../../components/common/SearchInput";
+import { sessionUsableForDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 export type { AdmissionFormData, AdmissionFormErrors } from "@madrasha/shared-ui/src/components/admission/types";
 
 interface PreviousStudentData {
@@ -94,7 +95,7 @@ type ClassItem = {
   division_id?: number;
 };
 
-type SessionItem = { name: string; divisionId?: number | null };
+type SessionItem = { name: string; divisionIds?: number[] };
 
 interface AdmissionSuccessInfo {
   isReAdmission: boolean;
@@ -441,8 +442,7 @@ const AdmissionPage = () => {
       if (!Number.isSafeInteger(divisionId) || !division) return `সারি ${row}: সঠিক বিভাগ নির্বাচন করুন`;
 
       const academicYear = String(student.academic_year ?? "").trim();
-      if (!sessions.some((session) => session.name === academicYear &&
-        (session.divisionId == null || Number(session.divisionId) === divisionId))) {
+      if (!sessions.some((session) => session.name === academicYear && sessionUsableForDivision(session, divisionId))) {
         return `সারি ${row}: নির্বাচিত বিভাগের জন্য সঠিক শিক্ষাবর্ষ দিন`;
       }
 

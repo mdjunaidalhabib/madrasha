@@ -49,9 +49,10 @@ export const listBuiltinBackDesigns = (): BuiltinDesign[] =>
 export const getDefaultBuiltinBackDesign = (): BuiltinDesign =>
   ID_CARD_BACK_DESIGNS.find((design) => design.id === DEFAULT_ID_CARD_BACK_ID)!;
 
-/** সামনের বিল্ট-ইন ডিজাইনের সাথে মেলানো পিছনের ডিজাইনের id ("id-foo" → "id-back-foo"); না থাকলে null। */
+/** সামনের বিল্ট-ইন ডিজাইনের সাথে মেলানো পিছনের ডিজাইনের id ("id-foo" → "id-back-foo"); না থাকলে null।
+ * সামনের ডিজাইন বাছা না থাকলে (null) ডিফল্ট সামনের ডিজাইনের (ডিপ ব্লু ক্লাসিক) পিছন। */
 export const getMatchingBackDesignId = (frontId: number | null | undefined): number | null => {
-  const front = getBuiltinDesign(frontId);
+  const front = getBuiltinDesign(frontId) ?? (frontId == null ? getDefaultBuiltinDesign("ID_CARD") : null);
   if (!front || front.type !== "ID_CARD") return null;
   const back = ID_CARD_BACK_DESIGNS.find((design) => design.key === front.key.replace(/^id-/, "id-back-"));
   return back?.id ?? null;

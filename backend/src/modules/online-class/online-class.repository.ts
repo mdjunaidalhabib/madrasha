@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { tenantClassName, tenantClassNameSelect } from "../../shared/utils/tenant-name.util";
 import { REMINDER_MINUTES_SETTING_NAME } from "./online-class.constants";
+import { findCurrentSessionForDivision } from "../../shared/session/session-scope";
 
 /** Relations every OnlineClassDTO needs - one query, no N+1. */
 export const onlineClassInclude = (madrasaId: number) =>
@@ -67,12 +68,7 @@ export class OnlineClassRepository {
 
   /** Division's own current session, else the shared (division-less) current one. */
   async findCurrentSessionId(madrasaId: number, divisionId: number | null): Promise<number | null> {
-    if (divisionId != null) {
-      const own = await prisma.session.findFirst({ where: { madrasaId, divisionId, isActive: true }, select: { id: true } });
-      if (own) return own.id;
-    }
-    const shared = await prisma.session.findFirst({ where: { madrasaId, divisionId: null, isActive: true }, select: { id: true } });
-    return shared?.id ?? null;
+    return (await findCurrentSessionForDivision(prisma, madrasaId, divisionId))?.id ?? null;
   }
 
   async findActiveSessionIds(madrasaId: number): Promise<number[]> {

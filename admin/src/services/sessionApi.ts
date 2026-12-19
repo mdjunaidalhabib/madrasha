@@ -13,11 +13,12 @@ export interface Session {
   isActive: boolean;
   /** Upcoming session that new admissions go into while the current one runs. */
   isAdmissionOpen?: boolean;
-  divisionId: number | null;
+  /** বিভাগ this session covers; empty = সকল বিভাগ (see utils/sessionScope). */
+  divisionIds: number[];
   /** Set only when the end date has passed and enrolled students are still
    *  in this session (their monthly billing has stopped until promoted). */
   studentsLeftAfterEnd?: number;
-  division?: { id: number; name: string | null; nameBn: string | null } | null;
+  divisions?: Array<{ id: number; name: string | null; nameBn: string | null }>;
 }
 
 export const sessionApi = {
@@ -29,7 +30,7 @@ export const sessionApi = {
         ...(params?.divisionId != null ? { division_id: params.divisionId } : {}),
       },
     }),
-  create: (payload: { name: string; start_date: string; end_date: string; is_active?: boolean; division_id?: number | null }, cfg?: Cfg) =>
+  create: (payload: { name: string; start_date: string; end_date: string; is_active?: boolean; division_ids?: number[] }, cfg?: Cfg) =>
     api.post("/sessions", payload, cfg),
   update: (id: number, payload: Record<string, unknown>, cfg?: Cfg) => api.put(`/sessions/${id}`, payload, cfg),
   setCurrent: (id: number, cfg?: Cfg) => api.patch(`/sessions/${id}/set-current`, {}, cfg),

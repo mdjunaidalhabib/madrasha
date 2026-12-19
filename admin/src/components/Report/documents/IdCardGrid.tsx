@@ -3,6 +3,7 @@ import { useIdCardBackRows } from "./engine/useIdCardBackRows";
 import { useSelectedTemplateOverrideStore } from "../../../store/selectedTemplateOverrideStore";
 import { DEFAULT_ID_CARD_BACK_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { CardSheet } from "./engine/CardSheet";
+import { useBrandingStore } from "../../../store/brandingStore";
 
 type IdCardGridProps = {
   rows: Record<string, any>[];
@@ -51,9 +52,23 @@ const IdCardGrid = ({ rows, templateId, cardsPerSheet, backOnly }: IdCardGridPro
   const layout = backOnly && !backWithFrontActive ? chosenBack : frontLayout;
   const secondLayout = backWithFrontActive ? chosenBack : pairLayout;
 
+  const branding = useBrandingStore((s) => s.branding);
+  // "লেটারহেড" মোডে কাগজ আগেই ছাপানো - কোনো ওয়াটারমার্ক নয় (প্রবেশপত্রের মতোই)।
+  const isLetterhead =
+    !!branding?.report_header_footer_enabled && branding?.report_print_mode === "letterhead";
+
   if (!layout || !loaded) return null;
 
-  return <CardSheet layout={layout} rows={brandedRows} perPage={cardsPerSheet || 1} backLayout={secondLayout} />;
+  // watermark: পাতার মাঝে নয়, প্রতিটি কার্ডের তথ্য-অংশে (প্রবেশপত্রের মতোই)।
+  return (
+    <CardSheet
+      layout={layout}
+      rows={brandedRows}
+      perPage={cardsPerSheet || 1}
+      backLayout={secondLayout}
+      watermark={!isLetterhead}
+    />
+  );
 };
 
 export default IdCardGrid;

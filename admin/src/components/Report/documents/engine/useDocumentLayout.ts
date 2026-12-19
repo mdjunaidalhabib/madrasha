@@ -65,6 +65,7 @@ export const useDocumentLayout = (
           height: design.height,
           background: design.background,
           layers: design.layers,
+          watermarkBox: design.watermarkBox,
         },
       };
     }

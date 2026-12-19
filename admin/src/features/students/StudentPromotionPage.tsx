@@ -18,6 +18,7 @@ import {
   useClearMismatchedExam,
 } from "../../components/ExamPanel/examDivisionScope";
 import { type Session } from "../../services/sessionApi";
+import { sessionUsableForDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
 type Division = {
   division_id: number;
@@ -143,12 +144,8 @@ const StudentPromotionPage = () => {
       });
   }, [loadDivisions, loadExams]);
 
-  const sourceSessions = sessions.filter(
-    (session) => session.divisionId == null || String(session.divisionId) === fromDivision,
-  );
-  const destinationSessions = sessions.filter(
-    (session) => session.divisionId == null || String(session.divisionId) === toDivision,
-  );
+  const sourceSessions = sessions.filter((session) => sessionUsableForDivision(session, fromDivision));
+  const destinationSessions = sessions.filter((session) => sessionUsableForDivision(session, toDivision));
   const sourceYears = [...new Set(sourceSessions.map((session) => session.name))];
   const destinationYears = [...new Set(destinationSessions.map((session) => session.name))];
 

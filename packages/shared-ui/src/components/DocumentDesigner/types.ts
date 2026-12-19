@@ -125,4 +125,13 @@ export interface DocumentLayout {
   height: number;
   background?: CanvasBackground;
   layers: DocumentLayer[];
+  /** প্রবেশপত্র: ওয়াটারমার্ক এই বক্সের (ক্যানভাস px) মাঝে বসে - তথ্য-ফিল্ডের জায়গা। না থাকলে পুরো কার্ডের মাঝে। */
+  watermarkBox?: WatermarkBox;
+}
+
+export interface WatermarkBox {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
