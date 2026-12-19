@@ -44,7 +44,7 @@ export default function PlanRenewalBanner({
   const nearExpiry =
     plan.days_remaining !== null &&
     plan.days_remaining >= 0 &&
-    plan.days_remaining <= 7 &&
+    plan.days_remaining <= 30 &&
     !(dismissible && dismissed === daysKey);
   if (!nearExpiry && (!showOverLimit || !plan.over_limit)) return null;
 

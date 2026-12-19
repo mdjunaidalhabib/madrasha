@@ -89,6 +89,7 @@ export const createMadrasaText = defineBilingualText({
     userLimit: "ইউজার লিমিট",
     planStartDate: "প্ল্যান শুরুর তারিখ",
     durationDays: "মেয়াদ (দিন)",
+    errDuration: "মেয়াদ ১ থেকে ৩৬৫০ দিনের মধ্যে দিন",
     startDateHint: "এই প্রতিষ্ঠান আগে থেকেই সাবস্ক্রিপশন ব্যবহার করে থাকলে প্রকৃত শুরুর তারিখ দিন, নাহলে আজকের তারিখ থাকবে।",
     regBlockTitle: "রেজি. নম্বর ব্লক (প্ল্যান অনুযায়ী)",
     regBlockHint:
@@ -230,6 +231,7 @@ export const createMadrasaText = defineBilingualText({
     userLimit: "User Limit",
     planStartDate: "Plan Start Date",
     durationDays: "Duration (Days)",
+    errDuration: "Enter a duration from 1 to 3650 days",
     startDateHint: "If this institution already had a subscription, enter the real start date; otherwise today is used.",
     regBlockTitle: "Registration No. Blocks (per plan)",
     regBlockHint:

@@ -22,7 +22,7 @@ import { platformSettingsService } from "./platform-settings.service";
 import { vendorPromoService } from "./vendor-promo.service";
 
 /** Days-left stages, largest first. */
-export const EXPIRY_REMINDER_STAGES = [7, 3] as const;
+export const EXPIRY_REMINDER_STAGES = [30, 7, 3, 1] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const INTERVAL_MS = 6 * 60 * 60 * 1000;
 const INITIAL_DELAY_MS = 2 * 60 * 1000;
@@ -151,11 +151,24 @@ export async function runSubscriptionExpiryReminders(now = new Date()): Promise<
   return { sent };
 }
 
+/** Persist expired subscriptions as inactive. Access is already blocked by the
+ * subscription middleware; this keeps the billing record status in sync too. */
+export async function deactivateExpiredSubscriptions(now = new Date()): Promise<number> {
+  const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const result = await prisma.madrasaSubscription.updateMany({
+    where: { isActive: 1, endDate: { lt: today } },
+    data: { isActive: 0 },
+  });
+  return result.count;
+}
+
 let running = false;
 const runSafely = async () => {
   if (running) return;
   running = true;
   try {
+    const deactivated = await deactivateExpiredSubscriptions();
+    if (deactivated) logger.info("Expired subscriptions deactivated", { count: deactivated });
     const { sent } = await runSubscriptionExpiryReminders();
     if (sent) logger.info("Subscription expiry reminders sent", { sent });
   } catch (error) {

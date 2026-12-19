@@ -28,6 +28,7 @@ type Props = {
   /** Kept for callers; the limit is read from the selected plan itself. */
   student_limit?: number;
   duration_days: number;
+  onDurationDaysChange: (days: number) => void;
   start_date: string;
   onPlanChange: (id: string) => void;
   onStartDateChange: (value: string) => void;
@@ -39,6 +40,7 @@ export default function PlanSection({
   servicePackage,
   plan_id,
   duration_days,
+  onDurationDaysChange,
   start_date,
   onPlanChange,
   onStartDateChange,
@@ -233,7 +235,8 @@ export default function PlanSection({
           </div>
           <div>
             <label htmlFor="create-plan-duration" className={labelCls}>{t.durationDays}</label>
-            <input id="create-plan-duration" type="text" value={bn(duration_days)} disabled readOnly className={controlCls} />
+            <input id="create-plan-duration" type="number" min={1} max={3650} value={duration_days} onChange={(e) => onDurationDaysChange(Number(e.target.value))} className={controlCls} />
+            <p className={hintCls}>{lang === "bn" ? "১ মাসের জন্য ৩০ দিন, ২ মাসের জন্য ৬০ দিন দিন।" : "Enter 30 days for one month or 60 days for two months."}</p>
           </div>
         </div>
         <p className={hintCls}>{t.startDateHint}</p>

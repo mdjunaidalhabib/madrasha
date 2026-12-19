@@ -33,6 +33,14 @@ export class SubscriptionsRepository {
   payment(tx: TransactionClient, data: Prisma.SubscriptionPaymentUncheckedCreateInput) {
     return tx.subscriptionPayment.create({ data });
   }
+  forPayment(tx: TransactionClient, madrasaId: number, id: number) { return tx.madrasaSubscription.findFirst({ where: { id, madrasaId }, include: { plan: { select: { price: true } } } }); }
+  setPaid(tx: TransactionClient, id: number, amount: number) { return tx.madrasaSubscription.update({ where: { id }, data: { pricePaid: amount } }); }
+  updatePayment(tx: TransactionClient, madrasaId: number, subscriptionId: number, paymentId: number, data: { amount: number; paymentMethod: string }) {
+    return tx.subscriptionPayment.updateMany({ where: { id: paymentId, madrasaId, subscriptionId, status: "paid" }, data });
+  }
+  paidPayments(tx: TransactionClient, subscriptionId: number) {
+    return tx.subscriptionPayment.findMany({ where: { subscriptionId, status: "paid" }, select: { amount: true } });
+  }
   activate(tx: TransactionClient, madrasaId: number, studentLimit: number) {
     return tx.madrasa.update({
       where: { id: madrasaId },

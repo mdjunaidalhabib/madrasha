@@ -18,6 +18,7 @@ import { isWebsiteOnly, normalizeServicePackage } from "../../shared/subscriptio
 
 const purchaseSchema = z.object({
   plan_id: z.coerce.number().int().positive().optional(),
+  duration_days: z.coerce.number().int().min(1).max(3650).optional(),
   start_date: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)
@@ -25,6 +26,7 @@ const purchaseSchema = z.object({
   custom_amount: z.coerce.number().finite().min(0).max(99_999_999).optional(),
   payment_method: z.string().trim().min(1).max(50).optional(),
   transaction_id: z.string().trim().max(100).optional(),
+  amount_paid: z.coerce.number().finite().min(0).max(99_999_999).optional(),
 });
 
 const DAY = 86_400_000;
@@ -87,6 +89,9 @@ export class SubscriptionsService {
           t({ bn: "কাস্টম মূল্য দিন।", en: "A negotiated Custom amount is required." }),
         );
     }
+    if (dto.duration_days != null) {
+      amount = (amount * Number(dto.duration_days)) / (plan.durationDays ?? 365);
+    }
     const now = dateOnly(new Date());
     let startDate = dto.start_date ? new Date(dto.start_date) : now;
     if (
@@ -96,7 +101,7 @@ export class SubscriptionsService {
       throw new BadRequestError(t({ bn: "শুরুর তারিখ সঠিক নয়।", en: "Invalid start date." }));
     startDate = dateOnly(startDate);
     let endDate: Date;
-    const duration = plan.durationDays ?? 365;
+    const duration = dto.duration_days == null ? (plan.durationDays ?? 365) : Number(dto.duration_days);
     if (previous?.endDate) {
       const terms = renewalTerms({ endDate: previous.endDate, now });
       amount += terms.lateFee;
@@ -106,21 +111,24 @@ export class SubscriptionsService {
     } else endDate = new Date(+startDate + (duration - 1) * DAY);
     amount = Math.ceil(amount);
     await this.repository.deactivate(tx, madrasaId);
+    const paid = dto.amount_paid == null ? amount : Math.ceil(Number(dto.amount_paid));
+    if (paid > amount) throw new BadRequestError(t({ bn: "জমার টাকা মোট নির্ধারিত টাকার বেশি হতে পারবে না।", en: "Payment cannot exceed the agreed total." }));
     const subscription = await this.repository.create(tx, {
       madrasaId,
       planId: plan.id,
       startDate,
       endDate,
       cycle,
-      pricePaid: amount,
+      pricePaid: paid,
+      agreedAmount: amount,
       studentLimitAtStart: plan.studentLimit,
       isActive: 1,
     });
     await this.repository.payment(tx, {
       madrasaId,
       subscriptionId: subscription.id,
-      amount,
-      status: "paid",
+      amount: paid,
+      status: paid > 0 ? "paid" : "pending",
       paymentMethod: dto.payment_method || "manual",
       transactionId: dto.transaction_id || null,
     });
@@ -137,6 +145,46 @@ export class SubscriptionsService {
 
   async purchase(madrasaId: number, dto: SubscriptionPurchaseDto) {
     const result = await this.repository.transaction((tx) => this.purchaseOnTx(tx, madrasaId, dto));
+    invalidateSubscriptionCache(madrasaId);
+    return result;
+  }
+
+  async recordPayment(madrasaId: number, subscriptionId: number, dto: { amount?: unknown; payment_method?: unknown; transaction_id?: unknown }) {
+    const parsed = z.object({ amount: z.coerce.number().finite().positive().max(99_999_999), payment_method: z.string().trim().min(1).max(50).optional(), transaction_id: z.string().trim().max(100).optional() }).safeParse(dto);
+    if (!parsed.success) throw new BadRequestError(t({ bn: "জমার তথ্য সঠিক নয়।", en: "Invalid payment details." }));
+    const result = await this.repository.transaction(async (tx) => {
+      await this.repository.lock(tx, madrasaId);
+      const sub = await this.repository.forPayment(tx, madrasaId, subscriptionId);
+      if (!sub) throw new NotFoundError();
+      const total = Number(sub.agreedAmount ?? sub.plan.price);
+      const paid = Number(sub.pricePaid ?? 0);
+      if (parsed.data.amount > total - paid) throw new BadRequestError(t({ bn: "জমার টাকা বকেয়ার বেশি হতে পারবে না।", en: "Payment cannot exceed the outstanding balance." }));
+      await this.repository.payment(tx, { madrasaId, subscriptionId, amount: parsed.data.amount, status: "paid", paymentMethod: parsed.data.payment_method || "manual", transactionId: parsed.data.transaction_id || null });
+      const updated = await this.repository.setPaid(tx, subscriptionId, paid + parsed.data.amount);
+      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({ installment: parsed.data.amount, paidTotal: paid + parsed.data.amount }));
+      return updated;
+    });
+    invalidateSubscriptionCache(madrasaId);
+    return result;
+  }
+
+  async editPayment(madrasaId: number, subscriptionId: number, paymentId: number, dto: { amount?: unknown; payment_method?: unknown }) {
+    const parsed = z.object({ amount: z.coerce.number().finite().positive().max(99_999_999), payment_method: z.string().trim().min(1).max(50) }).safeParse(dto);
+    if (!parsed.success) throw new BadRequestError(t({ bn: "জমার তথ্য সঠিক নয়।", en: "Invalid payment details." }));
+    const result = await this.repository.transaction(async (tx) => {
+      await this.repository.lock(tx, madrasaId);
+      const sub = await this.repository.forPayment(tx, madrasaId, subscriptionId);
+      if (!sub) throw new NotFoundError();
+      const updated = await this.repository.updatePayment(tx, madrasaId, subscriptionId, paymentId, { amount: parsed.data.amount, paymentMethod: parsed.data.payment_method });
+      if (!updated.count) throw new NotFoundError(t({ bn: "জমার রেকর্ড পাওয়া যায়নি।", en: "Payment record not found." }));
+      const payments = await this.repository.paidPayments(tx, subscriptionId);
+      const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+      const total = Number(sub.agreedAmount ?? sub.plan.price);
+      if (paidTotal > total) throw new BadRequestError(t({ bn: "মোট জমা নির্ধারিত ফির বেশি হতে পারবে না।", en: "Total paid cannot exceed the agreed fee." }));
+      await this.repository.setPaid(tx, subscriptionId, paidTotal);
+      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({ editedPaymentId: paymentId, paidTotal }));
+      return { paidTotal };
+    });
     invalidateSubscriptionCache(madrasaId);
     return result;
   }

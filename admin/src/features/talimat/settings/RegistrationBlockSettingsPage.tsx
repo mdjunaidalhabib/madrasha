@@ -207,14 +207,22 @@ export default function RegistrationBlockSettingsPage() {
       return { ...prev, [classId]: { ...base, ...patch } };
     });
 
-  /** কয়েকটি শ্রেণিতে একই সাইজ বসায় (শুরু যেমন আছে থাকে, ক্যাসকেড বাকিটা সামলায়)। */
+  /** একসাথে সাইজ বসালে ব্লকগুলো ক্রম অনুযায়ী গায়ে গায়ে নতুন করে সাজে (প্রথমটি ১ থেকে):
+   * যে শ্রেণি থেকে এখনো কোনো নম্বর দেওয়া হয়নি তার পুরোনো শুরু মুছে auto-start দেওয়া হয়,
+   * নইলে পুরোনো বড় ব্লকের শুরু থেকে যেত আর মাঝে ফাঁকা নম্বর পড়ে থাকত।
+   * নম্বর দেওয়া হয়ে গেছে এমন শ্রেণির শুরু যেমন আছে থাকে। */
+  const withSize = (c: BlockClass | undefined, base: BlockDraft, size: number): BlockDraft => ({
+    start: c && c.min_used_no == null ? "" : base.start,
+    size: String(size),
+  });
+
   const applySize = (classIds: number[], size: number) =>
     setDrafts((prev) => {
       const next = { ...prev };
       classIds.forEach((id) => {
         const c = flat.find((x) => x.class_id === id);
         const base = next[id] ?? (c ? draftFromSource(c) : { start: "", size: "" });
-        next[id] = { ...base, size: String(size) };
+        next[id] = withSize(c, base, size);
       });
       return next;
     });
@@ -226,7 +234,7 @@ export default function RegistrationBlockSettingsPage() {
         if (d.plan_block_size == null) return;
         d.classes.forEach((c) => {
           const base = next[c.class_id] ?? draftFromSource(c);
-          next[c.class_id] = { ...base, size: String(d.plan_block_size) };
+          next[c.class_id] = withSize(c, base, d.plan_block_size!);
         });
       });
       return next;
@@ -569,9 +577,19 @@ export default function RegistrationBlockSettingsPage() {
                 title={t.autoStartHint(bn(row.autoStart))}
                 aria-label={t.startNoOf(c.class_name_bn)}
                 aria-describedby={row.issue ? issueId : undefined}
-                className="h-9 w-28 min-w-0"
+                className="h-9 min-w-0"
+                style={{ width: "5rem" }}
               />
             </label>
+            <div className="flex flex-col gap-1">
+              <span className="text-xs text-gray-500 dark:text-slate-400">{t.end}</span>
+              <div
+                aria-label={t.endNoOf(c.class_name_bn)}
+                className="flex h-9 w-20 items-center justify-center rounded-xl border border-dashed border-gray-200 px-2 text-sm tabular-nums text-gray-900 dark:border-slate-700 dark:text-slate-100"
+              >
+                {row.end != null ? bn(row.end) : "—"}
+              </div>
+            </div>
             <label className="flex flex-col gap-1">
               <span className="text-xs text-gray-500 dark:text-slate-400">{t.blockSize}</span>
               <Input
@@ -589,18 +607,10 @@ export default function RegistrationBlockSettingsPage() {
                 placeholder={t.sizePlaceholder}
                 aria-label={t.blockSizeOf(c.class_name_bn)}
                 aria-describedby={row.issue ? issueId : undefined}
-                className="h-9 w-24 min-w-0"
+                className="h-9 min-w-0"
+                style={{ width: "5rem" }}
               />
             </label>
-            <div className="flex flex-col gap-1">
-              <span className="text-xs text-gray-500 dark:text-slate-400">{t.end}</span>
-              <div
-                aria-label={t.endNoOf(c.class_name_bn)}
-                className="flex h-9 min-w-[5rem] items-center rounded-xl border border-dashed border-gray-200 px-3 text-sm tabular-nums text-gray-900 dark:border-slate-700 dark:text-slate-100"
-              >
-                {row.end != null ? bn(row.end) : "—"}
-              </div>
-            </div>
             <button
               type="button"
               onClick={() => setDraft(c.class_id, { size: "" })}
@@ -666,45 +676,51 @@ export default function RegistrationBlockSettingsPage() {
 
       {!loading && editing && visibleDivisions.length > 0 && (
         <div className="rounded-2xl border border-blue-200 bg-gradient-to-br from-blue-50/90 to-white p-4 shadow-sm dark:border-blue-900/50 dark:from-blue-950/35 dark:to-slate-900 sm:p-5">
-          <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)] lg:items-center">
-          <p className="max-w-xl text-sm leading-6 text-blue-950 dark:text-blue-100">{t.editAllHint}</p>
-          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
-            <form
-              className="flex min-w-0 flex-1 flex-wrap items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (typeof allSizeNo === "number") applySize(flat.map((c) => c.class_id), allSizeNo);
-              }}
-            >
-              <span className="w-full text-sm font-medium text-gray-700 dark:text-slate-300">{t.sameSizeAll}</span>
-              <Input
-                type="number"
-                inputMode="numeric"
-                min={1}
-                step={1}
-                value={allSize}
-                disabled={saving}
-                invalid={allSizeNo === "invalid"}
-                onChange={(e) => setAllSize(e.target.value)}
-                placeholder={t.sizePlaceholder}
-                aria-label={t.sameSizeAllLabel}
-              className="h-10 w-24 min-w-0 rounded-xl"
-              />
-              <button type="submit" disabled={saving || typeof allSizeNo !== "number"} className={`${secondaryBtn} h-10 rounded-xl px-4`}>
-                {t.apply}
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-blue-950 dark:text-blue-100">{t.sameSizeAll}</h2>
+              <button
+                type="button"
+                onClick={applyPlanSizes}
+                disabled={saving || !hasPlanSizes}
+                title={hasPlanSizes ? t.planSizesHint : t.noPlanSizes}
+                className={`${secondaryBtn} h-8 shrink-0 rounded-lg px-2.5 text-xs`}
+              >
+                <Layers size={13} />
+                {t.planSizes}
               </button>
-            </form>
-            <button
-              type="button"
-              onClick={applyPlanSizes}
-              disabled={saving || !hasPlanSizes}
-              title={hasPlanSizes ? t.planSizesHint : t.noPlanSizes}
-              className={`${secondaryBtn} h-10 self-end rounded-xl px-4`}
-            >
-              <Layers size={15} />
-              {t.planSizes}
-            </button>
-          </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] sm:items-center">
+              <p className="text-sm leading-6 text-blue-950/80 dark:text-blue-100/80">{t.editAllHint}</p>
+              <form
+                className="flex min-w-0 flex-nowrap items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (typeof allSizeNo === "number") applySize(flat.map((c) => c.class_id), allSizeNo);
+                }}
+              >
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  step={1}
+                  value={allSize}
+                  disabled={saving}
+                  invalid={allSizeNo === "invalid"}
+                  onChange={(e) => setAllSize(e.target.value)}
+                  placeholder={t.sizePlaceholder}
+                  aria-label={t.sameSizeAllLabel}
+                  className="h-10 min-w-0 flex-1 rounded-xl"
+                />
+                <button
+                  type="submit"
+                  disabled={saving || typeof allSizeNo !== "number"}
+                  className={`${saving || typeof allSizeNo !== "number" ? secondaryBtn : primaryBtn} h-10 shrink-0 rounded-xl px-4`}
+                >
+                  {t.apply}
+                </button>
+              </form>
+            </div>
           </div>
         </div>
       )}
@@ -722,7 +738,7 @@ export default function RegistrationBlockSettingsPage() {
               actions={
                 editing ? (
                   <form
-                    className="flex flex-wrap items-center justify-end gap-2"
+                    className="flex flex-nowrap items-center justify-end gap-2"
                     onSubmit={(e) => {
                       e.preventDefault();
                       if (typeof n === "number") applySize(division.classes.map((c) => c.class_id), n);
@@ -740,9 +756,14 @@ export default function RegistrationBlockSettingsPage() {
                       onChange={(e) => setDivSize((prev) => ({ ...prev, [division.division_id]: e.target.value }))}
                       placeholder={division.plan_block_size != null ? bn(division.plan_block_size) : t.sizePlaceholder}
                       aria-label={t.divisionSizeLabel(division.division_name_bn)}
-                      className="h-9 w-20 min-w-0"
+                      className="h-9 min-w-0"
+                      style={{ width: "5rem" }}
                     />
-                    <button type="submit" disabled={saving || typeof n !== "number"} className={secondaryBtn}>
+                    <button
+                      type="submit"
+                      disabled={saving || typeof n !== "number"}
+                      className={`${saving || typeof n !== "number" ? secondaryBtn : primaryBtn} shrink-0 whitespace-nowrap`}
+                    >
                       {t.apply}
                     </button>
                   </form>

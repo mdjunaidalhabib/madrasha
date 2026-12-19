@@ -1260,8 +1260,10 @@ export class SettingsService {
     return {
       plan_name: subscription?.plan?.name ?? null,
       subscription_id: subscription?.id ?? null,
-      price: subscription?.plan?.price !== undefined && subscription?.plan?.price !== null
-        ? Number(subscription.plan.price)
+      price: subscription?.agreedAmount != null
+        ? Number(subscription.agreedAmount)
+        : subscription?.plan?.price !== undefined && subscription?.plan?.price !== null
+          ? Number(subscription.plan.price)
         : null,
       duration_days: subscription?.plan?.durationDays ?? null,
       start_date: subscription?.startDate ?? null,
@@ -1290,7 +1292,7 @@ export class SettingsService {
         until: subscription?.startDate && firstPurchase && subscription.cycle === "FIRST" ? new Date(+subscription.startDate + REFUND_DAYS * 86400000) : null,
       },
       custom_domain: domain ? { domain: domain.domain, end_date: domain.endDate, is_active: domain.isActive === 1 && +domain.endDate + 86400000 > +now } : null,
-      payments: payments.map((p) => ({ amount: p.amount == null ? null : Number(p.amount), method: p.paymentMethod, status: p.status, date: p.createdAt })),
+      payments: payments.map((p) => ({ id: p.id, subscription_id: p.subscriptionId, amount: p.amount == null ? null : Number(p.amount), method: p.paymentMethod, status: p.status, date: p.createdAt })),
       includes: SUBSCRIPTION_INCLUDES, excludes: SUBSCRIPTION_EXCLUDES, custom_domain_prices: customDomainPricesFor(servicePackage),
       over_limit: recommendation?.overLimit ? {
         ...recommendation,

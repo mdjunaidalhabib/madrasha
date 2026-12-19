@@ -145,7 +145,7 @@ export class SettingsRepository {
       where: { madrasaId },
       orderBy: { id: "desc" },
       select: {
-        id: true, isActive: true, pricePaid: true, cancelledAt: true, refundedAt: true,
+        id: true, isActive: true, pricePaid: true, agreedAmount: true, cancelledAt: true, refundedAt: true,
         payments: { where: { status: "paid" }, select: { amount: true } },
         cycle: true,
         startDate: true,
@@ -165,7 +165,7 @@ export class SettingsRepository {
 
   findSubscriptionPayments(madrasaId: number) {
     return prisma.subscriptionPayment.findMany({ where: { madrasaId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], take: 10,
-      select: { amount: true, paymentMethod: true, status: true, createdAt: true } });
+      select: { id: true, subscriptionId: true, amount: true, paymentMethod: true, status: true, createdAt: true } });
   }
 
   /** Active plans of one service package - an institution is only ever

@@ -74,6 +74,8 @@ export type SubscriptionSnapshot = {
   } | null;
   refund: { eligible: boolean; until: string | null; amount: number };
   payments: {
+    id: number;
+    subscription_id: number | null;
     amount: number | null;
     method: string | null;
     status: string | null;
@@ -97,6 +99,12 @@ export async function cancelSubscription(id: number, subscriptionId: number) {
       `/super/madrasas/${id}/subscriptions/${subscriptionId}/cancel-refund`,
     )
   ).data;
+}
+export async function recordSubscriptionPayment(id: number, subscriptionId: number, payload: { amount: number; payment_method?: string; transaction_id?: string }) {
+  return (await api.post(`/super/madrasas/${id}/subscriptions/${subscriptionId}/payments`, payload)).data;
+}
+export async function editSubscriptionPayment(id: number, subscriptionId: number, paymentId: number, payload: { amount: number; payment_method: string }) {
+  return (await api.patch(`/super/madrasas/${id}/subscriptions/${subscriptionId}/payments/${paymentId}`, payload)).data;
 }
 export type ExpiredSubscription = {
   id: number;

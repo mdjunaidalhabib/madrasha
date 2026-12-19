@@ -1,4 +1,4 @@
-import { renewSubscription, cancelAndRefund, listExpiredSubscriptions, listDomainSubscriptions, createDomainSubscription, updateDomainSubscription, removeDomainSubscription } from "./subscriptions.controller";
+import { renewSubscription, cancelAndRefund, recordSubscriptionPayment, editSubscriptionPayment, listExpiredSubscriptions, listDomainSubscriptions, createDomainSubscription, updateDomainSubscription, removeDomainSubscription } from "./subscriptions.controller";
 import { Router } from "express";
 import { getDomainSetup, verifyDomainSetup, disconnectDomainSetup, redeployDomainApp } from "./domain-setup/domain-setup.controller";
 import { getPlatformActivities } from "./platform-activity.controller";
@@ -177,6 +177,8 @@ router.get("/activity", superAdminMiddleware, getPlatformActivities);
 router.get("/madrasas/expired", superAdminMiddleware, listExpiredSubscriptions);
 router.post("/madrasas/:id/renew", superAdminMiddleware, renewSubscription);
 router.post("/madrasas/:id/subscriptions/:subscriptionId/cancel-refund", superAdminMiddleware, cancelAndRefund);
+router.post("/madrasas/:id/subscriptions/:subscriptionId/payments", superAdminMiddleware, recordSubscriptionPayment);
+router.patch("/madrasas/:id/subscriptions/:subscriptionId/payments/:paymentId", superAdminMiddleware, editSubscriptionPayment);
 router.get("/madrasas/:id/domain-subscriptions", superAdminMiddleware, listDomainSubscriptions);
 router.post("/madrasas/:id/domain-subscriptions", superAdminMiddleware, createDomainSubscription);
 router.put("/madrasas/:id/domain-subscriptions/:domainId", superAdminMiddleware, updateDomainSubscription);

@@ -28,14 +28,14 @@ export async function getSubscriptionState(madrasaId: number): Promise<Subscript
   if (hit && hit.expiresAt > now) return hit.state;
 
   const subscription = await prisma.madrasaSubscription.findFirst({
-    where: { madrasaId, isActive: 1 },
-    select: { endDate: true },
-    orderBy: { endDate: "desc" },
+    where: { madrasaId },
+    select: { endDate: true, isActive: true },
+    orderBy: { id: "desc" },
   });
 
   let state: SubscriptionState;
   if (!subscription) state = "NONE";
-  else if (subscription.endDate && now >= new Date(subscription.endDate).getTime() + DAY_MS) state = "EXPIRED";
+  else if (subscription.isActive === 0 || (subscription.endDate && now >= new Date(subscription.endDate).getTime() + DAY_MS)) state = "EXPIRED";
   else state = "ACTIVE";
 
   cache.set(madrasaId, { state, endDate: subscription?.endDate ?? null, expiresAt: now + CACHE_TTL_MS });

@@ -21,7 +21,7 @@ export default function PlanBadge({ size = "sm" }: { size?: "sm" | "md" }) {
   if (!plan) return null;
 
   const expired = isPlanSuspended(plan);
-  const nearExpiry = !expired && plan.days_remaining !== null && plan.days_remaining <= 7;
+  const nearExpiry = !expired && plan.days_remaining !== null && plan.days_remaining <= 30;
   const cap = plan.student_capacity;
   // Full student limit (no exemption) stops admissions -> red, like expiry.
   const studentsBlocked = !!cap?.enforced && (cap.level === "FULL" || cap.level === "OVER");

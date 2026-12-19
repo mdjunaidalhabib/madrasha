@@ -32,6 +32,7 @@ export type CreateMadrasaPayload = {
   user_limit: number;
   duration_days: number;
   start_date: string;
+  amount_paid?: number;
 
   /* ========================
   System Setup

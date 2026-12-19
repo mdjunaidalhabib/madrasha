@@ -137,7 +137,7 @@ export interface MyPlanData {
   renewal_contact: { phone_display: string; phone_intl: string; email: string };
   refund: { eligible: boolean; until: Date | null; amount: number };
   custom_domain: { domain: string; end_date: Date; is_active: boolean } | null;
-  payments: { amount: number | null; method: string | null; status: string | null; date: Date }[];
+  payments: { id: number; subscription_id: number | null; amount: number | null; method: string | null; status: string | null; date: Date }[];
   includes: { bn: string; en: string }[];
   excludes: { bn: string; en: string }[];
   custom_domain_prices: { firstYear: number; renewal: number };

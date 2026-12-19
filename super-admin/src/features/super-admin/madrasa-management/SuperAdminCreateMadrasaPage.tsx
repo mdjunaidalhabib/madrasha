@@ -108,6 +108,7 @@ export default function SuperAdminCreateMadrasaPage() {
   const [userLimit, setUserLimit] = useState(5);
   const [durationDays, setDurationDays] = useState(365);
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [amountPaid, setAmountPaid] = useState("");
 
   // ===== master data =====
   const [allDivisionItems, setAllDivisionItems] = useState<DivisionItem[]>([]);
@@ -319,6 +320,7 @@ export default function SuperAdminCreateMadrasaPage() {
     if (key === "basic" && codeAvailability === "taken") e.loginCode = t.loginCodeTaken;
     if (key === "basic" && codeAvailability === "invalid") e.loginCode = t.loginCodeInvalid;
     if (key === "plan" && !selectedPlan) e.plan = t.errPlanRequired;
+    if (key === "plan" && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650)) e.durationDays = t.errDuration;
     if (key === "academic" && !websiteOnly) {
       if (divisionItems.length && !divisions.length) e.divisions = t.errDivisionsRequired;
       if (moduleItems.length && !modules.length) e.modules = t.errModulesRequired;
@@ -379,6 +381,7 @@ export default function SuperAdminCreateMadrasaPage() {
       user_limit: userLimit,
       duration_days: durationDays,
       start_date: startDate,
+      amount_paid: amountPaid === "" ? undefined : Number(amountPaid),
       // WEBSITE_ONLY: the backend links no catalogue and forces the
       // dashboard/settings/website modules itself.
       divisions: websiteOnly ? [] : divisions.map(Number),
@@ -447,7 +450,7 @@ export default function SuperAdminCreateMadrasaPage() {
   const languageLabel = defaultLanguage
     ? LANGUAGE_LABELS[defaultLanguage]
     : t.typeDefault(LANGUAGE_LABELS[defaultLanguageForInstitution(institutionType)]);
-  const blockingError = errors.plan || errors.divisions || errors.modules;
+  const blockingError = errors.plan || errors.durationDays || errors.divisions || errors.modules;
   const counter = t.stepCounter(num(stepIndex + 1), num(steps.length));
   const StepIcon = STEP_ICONS[step];
   const editStep = (key: StepKey) => () => goTo(steps.indexOf(key));
@@ -696,17 +699,25 @@ export default function SuperAdminCreateMadrasaPage() {
                     ))}
                   </div>
                 ) : (
+                  <>
                   <PlanSection
                     plans={packagePlans}
                     servicePackage={servicePackage}
                     plan_id={planId}
                     student_limit={studentLimit}
                     duration_days={durationDays}
+                    onDurationDaysChange={setDurationDays}
                     start_date={startDate}
                     onPlanChange={handlePlanChange}
                     onStartDateChange={setStartDate}
                     regBlockPreview={websiteOnly ? [] : regBlockPreview}
                   />
+                  <div className="mt-4 max-w-md rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                    <label htmlFor="initial-amount-paid" className="text-sm font-semibold text-slate-800 dark:text-slate-100">{lang === "bn" ? "এখন জমা (৳)" : "Paid now (৳)"}</label>
+                    <input id="initial-amount-paid" type="number" min="0" max={Number(selectedPlan?.price ?? 0)} value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} placeholder={String(selectedPlan?.price ?? 0)} className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600" />
+                    <p className="mt-1 text-xs text-slate-500">{lang === "bn" ? `মোট ৳${num(Number(selectedPlan?.price ?? 0))} · বাকি ৳${num(Math.max(0, Number(selectedPlan?.price ?? 0) - Number(amountPaid || selectedPlan?.price || 0)))}` : `Total ৳${num(Number(selectedPlan?.price ?? 0))} · Due ৳${num(Math.max(0, Number(selectedPlan?.price ?? 0) - Number(amountPaid || selectedPlan?.price || 0)))}`}</p>
+                  </div>
+                  </>
                 ))}
 
               {step === "academic" && !websiteOnly && (
