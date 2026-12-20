@@ -224,6 +224,26 @@ const PendingAdmissionsPage = () => {
     return () => window.removeEventListener(ADMISSION_CHANGED_EVENT, refresh);
   }, [loadPending]);
 
+  // নতুন ↔ পুরাতন: the backend re-types the application, then the fee list
+  // reloads so the right ভর্তি ফি (নতুন / পুরাতন) shows before approving.
+  const [typeBusy, setTypeBusy] = useState(false);
+  const handleAdmissionType = async (admissionType: "NEW" | "RE_ADMISSION") => {
+    if (!detailTarget || typeBusy || (detailTarget.admission_type ?? "NEW") === admissionType) return;
+    const id = detailTarget.id;
+    try {
+      setTypeBusy(true);
+      await admissionApi.setAdmissionType(Number(id), admissionType);
+      setDetailTarget((current) => (current && current.id === id ? { ...current, admission_type: admissionType } : current));
+      setRows((current) => current.map((row) => (row.id === id ? { ...row, admission_type: admissionType } : row)));
+      useToastStore.getState().show(t.typeChanged, "success");
+    } catch (err: any) {
+      const msg = err?.response?.data?.message || getText(admissionReviewText).somethingWrong;
+      useToastStore.getState().show(msg, "error");
+    } finally {
+      setTypeBusy(false);
+    }
+  };
+
   const loadFeePreview = useCallback(async (studentId: string | number) => {
     try {
       setFeePreviewLoading(true);
@@ -848,7 +868,28 @@ const PendingAdmissionsPage = () => {
                     : null
                 }
               />
-              <DetailRow label={t.colAdmissionType} value={admissionTypeLabel(detailTarget.admission_type)} />
+              <div className="sm:col-span-2">
+                <p className="text-xs text-gray-500 dark:text-slate-400">{t.colAdmissionType}</p>
+                <div className="mt-1 inline-flex rounded-lg border border-gray-300 p-0.5 dark:border-slate-600" role="radiogroup" aria-label={t.colAdmissionType}>
+                  {(["NEW", "RE_ADMISSION"] as const).map((type) => {
+                    const active = (detailTarget.admission_type ?? "NEW") === type;
+                    return (
+                      <button
+                        key={type}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        disabled={typeBusy}
+                        onClick={() => void handleAdmissionType(type)}
+                        className={`rounded-md px-3 py-1 text-sm font-medium disabled:opacity-60 ${active ? "bg-blue-600 text-white" : "text-gray-700 hover:bg-gray-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+                      >
+                        {type === "NEW" ? t.typeSwitchNew : t.typeSwitchOld}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{t.typeSwitchHint}</p>
+              </div>
               <DetailRow label={t.colSource} value={sourceLabel(detailTarget.admission_source)} />
               <DetailRow label={t.previousInstitution} value={detailTarget.previous_institution} />
               <DetailRow label={t.previousResult} value={detailTarget.previous_result} />

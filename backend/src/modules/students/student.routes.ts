@@ -15,6 +15,7 @@ import {
   getPendingAdmissions,
   approveAdmission,
   rejectAdmission,
+  setAdmissionType,
   approveAdmissionsBulk,
   rejectAdmissionsBulk,
   getRejectedAdmissions,
@@ -155,6 +156,15 @@ router.patch(
   authMiddleware,
   rbacMiddleware("students.approve_admission"),
   approveAdmission,
+);
+// নতুন ↔ পুরাতন (পুনঃভর্তি) before approval - decides নতুন vs পুরাতন ভর্তি ফি.
+router.patch(
+  "/:id/admission-type",
+  tenantMiddleware,
+  authMiddleware,
+  rbacMiddleware("students.approve_admission"),
+  validate(studentIdParamSchema),
+  setAdmissionType,
 );
 router.patch(
   "/:id/reject",

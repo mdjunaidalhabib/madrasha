@@ -97,8 +97,15 @@ type ClassItem = {
 
 type SessionItem = { name: string; divisionIds?: number[] };
 
+/** "unlisted" = পুরাতন শিক্ষার্থী whose name was never entered: the form
+ * fills like a new student, but is_old_student makes the backend save it as
+ * পুনঃভর্তি so পুরাতন ভর্তি ফি (not নতুন) bills on approval. */
+type AdmissionMode = "new" | "existing" | "unlisted";
+
 interface AdmissionSuccessInfo {
   isReAdmission: boolean;
+  /** পুরাতন শিক্ষার্থী - selected from the software or flagged "সফটওয়্যারে নেই". */
+  isOldStudent: boolean;
   registrationNo: string;
   roll: string;
   previousAcademicYear: string;
@@ -174,7 +181,7 @@ const AdmissionPage = () => {
   const [sessions, setSessions] = useState<SessionItem[]>([]);
 
   const [previousStudent, setPreviousStudent] = useState<PreviousStudentData | null>(null);
-  const [admissionMode, setAdmissionMode] = useState<"new" | "existing">("new");
+  const [admissionMode, setAdmissionMode] = useState<AdmissionMode>("new");
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<PreviousStudentData[]>([]);
   const [searchLoading, setSearchLoading] = useState(false);
@@ -335,7 +342,7 @@ const AdmissionPage = () => {
     if (successInfo) newFormButtonRef.current?.focus();
   }, [successInfo]);
 
-  const changeAdmissionMode = (mode: "new" | "existing") => {
+  const changeAdmissionMode = (mode: AdmissionMode) => {
     lookupAbortRef.current?.abort();
     setNidLookupLoading(false);
     setFormData(initialState);
@@ -498,6 +505,7 @@ const AdmissionPage = () => {
       blood_group: String(student.blood_group ?? "").trim().toUpperCase() || null,
       residency_type: toResidencyType(student.residency_type),
       is_orphan: toOrphanFlag(student.is_orphan),
+      is_old_student: student.is_old_student ?? null,
       previous_institution: student.previous_institution || null,
       previous_result: student.previous_result || null,
       // Only a YYYY-MM-DD date is trusted; anything else → server default (today).
@@ -562,6 +570,7 @@ const AdmissionPage = () => {
       { key: "blood_group", required: false },
       { key: "residency_type", required: false },
       { key: "is_orphan", required: false },
+      { key: "is_old_student", required: false },
       { key: "previous_institution", required: false },
       { key: "previous_result", required: false },
       { key: "admission_date", required: false },
@@ -582,7 +591,7 @@ const AdmissionPage = () => {
       father_name: "Abdul Karim", father_name_en: "Abdul Karim", father_occupation: "Business",
       mother_name: "Amina", mother_name_en: "Amina", mother_occupation: "Home maker",
       reference_name: "Mawlana Abdur Rahim", reference_phone: "01800000000",
-      blood_group: "B+", residency_type: "1", is_orphan: "2",
+      blood_group: "B+", residency_type: "1", is_orphan: "2", is_old_student: "2",
       division: "Dhaka", district: "Dhaka", thana: "Mirpur", village: "Kazipara",
     };
     const sampleRow = columns.map((column) => sample[column.key] ?? "");
@@ -643,6 +652,11 @@ const AdmissionPage = () => {
       ["ID", t.guideName],
       [1, t.orphanYes],
       [2, t.orphanNo],
+      [],
+      [t.oldStudentGuide],
+      ["ID", t.guideName],
+      [1, t.oldStudentYes],
+      [2, t.oldStudentNo],
       [],
       [t.divisionGuide],
       ["ID", t.divisionName],
@@ -740,8 +754,9 @@ const AdmissionPage = () => {
 
     const payload = {
       ...buildAdmissionPayload(formData),
-      admission_mode: admissionMode,
+      admission_mode: admissionMode === "existing" ? "existing" : "new",
       existing_student_id: previousStudent?.id,
+      is_old_student: admissionMode === "unlisted",
       age: calculateAge(formData.dob),
     };
 
@@ -764,6 +779,7 @@ const AdmissionPage = () => {
       // below - see handleStartNewAdmission.
       setSuccessInfo({
         isReAdmission: res.data?.action === "re_admitted",
+        isOldStudent: res.data?.action === "re_admitted" || admissionMode === "unlisted",
         registrationNo: res.data?.registrationNo ? String(res.data.registrationNo) : "-",
         roll: res.data?.roll ? String(res.data.roll) : "-",
         previousAcademicYear: res.data?.previousAcademicYear || "-",
@@ -805,14 +821,17 @@ const AdmissionPage = () => {
       <form onSubmit={handleSubmit} noValidate className="space-y-4 sm:space-y-6">
         <fieldset disabled={loading} className="rounded-xl border border-gray-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
           <legend className="px-2 font-semibold">{t.studentType}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            {(["new", "existing"] as const).map((mode) => (
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            {(["new", "existing", "unlisted"] as const).map((mode) => (
               <label key={mode} className={`flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 text-sm font-normal sm:gap-2 sm:px-3 ${admissionMode === mode ? "border-blue-600 bg-blue-50 text-blue-800 dark:bg-blue-950 dark:text-blue-200" : "border-gray-300 dark:border-slate-600"}`}>
                 <input className="shrink-0" type="radio" name="studentType" value={mode} checked={admissionMode === mode} onChange={() => changeAdmissionMode(mode)} />
-                <span className="min-w-0 leading-snug">{mode === "new" ? t.newStudent : t.existingStudent}</span>
+                <span className="min-w-0 leading-snug">{mode === "new" ? t.newStudent : mode === "existing" ? t.existingStudent : t.unlistedStudent}</span>
               </label>
             ))}
           </div>
+          {admissionMode === "unlisted" && (
+            <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:bg-amber-950/40 dark:text-amber-200">{t.unlistedHint}</p>
+          )}
           {admissionMode === "existing" && (
             <div className="mt-4">
               {previousStudent ? (
@@ -949,7 +968,7 @@ const AdmissionPage = () => {
                 <SuccessInfoItem label={t.successDivision} value={successInfo.divisionName} />
                 <SuccessInfoItem label={t.successClass} value={successInfo.className} />
                 <SuccessInfoItem label={t.successSession} value={successInfo.academicYear ? localizeDigits(successInfo.academicYear, lang) : ""} />
-                <SuccessInfoItem label={t.successType} value={successInfo.isReAdmission ? t.typeRe : t.typeNew} />
+                <SuccessInfoItem label={t.successType} value={successInfo.isOldStudent ? t.typeRe : t.typeNew} />
                 <SuccessInfoItem label={t.successPhone} value={successInfo.phone ? localizeDigits(successInfo.phone, lang) : ""} />
               </dl>
 

@@ -8,6 +8,7 @@ export type SyncableQuery = {
   fee_type: string;
   exam_id?: number | null;
   class_id?: number | null;
+  division_id?: number | null;
 };
 
 /** এই ফি-র কয়টা পুরো অপরিশোধিত ইনভয়েস আছে (backend countSyncableInvoices) -

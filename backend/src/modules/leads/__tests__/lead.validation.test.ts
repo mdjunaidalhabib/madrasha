@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addActivitySchema, createLeadSchema, leadListQuerySchema, manualLeadSchema, updateLeadSchema } from "../lead.validation";
 
-const valid = { name: "Demo Contact", phone: "01712345678", institution: "Demo School", institutionType: "school", consent: true };
+const valid = { name: "Demo Contact", phone: "01712345678", email: "demo@example.com", institution: "Demo School", institutionType: "school", consent: true };
 describe("lead input validation", () => {
   it.each(["50", "200", "700", "2001", "9999999", "1-100", "1000+"])("accepts exact student counts and legacy bands: %s", (studentCount) => {
     expect(createLeadSchema.parse({ ...valid, studentCount }).studentCount).toBe(studentCount);
@@ -14,6 +14,19 @@ describe("lead input validation", () => {
   });
   it.each(["01212345678", "017123", "017123456789", "01712345678<script>"])("rejects invalid phone %s", (phone) => {
     expect(createLeadSchema.safeParse({ ...valid, phone }).success).toBe(false);
+  });
+  it("requires a valid email on the public demo form and normalizes it", () => {
+    expect(createLeadSchema.parse({ ...valid, email: "  Demo@Example.COM " }).email).toBe("demo@example.com");
+    expect(createLeadSchema.safeParse({ ...valid, email: undefined }).success).toBe(false);
+    expect(createLeadSchema.safeParse({ ...valid, email: "" }).success).toBe(false);
+    expect(createLeadSchema.safeParse({ ...valid, email: "not-an-email" }).success).toBe(false);
+  });
+  it("keeps email optional for hand-added leads", () => {
+    const base = { name: "Demo Contact", phone: "01712345678", institution: "Demo School", institutionType: "school", source: "PHONE" };
+    expect(manualLeadSchema.parse(base).email).toBeUndefined();
+    expect(manualLeadSchema.parse({ ...base, email: "" }).email).toBeNull();
+    expect(manualLeadSchema.parse({ ...base, email: "A@B.co" }).email).toBe("a@b.co");
+    expect(manualLeadSchema.safeParse({ ...base, email: "bad" }).success).toBe(false);
   });
   it("requires explicit contact consent and rejects the spam trap", () => {
     expect(createLeadSchema.safeParse({ ...valid, consent: false }).success).toBe(false);

@@ -22,6 +22,11 @@ model FeeStructure {
   id           Int          @id @default(autoincrement())
   madrasaId    Int          @map("madrasa_id")
   classId      Int?         @map("class_id")
+  /// বিভাগভিত্তিক ফি: set only on a row with classId null - the fee then
+  /// applies to every class of this বিভাগ (not to other বিভাগ). Billing
+  /// precedence: class row > বিভাগ row > general row (classId and divisionId
+  /// both null), see pickMostSpecificStructures.
+  divisionId   Int?         @map("division_id")
   name         String       @db.VarChar(150)
   amount       Decimal      @db.Decimal(10, 2)
   frequency    FeeFrequency
@@ -51,6 +56,7 @@ model FeeStructure {
 
   madrasa             Madrasa              @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   class               Class?               @relation(fields: [classId], references: [id], onDelete: Cascade)
+  division            Division?            @relation(fields: [divisionId], references: [id], onDelete: Cascade)
   sessionRef          Session              @relation(fields: [sessionId], references: [id], onDelete: Restrict)
   exam                Exam?                @relation(fields: [examId], references: [id], onDelete: SetNull)
   invoices            Invoice[]
@@ -59,6 +65,7 @@ model FeeStructure {
   @@index([madrasaId, classId, academicYear], map: "idx_fee_structure_madrasa_class_year")
   @@index([madrasaId, classId, sessionId], map: "idx_fee_structure_madrasa_class_session")
   @@index([madrasaId, examId], map: "idx_fee_structure_madrasa_exam")
+  @@index([madrasaId, divisionId, sessionId], map: "idx_fee_structure_madrasa_division_session")
   @@map("fee_structures")
 }
 
@@ -77,6 +84,10 @@ model FeeCategory {
   /// সেশন চার্জ: billed to every student (new and continuing) once per
   /// session - only while ফি সেটিংস -> বিলিং নিয়ম -> সেশন চার্জ is ON.
   isSessionCharge Boolean  @default(false) @map("is_session_charge")
+  /// Stable identity of a system ফি ধরণ (ADMISSION_FORM / ADMISSION_FEE /
+  /// SESSION_CHARGE / EXAM_FEE, see FEE_SYSTEM_KEYS) - the name is the
+  /// tenant's own label and may be renamed. null = a tenant's own ফি ধরণ.
+  systemKey       String?  @map("system_key") @db.VarChar(30)
   sortOrder       Int      @default(0) @map("sort_order")
   isActive        Boolean  @default(true) @map("is_active")
   createdAt       DateTime @default(now()) @map("created_at")
@@ -85,6 +96,7 @@ model FeeCategory {
   madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
 
   @@index([madrasaId], map: "idx_fee_categories_madrasa")
+  @@unique([madrasaId, systemKey], map: "uniq_fee_category_system_key")
   @@map("fee_categories")
 }
 

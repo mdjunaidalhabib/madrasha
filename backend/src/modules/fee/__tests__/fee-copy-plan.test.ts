@@ -139,6 +139,27 @@ describe("planSessionFeeCopy via ensureSessionFeeStructures", () => {
     expect(rows.some((r) => r.classId == null)).toBe(false);
   });
 
+  it("a বিভাগভিত্তিক fee stays one বিভাগ fee and replaces the general fee when that is split per class", async () => {
+    const hifz = sess(1, "2026 হিফজ", [H], true, "2026-01-01", "2026-12-31");
+    const kitab = sess(2, "2026 কিতাব", [K], true, "2026-02-01", "2027-01-31");
+    const target = sess(5, "2027", [H, K], false, "2027-02-01", "2028-01-31");
+    const { copiedRows } = setup([hifz, kitab, target], {
+      1: [
+        { ...row(null, H, "ভর্তি ফি", 1500), scopeDivisionId: H } as Row,
+        row(null, null, "ভর্তি ফি", 1000),
+        row(null, null, "বোর্ডিং", 2000, "MONTHLY"),
+      ],
+      2: [row(null, null, "ভর্তি ফি", 800)],
+    });
+    const rows = (await copiedRows(5)) as Array<{ classId: number | null; divisionId: number | null; name: string; amount: number }>;
+    expect(rows.map((r) => `${r.classId}:${r.divisionId}:${r.name}:${r.amount}`)).toEqual([
+      "null:1:ভর্তি ফি:1500",
+      "10:null:বোর্ডিং:2000",
+      "11:null:বোর্ডিং:2000",
+      "20:null:ভর্তি ফি:800",
+    ]);
+  });
+
   it("only one বিভাগ having a source: its general fees go to its own classes only", async () => {
     const hifz = sess(1, "2026 হিফজ", [H], true, "2026-01-01", "2026-12-31");
     const target = sess(5, "2027", [H, K], false, "2027-01-01", "2027-12-31");

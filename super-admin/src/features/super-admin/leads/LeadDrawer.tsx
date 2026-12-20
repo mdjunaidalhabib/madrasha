@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { X, Phone, MessageCircle, MessageSquareText, Building2, ChevronDown, UserCheck, CalendarClock, Save, Ban, ExternalLink, AlertTriangle } from "lucide-react";
+import { X, Phone, Mail, MessageCircle, MessageSquareText, Building2, ChevronDown, UserCheck, CalendarClock, Save, Ban, ExternalLink, AlertTriangle } from "lucide-react";
 import {
   type Lead, type LeadStatus, type LoggableActivityType, type PersonRef, errorMessage, followUpPresets, formatNumber, fromDhakaInput,
   institutionTypeLabel, isFollowUpOverdue, leadDate, leadSourceText, leadStatuses, lostReasonLabels, pick, relativeTime, statusLabels, toDhakaInput,
@@ -78,7 +78,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
           <button type="button" onClick={() => setComposer("WHATSAPP")} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle size={16} />WhatsApp</button>
           <button type="button" onClick={() => setComposer("SMS")} className="flex items-center justify-center gap-2 rounded-xl bg-teal-50 p-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300"><MessageSquareText size={16} />SMS</button>
         </div>}
-        {lead && <p className="mt-2 text-center text-xs text-slate-500">{lead.phone}</p>}
+        {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{lead.phone}</span>{lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a>}</p>}
       </header>
 
       <div className="flex-1 space-y-7 overflow-y-auto p-6">

@@ -30,6 +30,15 @@ export const feeStructureText = defineText({
     classFallback: (id: string) => `{{class}} #${id}`,
     genericGroup: "সাধারণ (সব {{division}} ও {{class}}র জন্য)",
     allClasses: "সব {{class}}",
+    allDivisionsCard: "সব {{division}}",
+    otherDivisions: "অন্যান্য {{division}}",
+    missingInDivisions: (names: string) => `এই ফি নেই: ${names}`,
+    addToDivisions: "সেখানেও যোগ করুন",
+    addedToDivisions: (n: string) => `বাকি ${n}টি সেশনেও ফি যোগ হয়েছে`,
+    addToDivisionsFailed: "বাকি সেশনে ফি যোগ করা যায়নি",
+    allSessionsOption: "সকল চলতি সেশন (সব {{division}})",
+    sessionsAppliesTo: (names: string) => `এই ফি যোগ হবে: ${names}`,
+    allSessionsExists: "বাছাই করা সেশনে এই ফি আগেই আছে",
     feeMenu: "ফি মেনু",
     title: "ফি সেটাপ",
     subtitle: "ফি নির্ধারণ করুন — নতুন ভর্তি হওয়া {{student}}দের পাশাপাশি বিদ্যমান সব যোগ্য {{student}}র জন্যও ইনভয়েস অটোমেটিক তৈরি হয়ে যায়",
@@ -58,6 +67,24 @@ export const feeStructureText = defineText({
     willKeepSpecific: (names: string) => `এই {{class}}গুলোর নিজস্ব ফি আছে, সেখানে সেটাই থাকবে: ${names}`,
     duplicateExists: (amount: string) => `এই ফি এখানে আগেই আছে (৳${amount}) — নতুন না করে সেটাই এডিট করুন।`,
     duplicateInactive: "(এখন বন্ধ আছে)",
+
+    // বিভাগভিত্তিক ফি (classId নেই, শুধু বিভাগ)
+    allClassesOfDivision: "এই {{division}}ের সব {{class}}",
+    inheritedTitleMixed: (n: string) => `সাধারণ ও {{division}}ের ফি থেকে (${n})`,
+    inheritedDivisionTag: "{{division}}",
+    replacesDivision: "{{division}}ের ফি-র বদলে",
+    replacesDivisionHint: (amount: string) => `এই {{class}}তে {{division}}ের সব {{class}}র ৳${amount}-এর বদলে এই ফি বিল হয়`,
+    replacesGeneralForDivisionHint: (amount: string) =>
+      `এই {{division}}ে সব {{division}}ের ৳${amount}-এর বদলে এই ফি বিল হয়`,
+    willReplaceDivisionFee: (amount: string, division: string) =>
+      `${division}-এর সব {{class}}র জন্য ৳${amount} আছে — এই {{class}}তে সেটার বদলে এই ফি বিল হবে (দুটো একসাথে না)।`,
+    willReplaceGeneralForDivision: (amount: string) =>
+      `এই ফি ধরণে সব {{division}}ের জন্য ৳${amount} আছে — এই {{division}}ে সেটার বদলে এই ফি বিল হবে, অন্য {{division}}ে নয়।`,
+    exemptOptionDivision: "এই {{division}}ে এই ফি নেওয়া হবে না (প্রযোজ্য নয়)",
+    exemptOptionHintDivision: (amount: string) =>
+      `সব {{division}}ের জন্য ৳${amount} আছে, কিন্তু এই {{division}}ের {{student}}দের এটা বিল হবে না।`,
+    exemptOptionHintFromDivision: (amount: string) =>
+      `{{division}}ের সব {{class}}র জন্য ৳${amount} আছে, কিন্তু এই {{class}}র {{student}}দের এটা বিল হবে না।`,
     editExisting: "বিদ্যমানটা এডিট করুন",
     feeType: "ফি ধরণ",
     frequencyLabel: "ফ্রিকোয়েন্সি",
@@ -113,6 +140,15 @@ export const feeStructureText = defineText({
     classFallback: (id) => `{{class}} #${id}`,
     genericGroup: "General (all {{division}}s and {{class}}es)",
     allClasses: "All {{class}}es",
+    allDivisionsCard: "All {{division}}s",
+    otherDivisions: "Other {{division}}s",
+    missingInDivisions: (names) => `Not added for: ${names}`,
+    addToDivisions: "Add there too",
+    addedToDivisions: (n) => `Fee added to the other ${n} session(s) too`,
+    addToDivisionsFailed: "Couldn't add the fee to the other sessions",
+    allSessionsOption: "All current sessions (every {{division}})",
+    sessionsAppliesTo: (names) => `This fee is added to: ${names}`,
+    allSessionsExists: "This fee already exists in the picked session",
     feeMenu: "Fee Menu",
     title: "Fee Setup",
     subtitle: "Set fees — invoices are created automatically for newly admitted {{student}}s as well as all eligible existing ones",
@@ -140,6 +176,21 @@ export const feeStructureText = defineText({
     willKeepSpecific: (names) => `These {{class}}es have their own fee and keep it: ${names}`,
     duplicateExists: (amount) => `This fee already exists here (৳${amount}) — edit it instead of adding a new one.`,
     duplicateInactive: "(currently off)",
+
+    allClassesOfDivision: "Every {{class}} of this {{division}}",
+    inheritedTitleMixed: (n) => `From general and {{division}} fees (${n})`,
+    inheritedDivisionTag: "{{division}}",
+    replacesDivision: "Replaces {{division}} fee",
+    replacesDivisionHint: (amount) => `Billed in this {{class}} instead of the {{division}}-wide ৳${amount}`,
+    replacesGeneralForDivisionHint: (amount) => `Billed in this {{division}} instead of the all-{{division}} ৳${amount}`,
+    willReplaceDivisionFee: (amount, division) =>
+      `Every {{class}} of ${division} has ৳${amount} — this {{class}} is billed this fee instead (never both).`,
+    willReplaceGeneralForDivision: (amount) =>
+      `Every {{division}} has ৳${amount} for this fee — this {{division}} is billed this fee instead; other {{division}}s are not affected.`,
+    exemptOptionDivision: "Don't bill this fee in this {{division}} (not applicable)",
+    exemptOptionHintDivision: (amount) => `Every {{division}} has ৳${amount}, but {{student}}s of this {{division}} are not billed it.`,
+    exemptOptionHintFromDivision: (amount) =>
+      `Every {{class}} of the {{division}} has ৳${amount}, but {{student}}s of this {{class}} are not billed it.`,
     editExisting: "Edit existing",
     feeType: "Fee type",
     frequencyLabel: "Frequency",

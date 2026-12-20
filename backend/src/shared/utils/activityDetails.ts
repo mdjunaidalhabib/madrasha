@@ -368,10 +368,18 @@ const loadFeeStructure: SnapshotLoader = async (id) => {
       academicYear: true,
       isActive: true,
       class: { select: { nameBn: true, name: true, madrasaClasses: { select: { madrasaId: true, nameBn: true } } } },
+      division: {
+        select: { nameBn: true, name: true, madrasaDivisions: { select: { madrasaId: true, nameBn: true } } },
+      },
       exam: { select: { name: true } },
     },
   });
   if (!fee) return null;
+  const divisionName = fee.division
+    ? fee.division.madrasaDivisions.find((l) => l.madrasaId === fee.madrasaId)?.nameBn ||
+      fee.division.nameBn ||
+      fee.division.name
+    : null;
   return {
     madrasaId: fee.madrasaId,
     title: `ফি: ${fee.name}`,
@@ -384,7 +392,9 @@ const loadFeeStructure: SnapshotLoader = async (id) => {
               fee.class.nameBn ||
               fee.class.name,
           )
-        : "সকল শ্রেণি",
+        : divisionName
+          ? `${divisionName}-এর সকল শ্রেণি`
+          : "সকল শ্রেণি",
       পরিমাণ: formatMoney(fee.amount),
       "আদায়ের ধরন": FREQUENCY_LABELS[fee.frequency] ?? fee.frequency,
       শিক্ষাবর্ষ: formatValue(fee.academicYear),

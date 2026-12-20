@@ -23,6 +23,8 @@ import { feeOverrideKey } from "./fee-override.util";
  * set); otherwise each source_d's general fees become one class fee per
  * active class of d (skipped where source_d has that class's own fee of the
  * same key - it would replace the general one in billing anyway).
+ * বিভাগভিত্তিক fees (classId null, scopeDivisionId d) are fees of d: they
+ * are copied with source_d like d's class fees, and stay বিভাগভিত্তিক.
  * Fees of classes without a বিভাগ come from ONE source (the one covering the
  * most target বিভাগ; tie → latest start, then highest id). Identical rows
  * are de-duplicated.
@@ -38,7 +40,7 @@ export type FeeCopySource = { id: number; name: string };
 
 type CopyableRow = Awaited<ReturnType<FeeRepository["findCopyableStructures"]>>[number];
 
-export type PlannedFeeRow = Pick<CopyableRow, "classId" | "name" | "amount" | "frequency" | "feeType"> & {
+export type PlannedFeeRow = Pick<CopyableRow, "classId" | "scopeDivisionId" | "name" | "amount" | "frequency" | "feeType"> & {
   source: FeeCopySource;
 };
 
@@ -62,13 +64,16 @@ type Loader = (sessionId: number) => Promise<CopyableRow[]>;
 const EMPTY: FeeCopyPlan = { rows: [], sources: [] };
 
 /** Not tied to one বিভাগ: a general fee, or a fee of a class without বিভাগ. */
-const isGeneral = (s: CopyableRow) => s.classId == null || s.divisionId == null;
+const isGeneral = (s: CopyableRow) => s.divisionId == null;
+/** A general fee (every class, every বিভাগ) - not a বিভাগভিত্তিক one. */
+const isPureGeneral = (s: CopyableRow) => s.classId == null && s.scopeDivisionId == null;
 const usableFor = (session: Candidate, divisionId: number) =>
   session.divisionIds.length === 0 || session.divisionIds.includes(divisionId);
 const relevantFor = (rows: CopyableRow[], d: number) => rows.some((s) => s.divisionId === d || isGeneral(s));
 const feeKey = (r: { name: string; feeType: string; frequency: string; amount: unknown }) =>
   `${r.name}|${r.feeType}|${r.frequency}|${String(r.amount)}`;
-const rowKey = (r: { classId: number | null } & Parameters<typeof feeKey>[0]) => `${r.classId ?? ""}|${feeKey(r)}`;
+const rowKey = (r: { classId: number | null; scopeDivisionId: number | null } & Parameters<typeof feeKey>[0]) =>
+  `${r.classId ?? ""}|${r.scopeDivisionId ?? ""}|${feeKey(r)}`;
 
 export async function planSessionFeeCopy(
   repository: PlanRepository,
@@ -113,6 +118,7 @@ async function copyWhole(source: { id: number; name: string }, load: Loader): Pr
   const from = { id: source.id, name: source.name };
   const rows = (await load(source.id)).map((s) => ({
     classId: s.classId,
+    scopeDivisionId: s.scopeDivisionId,
     name: s.name,
     amount: s.amount,
     frequency: s.frequency,
@@ -174,6 +180,7 @@ async function buildRows(
     seen.add(key);
     rows.push({
       classId: s.classId,
+      scopeDivisionId: s.scopeDivisionId,
       name: s.name,
       amount: s.amount,
       frequency: s.frequency,
@@ -206,7 +213,7 @@ async function buildRows(
   // every target বিভাগ.
   const generalSet = async (sessionId: number) =>
     (await load(sessionId))
-      .filter((s) => s.classId == null)
+      .filter(isPureGeneral)
       .map(feeKey)
       .sort()
       .join("\n");
@@ -221,7 +228,7 @@ async function buildRows(
   if (!keepGeneral) {
     const withGeneral: number[] = [];
     for (const [d, source] of sourceByDivision) {
-      if ((await load(source.id)).some((s) => s.classId == null)) withGeneral.push(d);
+      if ((await load(source.id)).some(isPureGeneral)) withGeneral.push(d);
     }
     for (const c of await repository.findTenantClassesForDivisions(madrasaId, withGeneral)) {
       classesOf.set(c.divisionId, [...(classesOf.get(c.divisionId) ?? []), c.classId]);
@@ -232,21 +239,27 @@ async function buildRows(
     const source = sourceByDivision.get(d);
     if (!source) continue;
     const sourceRows = await load(source.id);
-    for (const s of sourceRows) if (s.classId != null && s.divisionId === d) push(s, source);
+    // d's class fees and বিভাগভিত্তিক fees.
+    for (const s of sourceRows) if (s.divisionId === d) push(s, source);
     if (keepGeneral) continue;
     // source_d's general fees → one fee per class of d, unless that class has
-    // its own fee of the same key in source_d (which would replace it).
+    // its own fee of the same key in source_d, or d has a বিভাগভিত্তিক one
+    // (either would replace it).
     const own = new Set(sourceRows.filter((s) => s.classId != null).map((s) => `${s.classId}|${feeOverrideKey(s)}`));
-    for (const g of sourceRows.filter((s) => s.classId == null)) {
+    const ofDivision = new Set(
+      sourceRows.filter((s) => s.classId == null && s.scopeDivisionId === d).map((s) => feeOverrideKey(s)),
+    );
+    for (const g of sourceRows.filter(isPureGeneral)) {
+      if (ofDivision.has(feeOverrideKey(g))) continue;
       for (const classId of classesOf.get(d) ?? []) {
-        if (!own.has(`${classId}|${feeOverrideKey(g)}`)) push({ ...g, classId }, source);
+        if (!own.has(`${classId}|${feeOverrideKey(g)}`)) push({ ...g, classId, scopeDivisionId: null }, source);
       }
     }
   }
 
   if (keepGeneral) {
-    const generalSource = await firstHaving((s) => s.classId == null);
-    if (generalSource) for (const s of await load(generalSource.id)) if (s.classId == null) push(s, generalSource);
+    const generalSource = await firstHaving(isPureGeneral);
+    if (generalSource) for (const s of await load(generalSource.id)) if (isPureGeneral(s)) push(s, generalSource);
   }
   // Fees of classes without a বিভাগ: from one source only.
   const looseSource = await firstHaving((s) => s.classId != null && s.divisionId == null);

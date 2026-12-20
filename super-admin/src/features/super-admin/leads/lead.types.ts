@@ -19,7 +19,10 @@ export type InstitutionType = typeof institutionTypes[number];
 export type PersonRef = { id: number; name: string };
 
 export type Lead = {
-  id: number; name: string; phone: string; institution: string; institutionType: string;
+  id: number; name: string; phone: string;
+  /** Where the demo details go (public form). Null for older / hand-added leads. */
+  email: string | null;
+  institution: string; institutionType: string;
   studentCount: string | null; message: string | null; status: LeadStatus;
   /** Legacy free-text notes, read-only now (shown once in the timeline). */
   notes: string | null; followUpAt: string | null;

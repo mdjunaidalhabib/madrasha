@@ -105,7 +105,7 @@ export default function DemoPlanFields({
   return (
     <div className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        <label className="text-sm font-medium text-slate-700">
+        <label className="text-base font-medium text-slate-700">
           {t.students}
           <input
             name="studentCount"
@@ -126,7 +126,7 @@ export default function DemoPlanFields({
           />
           <FieldError name="studentCount" message={errors.studentCount} />
         </label>
-        <label className="text-sm font-medium text-slate-700">
+        <label className="text-base font-medium text-slate-700">
           {t.plan}
           <RequiredMark />
           <select
@@ -166,15 +166,15 @@ export default function DemoPlanFields({
       </div>
       <input type="hidden" name="planDetails" value={details} />
       {unavailableSelection && (
-        <p role="alert" className="text-xs text-amber-700">
+        <p role="alert" className="text-sm text-amber-700">
           {t.removed}
         </p>
       )}
       {failed ? (
-        <p className="text-xs leading-6 text-amber-700">{t.unavailable}</p>
+        <p className="text-sm leading-6 text-amber-700">{t.unavailable}</p>
       ) : (
         !data && (
-          <p role="status" className="text-xs text-slate-500">
+          <p role="status" className="text-sm text-slate-500">
             {t.loading}
           </p>
         )
@@ -185,14 +185,14 @@ export default function DemoPlanFields({
           aria-atomic="true"
           className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-4"
         >
-          <p className="flex items-center gap-2 text-xs font-medium text-emerald-800">
+          <p className="flex items-center gap-2 text-sm font-medium text-emerald-800">
             <Layers3 size={14} aria-hidden="true" />
             {t.selected}
           </p>
-          <p className="mt-2 text-lg font-bold text-slate-900">{planName}</p>
+          <p className="mt-2 text-xl font-bold text-slate-900">{planName}</p>
           {selected ? (
             <>
-              <p className="mt-1 flex items-center gap-1.5 text-xs text-emerald-800">
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-emerald-800">
                 <GraduationCap size={14} aria-hidden="true" />
                 {t.capacity(formatNumber(selected.studentLimit, lang))}
               </p>
@@ -202,18 +202,18 @@ export default function DemoPlanFields({
                   [t.renewal, money(selected.renewalPrice)],
                 ].map(([label, value]) => (
                   <div key={label}>
-                    <dt className="text-xs text-slate-500">{label}</dt>
-                    <dd className="mt-1 text-lg font-bold text-slate-900">{value}</dd>
+                    <dt className="text-sm text-slate-500">{label}</dt>
+                    <dd className="mt-1 text-xl font-bold text-slate-900">{value}</dd>
                   </div>
                 ))}
               </dl>
-              <p className="mt-3 text-xs leading-5 text-slate-500">{t.priceHint}</p>
+              <p className="mt-3 text-sm leading-5 text-slate-500">{t.priceHint}</p>
               {count != null && count > selected.studentLimit && (
-                <p className="mt-2 text-xs leading-5 text-amber-800">{t.overLimit}</p>
+                <p className="mt-2 text-sm leading-5 text-amber-800">{t.overLimit}</p>
               )}
             </>
           ) : (
-            <p className="mt-2 text-xs leading-6 text-slate-600">{t.customHint}</p>
+            <p className="mt-2 text-sm leading-6 text-slate-600">{t.customHint}</p>
           )}
         </div>
       )}

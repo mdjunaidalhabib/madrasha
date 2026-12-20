@@ -1,4 +1,9 @@
 export interface StudentAdmissionRequestDto {
+  /** পুরাতন শিক্ষার্থী, সফটওয়্যারে নাম নেই: already studies here but was never
+   * entered - saved as RE_ADMISSION so পুরাতন ভর্তি ফি applies. Admin form,
+   * Excel ("হ্যাঁ"/"yes"/1) and the public website form all send it; a website
+   * claim is checked by the office on পেন্ডিং ভর্তি (নতুন/পুরাতন switch). */
+  is_old_student?: boolean | string | number | null;
   name_bn: string;
   arabic_name?: string;
   name_en?: string;

@@ -1,8 +1,9 @@
 /**
  * সাধারণ বনাম নির্দিষ্ট শ্রেণির ফি.
  *
- * A FeeStructure with classId null applies to every class ("সাধারণ"); one
- * with a classId applies to that class only. When both exist for the same
+ * A FeeStructure with classId and divisionId null applies to every class
+ * ("সাধারণ"); one with only a divisionId applies to every class of that
+ * বিভাগ; one with a classId applies to that class only. When both exist for the same
  * fee (same name + ফি ধরণ + exam, within one session - e.g. ভর্তি ফি ১০০০ for
  * everyone, ১৫০০ for হিফজ), the class-specific one REPLACES the general one
  * for that class - a student is never billed both. Classes without their
@@ -18,6 +19,8 @@
 export type OverridableStructure = {
   id: number;
   classId: number | null;
+  /** বিভাগভিত্তিক ফি (only meaningful with classId null). */
+  divisionId?: number | null;
   name: string;
   feeType: string;
   examId?: number | null;
@@ -27,9 +30,15 @@ export type OverridableStructure = {
 export const feeOverrideKey = (s: { name: string; feeType: string; examId?: number | null }) =>
   `${s.name}|${s.feeType}|${s.examId ?? ""}`;
 
-/** Of the rows that could apply to one class (its own + general, active or
- * not), returns the ones that bill: active general rows not replaced by an
- * active class-specific row of the same key, plus active class-specific rows.
+/** How specific a row is: 2 = one class, 1 = one বিভাগ (every class of it),
+ * 0 = general (every বিভাগ). The most specific active row of a fee wins. */
+export const feeScopeLevel = (s: { classId: number | null; divisionId?: number | null }) =>
+  s.classId != null ? 2 : s.divisionId != null ? 1 : 0;
+
+/** Of the rows that could apply to one class (its own + its বিভাগ's +
+ * general, active or not), returns the ones that bill: for each fee key only
+ * the active rows of the most specific level present - a class row replaces
+ * the বিভাগ and general rows, a বিভাগ row replaces the general row.
  *
  * Each returned row carries `siblingIds` - every OTHER row of its key. Invoice
  * generation skips a student already billed by any sibling for the same
@@ -40,18 +49,18 @@ export function pickMostSpecificStructures<T extends OverridableStructure>(
   rows: T[],
 ): Array<T & { siblingIds: number[] }> {
   const idsByKey = new Map<string, number[]>();
-  const activeSpecificKeys = new Set<string>();
+  const topLevelByKey = new Map<string, number>();
   for (const row of rows) {
     const key = feeOverrideKey(row);
     idsByKey.set(key, [...(idsByKey.get(key) ?? []), row.id]);
-    if (row.isActive && row.classId != null) activeSpecificKeys.add(key);
+    if (row.isActive) topLevelByKey.set(key, Math.max(topLevelByKey.get(key) ?? -1, feeScopeLevel(row)));
   }
 
   const result: Array<T & { siblingIds: number[] }> = [];
   for (const row of rows) {
     if (!row.isActive) continue;
     const key = feeOverrideKey(row);
-    if (row.classId == null && activeSpecificKeys.has(key)) continue; // replaced by this class's own fee
+    if (feeScopeLevel(row) < (topLevelByKey.get(key) ?? 0)) continue; // replaced by a more specific fee
     result.push({ ...row, siblingIds: (idsByKey.get(key) ?? []).filter((id) => id !== row.id) });
   }
   return result;

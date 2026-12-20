@@ -100,12 +100,13 @@ describe("advance admission billing (আগামী সেশনে ভর্�
     { id: 11, name: "ভর্তি ফি", amount: 1000, frequency: "ONE_TIME", feeType: "ভর্তি" },
     { id: 12, name: "মাসিক বেতন", amount: 500, frequency: "MONTHLY", feeType: "বেতন" },
     { id: 13, name: "সেশন চার্জ", amount: 300, frequency: "YEARLY", feeType: "সেশন চার্জ" },
+    { id: 14, name: "ভর্তি ফরম", amount: 100, frequency: "ONE_TIME", feeType: "ভর্তি ফরম" },
   ];
   const billFor = async (
     session: typeof UPCOMING,
     admissionDate: Date,
     today: Date,
-    carried = false,
+    carried: boolean | "readmitted" = false,
   ) => {
     vi.useFakeTimers();
     vi.setSystemTime(today);
@@ -114,9 +115,12 @@ describe("advance admission billing (আগামী সেশনে ভর্�
         findSessionForTenant: vi.fn().mockResolvedValue(session),
         findActiveStructuresForBilling: vi.fn().mockResolvedValue(structures),
         findDiscountsForStudent: vi.fn().mockResolvedValue([]),
-        findAdmissionCategoryNames: vi.fn().mockResolvedValue(["ভর্তি"]),
+        findAdmissionCategoryNames: vi.fn().mockResolvedValue(["ভর্তি", "ভর্তি ফরম"]),
         findSessionChargeCategoryNames: vi.fn().mockResolvedValue(["সেশন চার্জ"]),
-        wasCarriedIntoSession: vi.fn().mockResolvedValue(carried),
+        findAdmissionFormCategoryNames: vi.fn().mockResolvedValue(["ভর্তি ফরম"]),
+        findContinuingKind: vi
+          .fn()
+          .mockResolvedValue(carried === "readmitted" ? "readmitted" : carried ? "promoted" : null),
         runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn({})),
         generateInvoicesOnTx: vi.fn((_tx: unknown, rows: unknown[]) => Promise.resolve(rows.length)),
       };
@@ -130,7 +134,7 @@ describe("advance admission billing (আগামী সেশনে ভর্�
   it("bills the admission fee now (due today) and no monthly fee before the session starts", async () => {
     const today = new Date("2026-12-03T06:00:00Z");
     const rows = await billFor(UPCOMING, new Date("2026-12-03"), today);
-    expect(rows!.map((r) => r.title)).toEqual(["ভর্তি ফি"]);
+    expect(rows!.map((r) => r.title)).toEqual(["ভর্তি ফি", "ভর্তি ফরম"]);
     expect(rows![0].dueDate.getTime()).toBe(today.getTime());
   });
 
@@ -152,7 +156,20 @@ describe("advance admission billing (আগামী সেশনে ভর্�
     const promoted = await billFor(CURRENT, new Date("2025-02-01"), new Date("2026-02-20T06:00:00Z"), true);
     const admitted = await billFor(CURRENT, new Date("2026-02-01"), new Date("2026-02-20T06:00:00Z"), false);
     expect(promoted!.map((r) => r.title)).toContain("সেশন চার্জ");
-    expect(admitted!.map((r) => r.title)).toEqual(["ভর্তি ফি", "মাসিক বেতন"]);
+    expect(admitted!.map((r) => r.title)).toEqual(["ভর্তি ফি", "মাসিক বেতন", "ভর্তি ফরম"]);
+  });
+
+  it("a promoted student pays neither ভর্তি ফি nor ভর্তি ফরম", async () => {
+    const rows = await billFor(CURRENT, new Date("2025-02-01"), new Date("2026-02-20T06:00:00Z"), true);
+    expect(rows!.map((r) => r.title)).not.toContain("ভর্তি ফরম");
+  });
+
+  it("a পুনঃভর্তি student pays সেশন চার্জ (পুরাতন ভর্তি ফি) + ভর্তি ফরম, not ভর্তি ফি", async () => {
+    const rows = await billFor(CURRENT, new Date("2026-02-01"), new Date("2026-02-20T06:00:00Z"), "readmitted");
+    const titles = rows!.map((r) => r.title);
+    expect(titles).toContain("সেশন চার্জ");
+    expect(titles).toContain("ভর্তি ফরম");
+    expect(titles).not.toContain("ভর্তি ফি");
   });
 
   it("still bills the admission fee to a student admitted into the session", async () => {

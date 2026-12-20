@@ -49,6 +49,8 @@ export interface ExcelAdmissionRow {
   residency_type?: string | number;
   /** 1 = এতিম, 2 = এতিম নয় (হ্যাঁ/না also accepted; old 0/blank = না). */
   is_orphan?: string | number;
+  /** 1/হ্যাঁ = পুরাতন শিক্ষার্থী not yet in the software → পুরাতন ভর্তি ফি. */
+  is_old_student?: string | number;
   previous_institution?: string;
   previous_result?: string;
   admission_date?: string;
@@ -224,6 +226,11 @@ const BulkAdmissionModal = ({
       },
     },
     { key: "is_orphan", label: t.orphan, render: (row) => (toOrphanFlag(row.is_orphan) ? c.yes : c.no) },
+    {
+      key: "is_old_student",
+      label: t.oldStudentCol,
+      render: (row) => (["1", "১", "yes", "y", "true", "হ্যাঁ", "হ্যা", "পুরাতন"].includes(String(row.is_old_student ?? "").trim().toLowerCase()) ? c.yes : c.no),
+    },
     field("previous_institution", t.previousInstitution),
     field("previous_result", t.previousResult),
     field("admission_date", t.admissionDate),

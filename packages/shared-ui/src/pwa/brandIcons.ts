@@ -52,6 +52,10 @@ export function brandManifestIcons(src: BrandIconSource | null) {
  */
 export function applyBrandFavicon(src: BrandIconSource | null) {
   if (typeof document === "undefined") return;
+  // Same icon already shown: leave it, re-adding the link makes the tab blink.
+  const wanted = src ? brandIconUrl(src, "favicon-32.png") : "data:,";
+  const current = document.querySelectorAll('link[rel~="icon"]');
+  if (current.length === 1 && current[0].getAttribute("href") === wanted) return;
   document
     .querySelectorAll('link[rel~="icon"], link[rel="shortcut icon"], link[rel="apple-touch-icon"]')
     .forEach((el) => el.remove());

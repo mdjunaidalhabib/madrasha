@@ -13,6 +13,9 @@ export type FeeStructureRow = {
   sessionId?: number | null;
   isActive: boolean;
   classId?: number | null;
+  /** বিভাগভিত্তিক ফি: classId null + divisionId = every class of that বিভাগ. */
+  divisionId?: number | null;
+  division?: { id?: number; nameBn?: string } | null;
   class?: {
     nameBn?: string;
     sortOrder?: number;
@@ -43,6 +46,13 @@ export const normalizeArray = (payload: any) => {
  * backend fee-override.util.ts feeOverrideKey) - name + ফি ধরণ. Exam rows
  * never reach this page. */
 export const feeKey = (row: { name: string; feeType?: string | null }) => `${row.name}|${row.feeType ?? ""}`;
+
+/** A row for every class of one বিভাগ (not one class, not every বিভাগ). */
+export const isDivisionRow = (row: Pick<FeeStructureRow, "classId" | "divisionId">) =>
+  row.classId == null && row.divisionId != null;
+/** A সাধারণ row: every বিভাগ, every class. */
+export const isGeneralRow = (row: Pick<FeeStructureRow, "classId" | "divisionId">) =>
+  row.classId == null && row.divisionId == null;
 
 // Modal field styles shared by the create/edit/cell modals.
 export const SECTION_TITLE =

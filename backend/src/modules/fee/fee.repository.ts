@@ -9,7 +9,7 @@ import {
 } from "../../shared/session/session-scope";
 import { TransactionClient } from "../../shared/database/transaction";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
-import { FEE_CATEGORY_DEFAULTS } from "./fee.constants";
+import { feeCategoryDefaultsFor } from "./fee.constants";
 import { pickMostSpecificStructures } from "./fee-override.util";
 import { tenantClassNameSelect, tenantDivisionNameSelect, withTenantClassName, withTenantDivisionName, tenantClassName } from "../../shared/utils/tenant-name.util";
 
@@ -34,13 +34,19 @@ export class FeeRepository {
             division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } },
           },
         },
+        // বিভাগভিত্তিক ফি (classId null, divisionId set)
+        division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } },
         sessionRef: { select: { name: true, startDate: true, endDate: true } },
         exam: { select: { id: true, name: true, year: true, sortOrder: true } },
       },
     });
     return rows.map((r) => {
       const cls = withTenantClassName(r.class);
-      return { ...r, class: cls && { ...cls, division: withTenantDivisionName(cls.division) } };
+      return {
+        ...r,
+        class: cls && { ...cls, division: withTenantDivisionName(cls.division) },
+        division: r.division && withTenantDivisionName(r.division),
+      };
     });
   }
 
@@ -194,12 +200,15 @@ export class FeeRepository {
 
   /** Active, non-exam-linked structures of a session - the ones that carry
    * over to the next session (an exam-linked fee belongs to that year's exam) -
-   * with their class's বিভাগ (null for a general fee / a class without বিভাগ). */
+   * with the বিভাগ they belong to: their class's বিভাগ, or for a বিভাগভিত্তিক
+   * fee (classId null) its own `scopeDivisionId`; null for a general fee / a
+   * class without বিভাগ. */
   async findCopyableStructures(madrasaId: number, sessionId: number) {
     const rows = await prisma.feeStructure.findMany({
       where: { madrasaId, sessionId, isActive: true, examId: null },
       select: {
         classId: true,
+        divisionId: true,
         name: true,
         amount: true,
         frequency: true,
@@ -208,7 +217,17 @@ export class FeeRepository {
       },
       orderBy: { id: "asc" },
     });
-    return rows.map(({ class: cls, ...r }) => ({ ...r, divisionId: cls?.divisionId ?? null }));
+    return rows.map(({ class: cls, divisionId: scopeDivisionId, ...r }) => ({
+      ...r,
+      scopeDivisionId: r.classId == null ? scopeDivisionId : null,
+      divisionId: cls?.divisionId ?? (r.classId == null ? scopeDivisionId : null) ?? null,
+    }));
+  }
+
+  /** The বিভাগ of one class (null when it has none). */
+  async findClassDivisionId(classId: number) {
+    const row = await prisma.class.findUnique({ where: { id: classId }, select: { divisionId: true } });
+    return row?.divisionId ?? null;
   }
 
   createStructuresOnTx(tx: TransactionClient, rows: Prisma.FeeStructureCreateManyInput[]) {
@@ -257,7 +276,15 @@ export class FeeRepository {
   ) {
     return prisma.feeStructure.findMany({
       where: { madrasaId, sessionId, name: key.name, feeType: key.feeType, examId: key.examId },
-      select: { id: true, classId: true, isActive: true, amount: true, name: true, frequency: true },
+      select: {
+        id: true,
+        classId: true,
+        divisionId: true,
+        isActive: true,
+        amount: true,
+        name: true,
+        frequency: true,
+      },
     });
   }
 
@@ -266,11 +293,27 @@ export class FeeRepository {
   findSyncableInvoices(
     madrasaId: number,
     structureIds: number[],
-    opts: { classId?: number; excludeClassIds?: number[]; fromMonth?: string },
+    opts: {
+      classId?: number;
+      excludeClassIds?: number[];
+      /** Only students whose class belongs to this বিভাগ. */
+      divisionId?: number;
+      /** Skip students whose class belongs to one of these বিভাগ. */
+      excludeDivisionIds?: number[];
+      fromMonth?: string;
+    },
   ) {
     const studentWhere: Prisma.StudentWhereInput = {};
     if (opts.classId != null) studentWhere.classId = opts.classId;
     else if (opts.excludeClassIds?.length) studentWhere.classId = { notIn: opts.excludeClassIds };
+    if (opts.classId == null) {
+      if (opts.divisionId != null) studentWhere.classRef = { divisionId: opts.divisionId };
+      else if (opts.excludeDivisionIds?.length) {
+        studentWhere.classRef = {
+          OR: [{ divisionId: null }, { divisionId: { notIn: opts.excludeDivisionIds } }],
+        };
+      }
+    }
     return prisma.invoice.findMany({
       where: {
         madrasaId,
@@ -394,12 +437,22 @@ export class FeeRepository {
     sessionId: number,
     feeTypes?: string[],
   ) {
+    // বিভাগভিত্তিক ফি: a row with only a divisionId applies to the classes of
+    // that বিভাগ - so this class's own বিভাগ is looked up first.
+    const cls = await prisma.class.findUnique({ where: { id: classId }, select: { divisionId: true } });
+    const classDivisionId = cls?.divisionId ?? null;
     const rows = await prisma.feeStructure.findMany({
       where: {
         madrasaId,
         sessionId,
         AND: [
-          { OR: [{ classId }, { classId: null }] },
+          {
+            OR: [
+              { classId },
+              { classId: null, divisionId: null },
+              ...(classDivisionId != null ? [{ classId: null, divisionId: classDivisionId }] : []),
+            ],
+          },
           // বিভাগভিত্তিক পরীক্ষা: an exam-linked fee bills only students whose
           // class belongs to a division the (live) exam is held for - no
           // ExamDivision rows = সকল বিভাগ.
@@ -458,18 +511,70 @@ export class FeeRepository {
    * otherwise the default row is appended. No-op once one is flagged. */
   async ensureSessionChargeCategory(madrasaId: number) {
     if (await prisma.feeCategory.count({ where: { madrasaId, isSessionCharge: true } })) return;
-    const name = FEE_CATEGORY_DEFAULTS.find((c) => c.isSessionCharge)?.name;
+    const name = feeCategoryDefaultsFor(await this.findInstitutionType(madrasaId)).find((c) => c.isSessionCharge)?.name;
     if (!name) return;
+    const keyFree = !(await prisma.feeCategory.count({ where: { madrasaId, systemKey: "SESSION_CHARGE" } }));
     const existing = await prisma.feeCategory.findFirst({ where: { madrasaId, name }, select: { id: true } });
     if (existing) {
       await prisma.feeCategory.update({
         where: { id: existing.id },
-        data: { isSessionCharge: true, isAdmissionType: false },
+        data: { isSessionCharge: true, isAdmissionType: false, ...(keyFree ? { systemKey: "SESSION_CHARGE" } : {}) },
       });
       return;
     }
     await prisma.feeCategory.create({
-      data: { madrasaId, name, isAdmissionType: false, isSessionCharge: true, sortOrder: await this.nextCategorySortOrder(madrasaId) },
+      data: {
+        madrasaId,
+        name,
+        isAdmissionType: false,
+        isSessionCharge: true,
+        ...(keyFree ? { systemKey: "SESSION_CHARGE" } : {}),
+        sortOrder: await this.nextCategorySortOrder(madrasaId),
+      },
+    });
+  }
+
+  async findInstitutionType(madrasaId: number) {
+    const row = await prisma.madrasa.findUnique({ where: { id: madrasaId }, select: { institutionType: true } });
+    return row?.institutionType ?? null;
+  }
+
+  /** Another ফি ধরণ of this tenant with the same name (trimmed) - names must stay unique. */
+  findCategoryByName(madrasaId: number, name: string, excludeId?: number) {
+    return prisma.feeCategory.findFirst({
+      where: { madrasaId, name: { equals: name, mode: "insensitive" }, ...(excludeId ? { id: { not: excludeId } } : {}) },
+      select: { id: true },
+    });
+  }
+
+  /** নাম বদল: FeeStructure.feeType (and FeeStructure.name / unpaid
+   * Invoice.title where they still read the old name) are plain copies of
+   * the ফি ধরণ name, so they are renamed in the same transaction - billing,
+   * flags, on/off cascade and the fee lists keep matching. Paid / partly paid
+   * invoices keep the name their receipt was issued under. */
+  renameCategoryCascade(madrasaId: number, id: number, oldName: string, newName: string) {
+    return prisma.$transaction(async (tx) => {
+      await tx.feeCategory.update({ where: { id }, data: { name: newName } });
+      const renamedRows = await tx.feeStructure.findMany({
+        where: { madrasaId, feeType: oldName },
+        select: { id: true },
+      });
+      const ids = renamedRows.map((r) => r.id);
+      if (!ids.length) return { structures: 0, invoices: 0 };
+      await tx.feeStructure.updateMany({ where: { id: { in: ids }, name: oldName }, data: { name: newName } });
+      const structures = await tx.feeStructure.updateMany({ where: { id: { in: ids } }, data: { feeType: newName } });
+      const invoices = await tx.invoice.updateMany({
+        where: {
+          madrasaId,
+          feeStructureId: { in: ids },
+          title: oldName,
+          status: { in: ["UNPAID", "OVERDUE"] },
+          paidAmount: 0,
+          payments: { none: {} },
+        },
+        data: { title: newName },
+      });
+      return { structures: structures.count, invoices: invoices.count };
     });
   }
 
@@ -500,20 +605,22 @@ export class FeeRepository {
    * yet (existing installs from before this feature, and brand-new madrasas
    * alike) - called once from FeeService.getCategories(). Same pattern as
    * AccountRepository.seedDefaultFunds. */
-  seedDefaultCategories(madrasaId: number) {
-    return prisma.$transaction(
-      FEE_CATEGORY_DEFAULTS.map((c, i) =>
-        prisma.feeCategory.create({
-          data: {
-            madrasaId,
-            name: c.name,
-            isAdmissionType: c.isAdmissionType,
-            isSessionCharge: Boolean(c.isSessionCharge),
-            sortOrder: i,
-          },
-        }),
-      ),
-    );
+  async seedDefaultCategories(madrasaId: number) {
+    // প্রতিষ্ঠানের ধরন অনুযায়ী নাম (মাদ্রাসা: নতুন / পুরাতন ভর্তি ফি)। The
+    // system key is unique per tenant, so two concurrent seeds never give
+    // two system rows of one kind.
+    const defaults = feeCategoryDefaultsFor(await this.findInstitutionType(madrasaId));
+    return prisma.feeCategory.createMany({
+      data: defaults.map((c, i) => ({
+        madrasaId,
+        name: c.name,
+        isAdmissionType: c.isAdmissionType,
+        isSessionCharge: Boolean(c.isSessionCharge),
+        systemKey: c.systemKey ?? null,
+        sortOrder: i,
+      })),
+      skipDuplicates: true,
+    });
   }
 
   /** Active FeeCategory names flagged isAdmissionType for this tenant -
@@ -521,16 +628,36 @@ export class FeeRepository {
    * FeeCategory in fee.prisma). Callers should go through
    * FeeService.getAdmissionCategoryNames, which lazily seeds the starter
    * picklist first so this is never empty for a real tenant. */
-  /** True when the student reached this session through প্রমোশন (promoted
-   * or retained) rather than being admitted into it - such students are not
-   * billed admission-type fees again (see autoGenerateInvoicesForStudent).
+  /** How the student is a পুরাতন (continuing) student in this session -
+   * "promoted": reached it through প্রমোশন (promoted or retained);
+   * "readmitted": re-admitted into it from the ভর্তি page ("পুরাতন শিক্ষার্থী"
+   * → admissionType RE_ADMISSION on this session); null: a new student.
+   * See FeeService.applyBillingRules for what each one pays.
    * PromotionBatch.toYear holds the destination session name, the same
    * string mirrored on Student.academicYear. */
-  async wasCarriedIntoSession(madrasaId: number, studentId: number, sessionName: string) {
-    const count = await prisma.promotionRecord.count({
-      where: { studentId, status: { in: ["PROMOTED", "RETAINED"] }, batch: { madrasaId, toYear: sessionName } },
+  async findContinuingKind(
+    madrasaId: number,
+    studentId: number,
+    sessionName: string,
+  ): Promise<"promoted" | "readmitted" | null> {
+    const [promoted, readmitted] = await Promise.all([
+      prisma.promotionRecord.count({
+        where: { studentId, status: { in: ["PROMOTED", "RETAINED"] }, batch: { madrasaId, toYear: sessionName } },
+      }),
+      prisma.student.count({
+        where: { id: studentId, madrasaId, admissionType: "RE_ADMISSION", academicYear: sessionName },
+      }),
+    ]);
+    return promoted > 0 ? "promoted" : readmitted > 0 ? "readmitted" : null;
+  }
+
+  /** Active ভর্তি ফরম ফি ধরণ (system key ADMISSION_FORM) - the one admission-type fee a পুনঃভর্তি student still pays. */
+  async findAdmissionFormCategoryNames(madrasaId: number) {
+    const rows = await prisma.feeCategory.findMany({
+      where: { madrasaId, systemKey: "ADMISSION_FORM", isAdmissionType: true, isActive: true },
+      select: { name: true },
     });
-    return count > 0;
+    return rows.map((r) => r.name);
   }
 
   /** Active ফি ধরণ names marked সেশন চার্জ (FeeCategory.isSessionCharge). */

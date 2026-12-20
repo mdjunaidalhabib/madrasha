@@ -9,7 +9,7 @@ import {
 } from "./lead.types";
 
 type Form = {
-  name: string; phone: string; institution: string; institutionType: InstitutionType; studentCount: string;
+  name: string; phone: string; email: string; institution: string; institutionType: InstitutionType; studentCount: string;
   source: LeadSource; assignedToId: string; followUp: string; message: string;
 };
 
@@ -19,7 +19,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const [form, setForm] = useState<Form>({
-    name: "", phone: "", institution: "", institutionType: "madrasa", studentCount: "", source: "PHONE",
+    name: "", phone: "", email: "", institution: "", institutionType: "madrasa", studentCount: "", source: "PHONE",
     assignedToId: myId ? String(myId) : "", followUp: "", message: "",
   });
   const [touched, setTouched] = useState(false);
@@ -31,6 +31,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
   const errors = {
     name: form.name.trim().length < 2 ? say("কমপক্ষে ২ অক্ষরের নাম লিখুন", "Enter at least 2 characters") : "",
     phone: !isValidBdPhone(form.phone) ? say("সঠিক বাংলাদেশি মোবাইল নম্বর দিন (০১XXXXXXXXX)", "Enter a valid Bangladesh mobile (01XXXXXXXXX)") : "",
+    email: form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email.trim()) ? say("সঠিক ইমেইল লিখুন", "Enter a valid email") : "",
     institution: form.institution.trim().length < 2 ? say("প্রতিষ্ঠানের নাম লিখুন", "Enter the institution name") : "",
     studentCount: form.studentCount && !/^[1-9]\d{0,6}$/.test(normalizeBdPhone(form.studentCount)) ? say("শুধু সংখ্যা লিখুন", "Numbers only") : "",
   };
@@ -46,6 +47,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
         name: form.name.trim(), phone: normalizeBdPhone(form.phone), institution: form.institution.trim(),
         institutionType: form.institutionType, source: form.source,
         ...(form.studentCount ? { studentCount: normalizeBdPhone(form.studentCount) } : {}),
+        ...(form.email.trim() ? { email: form.email.trim() } : {}),
         ...(form.message.trim() ? { message: form.message.trim() } : {}),
         ...(form.assignedToId ? { assignedToId: Number(form.assignedToId) } : {}),
         ...(form.followUp ? { followUpAt: fromDhakaInput(form.followUp) } : {}),
@@ -66,7 +68,8 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
     <form onSubmit={submit} noValidate className="space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
         <label className={labelCls}>{say("যোগাযোগকারীর নাম", "Contact name")}{req}<input data-autofocus value={form.name} maxLength={100} onChange={(e) => set("name", e.target.value)} aria-invalid={touched && !!errors.name} className={`${field} mt-1.5`} />{err("name")}</label>
-        <label className={labelCls}>{say("মোবাইল নম্বর", "Mobile number")}{req}<input type="tel" inputMode="tel" value={form.phone} maxLength={20} placeholder="01XXXXXXXXX" onChange={(e) => { set("phone", e.target.value); setExistingId(null); }} aria-invalid={touched && !!errors.phone} className={`${field} mt-1.5`} />{err("phone")}</label>
+        <label className={labelCls}>{say("মোবাইল / WhatsApp নম্বর", "Mobile / WhatsApp number")}{req}<input type="tel" inputMode="tel" value={form.phone} maxLength={20} placeholder="01XXXXXXXXX" onChange={(e) => { set("phone", e.target.value); setExistingId(null); }} aria-invalid={touched && !!errors.phone} className={`${field} mt-1.5`} />{err("phone")}</label>
+        <label className={`${labelCls} sm:col-span-2`}>{say("ইমেইল (ঐচ্ছিক)", "Email (optional)")}<input type="email" inputMode="email" autoComplete="off" dir="ltr" value={form.email} maxLength={200} placeholder="name@gmail.com" onChange={(e) => set("email", e.target.value)} aria-invalid={touched && !!errors.email} className={`${field} mt-1.5`} />{err("email")}</label>
         <label className={`${labelCls} sm:col-span-2`}>{say("প্রতিষ্ঠানের নাম", "Institution")}{req}<input value={form.institution} maxLength={180} onChange={(e) => set("institution", e.target.value)} aria-invalid={touched && !!errors.institution} className={`${field} mt-1.5`} />{err("institution")}</label>
         <label className={labelCls}>{say("প্রতিষ্ঠানের ধরন", "Institution type")}<select value={form.institutionType} onChange={(e) => set("institutionType", e.target.value as InstitutionType)} className={`${field} mt-1.5`}>{institutionTypes.map((t) => <option key={t} value={t}>{pick(institutionTypeLabels[t], bn)}</option>)}</select></label>
         <label className={labelCls}>{say("শিক্ষার্থী সংখ্যা", "Student count")}<input inputMode="numeric" value={form.studentCount} maxLength={7} onChange={(e) => set("studentCount", e.target.value)} className={`${field} mt-1.5`} />{err("studentCount")}</label>

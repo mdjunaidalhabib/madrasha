@@ -1,5 +1,8 @@
 export interface CreateFeeStructureRequestDto {
   class_id?: number | string;
+  /** বিভাগভিত্তিক ফি: with no class_id, the fee applies to every class of
+   * this বিভাগ only (empty = সাধারণ, every বিভাগ). Ignored when class_id is set. */
+  division_id?: number | string | null;
   name: string;
   amount: number | string;
   frequency: string;

@@ -113,3 +113,48 @@ describe("admission student selection", () => {
     await expect(service.searchForAdmission("Ab", undefined)).rejects.toBeInstanceOf(TenantNotResolvedError);
   });
 });
+
+describe("পুরাতন শিক্ষার্থী, সফটওয়্যারে নাম নেই", () => {
+  const fresh = (body: Record<string, unknown>) => ({ ...body, admission_mode: "new", existing_student_id: undefined });
+
+  it("a new record flagged is_old_student is saved as RE_ADMISSION (পুরাতন ভর্তি ফি)", async () => {
+    const { service, repo, body } = setup();
+    await service.admitStudent(fresh({ ...body, is_old_student: true }) as any, 9, 7);
+    expect(repo.createOnTx).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ admissionType: "RE_ADMISSION" }));
+  });
+
+  it("without the flag a new record stays NEW", async () => {
+    const { service, repo, body } = setup();
+    await service.admitStudent(fresh(body) as any, 9, 7);
+    expect(repo.createOnTx).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ admissionType: "NEW" }));
+  });
+
+  it("a website applicant can say পুরাতন too (office re-checks before approval)", async () => {
+    const { service, repo, body } = setup();
+    await service.admitStudent(fresh({ ...body, is_old_student: true }) as any, 9, undefined, "WEBSITE");
+    expect(repo.createOnTx).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ admissionType: "RE_ADMISSION", admissionSource: "WEBSITE" }));
+  });
+});
+
+describe("setAdmissionType (পেন্ডিং ভর্তিতে নতুন ↔ পুরাতন)", () => {
+  const withRow = (row: Record<string, unknown>) => {
+    const { service, repo } = setup();
+    repo.findByIdForTenantOnTx.mockResolvedValue({ id: 11, admissionStatus: "PENDING", admissionType: "NEW", ...row });
+    (repo as any).updateOnTx = vi.fn(async () => undefined);
+    return { service, repo: repo as typeof repo & { updateOnTx: ReturnType<typeof vi.fn> } };
+  };
+
+  it("switches a pending application to পুরাতন", async () => {
+    const { service, repo } = withRow({});
+    await expect(service.setAdmissionType(11, 9, "RE_ADMISSION")).resolves.toEqual({ id: 11, admission_type: "RE_ADMISSION" });
+    expect(repo.updateOnTx).toHaveBeenCalledWith(expect.anything(), 11, { admissionType: "RE_ADMISSION" });
+  });
+
+  it("refuses an approved student and a bad value", async () => {
+    const approved = withRow({ admissionStatus: "APPROVED" });
+    await expect(approved.service.setAdmissionType(11, 9, "RE_ADMISSION")).rejects.toBeInstanceOf(BadRequestError);
+    expect(approved.repo.updateOnTx).not.toHaveBeenCalled();
+    const pending = withRow({});
+    await expect(pending.service.setAdmissionType(11, 9, "OLD")).rejects.toBeInstanceOf(BadRequestError);
+  });
+});

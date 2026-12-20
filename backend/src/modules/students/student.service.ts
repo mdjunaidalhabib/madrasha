@@ -139,6 +139,11 @@ const makeStudentData = (body: Record<string, any>, madrasaId: number) => ({
   image: clean(body.image),
 });
 
+/** "পুরাতন শিক্ষার্থী" flag from the form / Excel (হ্যাঁ, yes, 1, true). */
+const isOldStudentFlag = (value: unknown) =>
+  value === true ||
+  ["1", "true", "yes", "y", "হ্যাঁ", "হ্যা", "১", "পুরাতন"].includes(String(value ?? "").trim().toLowerCase());
+
 export class StudentService {
   constructor(private readonly repository: StudentRepository = studentRepository) {}
 
@@ -335,7 +340,8 @@ export class StudentService {
       // Auto-derived, never a manual client input (see AdmissionType doc-comment
       // on the Prisma model): a matching NID lookup means this is a returning
       // student being re-admitted, not a brand new one.
-      data.admissionType = existing ? "RE_ADMISSION" : "NEW";
+      data.admissionType =
+        existing || isOldStudentFlag(body.is_old_student) ? "RE_ADMISSION" : "NEW";
       // Every admission - admin panel or public site - lands PENDING and
       // waits on a Muhtamim to review the fee + approve (see approveAdmission).
       data.admissionStatus = "PENDING";
@@ -527,7 +533,7 @@ export class StudentService {
         data.sessionId = sessionId;
         data.academicYear = academicYear;
         validateStudentFieldLimits(data, index + 1);
-        data.admissionType = existing ? "RE_ADMISSION" : "NEW";
+        data.admissionType = existing || isOldStudentFlag(student.is_old_student) ? "RE_ADMISSION" : "NEW";
         // Same as admitStudent: every bulk row lands PENDING too and waits on
         // a Muhtamim. Roll, registration number, guardian, invoices and the
         // admission SMS all happen in approveAdmission, never here.
@@ -1452,6 +1458,27 @@ export class StudentService {
    * number, invoice and SMS is exactly as if done one by one - and one that
    * fails doesn't stop the rest. The activity log gets ONE row for the whole
    * batch, applicants listed class-wise (like bulk admission). */
+  /** নতুন ↔ পুরাতন before approval ("পেন্ডিং ভর্তি অনুমোদন"): decides which
+   * ভর্তি ফি bills (FeeService.applyBillingRules reads admissionType). Only a
+   * not-yet-approved application - an approved student's invoices exist
+   * already and are fixed from ফি গ্রহণ. */
+  async setAdmissionType(id: number, madrasaId: number | undefined, admissionType: unknown) {
+    if (!madrasaId) throw new TenantNotResolvedError();
+    if (admissionType !== "NEW" && admissionType !== "RE_ADMISSION") {
+      throw new BadRequestError(t({ bn: "ভর্তির ধরন NEW অথবা RE_ADMISSION হতে হবে", en: "admission_type must be NEW or RE_ADMISSION" }));
+    }
+    return this.repository.runTransaction(async (tx) => {
+      await this.repository.lockStudentRecordOnTx(tx, madrasaId, id);
+      const locked = await this.repository.findByIdForTenantOnTx(tx, id, madrasaId);
+      if (!locked) throw new StudentNotFoundError();
+      if (locked.admissionStatus === "APPROVED") {
+        throw new BadRequestError(t({ bn: "অনুমোদিত ভর্তির ধরন বদলানো যায় না — ফি গ্রহণ পেজ থেকে ফি ঠিক করুন", en: "An approved admission's type can't be changed — fix the fees from fee collection" }));
+      }
+      if (locked.admissionType !== admissionType) await this.repository.updateOnTx(tx, id, { admissionType });
+      return { id, admission_type: admissionType };
+    });
+  }
+
   async approveAdmissionsBulk(madrasaId: number | undefined, reviewerId: number | undefined, ids: number[]) {
     return this.reviewAdmissionsBulk(madrasaId, reviewerId, ids, "approve");
   }

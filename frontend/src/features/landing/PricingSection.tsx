@@ -15,7 +15,7 @@ import {
 } from "./pricing-selection";
 import { landingText } from "./landing.text";
 import { groupPlans, planGroupName } from "@madrasha/shared-ui/src/components/plans/planGroups";
-import { useDemoPlanStore } from "./demo-plan.store";
+import { demoHref } from "./demo-link";
 
 const focus =
   "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 focus-visible:ring-offset-2";
@@ -48,14 +48,20 @@ function PricingSkeleton({ label }: { label: string }) {
   );
 }
 
-export default function PricingSection() {
-  const chooseDemo = useDemoPlanStore((s) => s.choose);
+/** Plans & pricing. On /pricing it is the page itself (asPage: h1 heading). */
+export default function PricingSection({ asPage = false }: { asPage?: boolean }) {
   const t = useText(landingText).pricing;
+  const Heading = asPage ? "h1" : "h2";
   const lang = useLang();
   const [data, setData] = useState<PublicPricing | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
-  const [studentInput, setStudentInput] = useState<string | null>(null);
+  // /pricing?students=300 (from the home page's quick picks) starts there.
+  const [studentInput, setStudentInput] = useState<string | null>(() => {
+    if (!asPage) return null;
+    const value = new URLSearchParams(window.location.search).get("students");
+    return value && /^[1-9]\d{0,6}$/.test(value) ? value : null;
+  });
   const [manualGroup, setManualGroup] = useState<number | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
 
@@ -177,20 +183,20 @@ export default function PricingSection() {
     <section
       id="pricing"
       aria-labelledby="pricing-heading"
-      className="scroll-mt-24 overflow-hidden border-y border-slate-100 bg-slate-50 py-20"
+      className={`scroll-mt-24 overflow-hidden border-b border-slate-100 bg-slate-50 ${asPage ? "pb-20 pt-14 sm:pt-16" : "border-t py-20"}`}
     >
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <div className="mx-auto mb-10 max-w-2xl text-center">
-          <span className="inline-flex rounded-full border border-emerald-600/20 bg-emerald-50 px-4 py-1.5 text-xs font-semibold text-emerald-800">
+          <span className="inline-flex rounded-full border border-emerald-600/20 bg-emerald-50 px-4 py-1.5 text-sm font-semibold text-emerald-800">
             {t.eyebrow}
           </span>
-          <h2
+          <Heading
             id="pricing-heading"
             className="mt-4 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"
           >
             {t.title}
-          </h2>
-          <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">{t.body}</p>
+          </Heading>
+          <p className="mt-4 text-base leading-7 text-slate-600 sm:text-base">{t.body}</p>
         </div>
 
         {!data && !failed ? (
@@ -200,21 +206,21 @@ export default function PricingSection() {
             className="rounded-2xl border border-slate-200 bg-white p-8 text-center"
             role="status"
           >
-            <h3 className="text-lg font-semibold">{failed ? t.loadFailed : t.unavailable}</h3>
-            <p className="mx-auto mt-3 max-w-lg text-sm leading-6 text-slate-600">
+            <h3 className="text-xl font-semibold">{failed ? t.loadFailed : t.unavailable}</h3>
+            <p className="mx-auto mt-3 max-w-lg text-base leading-6 text-slate-600">
               {t.fallbackBody}
             </p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
-                className={`rounded-xl border px-4 py-2 text-sm ${focus}`}
+                className={`rounded-xl border px-4 py-2 text-base ${focus}`}
                 onClick={tryAgain}
               >
                 {t.retry}
               </button>
               <a
-                href="#demo"
-                className={`rounded-xl bg-emerald-700 px-4 py-2 text-sm font-medium text-white ${focus}`}
+                href={demoHref()}
+                className={`rounded-xl bg-emerald-700 px-4 py-2 text-base font-medium text-white ${focus}`}
               >
                 {t.customContact}
               </a>
@@ -224,7 +230,7 @@ export default function PricingSection() {
           <>
             {failed && (
               <div
-                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"
+                className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-base text-amber-900"
                 role="status"
               >
                 <p>{t.refreshFailed}</p>
@@ -240,7 +246,7 @@ export default function PricingSection() {
             <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
               <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <label
-                  className="text-sm font-semibold text-slate-800"
+                  className="text-base font-semibold text-slate-800"
                   htmlFor="pricing-student-count"
                 >
                   {t.students}
@@ -255,7 +261,7 @@ export default function PricingSection() {
                   onChange={(event) => chooseCount(event.target.value)}
                   aria-invalid={count === null}
                   aria-describedby={count === null ? "pricing-count-error" : undefined}
-                  className={`w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-lg tabular-nums sm:w-44 ${focus}`}
+                  className={`w-full rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xl tabular-nums sm:w-44 ${focus}`}
                 />
               </div>
               <div role="group" aria-label={t.quickChoices} className="mt-4 flex flex-wrap gap-2">
@@ -265,14 +271,14 @@ export default function PricingSection() {
                     key={value}
                     aria-pressed={count === value}
                     onClick={() => chooseCount(String(value))}
-                    className={`min-w-14 rounded-full border px-4 py-2 text-sm font-medium tabular-nums ${focus} ${count === value ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-600"}`}
+                    className={`min-w-14 rounded-full border px-4 py-2 text-base font-medium tabular-nums ${focus} ${count === value ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:border-emerald-600"}`}
                   >
                     {formatNumber(value, lang)}
                   </button>
                 ))}
               </div>
               {count === null && (
-                <p id="pricing-count-error" className="mt-3 text-sm text-rose-700">
+                <p id="pricing-count-error" className="mt-3 text-base text-rose-700">
                   {t.enterCount}
                 </p>
               )}
@@ -285,7 +291,7 @@ export default function PricingSection() {
             >
               {match ? (
                 <>
-                  <h3 className="text-sm font-semibold text-emerald-950">
+                  <h3 className="text-base font-semibold text-emerald-950">
                     {t.quote(lang === "bn" ? match.nameBn || match.name : match.name)}
                   </h3>
                   <dl className="mt-3 grid gap-4 sm:grid-cols-3">
@@ -298,17 +304,17 @@ export default function PricingSection() {
                       ],
                     ].map(([label, value]) => (
                       <div key={label}>
-                        <dt className="text-xs text-emerald-900">{label}</dt>
-                        <dd className="mt-1 text-xl font-semibold tabular-nums text-emerald-950">
+                        <dt className="text-sm text-emerald-900">{label}</dt>
+                        <dd className="mt-1 text-2xl font-semibold tabular-nums text-emerald-950">
                           {value}
                         </dd>
                       </div>
                     ))}
                   </dl>
-                  <p className="mt-2 text-xs text-emerald-900">{t.perStudentHint}</p>
+                  <p className="mt-2 text-sm text-emerald-900">{t.perStudentHint}</p>
                 </>
               ) : (
-                <p className="text-sm leading-7 text-emerald-950">
+                <p className="text-base leading-7 text-emerald-950">
                   {count === null ? t.enterCount : t.custom}
                 </p>
               )}
@@ -328,11 +334,11 @@ export default function PricingSection() {
                       type="button"
                       aria-pressed={index === activeGroup}
                       onClick={() => setManualGroup(index)}
-                      className={`rounded-xl border px-4 py-2 text-center text-sm ${focus} ${index === activeGroup ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700"}`}
+                      className={`rounded-xl border px-4 py-2 text-center text-base ${focus} ${index === activeGroup ? "border-slate-900 bg-slate-900 text-white" : "border-slate-200 bg-white text-slate-700"}`}
                     >
                       <span className="block font-medium">{page.label}</span>
                       <span
-                        className={`mt-0.5 block text-xs tabular-nums ${index === activeGroup ? "text-slate-200" : "text-slate-500"}`}
+                        className={`mt-0.5 block text-sm tabular-nums ${index === activeGroup ? "text-slate-200" : "text-slate-500"}`}
                       >
                         {grouped
                           ? t.planCount(formatNumber(page.plans.length, lang))
@@ -349,16 +355,15 @@ export default function PricingSection() {
 
             {custom ? (
               <div className="mx-auto my-7 max-w-lg rounded-2xl border-2 border-emerald-700 bg-white p-8 shadow-sm">
-                <h3 className="text-2xl font-semibold text-slate-900">{t.custom}</h3>
-                <p className="mt-4 text-sm leading-7 text-slate-600">
+                <h3 className="text-3xl font-semibold text-slate-900">{t.custom}</h3>
+                <p className="mt-4 text-base leading-7 text-slate-600">
                   {count !== null && count > data.maxPlanStudents
                     ? t.customBody(formatNumber(data.maxPlanStudents, lang))
                     : t.noFittingPlan}
                 </p>
                 <a
-                  href="#demo"
-                  onClick={() => chooseDemo({ planId: null, studentCount: count, custom: true })}
-                  className={`mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-sm font-semibold text-white ${focus}`}
+                  href={demoHref({ plan: "custom", students: count })}
+                  className={`mt-6 inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-5 py-3 text-base font-semibold text-white ${focus}`}
                 >
                   {t.customContact}
                   <ArrowRight size={16} aria-hidden="true" />
@@ -382,7 +387,7 @@ export default function PricingSection() {
                     >
                       {selected && (
                         <span
-                          className="absolute -top-3 start-4 z-10 rounded-full px-3 py-1 text-xs font-semibold"
+                          className="absolute -top-3 start-4 z-10 rounded-full px-3 py-1 text-sm font-semibold"
                           style={{ backgroundColor: accent, color: readableAccentText(accent) }}
                         >
                           {t.recommended}
@@ -390,11 +395,8 @@ export default function PricingSection() {
                       )}
                       <PlanCard
                         plan={plan}
-                        href="#demo"
+                        href={demoHref({ plan: plan.id, students: count })}
                         ctaLabel={t.contact}
-                        onSelect={() =>
-                          chooseDemo({ planId: plan.id, studentCount: count, custom: false })
-                        }
                       />
                     </div>
                   );
@@ -405,19 +407,18 @@ export default function PricingSection() {
             {websitePlans.length > 0 && (
               <section aria-labelledby="pricing-website-heading" className="mt-10">
                 <div className="mx-auto mb-4 max-w-2xl text-center">
-                  <h3 id="pricing-website-heading" className="text-xl font-semibold text-slate-900">
+                  <h3 id="pricing-website-heading" className="text-2xl font-semibold text-slate-900">
                     {t.websitePlansTitle}
                   </h3>
-                  <p className="mt-2 text-sm leading-6 text-slate-600">{t.websitePlansBody}</p>
+                  <p className="mt-2 text-base leading-6 text-slate-600">{t.websitePlansBody}</p>
                 </div>
                 <div className={rowClass}>
                   {websitePlans.map((plan) => (
                     <div key={plan.id} data-plan-id={plan.id} className={cardClass}>
                       <PlanCard
                         plan={plan}
-                        href="#demo"
+                        href={demoHref({ plan: plan.id })}
                         ctaLabel={t.contact}
-                        onSelect={() => chooseDemo({ planId: plan.id, studentCount: null, custom: false })}
                       />
                     </div>
                   ))}
@@ -427,8 +428,8 @@ export default function PricingSection() {
 
             <div className="mt-7 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white px-5 sm:px-6">
               <div className="py-5">
-                <h3 className="text-sm font-semibold text-slate-900">{t.included}</h3>
-                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-700">
+                <h3 className="text-base font-semibold text-slate-900">{t.included}</h3>
+                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-base text-slate-700">
                   {data.includes.map((item) => (
                     <li key={item.en} className="flex items-center gap-2">
                       <CheckCircle2
@@ -442,8 +443,8 @@ export default function PricingSection() {
                 </ul>
               </div>
               <div className="py-5">
-                <h3 className="text-sm font-semibold text-slate-900">{t.excluded}</h3>
-                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-sm text-slate-700">
+                <h3 className="text-base font-semibold text-slate-900">{t.excluded}</h3>
+                <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-3 text-base text-slate-700">
                   {data.excludes.map((item) => (
                     <li key={item.en} className="flex items-center gap-2">
                       <XCircle size={17} className="shrink-0 text-slate-500" aria-hidden="true" />
@@ -451,7 +452,7 @@ export default function PricingSection() {
                     </li>
                   ))}
                 </ul>
-                <p className="mt-4 text-xs leading-6 text-slate-600">
+                <p className="mt-4 text-sm leading-6 text-slate-600">
                   {t.domainPrice(
                     money(data.customDomain.firstYear),
                     money(data.customDomain.renewal),
@@ -467,10 +468,10 @@ export default function PricingSection() {
                 aria-hidden="true"
               />
               <div>
-                <h3 className="text-sm font-semibold text-emerald-950">
+                <h3 className="text-base font-semibold text-emerald-950">
                   {t.refundTitle(formatNumber(data.refundDays, lang))}
                 </h3>
-                <p className="mt-2 text-sm leading-6 text-emerald-900">{t.refundBody}</p>
+                <p className="mt-2 text-base leading-6 text-emerald-900">{t.refundBody}</p>
               </div>
             </div>
           </>

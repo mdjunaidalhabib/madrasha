@@ -249,6 +249,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "students/admission/bulk|CREATE", bn: "একাধিক {{student}} একসাথে (বাল্ক) ভর্তি করা হয়েছে", en: "{{student}}s bulk admitted" },
   { key: "students/bulk-update|CREATE", bn: "একাধিক {{student}}র তথ্য একসাথে আপডেট করা হয়েছে", en: "{{student}}s bulk updated" },
   { key: "students/approve|UPDATE", bn: "{{student}}র ভর্তি অনুমোদন করা হয়েছে", en: "{{student}} admission approved" },
+  { key: "students/admission-type|UPDATE", bn: "{{student}}র ভর্তির ধরন (নতুন/পুরাতন) বদলানো হয়েছে", en: "{{student}} admission type (new/existing) changed" },
   { key: "students/reject|UPDATE", bn: "{{student}}র ভর্তি বাতিল করা হয়েছে", en: "{{student}} admission rejected" },
   {
     key: "students/reapprove|UPDATE",

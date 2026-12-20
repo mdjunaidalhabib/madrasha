@@ -10,6 +10,9 @@ const landingEntries = [
   "index.html",
   "src/features/landing/RootRoute.tsx",
   "src/features/landing/PlatformLandingPage.tsx",
+  // Ad landing page: must stay as light as the main landing page.
+  "src/features/landing/DemoBookingPage.tsx",
+  "src/features/landing/PlatformPricingPage.tsx",
 ];
 const tenantEntries = [
   "src/features/website/PublicWebsitePage.tsx",

@@ -7,6 +7,11 @@ const GuardianRoute = lazy(() => import("../layouts/GuardianRoute"));
 // Website-only packages have no guardian portal; this gate shows a notice.
 const GuardianServiceGate = lazy(() => import("../features/guardian/GuardianServiceGate"));
 const RootRoute = lazy(() => import("../features/landing/RootRoute"));
+// EMS site pages besides "/": pricing, ad landing page (/demo) + its thank-you page; EMS host only.
+const PlatformPageGate = lazy(() => import("../features/landing/PlatformPageGate"));
+const PlatformPricingPage = lazy(() => import("../features/landing/PlatformPricingPage"));
+const DemoBookingPage = lazy(() => import("../features/landing/DemoBookingPage"));
+const DemoThankYouPage = lazy(() => import("../features/landing/DemoThankYouPage"));
 const CustomDomainTenantGate = lazy(() => import("../features/landing/CustomDomainTenantGate"));
 const PublicWebsitePage = lazy(() => import("../features/website/PublicWebsitePage"));
 
@@ -54,7 +59,12 @@ const guardianPortalChildren = () => [
 
 export const router = createBrowserRouter([
   { path: "/", element: withSuspense(<RootRoute />) },
-  { path: "/demo", element: <Navigate to="/" replace /> },
+  { path: "/pricing", element: withSuspense(<PlatformPageGate><PlatformPricingPage /></PlatformPageGate>) },
+  { path: "/demo", element: withSuspense(<PlatformPageGate><DemoBookingPage /></PlatformPageGate>) },
+  {
+    path: "/demo/thank-you",
+    element: withSuspense(<PlatformPageGate><DemoThankYouPage /></PlatformPageGate>),
+  },
 
   { path: "/m/:madrasaSlug", element: withSuspense(<PublicWebsitePage />) },
   { path: "/m/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },

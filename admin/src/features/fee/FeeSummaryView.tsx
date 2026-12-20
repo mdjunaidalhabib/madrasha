@@ -58,7 +58,7 @@ export default function FeeSummaryView({
     return (
       <span
         key={column.key}
-        className="inline-flex items-baseline gap-1 rounded-md border border-gray-200 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+        className="inline-flex items-baseline gap-1 rounded-md bg-gray-100 px-2 py-1 text-sm dark:bg-slate-800"
       >
         <span className="text-gray-600 dark:text-slate-400">{column.name}</span>
         {cell.state === "exempt" ? (
@@ -78,8 +78,8 @@ export default function FeeSummaryView({
     );
   };
 
-  const line = (session: Session, classId: number | null) => {
-    const cells = columns.map((col) => ({ col, cell: resolveCell(index, session.id, classId, col.key) }));
+  const line = (session: Session, classId: number | null, divisionId?: number | null) => {
+    const cells = columns.map((col) => ({ col, cell: resolveCell(index, session.id, classId, col.key, divisionId) }));
     const shown = cells.filter(({ cell }) => cell.effective || cell.state === "exempt");
     const { monthly, once } = rowTotals(cells.map(({ cell }) => cell));
     return { shown, monthly, once };
@@ -112,7 +112,7 @@ export default function FeeSummaryView({
         <select
           value={sessionName}
           onChange={(e) => setSessionName(e.target.value)}
-          className="h-9 rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+          className="h-9 min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2.5 text-sm text-gray-800 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:flex-none"
         >
           {sessionNames(sessions).map((name) => (
             <option key={name} value={name}>
@@ -161,7 +161,7 @@ export default function FeeSummaryView({
                     ) : (
                       <ul className="divide-y divide-gray-100 dark:divide-slate-800">
                         {division.classes.map((cl) => {
-                          const info = line(bucket.session, cl.classId);
+                          const info = line(bucket.session, cl.classId, division.id);
                           return (
                             <li key={cl.classId} className="flex flex-col gap-2 px-3 py-2.5 sm:flex-row sm:items-center">
                               <span className="shrink-0 text-sm font-semibold text-gray-800 dark:text-slate-200 sm:w-44">{cl.name}</span>

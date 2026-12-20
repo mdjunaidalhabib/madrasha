@@ -2,18 +2,17 @@ import { useEffect, useRef } from "react";
 import { ArrowRight, GraduationCap, X } from "lucide-react";
 import { LanguageSwitcher, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { BRAND_NAME, landingText } from "./landing.text";
+import { DEMO_PATH } from "./demo-link";
 
 export default function LandingMobileMenu({
   open,
   onClose,
   links,
-  activeSection,
   adminUrl,
 }: {
   open: boolean;
   onClose: () => void;
-  links: { href: string; label: string }[];
-  activeSection: string;
+  links: { href: string; label: string; active: boolean }[];
   adminUrl: string;
 }) {
   const t = useText(landingText);
@@ -102,8 +101,8 @@ export default function LandingMobileMenu({
               <GraduationCap size={22} aria-hidden="true" />
             </span>
             <div>
-              <p className="text-xl font-bold">{BRAND_NAME}</p>
-              <p className="mt-0.5 text-[11px] text-slate-400">{t.menuLabel}</p>
+              <p className="text-2xl font-bold">{BRAND_NAME}</p>
+              <p className="mt-0.5 text-xs text-slate-400">{t.menuLabel}</p>
             </div>
           </div>
           <button
@@ -120,7 +119,7 @@ export default function LandingMobileMenu({
           className={`flex-1 space-y-1 overflow-y-auto px-4 py-5 font-medium ${lang === "bn" ? "text-lg" : "text-base"}`}
         >
           {links.map((link) => {
-            const active = activeSection === link.href.slice(1);
+            const { active } = link;
             return (
               <a
                 key={link.href}
@@ -140,16 +139,25 @@ export default function LandingMobileMenu({
           })}
         </nav>
         <div className="shrink-0 space-y-5 border-t border-slate-100 bg-slate-50/60 px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5">
-          <a
-            href={adminUrl}
-            onClick={onClose}
-            className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
-          >
-            {t.goToAdmin}
-            <ArrowRight size={16} aria-hidden="true" />
-          </a>
+          <div className="space-y-2.5">
+            <a
+              href={DEMO_PATH}
+              onClick={onClose}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-base font-semibold text-white hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            >
+              {t.bookDemo}
+              <ArrowRight size={16} aria-hidden="true" className="rtl:rotate-180" />
+            </a>
+            <a
+              href={adminUrl}
+              onClick={onClose}
+              className="flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-base font-semibold text-slate-700 hover:border-emerald-300 hover:text-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 focus-visible:ring-offset-2"
+            >
+              {t.goToAdmin}
+            </a>
+          </div>
           <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-medium text-slate-500">{t.languageLabel}</span>
+            <span className="text-sm font-medium text-slate-500">{t.languageLabel}</span>
             <LanguageSwitcher dropUp />
           </div>
         </div>

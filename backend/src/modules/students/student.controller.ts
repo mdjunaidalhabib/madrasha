@@ -403,6 +403,15 @@ export const approveAdmission = async (req: Request, res: Response) => {
   }
 };
 
+export const setAdmissionType = async (req: Request, res: Response) => {
+  try {
+    const data = await studentService.setAdmissionType(Number(req.params.id), req.tenant?.madrasa_id, req.body?.admission_type);
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithError(res, error, "SET ADMISSION TYPE ERROR:");
+  }
+};
+
 export const rejectAdmission = async (req: Request, res: Response) => {
   try {
     const madrasaId = req.tenant?.madrasa_id;

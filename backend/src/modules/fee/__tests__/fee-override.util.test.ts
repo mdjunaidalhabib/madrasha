@@ -5,10 +5,11 @@ const row = (
   id: number,
   classId: number | null,
   feeType: string,
-  opts: { examId?: number | null; isActive?: boolean; name?: string } = {},
+  opts: { examId?: number | null; isActive?: boolean; name?: string; divisionId?: number | null } = {},
 ) => ({
   id,
   classId,
+  divisionId: opts.divisionId ?? null,
   feeType,
   name: opts.name ?? feeType,
   examId: opts.examId ?? null,
@@ -16,6 +17,24 @@ const row = (
 });
 
 describe("pickMostSpecificStructures (সাধারণ বনাম নির্দিষ্ট শ্রেণির ফি)", () => {
+  it("বিভাগ fee replaces the general fee, class fee replaces both", () => {
+    const general = row(1, null, "ভর্তি ফি");
+    const division = row(2, null, "ভর্তি ফি", { divisionId: 3 });
+    const own = row(3, 7, "ভর্তি ফি");
+    expect(pickMostSpecificStructures([general, division]).map((r) => r.id)).toEqual([2]);
+    const out = pickMostSpecificStructures([general, division, own]);
+    expect(out.map((r) => r.id)).toEqual([3]);
+    expect(out[0].siblingIds.sort()).toEqual([1, 2]);
+  });
+
+  it("a switched-off বিভাগ fee falls back to the general fee", () => {
+    const out = pickMostSpecificStructures([
+      row(1, null, "ভর্তি ফি"),
+      row(2, null, "ভর্তি ফি", { divisionId: 3, isActive: false }),
+    ]);
+    expect(out.map((r) => r.id)).toEqual([1]);
+  });
+
   it("class-specific fee replaces the general fee of the same fee", () => {
     const out = pickMostSpecificStructures([row(1, null, "ভর্তি ফি"), row(2, 7, "ভর্তি ফি")]);
     expect(out.map((r) => r.id)).toEqual([2]);

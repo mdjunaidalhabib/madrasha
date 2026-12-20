@@ -20,13 +20,22 @@ export const feeStructureApi = {
   list: (params?: { class_id?: number; session_id?: number; academic_year?: string }) =>
     api.get("/fee-structures", { params }),
   /** এই ফি-র কয়টা পুরো অপরিশোধিত ইনভয়েস আছে - সিঙ্ক অপশন দেখাবে কিনা। */
-  syncableCount: (params: { session_id: number; name: string; fee_type: string; exam_id?: number | null; class_id?: number | null }) =>
+  syncableCount: (params: {
+    session_id: number;
+    name: string;
+    fee_type: string;
+    exam_id?: number | null;
+    class_id?: number | null;
+    division_id?: number | null;
+  }) =>
     api.get<{ success: boolean; data: { count: number } }>("/fee-structures/syncable-count", { params }),
   // যুক্ত পরীক্ষা" পিকারের জন্য - fee.read দিয়েই কাজ করে, exam.read লাগে না
   // (দেখুন backend FeeRepository.findExamsForTenant)।
   listExams: () => api.get("/fee-structures/exams"),
   create: (payload: {
     class_id?: number;
+    /** শ্রেণি ছাড়া: শুধু এই বিভাগের সব শ্রেণির ফি (খালি = সব বিভাগ)। */
+    division_id?: number;
     name: string;
     amount: number;
     frequency: FeeFrequency;
@@ -174,8 +183,12 @@ export interface FeeCategoryItem {
   isAdmissionType: boolean;
   isSessionCharge?: boolean;
   /** সিস্টেম ফি ধরণ (ভর্তি / সেশন চার্জ / পরীক্ষার ফি) - নিয়ম সফটওয়্যার চালায়;
-   * নাম বদলানো বা ডিলিট করা যায় না, শুধু চালু/বন্ধ। */
+   * ডিলিট করা যায় না, শুধু চালু/বন্ধ। */
   isSystem?: boolean;
+  /** নাম বদলানো যায় কিনা - পরীক্ষার ফি ছাড়া সব (backend canRenameFeeCategory)। */
+  canRename?: boolean;
+  /** ADMISSION_FORM / ADMISSION_FEE / SESSION_CHARGE / EXAM_FEE, null = নিজের ফি ধরণ. */
+  systemKey?: string | null;
   sortOrder: number;
   isActive: boolean;
 }

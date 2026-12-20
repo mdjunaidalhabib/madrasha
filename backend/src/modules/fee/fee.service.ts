@@ -32,7 +32,7 @@ import {
   PAYMENT_METHOD_TYPES,
 } from "./fee.constants";
 import { t } from "../../shared/i18n";
-import { pickMostSpecificStructures, planInvoiceSync } from "./fee-override.util";
+import { feeScopeLevel, pickMostSpecificStructures, planInvoiceSync } from "./fee-override.util";
 import { FeeCopyPlan, planSessionFeeCopy, sourceNames } from "./fee-copy-plan";
 import { resolveInvoiceSessionId } from "./carry-forward.util";
 
@@ -47,6 +47,11 @@ export const isSystemFeeCategory = (cat: {
   isAdmissionType: boolean;
   isSessionCharge: boolean;
 }): boolean => cat.isAdmissionType || cat.isSessionCharge || cat.name === EXAM_FEE_CATEGORY_NAME;
+
+/** পরীক্ষার ফি is matched by its fixed name all over (exam fee sync, bulk
+ * collect), so it is the one system ফি ধরণ whose name stays locked. */
+export const canRenameFeeCategory = (cat: { name: string; systemKey?: string | null }) =>
+  cat.systemKey !== "EXAM_FEE" && cat.name !== EXAM_FEE_CATEGORY_NAME;
 
 const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string): never => {
   logger.error(logTag, err);
@@ -327,6 +332,22 @@ export class FeeService {
     return id;
   }
 
+  /** Where a fee row applies: one class, one বিভাগ (every class of it), or
+   * general (both null). A class row never carries a divisionId. */
+  private async resolveScope(
+    madrasaId: number,
+    classValue: unknown,
+    divisionValue: unknown,
+  ): Promise<{ classId: number | null; divisionId: number | null }> {
+    const classId = !isEmpty(classValue) && Number(classValue) > 0 ? Number(classValue) : null;
+    if (classId != null) return { classId, divisionId: null };
+    const divisionId = !isEmpty(divisionValue) && Number(divisionValue) > 0 ? Number(divisionValue) : null;
+    if (divisionId != null && !(await this.repository.findTenantDivisionIds(madrasaId)).includes(divisionId)) {
+      throw new BadRequestError(t({ bn: "নির্বাচিত বিভাগ খুঁজে পাওয়া যায়নি", en: "The selected division was not found" }));
+    }
+    return { classId: null, divisionId };
+  }
+
   async createStructure(madrasaId: number, dto: CreateFeeStructureRequestDto) {
     if (isEmpty(dto.name) || isEmpty(dto.amount) || isEmpty(dto.frequency)) {
       throw new BadRequestError(t({ bn: "নাম, পরিমাণ ও ফ্রিকোয়েন্সি আবশ্যক", en: "name, amount and frequency are required" }));
@@ -334,7 +355,9 @@ export class FeeService {
     if (!FEE_FREQUENCIES.includes(dto.frequency as any)) {
       throw new BadRequestError(t({ bn: "frequency অবশ্যই ONE_TIME, MONTHLY অথবা YEARLY হতে হবে", en: "frequency must be ONE_TIME, MONTHLY or YEARLY" }));
     }
-    const amount = toAmount(dto.amount, "amount", !isEmpty(dto.class_id) && Number(dto.class_id) > 0);
+    const scope = await this.resolveScope(madrasaId, dto.class_id, dto.division_id);
+    // ৳0 = "প্রযোজ্য নয়" - only on a class or বিভাগ row (it replaces a wider fee).
+    const amount = toAmount(dto.amount, "amount", scope.classId != null || scope.divisionId != null);
     const fromMonth = parseFromMonth(dto.from_month);
     const session = await this.resolveSession(madrasaId, dto);
     const examId = await this.resolveExamId(madrasaId, dto.exam_id);
@@ -342,7 +365,8 @@ export class FeeService {
     let created: { id: number };
     try {
       created = await this.repository.createStructure(madrasaId, {
-        classId: dto.class_id ? Number(dto.class_id) : null,
+        classId: scope.classId,
+        divisionId: scope.divisionId,
         name: String(dto.name).trim(),
         amount,
         frequency: dto.frequency,
@@ -365,10 +389,19 @@ export class FeeService {
 
     const data: Record<string, unknown> = {};
     if (dto.name !== undefined) data.name = String(dto.name).trim();
-    if (dto.class_id !== undefined) data.classId = dto.class_id ? Number(dto.class_id) : null;
+    if (dto.class_id !== undefined || dto.division_id !== undefined) {
+      const scope = await this.resolveScope(
+        madrasaId,
+        dto.class_id !== undefined ? dto.class_id : current.classId,
+        dto.division_id !== undefined ? dto.division_id : current.divisionId,
+      );
+      data.classId = scope.classId;
+      data.divisionId = scope.divisionId;
+    }
     if (dto.amount !== undefined) {
       const classId = data.classId !== undefined ? data.classId : current.classId;
-      data.amount = toAmount(dto.amount, "amount", classId != null);
+      const divisionId = data.divisionId !== undefined ? data.divisionId : current.divisionId;
+      data.amount = toAmount(dto.amount, "amount", classId != null || divisionId != null);
     }
     if (dto.is_active !== undefined) data.isActive = Boolean(dto.is_active);
     if (dto.frequency !== undefined) {
@@ -428,14 +461,38 @@ export class FeeService {
    * fromMonth limits MONTHLY invoices to that month onward; one-time/yearly
    * invoices are always included. Paid/partly-paid invoices are never
    * touched - collected money and receipts stay exactly as they were. */
+  /** Which students' invoices one row of a fee key speaks for:
+   *  - class row: that class;
+   *  - বিভাগ row: the classes of that বিভাগ, minus classes with their own
+   *    active row;
+   *  - general row: every class, minus classes with their own active row and
+   *    বিভাগ with an active বিভাগ row. */
+  private syncScope(
+    keyRows: Array<{ classId: number | null; divisionId: number | null; isActive: boolean }>,
+    scope: { classId: number | null; divisionId: number | null },
+  ) {
+    if (scope.classId != null) return { classId: scope.classId };
+    const excludeClassIds = keyRows.filter((r) => r.classId != null && r.isActive).map((r) => r.classId as number);
+    if (scope.divisionId != null) return { divisionId: scope.divisionId, excludeClassIds };
+    const excludeDivisionIds = keyRows
+      .filter((r) => r.classId == null && r.divisionId != null && r.isActive)
+      .map((r) => r.divisionId as number);
+    return { excludeClassIds, excludeDivisionIds };
+  }
+
   /** How many invoices "অপরিশোধিত ইনভয়েসও আপডেট করুন" could touch for this
    * fee key in this scope - the admin shows that checkbox only when > 0.
-   * Same scope rule as syncUnpaidInvoices: a class row looks at that class
-   * only; a general row skips classes that have their own active row.
-   * Read-only. */
+   * Same scope rule as syncUnpaidInvoices (see syncScope). Read-only. */
   async countSyncableInvoices(
     madrasaId: number,
-    query: { session_id?: unknown; name?: unknown; fee_type?: unknown; exam_id?: unknown; class_id?: unknown },
+    query: {
+      session_id?: unknown;
+      name?: unknown;
+      fee_type?: unknown;
+      exam_id?: unknown;
+      class_id?: unknown;
+      division_id?: unknown;
+    },
   ) {
     const sessionId = Number(query.session_id);
     const name = String(query.name ?? "").trim();
@@ -443,19 +500,15 @@ export class FeeService {
     if (!Number.isInteger(sessionId) || sessionId <= 0 || !name || !feeType) return { count: 0 };
     const examId = query.exam_id != null && query.exam_id !== "" ? Number(query.exam_id) : null;
     const classId = query.class_id != null && query.class_id !== "" ? Number(query.class_id) : null;
+    const divisionId =
+      classId == null && query.division_id != null && query.division_id !== "" ? Number(query.division_id) : null;
 
     const keyRows = await this.repository.findStructuresForKey(madrasaId, sessionId, { name, feeType, examId });
     if (!keyRows.length) return { count: 0 };
     const invoices = await this.repository.findSyncableInvoices(
       madrasaId,
       keyRows.map((r) => r.id),
-      {
-        classId: classId ?? undefined,
-        excludeClassIds:
-          classId != null
-            ? undefined
-            : keyRows.filter((r) => r.classId != null && r.isActive).map((r) => r.classId as number),
-      },
+      this.syncScope(keyRows, { classId, divisionId }),
     );
     return { count: invoices.length };
   }
@@ -464,22 +517,28 @@ export class FeeService {
     const none = { updated: 0, removed: 0 };
     const structure = await this.repository.findStructureForTenant(structureId, madrasaId);
     if (!structure) return none;
-    const isSpecific = structure.classId != null;
-    if (!isSpecific && !structure.isActive) return none;
+    const level = feeScopeLevel(structure);
+    if (level === 0 && !structure.isActive) return none;
 
     const keyRows = await this.repository.findStructuresForKey(madrasaId, structure.sessionId, structure);
-    const target = structure.isActive
-      ? structure
-      : (keyRows.find((r) => r.classId == null && r.isActive) ?? null);
+    // A class/বিভাগ row switched off falls back to the next wider active row:
+    // class → its বিভাগ's row → general; বিভাগ → general.
+    const general = keyRows.find((r) => r.classId == null && r.divisionId == null && r.isActive) ?? null;
+    let target: { id: number; name: string; amount: unknown } | null = structure.isActive ? structure : general;
+    if (!structure.isActive && level === 2) {
+      const classDivisionId = await this.repository.findClassDivisionId(structure.classId as number);
+      const ofDivision =
+        classDivisionId != null
+          ? keyRows.find((r) => r.classId == null && r.divisionId === classDivisionId && r.isActive)
+          : undefined;
+      target = ofDivision ?? general;
+    }
 
     const invoices = await this.repository.findSyncableInvoices(
       madrasaId,
       keyRows.map((r) => r.id),
       {
-        classId: structure.classId ?? undefined,
-        excludeClassIds: isSpecific
-          ? undefined
-          : keyRows.filter((r) => r.classId != null && r.isActive).map((r) => r.classId as number),
+        ...this.syncScope(keyRows, structure),
         fromMonth: structure.frequency === "MONTHLY" ? fromMonth : undefined,
       },
     );
@@ -593,7 +652,7 @@ export class FeeService {
       if (count === 0) await this.repository.seedDefaultCategories(madrasaId);
       else await this.repository.ensureSessionChargeCategory(madrasaId);
       const rows = await this.repository.findCategories(madrasaId);
-      return rows.map((row) => ({ ...row, isSystem: isSystemFeeCategory(row) }));
+      return rows.map((row) => ({ ...row, isSystem: isSystemFeeCategory(row), canRename: canRenameFeeCategory(row) }));
     } catch (err) {
       return friendlyFailure("getFeeCategories error:", err, t({ bn: "ফি ধরণ লোড করা যায়নি", en: "Failed to load fee categories" }));
     }
@@ -601,9 +660,13 @@ export class FeeService {
 
   /** Drops the fee structures this student must not be billed for (ফি ধরণ
    * flags are DB-driven, never hardcoded names):
-   *  - ভর্তি-ধরণের ফি: only a student admitted into this session pays it; a
-   *    student carried in by প্রমোশন (promoted/retained) never does.
-   *  - সেশন চার্জ: billed only to a student carried in by প্রমোশন. Switching
+   *  - ভর্তি-ধরণের ফি (নতুন ভর্তি ফি): only a NEW student admitted into this
+   *    session pays it; a পুরাতন student never does.
+   *  - সেশন চার্জ (পুরাতন ভর্তি ফি): billed only to a পুরাতন student - carried
+   *    in by প্রমোশন, or re-admitted (পুনঃভর্তি) into this session, see
+   *    FeeRepository.findContinuingKind.
+   *  - ভর্তি ফরম (system key ADMISSION_FORM): a new student and a পুনঃভর্তি
+   *    student pay it; a promoted student does not. Switching
    *    the "সেশন চার্জ" ফি ধরণ off also switches its fee structures off
    *    (see updateCategory), so students then move up with no charge at all.
    * Promotion history is only looked up when such a fee is present. */
@@ -624,8 +687,12 @@ export class FeeService {
     const hasSessionCharge = structures.some((s) => sessionCharge.has(s.feeType));
     if (!hasAdmission && !hasSessionCharge) return structures;
 
-    const carried = await this.repository.wasCarriedIntoSession(madrasaId, studentId, sessionName);
-    return structures.filter((s) => (carried ? !admission.has(s.feeType) : !sessionCharge.has(s.feeType)));
+    const kind = await this.repository.findContinuingKind(madrasaId, studentId, sessionName);
+    if (kind == null) return structures.filter((s) => !sessionCharge.has(s.feeType));
+    // পুনঃভর্তি ছাত্র নতুন করে ভর্তি ফরম পূরণ করে, তাই ভর্তি ফরম ফি দেয়;
+    // প্রমোশনের ছাত্র দেয় না।
+    const formNames = kind === "readmitted" ? new Set(await this.repository.findAdmissionFormCategoryNames(madrasaId)) : null;
+    return structures.filter((s) => !admission.has(s.feeType) || (formNames?.has(s.feeType) ?? false));
   }
 
   /** Active category names flagged isAdmissionType - replaces the old
@@ -645,6 +712,7 @@ export class FeeService {
   async createCategory(madrasaId: number, dto: CreateFeeCategoryRequestDto) {
     const name = String(dto.name || "").trim();
     if (!name) throw new BadRequestError(t({ bn: "নাম দিন", en: "Enter a name" }));
+    await this.assertCategoryNameFree(madrasaId, name);
 
     try {
       const sortOrder = await this.repository.nextCategorySortOrder(madrasaId);
@@ -667,38 +735,47 @@ export class FeeService {
   async updateCategory(id: number, madrasaId: number, dto: UpdateFeeCategoryRequestDto) {
     const existing = await this.repository.findCategoryForTenant(id, madrasaId);
     if (!existing) throw new NotFoundError(t({ bn: "ফি ধরণ পাওয়া যায়নি", en: "Fee category not found" }));
-    const isSystem = isSystemFeeCategory(existing);
-
     const data: Record<string, unknown> = {};
+    let newName: string | null = null;
     if (dto.name !== undefined) {
       const name = String(dto.name).trim();
       if (!name) throw new BadRequestError(t({ bn: "নাম দিন", en: "Enter a name" }));
-      if (isSystem) {
-        if (name !== existing.name.trim()) {
-          throw new BadRequestError(t({ bn: "এটা সিস্টেম ফি ধরণ — নাম বদলানো যায় না, শুধু চালু/বন্ধ করা যায়", en: "This is a system fee type — it can't be renamed, only switched on/off" }));
+      if (name !== existing.name) {
+        if (!canRenameFeeCategory(existing)) {
+          throw new BadRequestError(t({ bn: "পরীক্ষার ফি-র নাম বদলানো যায় না, শুধু চালু/বন্ধ করা যায়", en: "The exam fee type can't be renamed, only switched on/off" }));
         }
-      } else {
-        data.name = name;
+        await this.assertCategoryNameFree(madrasaId, name, id);
+        newName = name;
       }
     }
     if (dto.sort_order !== undefined) data.sortOrder = Number(dto.sort_order);
     if (dto.is_active !== undefined) data.isActive = Boolean(dto.is_active);
-    if (!Object.keys(data).length) throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
+    if (!Object.keys(data).length && newName == null) {
+      throw new BadRequestError(t({ bn: "আপডেট করার মতো কোনো সঠিক তথ্য নেই", en: "No valid data to update" }));
+    }
 
     try {
-      await this.repository.updateCategory(id, data);
+      // নাম বদল: ফি কাঠামো ও অপরিশোধিত ইনভয়েসও একসাথে (billing rules match by name).
+      if (newName != null) await this.repository.renameCategoryCascade(madrasaId, id, existing.name, newName);
+      if (Object.keys(data).length) await this.repository.updateCategory(id, data);
       // Turning a ফি ধরণ off/on should also stop/resume billing for every
       // FeeStructure already using it - not just hide it from the picklist
       // (see FeeRepository.updateStructuresActiveByFeeType).
       if (data.isActive !== undefined) {
         await this.repository.updateStructuresActiveByFeeType(
           madrasaId,
-          existing.name,
+          newName ?? existing.name,
           data.isActive as boolean,
         );
       }
     } catch (err) {
       return friendlyFailure("updateFeeCategory error:", err, t({ bn: "ফি ধরণ আপডেট করা যায়নি", en: "Failed to update fee category" }));
+    }
+  }
+
+  private async assertCategoryNameFree(madrasaId: number, name: string, excludeId?: number) {
+    if (await this.repository.findCategoryByName(madrasaId, name, excludeId)) {
+      throw new BadRequestError(t({ bn: "এই নামে আরেকটি ফি ধরণ আছে", en: "Another fee type already has this name" }));
     }
   }
 
@@ -895,14 +972,17 @@ export class FeeService {
     if (!student) throw new NotFoundError(t({ bn: "শিক্ষার্থী পাওয়া যায়নি", en: "Student not found" }));
 
     const session = await this.repository.findSessionForTenant(madrasaId, student.sessionId);
-    const [structures, admissionNames, discounts] = await Promise.all([
+    const [structures, admissionNames, sessionChargeNames, discounts] = await Promise.all([
       this.repository
         .findActiveStructuresForBilling(madrasaId, student.classId, student.sessionId)
         .then((rows) => this.applyBillingRules(madrasaId, studentId, session?.name ?? student.academicYear, rows)),
       this.repository.findAdmissionCategoryNames(madrasaId),
+      this.repository.findSessionChargeCategoryNames(madrasaId),
       this.repository.findDiscountsForStudent(madrasaId, studentId),
     ]);
-    const admissionTypes = new Set(admissionNames);
+    // ফরমের "ভর্তি ফি" ঘর: নতুন ছাত্রের নতুন ভর্তি ফি, পুনঃভর্তি ছাত্রের পুরাতন
+    // ভর্তি ফি (সেশন চার্জ) - applyBillingRules আগেই অন্যটা বাদ দিয়েছে।
+    const admissionTypes = new Set([...admissionNames, ...sessionChargeNames]);
     const waivedById = new Map(discounts.map((d) => [d.feeStructureId, Number(d.waivedAmount)]));
     const net = (s: { id: number; amount: unknown }) => Math.max(0, Number(s.amount) - (waivedById.get(s.id) ?? 0));
 
@@ -1011,6 +1091,7 @@ export class FeeService {
         plan.rows.map((s) => ({
           madrasaId,
           classId: s.classId,
+          divisionId: s.classId == null ? s.scopeDivisionId : null,
           name: s.name,
           amount: s.amount,
           frequency: s.frequency,
@@ -1089,9 +1170,17 @@ export class FeeService {
         // The rows that will be copied, resolved for this class exactly like
         // findActiveStructuresForBilling (class fee replaces the general one,
         // ৳0 = প্রযোজ্য নয়). Copied rows are never exam-linked.
+        // বিভাগভিত্তিক rows apply only to classes of their বিভাগ.
+        const classDivisionId = copy.rows.some((r) => r.classId == null && r.scopeDivisionId != null)
+          ? await this.repository.findClassDivisionId(group.classId)
+          : null;
         const forClass = copy.rows
-          .filter((r) => r.classId === group.classId || r.classId == null)
-          .map((r, i) => ({ ...r, id: i + 1, isActive: true, examId: null }));
+          .filter(
+            (r) =>
+              r.classId === group.classId ||
+              (r.classId == null && (r.scopeDivisionId == null || r.scopeDivisionId === classDivisionId)),
+          )
+          .map((r, i) => ({ ...r, divisionId: r.scopeDivisionId, id: i + 1, isActive: true, examId: null }));
         const billed = pickMostSpecificStructures(forClass).filter((r) => Number(r.amount) > 0);
         structures = billed;
         copiedFrom = sourceNames(billed) || null;

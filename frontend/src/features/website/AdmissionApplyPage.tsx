@@ -22,6 +22,9 @@ export default function AdmissionApplyPage({ data, slug, homePath }: { data: any
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<AdmissionFormErrors>({});
+  // Already studies here (just never entered in the software) → পুরাতন ভর্তি
+  // ফি; the office re-checks it on পেন্ডিং ভর্তি before approving.
+  const [isOldStudent, setIsOldStudent] = useState(false);
   // The class's default fees, billed immediately on submit (see admitStudent
   // on the backend) - shown as info only, since there's no online payment
   // gateway here; the applicant pays in person at the madrasa office.
@@ -58,7 +61,7 @@ export default function AdmissionApplyPage({ data, slug, homePath }: { data: any
 
     setSubmitting(true);
     try {
-      const res = await submitFullAdmissionApplication(slug, buildAdmissionPayload(form));
+      const res = await submitFullAdmissionApplication(slug, { ...buildAdmissionPayload(form), is_old_student: isOldStudent });
       const invoices = res?.data?.invoices || [];
       setSubmittedInvoices(invoices.map((inv: any) => ({ title: inv.title, amount: Number(inv.amount) })));
       setSuccess(true);
@@ -128,6 +131,22 @@ export default function AdmissionApplyPage({ data, slug, homePath }: { data: any
         ) : (
           <form onSubmit={submit} noValidate className="space-y-4 sm:space-y-6">
             {error && <div role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{error}</div>}
+            <fieldset disabled={submitting} className="rounded-xl border border-gray-200 bg-white p-4">
+              <legend className="px-2 font-semibold">{t.applicantType}</legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {[false, true].map((old) => (
+                  <label
+                    key={String(old)}
+                    className={`flex min-w-0 cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-sm ${isOldStudent === old ? "font-semibold" : "border-gray-300"}`}
+                    style={isOldStudent === old ? { borderColor: accentSolid, color: accentLabel } : undefined}
+                  >
+                    <input type="radio" name="applicantType" checked={isOldStudent === old} onChange={() => setIsOldStudent(old)} />
+                    <span className="min-w-0">{old ? t.applicantOld : t.applicantNew}</span>
+                  </label>
+                ))}
+              </div>
+              {isOldStudent && <p className="mt-2 text-sm text-slate-600">{t.applicantOldHint}</p>}
+            </fieldset>
             <AdmissionFormFields formData={form} setFormData={setForm} errors={fieldErrors} setErrors={setFieldErrors} loadData={loadAdmissionData} loading={submitting} />
             <p className="text-center text-xs text-slate-400" style={{ color: accentLabel }}>{t.requiredNote}</p>
           </form>

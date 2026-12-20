@@ -1,5 +1,11 @@
 import { disablePwaInstall, setPwaManifest } from "@madrasha/shared-ui/src/pwa/pwa";
-import { applyBrandFavicon, logoVersion, platformIconBase, tenantIconBase } from "@madrasha/shared-ui/src/pwa/brandIcons";
+import {
+  applyBrandFavicon,
+  logoVersion,
+  platformIconBase,
+  tenantIconBase,
+  type BrandIconSource,
+} from "@madrasha/shared-ui/src/pwa/brandIcons";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import { resolveDomainToSlug } from "../services/domainResolve";
 import { getPublicBrand } from "../services/publicWebsiteApi";
@@ -8,7 +14,10 @@ import { getText } from "@madrasha/shared-ui/src/i18n";
 import { appText } from "../app/app.text";
 import { guardianPwaText } from "../features/guardian/guardianPwa.text";
 
-const RESERVED = new Set(["", "m", "demo", "admin", "api", "assets", "login", "super-admin", "guardian", "admission", "contact", "results"]);
+// First path segments that are never an institution slug. EMS marketing
+// pages (/demo, /pricing) belong here, or they would be treated as an
+// unknown institution and lose the platform favicon.
+const RESERVED = new Set(["", "m", "demo", "pricing", "admin", "api", "assets", "login", "super-admin", "guardian", "admission", "contact", "results"]);
 const platformTitle = document.title;
 
 /** Both public URL aliases identify the same installed institution app. */
@@ -27,6 +36,9 @@ let lastPathname = "";
 let brandRequest = 0;
 let guardianMode = false;
 let activeBrand: { name?: string | null; slug?: string | null; logo?: string | null } | null = null;
+// Last verified platform favicon: moving between EMS pages keeps it on screen
+// instead of blanking it until /platform-brand answers again.
+let platformIcon: BrandIconSource | null | undefined;
 
 /** Apply only the brand belonging to the current route; ignore late responses. */
 export function setTenantBrand({ name, slug, logo }: { name?: string | null; slug?: string | null; logo?: string | null }) {
@@ -57,7 +69,7 @@ export function setTenantBrand({ name, slug, logo }: { name?: string | null; slu
 }
 
 async function applyPlatformIcons(version: number) {
-  applyBrandFavicon(null);
+  applyBrandFavicon(platformIcon ?? null);
   try {
     const response = await fetch(`${API_BASE_URL}/platform-brand`, { cache: "no-store" });
     if (!response.ok) return;
@@ -65,9 +77,10 @@ async function applyPlatformIcons(version: number) {
     // A late platform response must never overwrite an institution's own icon.
     if (version !== routeVersion) return;
     const logoVersion = body?.data?.version;
-    applyBrandFavicon(typeof logoVersion === "string" && logoVersion
+    platformIcon = typeof logoVersion === "string" && logoVersion
       ? { base: platformIconBase(), version: logoVersion }
-      : null);
+      : null;
+    applyBrandFavicon(platformIcon);
   } catch {
     // Leave the icon blank until the platform's saved logo can be verified.
   }

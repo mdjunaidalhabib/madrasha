@@ -16,22 +16,27 @@ import { feeCategoryText } from "./fee.text";
 import { EXAM_FEE_TYPE_NAME } from "./feeStructure.types";
 
 /* সিস্টেম ফি ধরণ = যেগুলোর বিলের নিয়ম সফটওয়্যার নিজে চালায় (backend
- * applyBillingRules / পরীক্ষার ফি sync)। নাম ধরেই নিয়ম মেলে, তাই এগুলোর নাম
- * বদলানো বা ডিলিট করা যায় না (backend-ও আটকায়) - শুধু চালু/বন্ধ।
+ * applyBillingRules / পরীক্ষার ফি sync)। ডিলিট করা যায় না, শুধু চালু/বন্ধ।
+ * নাম বদলানো যায় (পরীক্ষার ফি ছাড়া) - backend সব ফি কাঠামো ও অপরিশোধিত
+ * ইনভয়েসেও নতুন নাম বসায়, তাই নিয়ম ভাঙে না।
  * বাকি সব "আপনার ফি ধরণ" - প্রতি সেশনে সবার কাছে নেওয়া হয়। */
-type SystemRule = "admission" | "promotion" | "exam";
+type SystemRule = "admission" | "form" | "promotion" | "exam";
 
 const systemRuleOf = (cat: FeeCategoryItem): SystemRule | null => {
   if (cat.name === EXAM_FEE_TYPE_NAME) return "exam";
+  // ভর্তি ফরম: new AND পুনঃভর্তি students pay it (backend applyBillingRules).
+  if (cat.systemKey === "ADMISSION_FORM") return "form";
   if (cat.isAdmissionType) return "admission";
   if (cat.isSessionCharge) return "promotion";
   return null;
 };
 
 const isSystemCategory = (cat: FeeCategoryItem) => cat.isSystem ?? systemRuleOf(cat) !== null;
+const canRenameCategory = (cat: FeeCategoryItem) => cat.canRename ?? cat.name !== EXAM_FEE_TYPE_NAME;
 
 const RULE_STYLE: Record<SystemRule, string> = {
   admission: "bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300",
+  form: "bg-sky-50 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
   promotion: "bg-violet-50 text-violet-700 dark:bg-violet-950/40 dark:text-violet-300",
   exam: "bg-purple-50 text-purple-700 dark:bg-purple-950/40 dark:text-purple-300",
 };
@@ -108,6 +113,10 @@ const FeeCategorySettingsPage = () => {
       useToastStore.getState().show(getText(feeCategoryText).enterName, "error");
       return;
     }
+    if (name === category.name) {
+      cancelEdit();
+      return;
+    }
     try {
       setSavingEdit(true);
       await feeCategoryApi.update(category.id, { name });
@@ -169,9 +178,9 @@ const FeeCategorySettingsPage = () => {
   };
 
   const ruleLabel = (rule: SystemRule) =>
-    rule === "admission" ? t.ruleAdmission : rule === "promotion" ? t.rulePromotion : t.ruleExam;
+    rule === "admission" ? t.ruleAdmission : rule === "form" ? t.ruleForm : rule === "promotion" ? t.rulePromotion : t.ruleExam;
   const ruleHint = (rule: SystemRule) =>
-    rule === "admission" ? t.ruleAdmissionHint : rule === "promotion" ? t.rulePromotionHint : t.ruleExamHint;
+    rule === "admission" ? t.ruleAdmissionHint : rule === "form" ? t.ruleFormHint : rule === "promotion" ? t.rulePromotionHint : t.ruleExamHint;
 
   const rowClass =
     "group flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2 text-sm transition hover:border-gray-200 hover:bg-gray-50/60 dark:border-slate-800 dark:hover:border-slate-700 dark:hover:bg-slate-800/60";
@@ -196,7 +205,44 @@ const FeeCategorySettingsPage = () => {
     />
   );
 
+  const editRow = (category: FeeCategoryItem) => (
+    <div
+      key={category.id}
+      className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/40 p-1.5 dark:border-blue-900/50 dark:bg-blue-950/20"
+    >
+      <Input
+        value={editName}
+        onChange={(e) => setEditName(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") saveEdit(category);
+          if (e.key === "Escape") cancelEdit();
+        }}
+        className="h-8 min-w-0 flex-1 text-sm"
+        autoFocus
+      />
+      <button
+        type="button"
+        disabled={savingEdit}
+        onClick={() => saveEdit(category)}
+        className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:opacity-60 dark:hover:bg-emerald-950/40"
+        title={c.save}
+      >
+        <Check size={16} />
+      </button>
+      <button
+        type="button"
+        disabled={savingEdit}
+        onClick={cancelEdit}
+        className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 disabled:opacity-60 dark:hover:bg-slate-800"
+        title={c.cancel}
+      >
+        <X size={16} />
+      </button>
+    </div>
+  );
+
   const renderSystemRow = (category: FeeCategoryItem) => {
+    if (editingId === category.id) return editRow(category);
     const rule = systemRuleOf(category);
     return (
       <div key={category.id} className={rowClass}>
@@ -208,48 +254,28 @@ const FeeCategorySettingsPage = () => {
             </span>
           )}
           {activeToggle(category)}
-          <span title={t.lockedHint} className="p-1.5 text-gray-300 dark:text-slate-600">
-            <Lock size={14} />
-          </span>
+          {canRenameCategory(category) ? (
+            <button
+              type="button"
+              onClick={() => startEdit(category)}
+              className="rounded-lg p-1.5 text-gray-400 transition hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+              title={t.renameHint}
+              aria-label={t.renameHint}
+            >
+              <Pencil size={14} />
+            </button>
+          ) : (
+            <span title={t.lockedHint} className="p-1.5 text-gray-300 dark:text-slate-600">
+              <Lock size={14} />
+            </span>
+          )}
         </div>
       </div>
     );
   };
 
   const renderCustomRow = (category: FeeCategoryItem) => {
-    if (editingId === category.id) {
-      return (
-        <div
-          key={category.id}
-          className="flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50/40 p-1.5 dark:border-blue-900/50 dark:bg-blue-950/20"
-        >
-          <Input
-            value={editName}
-            onChange={(e) => setEditName(e.target.value)}
-            className="h-8 flex-1 text-sm"
-            autoFocus
-          />
-          <button
-            type="button"
-            disabled={savingEdit}
-            onClick={() => saveEdit(category)}
-            className="rounded-lg p-1.5 text-emerald-600 hover:bg-emerald-50 disabled:opacity-60 dark:hover:bg-emerald-950/40"
-            title={c.save}
-          >
-            <Check size={16} />
-          </button>
-          <button
-            type="button"
-            disabled={savingEdit}
-            onClick={cancelEdit}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 disabled:opacity-60 dark:hover:bg-slate-800"
-            title={c.cancel}
-          >
-            <X size={16} />
-          </button>
-        </div>
-      );
-    }
+    if (editingId === category.id) return editRow(category);
 
     return (
       <div key={category.id} className={rowClass}>

@@ -19,6 +19,9 @@ export const admissionApi = {
     api.patch(`/students/${studentId}/approve`, undefined, { timeout: ADMISSION_REVIEW_TIMEOUT_MS }),
   reject: (studentId: number, reason: string) =>
     api.patch(`/students/${studentId}/reject`, { reason }),
+  /** নতুন ↔ পুরাতন before approval - decides নতুন vs পুরাতন ভর্তি ফি. */
+  setAdmissionType: (studentId: number, admissionType: "NEW" | "RE_ADMISSION") =>
+    api.patch(`/students/${studentId}/admission-type`, { admission_type: admissionType }),
   // Bulk review: one request (and one activity-log row) for the whole
   // selection; data = { succeeded: number[], failed: { id, message }[] }.
   approveBulk: (studentIds: number[]) =>

@@ -4,6 +4,7 @@ import { prisma } from "../../shared/database/prisma";
 import { TransactionClient } from "../../shared/database/transaction";
 import { activityContext } from "../../shared/utils/activityContext";
 import { listPlatformActivities } from "./platform-activity.repository";
+import { feeCategoryDefaultsFor, systemKeyOfGenericName } from "../fee/fee.constants";
 
 export class SuperAdminRepository {
   // createMadrasa/updateMadrasa/permanentDeleteMadrasa run many sequential
@@ -673,7 +674,7 @@ export class SuperAdminRepository {
     });
   }
 
-  createDefaultFeeStructuresOnTx(
+  async createDefaultFeeStructuresOnTx(
     tx: TransactionClient,
     madrasaId: number,
     structures: {
@@ -692,14 +693,28 @@ export class SuperAdminRepository {
     academicYear: string,
     sessionId: number,
   ) {
+    // Templates use the generic system names ("ভর্তি ফি", "সেশন চার্জ"...);
+    // this tenant may call them differently (a madrasa's default নতুন /
+    // পুরাতন ভর্তি ফি, or its own rename) - map by system key so the copied
+    // fees stay linked to the tenant's own ফি ধরণ (billing rules match names).
+    const [madrasa, keyed] = await Promise.all([
+      tx.madrasa.findUnique({ where: { id: madrasaId }, select: { institutionType: true } }),
+      tx.feeCategory.findMany({ where: { madrasaId, systemKey: { not: null } }, select: { systemKey: true, name: true } }),
+    ]);
+    const defaults = feeCategoryDefaultsFor(madrasa?.institutionType);
+    const tenantName = (generic: string) => {
+      const key = systemKeyOfGenericName(generic);
+      if (!key) return generic;
+      return keyed.find((c) => c.systemKey === key)?.name ?? defaults.find((c) => c.systemKey === key)?.name ?? generic;
+    };
     return tx.feeStructure.createMany({
       data: structures.map((s) => ({
         madrasaId,
         classId: s.classId,
-        name: s.name,
+        name: s.name === s.feeType ? tenantName(s.name) : s.name,
         amount: s.amount,
         frequency: s.frequency as any,
-        feeType: s.feeType as any,
+        feeType: tenantName(s.feeType) as any,
         academicYear,
         sessionId,
         ...(s.examId !== undefined ? { examId: s.examId } : {}),

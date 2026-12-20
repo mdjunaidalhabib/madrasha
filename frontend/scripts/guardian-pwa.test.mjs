@@ -61,6 +61,9 @@ test("guardian app has its own identity, launch URL and scope across login/logou
 test("demo guardian routes enable their own app while the bare demo route stays disabled", async () => {
   const app = harness();
   assert.equal(app.getTenantStartUrl("/demo"), "/");
+  // EMS marketing pages are never an institution, so they keep the EMS favicon.
+  assert.equal(app.getTenantStartUrl("/pricing"), "/");
+  assert.equal(app.getTenantStartUrl("/demo/thank-you"), "/");
   await app.setupTenantManifest("/demo/guardian/login");
   assert.equal(app.manifest().id, "/demo/guardian");
   assert.equal(app.manifest().scope, "/demo/guardian/");

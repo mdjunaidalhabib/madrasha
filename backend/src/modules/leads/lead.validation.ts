@@ -24,6 +24,9 @@ const optionalText = (max: number) => z.string().trim().max(max).optional();
 // Shared by the public demo form and the manual "add lead" form.
 const leadName = z.string().trim().min(2).max(100);
 const leadPhone = z.string().max(40).transform(normalizeLeadPhone).pipe(z.string().regex(/^01[3-9]\d{8}$/, "Enter a valid Bangladesh mobile number"));
+const leadEmail = z.string().trim().toLowerCase().email().max(200);
+// Hand-added leads may have no email; "" from an empty input means none.
+const optionalLeadEmail = z.union([z.literal("").transform(() => null), z.null(), leadEmail]).optional();
 const leadInstitution = z.string().trim().min(2).max(180);
 const leadInstitutionType = z.enum(["madrasa", "school", "college", "kindergarten", "other"]);
 // Preserve historical reporting bands while accepting the demo form's exact count.
@@ -34,6 +37,8 @@ const adminId = z.number().int().positive().max(2147483647);
 export const createLeadSchema = z.object({
   name: leadName,
   phone: leadPhone,
+  // Required on the public form: the demo is sent to this address.
+  email: leadEmail,
   institution: leadInstitution,
   institutionType: leadInstitutionType,
   studentCount: leadStudentCount,
@@ -48,6 +53,7 @@ export type PublicLeadInput = Omit<z.infer<typeof createLeadSchema>, "consent" |
 export const manualLeadSchema = z.object({
   name: leadName,
   phone: leadPhone,
+  email: optionalLeadEmail,
   institution: leadInstitution,
   institutionType: leadInstitutionType,
   studentCount: leadStudentCount,

@@ -104,12 +104,13 @@ export function buildColumns(
     .sort((a, b) => order(a) - order(b) || a.name.localeCompare(b.name));
 }
 
-/** Indexes rows for O(1) cell lookups: `${sessionId}|${classId ?? "all"}|${key}`. */
+/** Indexes rows for O(1) cell lookups: `${sessionId}|${classId | d<divisionId> | "all"}|${key}`. */
 export function indexRows(rows: FeeStructureRow[]) {
   const map = new Map<string, FeeStructureRow>();
   for (const row of rows) {
     if (row.sessionId == null) continue;
-    const k = `${row.sessionId}|${row.classId ?? "all"}|${feeKey(row)}`;
+    const scope = row.classId ?? (row.divisionId != null ? `d${row.divisionId}` : "all");
+    const k = `${row.sessionId}|${scope}|${feeKey(row)}`;
     // Prefer an active row if (legacy) duplicates exist.
     const prev = map.get(k);
     if (!prev || (!prev.isActive && row.isActive)) map.set(k, row);
@@ -122,8 +123,17 @@ export function resolveCell(
   sessionId: number,
   classId: number | null,
   key: string,
+  /** The class's বিভাগ: its active বিভাগ-wide row stands in for the general one. */
+  divisionId?: number | null,
 ): MatrixCell {
-  const general = index.get(`${sessionId}|all|${key}`);
+  const allRow = index.get(`${sessionId}|all|${key}`);
+  const divisionRow = classId != null && divisionId != null ? index.get(`${sessionId}|d${divisionId}|${key}`) : undefined;
+  const general = divisionRow?.isActive ? divisionRow : allRow;
+  if (classId != null && divisionRow && general === divisionRow && Number(divisionRow.amount) <= 0) {
+    // বিভাগে "প্রযোজ্য নয়" - unless the class has its own active fee.
+    const own = index.get(`${sessionId}|${classId}|${key}`);
+    if (!own?.isActive) return { state: "exempt", effective: null, own, general };
+  }
   if (classId == null) {
     return general?.isActive
       ? { state: "own", effective: general, general }

@@ -33,6 +33,10 @@ const makeRepo = () => ({
   updateCategory: vi.fn(async () => undefined),
   updateStructuresActiveByFeeType: vi.fn(async () => undefined),
   deleteCategory: vi.fn(async () => undefined),
+  findCategoryByName: vi.fn(async (_m: number, name: string, excludeId?: number) =>
+    CATS.find((c) => c.name === name && c.id !== excludeId) ?? null,
+  ),
+  renameCategoryCascade: vi.fn(async () => ({ structures: 0, invoices: 0 })),
 });
 
 let repo: ReturnType<typeof makeRepo>;
@@ -67,9 +71,26 @@ describe("createCategory", () => {
 });
 
 describe("updateCategory", () => {
-  it("rejects renaming a system category", async () => {
-    await expect(service.updateCategory(1, M, { name: "অন্য নাম" } as never)).rejects.toBeInstanceOf(BadRequestError);
+  it("renames a system category and cascades the name to its fees", async () => {
+    await service.updateCategory(1, M, { name: " নতুন ভর্তি ফি " } as never);
+    expect(repo.renameCategoryCascade).toHaveBeenCalledWith(M, 1, "ভর্তি ফি", "নতুন ভর্তি ফি");
     expect(repo.updateCategory).not.toHaveBeenCalled();
+  });
+
+  it("keeps the exam fee type's name locked", async () => {
+    await expect(service.updateCategory(3, M, { name: "পরীক্ষা ফি" } as never)).rejects.toBeInstanceOf(BadRequestError);
+    expect(repo.renameCategoryCascade).not.toHaveBeenCalled();
+  });
+
+  it("refuses a name another fee type already has", async () => {
+    await expect(service.updateCategory(4, M, { name: "সেশন চার্জ" } as never)).rejects.toBeInstanceOf(BadRequestError);
+    expect(repo.renameCategoryCascade).not.toHaveBeenCalled();
+  });
+
+  it("an on/off with a rename switches the fees under the NEW name", async () => {
+    await service.updateCategory(2, M, { name: "পুরাতন ভর্তি ফি", is_active: false } as never);
+    expect(repo.renameCategoryCascade).toHaveBeenCalledWith(M, 2, "সেশন চার্জ", "পুরাতন ভর্তি ফি");
+    expect(repo.updateStructuresActiveByFeeType).toHaveBeenCalledWith(M, "পুরাতন ভর্তি ফি", false);
   });
 
   it("allows a system category's same name + on/off without touching the name", async () => {
@@ -87,7 +108,8 @@ describe("updateCategory", () => {
 
   it("ignores timing flags and renames a regular category", async () => {
     await service.updateCategory(4, M, { name: "মাসিক বেতন", is_admission_type: true, is_session_charge: true } as never);
-    expect(repo.updateCategory).toHaveBeenCalledWith(4, { name: "মাসিক বেতন" });
+    expect(repo.renameCategoryCascade).toHaveBeenCalledWith(M, 4, "বেতন", "মাসিক বেতন");
+    expect(repo.updateCategory).not.toHaveBeenCalled();
   });
 });
 

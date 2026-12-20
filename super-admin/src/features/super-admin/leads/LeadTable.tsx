@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Phone, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock } from "lucide-react";
+import { Phone, Mail, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock } from "lucide-react";
 import { type Lead, formatNumber, isFollowUpOverdue, leadDate, leadSourceText, relativeTime } from "./lead.types";
 import { AgeChip, Avatar, LeadFlags, StageBadge, useNow } from "./LeadBadges";
 import { PAGE_SIZE } from "./useLeads";
@@ -50,6 +50,7 @@ export default function LeadTable({ rows, total, page, loading, bn, onOpen, onPa
               <p className="mt-1 text-xs text-slate-500">{lead.name}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <a onClick={(e) => e.stopPropagation()} className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 dark:text-indigo-300" href={`tel:${lead.phone}`}><Phone size={12} />{lead.phone}</a>
+                {lead.email && <a onClick={(e) => e.stopPropagation()} className="inline-flex max-w-[14rem] items-center gap-1 truncate text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400" href={`mailto:${lead.email}`} title={lead.email}><Mail size={12} className="shrink-0" /><span className="truncate">{lead.email}</span></a>}
                 <AgeChip date={lead.createdAt} bn={bn} now={now} />
               </div>
               <div className="mt-1.5"><LeadFlags lead={lead} bn={bn} now={now} /></div>

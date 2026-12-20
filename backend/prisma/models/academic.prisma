@@ -37,6 +37,7 @@ model Division {
   generalGrades    GeneralGrade[]
   madrasaGrades    MadrasaGrade[]
   planRegBlocks    PlanDivisionRegBlock[]
+  feeStructures    FeeStructure[]
 
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_division_owner_template")
   @@index([ownerMadrasaId], map: "idx_divisions_owner")
