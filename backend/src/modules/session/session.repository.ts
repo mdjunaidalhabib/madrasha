@@ -133,6 +133,21 @@ export class SessionRepository {
     });
   }
 
+  /** Other sessions whose dates overlap [startDate, endDate) - same-time
+   *  শিক্ষাবর্ষ, which may not share a বিভাগ. */
+  findDateOverlapping(madrasaId: number, startDate: Date, endDate: Date, excludeId?: number) {
+    return prisma.session.findMany({
+      where: {
+        madrasaId,
+        ...(excludeId ? { id: { not: excludeId } } : {}),
+        // End dates are inclusive (2026-01-01..2026-12-31): touching = overlap.
+        startDate: { lte: endDate },
+        endDate: { gte: startDate },
+      },
+      select: { id: true, name: true, divisions: { select: { divisionId: true } } },
+    });
+  }
+
   /** Other sessions in the same state (current / admission-open) whose বিভাগ
    *  overlap - the candidates a switch would replace. */
   findOverlappingOnTx(

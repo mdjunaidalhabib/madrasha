@@ -72,6 +72,47 @@ export class SessionService {
     }
   }
 
+  /** A বিভাগ belongs to only one শিক্ষাবর্ষ at a time: no other session whose
+   *  dates overlap may cover it. "সকল বিভাগ" needs every বিভাগ free (no
+   *  same-time session at all). `checkIds` limits the check to the বিভাগ
+   *  being added (an edit that only adds some). */
+  private async assertDivisionsFree(
+    madrasaId: number,
+    divisionIds: number[],
+    startDate: Date,
+    endDate: Date,
+    { excludeId, checkIds = divisionIds }: { excludeId?: number; checkIds?: number[] } = {},
+  ) {
+    const others = await this.repository.findDateOverlapping(madrasaId, startDate, endDate, excludeId);
+    if (!others.length) return;
+    if (!divisionIds.length) {
+      const names = others.map((o) => `"${o.name}"`).join(", ");
+      throw new BadRequestError(
+        t({
+          bn: `এই সময়ে ${names} শিক্ষাবর্ষ চলছে — তাই "সকল বিভাগ" দেওয়া যাবে না। শুধু ফাঁকা বিভাগগুলো বেছে নিন।`,
+          en: `${names} already runs in this period — "All divisions" can't be used. Pick only the free divisions.`,
+        }),
+      );
+    }
+    const check = new Set(checkIds);
+    for (const other of others) {
+      const otherIds = other.divisions.map((d) => d.divisionId);
+      const clash = otherIds.length ? otherIds.filter((id) => check.has(id)) : [...check];
+      if (!clash.length) continue;
+      const names = await this.divisionNames(madrasaId, clash);
+      throw new BadRequestError(
+        t({
+          bn: otherIds.length
+            ? `${names} বিভাগ আগে থেকেই "${other.name}" শিক্ষাবর্ষে আছে — একই সময়ে একটি বিভাগ দুই শিক্ষাবর্ষে থাকতে পারে না।`
+            : `"${other.name}" শিক্ষাবর্ষটি এই সময়ে সকল বিভাগের জন্য — আগে সেটি এডিট করে নির্দিষ্ট বিভাগ বেছে দিন, তারপর বাকি বিভাগ দিয়ে নতুন শিক্ষাবর্ষ করুন।`,
+          en: otherIds.length
+            ? `${names} is already in the session "${other.name}" — a division can't be in two sessions at the same time.`
+            : `"${other.name}" covers all divisions in this period — edit it to pick specific divisions first, then create a session for the rest.`,
+        }),
+      );
+    }
+  }
+
   /** Makes `session` the one current (or admission-open) session for each
    *  বিভাগ it covers. Sessions it fully replaces are switched off; one that
    *  also covers other বিভাগ can't be half switched off, so that is refused
@@ -127,6 +168,7 @@ export class SessionService {
 
     const name = String(dto.name).trim();
     const divisionIds = (await this.parseDivisionIds(madrasaId, dto)) ?? [];
+    await this.assertDivisionsFree(madrasaId, divisionIds, startDate, endDate);
     await this.assertNameFree(madrasaId, name, divisionIds);
 
     let created: { id: number };
@@ -189,6 +231,18 @@ export class SessionService {
     const divisionIds = nextDivisionIds ?? existing.divisionIds;
     const divisionsChanged = nextDivisionIds !== undefined && divisionIds.join(",") !== existing.divisionIds.join(",");
     if (divisionsChanged) await this.assertDivisionChangeKeepsStudents(id, madrasaId, existing.name, divisionIds);
+    // Same-time শিক্ষাবর্ষ may not share a বিভাগ. With unchanged dates only
+    // the newly added বিভাগ are checked, so older data stays editable.
+    const datesChanged =
+      startDate.getTime() !== new Date(existing.startDate).getTime() ||
+      endDate.getTime() !== new Date(existing.endDate).getTime();
+    const added = divisionIds.filter((d) => !existing.divisionIds.includes(d));
+    if (datesChanged || (divisionsChanged && (!divisionIds.length || added.length))) {
+      await this.assertDivisionsFree(madrasaId, divisionIds, startDate, endDate, {
+        excludeId: id,
+        checkIds: datesChanged ? divisionIds : added,
+      });
+    }
     if (data.name !== undefined || divisionsChanged) await this.assertNameFree(madrasaId, name, divisionIds, id);
 
     try {

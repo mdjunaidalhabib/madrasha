@@ -46,6 +46,7 @@ model MadrasaIdCounter {
 }
 
 model Madrasa {
+  convertedFromLeads          PlatformLead[]               @relation("LeadConvertedMadrasa")
   personnelNumberReservations PersonnelNumberReservation[]
   academicSequences           AcademicSequence[]
   websiteDonations            WebsiteDonationSettings?

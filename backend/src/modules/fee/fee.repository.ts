@@ -135,14 +135,80 @@ export class FeeRepository {
     return { count: agg._count._all, amount: Number(agg._sum.amount ?? 0) };
   }
 
+  /** Running sessions usable for any of these বিভাগ (covering one of them, or
+   * shared), newest first - one query; see fee-copy-plan.ts for the per-বিভাগ
+   * pick (own session before the shared one). */
+  async findActiveSessionsForDivisions(madrasaId: number, divisionIds: number[]) {
+    const rows = await prisma.session.findMany({
+      where: {
+        madrasaId,
+        isActive: true,
+        OR: [{ divisions: { some: { divisionId: { in: divisionIds } } } }, sharedSessionWhere],
+      },
+      include: sessionDivisionIdsSelect,
+      orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    });
+    return rows.map((r) => ({ id: r.id, name: r.name, startDate: r.startDate, divisionIds: divisionIdsOf(r) }));
+  }
+
+  /** Sessions before `before` (excluding `excludeId`) usable for any of these
+   * বিভাগ (covering one, or shared) that have something to carry over,
+   * newest first - the fallback fee-copy sources (one query for every বিভাগ). */
+  async findEarlierSessionsWithFeesForDivisions(madrasaId: number, divisionIds: number[], excludeId: number, before: Date) {
+    const rows = await prisma.session.findMany({
+      where: {
+        madrasaId,
+        id: { not: excludeId },
+        startDate: { lt: before },
+        OR: [{ divisions: { some: { divisionId: { in: divisionIds } } } }, sharedSessionWhere],
+        feeStructures: { some: { isActive: true, examId: null } },
+      },
+      include: sessionDivisionIdsSelect,
+      orderBy: [{ startDate: "desc" }, { id: "desc" }],
+    });
+    return rows.map((r) => ({ id: r.id, name: r.name, startDate: r.startDate, divisionIds: divisionIdsOf(r) }));
+  }
+
+  /** This tenant's active বিভাগ ids (MadrasaDivision link rows). */
+  async findTenantDivisionIds(madrasaId: number) {
+    const rows = await prisma.madrasaDivision.findMany({
+      where: { madrasaId, isActive: 1, deletedAt: null },
+      select: { divisionId: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    return [...new Set(rows.map((r) => r.divisionId))];
+  }
+
+  /** This tenant's active classes of these বিভাগ (MadrasaClass link rows),
+   * in serial order - used to turn a বিভাগ-only session's general fee into
+   * per-class fees when it is copied next to other বিভাগ' fees. */
+  async findTenantClassesForDivisions(madrasaId: number, divisionIds: number[]) {
+    if (!divisionIds.length) return [];
+    const rows = await prisma.madrasaClass.findMany({
+      where: { madrasaId, isActive: 1, deletedAt: null, class: { divisionId: { in: divisionIds } } },
+      select: { classId: true, class: { select: { divisionId: true } } },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+    return rows.map((r) => ({ classId: r.classId, divisionId: r.class.divisionId as number }));
+  }
+
   /** Active, non-exam-linked structures of a session - the ones that carry
-   * over to the next session (an exam-linked fee belongs to that year's exam). */
-  findCopyableStructuresOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {
-    return tx.feeStructure.findMany({
+   * over to the next session (an exam-linked fee belongs to that year's exam) -
+   * with their class's বিভাগ (null for a general fee / a class without বিভাগ). */
+  async findCopyableStructures(madrasaId: number, sessionId: number) {
+    const rows = await prisma.feeStructure.findMany({
       where: { madrasaId, sessionId, isActive: true, examId: null },
-      select: { classId: true, name: true, amount: true, frequency: true, feeType: true },
+      select: {
+        classId: true,
+        name: true,
+        amount: true,
+        frequency: true,
+        feeType: true,
+        class: { select: { divisionId: true } },
+      },
       orderBy: { id: "asc" },
     });
+    return rows.map(({ class: cls, ...r }) => ({ ...r, divisionId: cls?.divisionId ?? null }));
   }
 
   createStructuresOnTx(tx: TransactionClient, rows: Prisma.FeeStructureCreateManyInput[]) {

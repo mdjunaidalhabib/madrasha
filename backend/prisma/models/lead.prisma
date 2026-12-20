@@ -6,30 +6,136 @@ enum LeadStatus {
   LOST
 }
 
+/// Why a lead was lost - required when status becomes LOST.
+enum LeadLostReason {
+  PRICE
+  COMPETITOR
+  UNREACHABLE
+  NOT_NOW
+  NO_NEED
+  OTHER
+}
+
+/// Where a lead came from. WEBSITE = public demo form; the rest are added
+/// by the team by hand.
+enum LeadSource {
+  WEBSITE
+  PHONE
+  REFERRAL
+  EVENT
+  SOCIAL
+  OTHER
+}
+
+/// One entry in a lead's timeline.
+enum LeadActivityType {
+  CREATED
+  NOTE
+  CALL
+  WHATSAPP
+  SMS
+  MEETING
+  DEMO
+  STATUS_CHANGE
+  ASSIGNED
+  FOLLOW_UP_SET
+  RE_ENQUIRY
+  CONVERTED
+}
+
 model PlatformLead {
-  id              Int        @id @default(autoincrement())
-  name            String     @db.VarChar(100)
-  phone           String     @db.VarChar(20)
-  institution     String     @db.VarChar(180)
-  institutionType String     @map("institution_type") @db.VarChar(40)
-  studentCount    String?    @map("student_count") @db.VarChar(30)
-  message         String?    @db.VarChar(2000)
-  status          LeadStatus @default(NEW)
-  notes           String?    @db.Text
-  followUpAt      DateTime?  @map("follow_up_at")
-  utmSource       String?    @map("utm_source") @db.VarChar(200)
-  utmMedium       String?    @map("utm_medium") @db.VarChar(200)
-  utmCampaign     String?    @map("utm_campaign") @db.VarChar(200)
-  utmContent      String?    @map("utm_content") @db.VarChar(200)
-  utmTerm         String?    @map("utm_term") @db.VarChar(200)
-  fbclid          String?    @db.VarChar(500)
-  landingPath     String?    @map("landing_path") @db.VarChar(300)
-  consentAt       DateTime   @default(now()) @map("consent_at")
-  createdAt       DateTime   @default(now()) @map("created_at")
-  updatedAt       DateTime   @updatedAt @map("updated_at")
+  id                 Int             @id @default(autoincrement())
+  name               String          @db.VarChar(100)
+  phone              String          @db.VarChar(20)
+  institution        String          @db.VarChar(180)
+  institutionType    String          @map("institution_type") @db.VarChar(40)
+  studentCount       String?         @map("student_count") @db.VarChar(30)
+  message            String?         @db.VarChar(2000)
+  status             LeadStatus      @default(NEW)
+  /// Legacy single-text notes (pre-timeline). Read-only in the UI now; new
+  /// notes go to PlatformLeadActivity (type NOTE).
+  notes              String?         @db.Text
+  followUpAt         DateTime?       @map("follow_up_at")
+  utmSource          String?         @map("utm_source") @db.VarChar(200)
+  utmMedium          String?         @map("utm_medium") @db.VarChar(200)
+  utmCampaign        String?         @map("utm_campaign") @db.VarChar(200)
+  utmContent         String?         @map("utm_content") @db.VarChar(200)
+  utmTerm            String?         @map("utm_term") @db.VarChar(200)
+  fbclid             String?         @db.VarChar(500)
+  landingPath        String?         @map("landing_path") @db.VarChar(300)
+  consentAt          DateTime        @default(now()) @map("consent_at")
+  source             LeadSource      @default(WEBSITE)
+  lostReason         LeadLostReason? @map("lost_reason")
+  lostNote           String?         @map("lost_note") @db.VarChar(500)
+  /// Times this phone submitted the demo form (1 = first enquiry).
+  enquiryCount       Int             @default(1) @map("enquiry_count")
+  lastEnquiryAt      DateTime        @default(now()) @map("last_enquiry_at")
+  /// First outbound contact (call/WhatsApp/SMS/meeting/demo, or status moved past NEW) - speed-to-lead.
+  firstContactedAt   DateTime?       @map("first_contacted_at")
+  convertedAt        DateTime?       @map("converted_at")
+  assignedToId       Int?            @map("assigned_to_id")
+  assignedTo         SuperAdmin?     @relation("LeadAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  convertedMadrasaId Int?            @map("converted_madrasa_id")
+  convertedMadrasa   Madrasa?        @relation("LeadConvertedMadrasa", fields: [convertedMadrasaId], references: [id], onDelete: SetNull)
+  activities         PlatformLeadActivity[]
+  createdAt          DateTime        @default(now()) @map("created_at")
+  updatedAt          DateTime        @updatedAt @map("updated_at")
 
   @@index([status, createdAt])
   @@index([phone, createdAt])
   @@index([followUpAt])
+  @@index([assignedToId, status])
+  @@index([convertedMadrasaId])
   @@map("platform_leads")
+}
+
+/// Append-only timeline row (never edited/deleted by the UI), so the history
+/// of calls, notes and stage changes can't be overwritten.
+model PlatformLeadActivity {
+  id        Int              @id @default(autoincrement())
+  leadId    Int              @map("lead_id")
+  lead      PlatformLead     @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  type      LeadActivityType
+  body      String?          @db.Text
+  /// Structured extras, e.g. { from: "NEW", to: "CONTACTED" } for STATUS_CHANGE.
+  meta      Json?
+  /// Null = system (public form / automatic).
+  actorId   Int?             @map("actor_id")
+  actor     SuperAdmin?      @relation("LeadActivityActor", fields: [actorId], references: [id], onDelete: SetNull)
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([leadId, createdAt])
+  @@map("platform_lead_activities")
+}
+
+/// How new-lead alerts are delivered to the team.
+enum LeadAlertChannel {
+  SMS
+  EMAIL
+  BOTH
+}
+
+/// Singleton (id = 1): new-lead alert switch + delivery channel, managed in
+/// Super Admin → Settings → লিড সতর্কতা.
+model PlatformLeadAlertSetting {
+  id        Int              @id @default(1)
+  enabled   Boolean          @default(false)
+  channel   LeadAlertChannel @default(SMS)
+  updatedAt DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  @@map("platform_lead_alert_settings")
+}
+
+/// A team member who receives new-lead alerts. SMS goes to `phone`, email to
+/// `email` (per the channel setting); a missing contact is simply skipped.
+model PlatformLeadAlertRecipient {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(100)
+  phone     String?  @db.VarChar(20)
+  email     String?  @db.VarChar(200)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("platform_lead_alert_recipients")
 }

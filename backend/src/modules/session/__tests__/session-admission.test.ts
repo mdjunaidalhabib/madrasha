@@ -86,6 +86,7 @@ describe("new session starts with the previous session's fees", () => {
       runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
       findTenantDivisionIds: vi.fn(async (_m: number, ids: number[]) => ids),
       findNameClash: vi.fn().mockResolvedValue(null),
+      findDateOverlapping: vi.fn().mockResolvedValue([]),
       replaceDivisionsOnTx: vi.fn().mockResolvedValue(null),
       findOverlappingOnTx: vi.fn().mockResolvedValue([]),
       findDivisionNames: vi.fn(async () => new Map([[1, "নূরানী"], [2, "নাজেরা"], [3, "হিফজ"]])),
@@ -138,6 +139,7 @@ describe("one session for several বিভাগ", () => {
       runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
       findTenantDivisionIds: vi.fn(async (_m: number, ids: number[]) => ids.filter((id) => id !== 99)),
       findNameClash: vi.fn().mockResolvedValue(null),
+      findDateOverlapping: vi.fn().mockResolvedValue([]),
       replaceDivisionsOnTx: vi.fn().mockResolvedValue(null),
       findOverlappingOnTx: vi.fn().mockResolvedValue([]),
       findDivisionNames: vi.fn(async () => new Map([[1, "নূরানী"], [2, "নাজেরা"], [3, "হিফজ"]])),
@@ -170,6 +172,37 @@ describe("one session for several বিভাগ", () => {
     await expect(
       service.create(MADRASA_ID, { name: "2027", start_date: "2027-01-01", end_date: "2027-12-31", division_ids: [1] }),
     ).rejects.toThrow(/2027/);
+  });
+
+  it("allows a বিভাগ not used by any same-time session", async () => {
+    const { repo, tx, service } = makeRepo({ id: 9, divisionIds: [3] });
+    repo.findDateOverlapping.mockResolvedValue([{ id: 5, name: "২০২৭", divisions: [{ divisionId: 1 }, { divisionId: 2 }] }]);
+    await service.create(MADRASA_ID, { name: "১৪৪৮", start_date: "2027-01-01", end_date: "2027-12-31", division_ids: [3] });
+    expect(repo.replaceDivisionsOnTx).toHaveBeenCalledWith(tx, 9, [3]);
+  });
+
+  it("refuses a বিভাগ already in another same-time session", async () => {
+    const { repo, service } = makeRepo({ id: 9 });
+    repo.findDateOverlapping.mockResolvedValue([{ id: 5, name: "২০২৭", divisions: [{ divisionId: 1 }] }]);
+    await expect(
+      service.create(MADRASA_ID, { name: "১৪৪৮", start_date: "2027-01-01", end_date: "2027-12-31", division_ids: [1, 3] }),
+    ).rejects.toThrow(/নূরানী.*২০২৭/);
+  });
+
+  it("refuses সকল বিভাগ while another same-time session exists", async () => {
+    const { repo, service } = makeRepo({ id: 9 });
+    repo.findDateOverlapping.mockResolvedValue([{ id: 5, name: "২০২৭", divisions: [{ divisionId: 1 }] }]);
+    await expect(
+      service.create(MADRASA_ID, { name: "১৪৪৮", start_date: "2027-01-01", end_date: "2027-12-31", division_ids: [] }),
+    ).rejects.toThrow(/সকল বিভাগ/);
+  });
+
+  it("refuses any বিভাগ while a same-time সকল বিভাগ session exists", async () => {
+    const { repo, service } = makeRepo({ id: 9 });
+    repo.findDateOverlapping.mockResolvedValue([{ id: 5, name: "২০২৭", divisions: [] }]);
+    await expect(
+      service.create(MADRASA_ID, { name: "১৪৪৮", start_date: "2027-01-01", end_date: "2027-12-31", division_ids: [3] }),
+    ).rejects.toThrow(/২০২৭/);
   });
 
   it("replaces a current session it fully covers", async () => {

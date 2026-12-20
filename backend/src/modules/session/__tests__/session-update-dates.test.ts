@@ -16,6 +16,7 @@ const makeService = (opts: { isActive?: boolean; name?: string; usage?: Usage } 
     }),
     findUsageForEdit: vi.fn().mockResolvedValue(opts.usage ?? { hasData: false, firstDue: null, lastDue: null }),
     findNameClash: vi.fn().mockResolvedValue(null),
+    findDateOverlapping: vi.fn().mockResolvedValue([]),
     runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn({})),
     // Kept as `updateSession` so the assertions below read as before.
     updateSession: vi.fn().mockResolvedValue({ count: 1 }),

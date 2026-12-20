@@ -13,9 +13,9 @@ function setup({
   existingCount = 0,
   previous = null as Record<string, unknown> | null,
   copyable = [
-    { classId: 58, name: "ভর্তি ফি", amount: 1000, frequency: "ONE_TIME", feeType: "ভর্তি ফি" },
-    { classId: null, name: "মাসিক বেতন", amount: 500, frequency: "MONTHLY", feeType: "মাসিক বেতন" },
-  ],
+    { classId: 58, divisionId: 2, name: "ভর্তি ফি", amount: 1000, frequency: "ONE_TIME", feeType: "ভর্তি ফি" },
+    { classId: null, divisionId: null, name: "মাসিক বেতন", amount: 500, frequency: "MONTHLY", feeType: "মাসিক বেতন" },
+  ] as Array<Record<string, unknown>>,
 } = {}) {
   const tx = {};
   const repository = {
@@ -25,7 +25,11 @@ function setup({
     runTransaction: vi.fn((fn: (t: unknown) => unknown) => fn(tx)),
     lockSessionStructureCopyOnTx: vi.fn().mockResolvedValue(1),
     countStructuresForSessionOnTx: vi.fn().mockResolvedValue(existingCount),
-    findCopyableStructuresOnTx: vi.fn().mockResolvedValue(copyable),
+    findCopyableStructures: vi.fn().mockResolvedValue(copyable),
+    findActiveSessionsForDivisions: vi.fn().mockResolvedValue([]),
+    findEarlierSessionsWithFeesForDivisions: vi.fn().mockResolvedValue([]),
+    findTenantDivisionIds: vi.fn().mockResolvedValue([]),
+    findTenantClassesForDivisions: vi.fn().mockResolvedValue([]),
     createStructuresOnTx: vi.fn((_tx: unknown, rows: unknown[]) => Promise.resolve({ count: rows.length })),
   };
   const service = new FeeService(repository as any);
@@ -41,7 +45,7 @@ describe("FeeService.ensureSessionFeeStructures", () => {
     await expect(service.ensureSessionFeeStructures(MADRASA_ID, 5)).resolves.toEqual({ copied: 2, invoicesCreated: 2 });
 
     expect(repository.lockSessionStructureCopyOnTx).toHaveBeenCalledWith(tx, MADRASA_ID, 5);
-    expect(repository.findCopyableStructuresOnTx).toHaveBeenCalledWith(tx, MADRASA_ID, 1);
+    expect(repository.findCopyableStructures).toHaveBeenCalledWith(MADRASA_ID, 1);
     const rows = repository.createStructuresOnTx.mock.calls[0][1] as Array<Record<string, unknown>>;
     expect(rows).toHaveLength(2);
     expect(rows[0]).toMatchObject({ madrasaId: MADRASA_ID, classId: 58, sessionId: 5, academicYear: "2027", isActive: true });
@@ -62,7 +66,7 @@ describe("FeeService.ensureSessionFeeStructures", () => {
     await expect(service.ensureSessionFeeStructures(MADRASA_ID, 5)).resolves.toEqual({ copied: 2, invoicesCreated: 2 });
     expect(repository.findCurrentSessionForBucket).not.toHaveBeenCalled();
     expect(repository.findPreviousSessionWithFees).toHaveBeenCalledWith(MADRASA_ID, [], 5, UPCOMING.startDate);
-    expect(repository.findCopyableStructuresOnTx).toHaveBeenCalledWith(expect.anything(), MADRASA_ID, 1);
+    expect(repository.findCopyableStructures).toHaveBeenCalledWith(MADRASA_ID, 1);
     expect(backfill).toHaveBeenCalledWith(MADRASA_ID, undefined, 5);
   });
 
@@ -83,10 +87,11 @@ describe("FeeService.ensureSessionFeeStructures", () => {
     expect(nothing.backfill).not.toHaveBeenCalled();
   });
 
-  it("looks up the current session in the upcoming session's own বিভাগ bucket", async () => {
+  it("an upcoming বিভাগ session looks up the running sessions of its own বিভাগ", async () => {
     const { repository, service } = setup({ target: { ...UPCOMING, divisionIds: [4] } });
     await service.ensureSessionFeeStructures(MADRASA_ID, 5);
-    expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(MADRASA_ID, [4]);
+    expect(repository.findActiveSessionsForDivisions).toHaveBeenCalledWith(MADRASA_ID, [4]);
+    expect(repository.findCurrentSessionForBucket).not.toHaveBeenCalled();
   });
 });
 

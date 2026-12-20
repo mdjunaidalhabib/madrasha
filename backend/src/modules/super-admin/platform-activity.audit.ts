@@ -25,6 +25,7 @@ const fields: Record<string, string> = {
   permission_ids: "পারমিশন", permissions: "পারমিশন", ids: "নির্বাচিত রেকর্ড", items: "এন্ট্রি",
   default_users: "প্রাথমিক ইউজার", users: "ইউজার", limits: "সীমা", config: "কনফিগারেশন",
   institution: "প্রতিষ্ঠান", studentCount: "শিক্ষার্থী সংখ্যা", followUpAt: "পরবর্তী যোগাযোগের সময়",
+  assignedToId: "দায়িত্বপ্রাপ্ত আইডি", lostReason: "হারানোর কারণ", lostNote: "হারানোর নোট", convertedMadrasaId: "গ্রাহক প্রতিষ্ঠানের আইডি",
   custom_amount: "নির্ধারিত মূল্য", payment_method: "পরিশোধের মাধ্যম", transaction_id: "লেনদেন নম্বর",
   theme: "থিম", template: "টেমপ্লেট", template_id: "টেমপ্লেট আইডি", access: "প্রবেশাধিকার", can_receive_donations: "অনুদান গ্রহণের অনুমতি",
   donation_enabled: "অনুদান চালু", is_enabled: "চালু", channel_type: "বার্তার মাধ্যম", unitPrice: "একক মূল্য",
@@ -94,7 +95,7 @@ async function snapshot(path: string, id: number | null) {
   }
   if (/^super\/plans(?:\/(toggle|restore|permanent))?$/.test(entity)) return prisma.plan.findUnique({ where: { id }, select: { id: true, name: true, price: true, isActive: true, deletedAt: true } });
   if (/^super\/admins/.test(entity)) return prisma.superAdmin.findUnique({ where: { id }, select: { id: true, name: true, email: true, isActive: true } });
-  if (entity === "super/leads") return prisma.platformLead.findUnique({ where: { id }, select: { id: true, name: true, status: true, notes: true, followUpAt: true } });
+  if (/^super\/leads(?:\/convert)?$/.test(entity)) return prisma.platformLead.findUnique({ where: { id }, select: { id: true, name: true, status: true, followUpAt: true, assignedToId: true, lostReason: true, lostNote: true, convertedMadrasaId: true } });
   if (entity === "super/divisions") return prisma.division.findUnique({ where: { id }, select: { id: true, nameBn: true, sortOrder: true } });
   if (/^super\/classes(?:\/toggle)?$/.test(entity)) return prisma.class.findUnique({ where: { id }, select: { id: true, nameBn: true, isActive: true, sortOrder: true } });
   if (entity === "super/books") return prisma.book.findUnique({ where: { id }, select: { id: true, nameBn: true, sortOrder: true } });

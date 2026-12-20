@@ -70,7 +70,13 @@ export const sessionText = defineText({
     allDivisions: "সকল {{division}}",
     divisionsLabel: "কোন কোন {{division}}ের জন্য",
     divisionsHint:
-      "একাধিক {{division}} বাছাই করা যায়। কিছু না বাছাই করলে {{session}}টি সকল {{division}}ের জন্য হবে — যেসব {{division}}ের নিজস্ব {{session}} নেই, তারা এটিই ব্যবহার করবে।",
+      "একাধিক {{division}} বাছাই করা যায়। একই সময়ে অন্য {{session}}ে থাকা {{division}} এখানে দেখানো হয় না। “সকল {{division}}” শুধু তখনই দেওয়া যায়, যখন এই সময়ে অন্য কোনো {{session}} নেই।",
+    pickDatesFirst: "আগে শুরু ও শেষের তারিখ দিন — তারপর এই সময়ে ফাঁকা {{division}}গুলো এখানে দেখা যাবে।",
+    pickDivision: "এই সময়ে অন্য {{session}} চলছে — তাই অন্তত একটি ফাঁকা {{division}} বাছাই করুন।",
+    noFreeDivision: "এই সময়ে সব {{division}} অন্য {{session}}ে আছে — কোনো {{division}} ফাঁকা নেই।",
+    allTakenByShared: (name: string) =>
+      `"${name}" {{session}}টি এই সময়ে সকল {{division}}ের জন্য — আগে সেটি এডিট করে নির্দিষ্ট {{division}} বেছে দিন, তাহলে বাকি {{division}} এখানে দেখা যাবে।`,
+    hiddenDivisions: (list: string) => `অন্য {{session}}ে থাকায় দেখানো হচ্ছে না: ${list}`,
     coverageTitle: "কোন {{division}} কোন {{session}}ে",
     coverageHint: "প্রতিটি {{division}}ের চলতি {{session}} ও ভর্তি কোথায় যাচ্ছে",
     coverageViaShared: "সাধারণ থেকে",
@@ -145,7 +151,13 @@ export const sessionText = defineText({
     allDivisions: "All {{division}}s",
     divisionsLabel: "For which {{division}}s",
     divisionsHint:
-      "Pick one or more {{division}}s. Pick none and the {{session}} is for all {{division}}s — every {{division}} without its own {{session}} uses it.",
+      "Pick one or more {{division}}s. {{division}}s already in another {{session}} at the same time are not shown. “All {{division}}s” is available only when no other {{session}} runs in this period.",
+    pickDatesFirst: "Enter the start and end dates first — the {{division}}s free in that period will show here.",
+    pickDivision: "Another {{session}} runs in this period — pick at least one free {{division}}.",
+    noFreeDivision: "Every {{division}} is in another {{session}} in this period — none is free.",
+    allTakenByShared: (name) =>
+      `"${name}" covers all {{division}}s in this period — edit it to pick specific {{division}}s first, then the rest will show here.`,
+    hiddenDivisions: (list) => `Hidden (in another {{session}}): ${list}`,
     coverageTitle: "Which {{division}} is in which {{session}}",
     coverageHint: "Each {{division}}'s current {{session}} and where admissions go",
     coverageViaShared: "via general",

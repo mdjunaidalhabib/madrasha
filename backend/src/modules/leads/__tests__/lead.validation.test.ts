@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createLeadSchema, updateLeadSchema } from "../lead.validation";
+import { addActivitySchema, createLeadSchema, leadListQuerySchema, manualLeadSchema, updateLeadSchema } from "../lead.validation";
 
 const valid = { name: "Demo Contact", phone: "01712345678", institution: "Demo School", institutionType: "school", consent: true };
 describe("lead input validation", () => {
@@ -28,10 +28,31 @@ describe("lead input validation", () => {
   });
   it("allows only known stages and valid follow-up timestamps for admin updates", () => {
     expect(updateLeadSchema.safeParse({ status: "CONVERTED", followUpAt: "2026-11-08T12:00:00+06:00" }).success).toBe(true);
-    expect(updateLeadSchema.safeParse({ followUpAt: null, notes: "" }).success).toBe(true);
+    expect(updateLeadSchema.safeParse({ followUpAt: null, assignedToId: null }).success).toBe(true);
+    expect(updateLeadSchema.safeParse({ status: "LOST", lostReason: "PRICE", lostNote: "costly" }).success).toBe(true);
+    expect(updateLeadSchema.safeParse({ lostReason: "WHATEVER" }).success).toBe(false);
+    expect(updateLeadSchema.safeParse({ assignedToId: 1.5 }).success).toBe(false);
+    // Legacy notes are read-only now (timeline NOTE activities replace them).
+    expect(updateLeadSchema.safeParse({ notes: "" }).success).toBe(false);
     expect(updateLeadSchema.safeParse({ status: "INVALID" }).success).toBe(false);
     expect(updateLeadSchema.safeParse({ followUpAt: "tomorrow" }).success).toBe(false);
     expect(updateLeadSchema.safeParse({ phone: "01712345678" }).success).toBe(false);
     expect(updateLeadSchema.safeParse({}).success).toBe(false);
+  });
+  it("manual leads cannot claim the WEBSITE source", () => {
+    const manual = { name: "Demo Contact", phone: "01712345678", institution: "Demo School", institutionType: "school" };
+    expect(manualLeadSchema.safeParse({ ...manual, source: "PHONE" }).success).toBe(true);
+    expect(manualLeadSchema.safeParse({ ...manual, source: "WEBSITE" }).success).toBe(false);
+  });
+  it("NOTE activities need text, other touches do not", () => {
+    expect(addActivitySchema.safeParse({ type: "NOTE", body: "  " }).success).toBe(false);
+    expect(addActivitySchema.safeParse({ type: "CALL" }).success).toBe(true);
+    expect(addActivitySchema.safeParse({ type: "STATUS_CHANGE" }).success).toBe(false);
+  });
+  it("list filters cap pageSize at 100 and validate assigned", () => {
+    expect(leadListQuerySchema.parse({}).pageSize).toBe(20);
+    expect(leadListQuerySchema.safeParse({ pageSize: "101" }).success).toBe(false);
+    expect(leadListQuerySchema.parse({ assigned: "me", hot: "true", sort: "followup" })).toMatchObject({ assigned: "me", hot: true, sort: "followup" });
+    expect(leadListQuerySchema.safeParse({ assigned: "abc" }).success).toBe(false);
   });
 });

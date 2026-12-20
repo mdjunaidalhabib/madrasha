@@ -2,7 +2,7 @@ import type { LucideIcon } from "lucide-react";
 import {
   LayoutDashboard, School, Trash2, CreditCard, Globe2,
   Settings, Layers, Wallet, Send, Mail, Tags, BarChart3,
-  Link2, Megaphone, Activity, Inbox, Users, Plus, PlayCircle, Building2,
+  Link2, Megaphone, Activity, Inbox, Users, Plus, PlayCircle, Building2, TrendingUp,
 } from "lucide-react";
 import type { NavGroupKey, NavLabelKey } from "./shell.text";
 
@@ -25,7 +25,8 @@ export const SUPER_ADMIN_NAV_ITEMS: NavItem[] = [
   { to: "/activity", label: "activity", icon: Activity, group: "main" },
   { to: "/madrasas", label: "institutions", icon: School, end: true, group: "institutions" },
   { to: "/madrasas/new", label: "newInstitution", icon: Plus, end: true, group: "institutions" },
-  { to: "/leads", label: "leads", icon: Megaphone, group: "institutions" },
+  { to: "/leads", label: "leads", icon: Megaphone, end: true, group: "institutions" },
+  { to: "/leads/analytics", label: "leadAnalytics", icon: TrendingUp, end: true, group: "institutions" },
   { to: "/madrasas/trash", label: "trash", icon: Trash2, group: "institutions" },
   { to: "/plans", label: "plans", icon: CreditCard, group: "billing" },
   { to: "/billing/requests", label: "billingRequests", icon: Inbox, group: "billing" },

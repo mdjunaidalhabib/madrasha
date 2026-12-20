@@ -42,7 +42,20 @@ function setup({
     countStructuresForSession: vi.fn().mockResolvedValue(targetCount),
     findCurrentSessionForBucket: vi.fn().mockResolvedValue(S2026),
     findPreviousSessionWithFees: vi.fn().mockResolvedValue(null),
+    findTenantDivisionIds: vi.fn().mockResolvedValue([]),
+    findTenantClassesForDivisions: vi.fn().mockResolvedValue([]),
     findActiveStructuresForBilling: vi.fn().mockResolvedValue(TARGET_FEES),
+    // What the source session carries over (non-exam rows, with বিভাগ).
+    findCopyableStructures: vi.fn().mockResolvedValue(
+      TARGET_FEES.filter((f) => f.examId == null).map(({ classId, name, feeType, frequency, amount }) => ({
+        classId,
+        divisionId: 2,
+        name,
+        feeType,
+        frequency,
+        amount,
+      })),
+    ),
     // Must never be reached - the preview is read-only.
     runTransaction: vi.fn(() => {
       throw new Error("preview must not write");
@@ -96,7 +109,8 @@ describe("FeeService.previewPromotionBilling", () => {
     const [g] = await service.previewPromotionBilling(M, [GROUP], TODAY);
 
     expect(repository.findCurrentSessionForBucket).toHaveBeenCalledWith(M, []);
-    expect(repository.findActiveStructuresForBilling).toHaveBeenCalledWith(M, 20, 1);
+    expect(repository.findCopyableStructures).toHaveBeenCalledWith(M, 1);
+    expect(repository.findActiveStructuresForBilling).not.toHaveBeenCalled();
     expect(ensure).not.toHaveBeenCalled();
     expect(repository.createStructuresOnTx).not.toHaveBeenCalled();
     expect(g.fees_copied_from).toBe("2026");

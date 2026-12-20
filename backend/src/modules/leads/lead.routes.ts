@@ -1,65 +1,144 @@
-import { Router, RequestHandler } from "express";
+import { Router, Request, Response, NextFunction } from "express";
 import rateLimit from "express-rate-limit";
-import { Prisma } from "@prisma/client";
-import { prisma } from "../../shared/database/prisma";
+import type { z, ZodError } from "zod";
 import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middleware";
-import { createLeadSchema, updateLeadSchema, leadStatuses } from "./lead.validation";
+import {
+  addActivitySchema, analyticsQuerySchema, convertLeadSchema, createLeadSchema, leadFilterSchema,
+  leadListQuerySchema, manualLeadSchema, updateLeadSchema,
+} from "./lead.validation";
+import {
+  LeadHttpError, addLeadActivity, convertLead, createManualLead, findLeadsForExport, getLeadBoard,
+  getLeadDetail, getLeadSummary, listAssignees, listLeads, submitPublicLead, updateLead,
+} from "./lead.service";
+import { AnalyticsRangeError, getLeadAnalytics, leadsCsvFilename, leadsToCsv } from "./lead.analytics";
+import {
+  alertSettingsSchema, createRecipient, createRecipientSchema, deleteRecipient, getAlertSettings,
+  notifyNewLead, saveAlertSettings, sendTestLeadAlert, updateRecipient, updateRecipientSchema,
+} from "./lead.notify";
 
 const router = Router();
-const handle = (fn: RequestHandler): RequestHandler => (req, res, next) => {
-  Promise.resolve(fn(req, res, next)).catch(next);
+
+type Handler = (req: Request, res: Response) => Promise<unknown> | unknown;
+const handle = (fn: Handler) => (req: Request, res: Response, next: NextFunction) => {
+  Promise.resolve(fn(req, res)).catch((error) => {
+    if (error instanceof LeadHttpError) { res.status(error.status).json(error.body); return; }
+    if (error instanceof AnalyticsRangeError) { res.status(400).json({ message: "তারিখের সীমা সঠিক নয়। / Invalid date range." }); return; }
+    next(error);
+  });
 };
+const invalid = (message: string, error?: ZodError) =>
+  new LeadHttpError(400, { message, ...(error ? { errors: error.flatten().fieldErrors } : {}) });
+const parse = <S extends z.ZodTypeAny>(schema: S, value: unknown, message = "সঠিক তথ্য দিন। / Please check your details."): z.output<S> => {
+  const result = schema.safeParse(value);
+  if (!result.success) throw invalid(message, result.error);
+  return result.data;
+};
+const leadId = (req: Request) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new LeadHttpError(404, { message: "লিড পাওয়া যায়নি। / Lead not found." });
+  return id;
+};
+const adminId = (req: Request) => Number(req.user?.id);
+
+/* ---------- public demo form ---------- */
 router.post("/public/leads", rateLimit({
   windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: true, legacyHeaders: false,
   message: { message: "অনেকবার চেষ্টা করেছেন। কিছুক্ষণ পরে আবার চেষ্টা করুন। / Please try again later." },
 }), handle(async (req, res) => {
-  const parsed = createLeadSchema.safeParse(req.body);
-  if (!parsed.success) { res.status(400).json({ message: "সঠিক তথ্য ও মোবাইল নম্বর দিন। / Please check your details.", errors: parsed.error.flatten().fieldErrors }); return; }
-  const { consent, website, ...data } = parsed.data;
-  // Serialize same-phone submissions, including concurrent retries. Do not reveal existing lead data.
-  await prisma.$transaction(async (tx) => {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${data.phone}))`;
-    const existing = await tx.platformLead.findFirst({ where: { phone: data.phone, createdAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } } });
-    if (!existing) await tx.platformLead.create({ data });
-  });
-  res.status(201).json({ message: "আপনার অনুরোধ পেয়েছি। / Your request has been received." });
+  const { consent: _consent, website: _website, ...data } = parse(createLeadSchema, req.body, "সঠিক তথ্য ও মোবাইল নম্বর দিন। / Please check your details.");
+  const result = await submitPublicLead(data);
+  if (result.kind === "created") notifyNewLead(result.lead);
+  // Same response whatever happened - never reveal existing lead data.
+  res.status(201).json({ message: "আপনার অনুরোধ পেয়েছি। / Your request has been received." });
 }));
 
-router.get("/super/leads/summary", superAdminMiddleware, handle(async (_req, res) => {
-  const now = new Date();
-  const day = new Date(new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Dhaka", year: "numeric", month: "2-digit", day: "2-digit" }).format(now) + "T00:00:00+06:00");
-  const groupedCounts = prisma.platformLead.groupBy({ by: ["status"], orderBy: { status: "asc" }, _count: { _all: true } });
-  const [groups, today, due, recent] = await prisma.$transaction([
-    groupedCounts,
-    prisma.platformLead.count({ where: { createdAt: { gte: day } } }),
-    prisma.platformLead.count({ where: { followUpAt: { lte: now }, status: { notIn: ["CONVERTED", "LOST"] } } }),
-    prisma.platformLead.findMany({ take: 5, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
-  ]);
-  const counts = Object.fromEntries(leadStatuses.map((status) => [status, groups.find((g) => g.status === status)?._count._all || 0]));
-  res.json({ data: { counts, total: groups.reduce((sum, g) => sum + g._count._all, 0), today, due, recent } });
+/* ---------- super admin (static paths before /:id) ---------- */
+router.get("/super/leads/summary", superAdminMiddleware, handle(async (req, res) => {
+  res.json({ data: await getLeadSummary(adminId(req)) });
 }));
+
+router.get("/super/leads/board", superAdminMiddleware, handle(async (req, res) => {
+  res.json(await getLeadBoard(parse(leadFilterSchema, req.query, "ফিল্টার সঠিক নয়। / Invalid filters."), adminId(req)));
+}));
+
+router.get("/super/leads/assignees", superAdminMiddleware, handle(async (_req, res) => {
+  res.json({ data: await listAssignees() });
+}));
+
+router.get("/super/leads/export.csv", superAdminMiddleware, handle(async (req, res) => {
+  const leads = await findLeadsForExport(parse(leadFilterSchema, req.query, "ফিল্টার সঠিক নয়। / Invalid filters."), adminId(req));
+  res.setHeader("Content-Type", "text/csv; charset=utf-8");
+  res.setHeader("Content-Disposition", `attachment; filename="${leadsCsvFilename()}"`);
+  res.setHeader("Cache-Control", "no-store");
+  res.send(leadsToCsv(leads));
+}));
+
+router.get("/super/leads/analytics", superAdminMiddleware, handle(async (req, res) => {
+  const { from, to } = parse(analyticsQuerySchema, req.query, "তারিখ সঠিক নয় (YYYY-MM-DD)। / Invalid date (YYYY-MM-DD).");
+  res.json({ data: await getLeadAnalytics(from, to) });
+}));
+
+/* ---------- new-lead alert settings (Super Admin → Settings → লিড সতর্কতা) ---------- */
+const recipientId = (req: Request) => {
+  const id = Number(req.params.recipientId);
+  if (!Number.isSafeInteger(id) || id < 1 || id > 2147483647) throw new LeadHttpError(404, { message: "প্রাপক পাওয়া যায়নি। / Recipient not found." });
+  return id;
+};
+router.get("/super/leads/alert-settings", superAdminMiddleware, handle(async (_req, res) => {
+  res.json({ data: await getAlertSettings() });
+}));
+router.put("/super/leads/alert-settings", superAdminMiddleware, handle(async (req, res) => {
+  res.json({ data: await saveAlertSettings(parse(alertSettingsSchema, req.body, "সেটিংস সঠিক নয়। / Invalid settings.")) });
+}));
+router.post("/super/leads/alert-settings/recipients", superAdminMiddleware, handle(async (req, res) => {
+  const input = parse(createRecipientSchema, req.body, "নাম এবং সঠিক মোবাইল বা ইমেইল দিন। / Give a name and a valid mobile or email.");
+  res.status(201).json({ data: await createRecipient(input) });
+}));
+router.patch("/super/leads/alert-settings/recipients/:recipientId", superAdminMiddleware, handle(async (req, res) => {
+  const id = recipientId(req);
+  const input = parse(updateRecipientSchema, req.body, "নাম এবং সঠিক মোবাইল বা ইমেইল দিন। / Give a name and a valid mobile or email.");
+  res.json({ data: await updateRecipient(id, input) });
+}));
+router.delete("/super/leads/alert-settings/recipients/:recipientId", superAdminMiddleware, handle(async (req, res) => {
+  await deleteRecipient(recipientId(req));
+  res.json({ message: "প্রাপক মুছে ফেলা হয়েছে। / Recipient removed." });
+}));
+router.post("/super/leads/alert-settings/test", superAdminMiddleware, rateLimit({
+  windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  message: { message: "অনেকবার টেস্ট পাঠিয়েছেন। কিছুক্ষণ পরে চেষ্টা করুন। / Too many tests, try again later." },
+}), handle(async (_req, res) => {
+  res.json({ data: await sendTestLeadAlert() });
+}));
+
 router.get("/super/leads", superAdminMiddleware, handle(async (req, res) => {
-  const page = Math.max(1, Math.floor(Number(req.query.page) || 1));
-  const search = String(req.query.search || "").trim().slice(0, 180);
-  const status = String(req.query.status || "");
-  if (status && !leadStatuses.includes(status as typeof leadStatuses[number])) { res.status(400).json({ message: "Invalid status" }); return; }
-  const where: Prisma.PlatformLeadWhereInput = {
-    ...(status ? { status: status as typeof leadStatuses[number] } : {}),
-    ...(req.query.due === "true" ? { followUpAt: { lte: new Date() }, status: { notIn: ["CONVERTED", "LOST"] } } : {}),
-    ...(search ? { OR: ["name", "phone", "institution", "utmCampaign", "utmSource"].map((field) => ({ [field]: { contains: search, mode: "insensitive" } })) } : {}),
-  };
-  const [data, total] = await prisma.$transaction([
-    prisma.platformLead.findMany({ where, skip: (page - 1) * 20, take: 20, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
-    prisma.platformLead.count({ where }),
-  ]);
-  res.json({ data, total, page, pageSize: 20 });
+  res.json(await listLeads(parse(leadListQuerySchema, req.query, "ফিল্টার সঠিক নয়। / Invalid filters."), adminId(req)));
 }));
+
+router.post("/super/leads", superAdminMiddleware, handle(async (req, res) => {
+  const input = parse(manualLeadSchema, req.body, "সঠিক তথ্য ও মোবাইল নম্বর দিন। / Please check your details.");
+  res.status(201).json({ data: await createManualLead(input, adminId(req)) });
+}));
+
+router.get("/super/leads/:id", superAdminMiddleware, handle(async (req, res) => {
+  res.json({ data: await getLeadDetail(leadId(req)) });
+}));
+
 router.patch("/super/leads/:id", superAdminMiddleware, handle(async (req, res) => {
-  const id = Number(req.params.id);
-  const parsed = updateLeadSchema.safeParse(req.body);
-  if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) { res.status(400).json({ message: "Invalid lead update" }); return; }
-  const result = await prisma.platformLead.updateMany({ where: { id }, data: parsed.data });
-  if (!result.count) { res.status(404).json({ message: "Lead not found" }); return; }
-  res.json({ message: "Lead updated" });
+  const id = leadId(req);
+  const input = parse(updateLeadSchema, req.body, "লিড আপডেটের তথ্য সঠিক নয়। / Invalid lead update.");
+  res.json({ data: await updateLead(id, input, adminId(req)) });
 }));
+
+router.post("/super/leads/:id/activities", superAdminMiddleware, handle(async (req, res) => {
+  const id = leadId(req);
+  const input = parse(addActivitySchema, req.body, "কার্যক্রমের তথ্য সঠিক নয়। / Invalid activity.");
+  res.status(201).json({ data: await addLeadActivity(id, input, adminId(req)) });
+}));
+
+router.post("/super/leads/:id/convert", superAdminMiddleware, handle(async (req, res) => {
+  const id = leadId(req);
+  const { madrasaId } = parse(convertLeadSchema, req.body, "প্রতিষ্ঠান নির্বাচন করুন। / Please choose an institution.");
+  res.json({ data: await convertLead(id, madrasaId, adminId(req)) });
+}));
+
 export default router;

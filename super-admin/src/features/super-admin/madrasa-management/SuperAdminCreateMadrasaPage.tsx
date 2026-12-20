@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useMemo, useRef, type Dispatch, type FormEvent, type ReactNode, type SetStateAction } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   ArrowLeft,
   Building2,
@@ -12,6 +12,7 @@ import {
   Globe2,
   GraduationCap,
   KeyRound,
+  Megaphone,
   Package,
   Pencil,
   Rocket,
@@ -50,6 +51,7 @@ import ServicePackageBadge from "../../../components/super-admin/ServicePackageB
 import { plansForPackage, servicePackageText } from "../../../components/super-admin/servicePackage.text";
 import adminApi, { cachedGet } from "../../../services/adminApi";
 import { createMadrasa, listPlans, type ServicePackage } from "../../../services/superAdminApi";
+import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { madrasasProgressText } from "./madrasas.progress.text";
 import type { Plan } from "./SuperAdminMadrasasPage";
 
@@ -57,6 +59,25 @@ type Item = { key: string; label: string };
 
 /** Catalogue division row, tagged with the institution type it belongs to. */
 type DivisionItem = Item & { institutionType: InstitutionType };
+
+/** The bits of a lead (GET /super/leads/:id) this wizard prefills from. */
+type SourceLead = {
+  id: number;
+  name: string;
+  phone: string;
+  institution: string;
+  institutionType: string;
+  convertedMadrasa?: { id: number; name: string; slug: string } | null;
+};
+
+/** Lead form's free-text type -> platform institution type (unknown = leave as is). */
+const LEAD_TYPE_MAP: Record<string, InstitutionType> = {
+  madrasa: "MADRASA",
+  school: "SCHOOL",
+  college: "COLLEGE",
+  kindergarten: "KINDERGARTEN",
+  kg: "KINDERGARTEN",
+};
 
 type DefaultUser = {
   role: "muhtamim" | "talimat" | "accountant";
@@ -91,6 +112,14 @@ export default function SuperAdminCreateMadrasaPage() {
   const lang = useLang();
   const navigate = useNavigate();
   const progressTask = useProgressTask();
+  const { show } = useToastStore();
+  const [searchParams] = useSearchParams();
+  const fromLeadParam = Number(searchParams.get("fromLead"));
+  const fromLeadId = Number.isInteger(fromLeadParam) && fromLeadParam > 0 ? fromLeadParam : null;
+  const [sourceLead, setSourceLead] = useState<SourceLead | null>(null);
+  const [leadLoadFailed, setLeadLoadFailed] = useState(false);
+  /** Lead's institution type, applied once the catalogue divisions are known. */
+  const [leadType, setLeadType] = useState<InstitutionType | null>(null);
 
   const [form, setForm] = useState({ name: "", address: "", phone: "", loginCode: "" });
   const [codeAvailability, setCodeAvailability] = useState<"idle" | "checking" | "available" | "taken" | "invalid">("idle");
@@ -231,6 +260,42 @@ export default function SuperAdminCreateMadrasaPage() {
 
     fetchData().catch((err) => logger.error("Failed to fetch catalogue:", err));
   }, []);
+
+  /* ========================= Prefill from a lead (?fromLead=<id>) ========================= */
+  useEffect(() => {
+    if (!fromLeadId) return;
+    const controller = new AbortController();
+    setLeadLoadFailed(false);
+    adminApi
+      .get(`/super/leads/${fromLeadId}`, { signal: controller.signal })
+      .then((res) => {
+        const lead = res.data?.data as SourceLead | undefined;
+        if (!lead) return;
+        setSourceLead(lead);
+        // Never overwrite what the operator already typed.
+        setForm((prev) => ({ ...prev, name: prev.name || lead.institution || "", phone: prev.phone || lead.phone || "" }));
+        setDefaultUsers((prev) => prev.map((u) => (u.role === "muhtamim" && !u.name ? { ...u, name: lead.name || "" } : u)));
+        const mapped = LEAD_TYPE_MAP[String(lead.institutionType || "").trim().toLowerCase()];
+        if (mapped) setLeadType(mapped);
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        logger.error("Failed to load source lead:", err);
+        setLeadLoadFailed(true);
+      });
+    return () => controller.abort();
+  }, [fromLeadId]);
+
+  // Apply the lead's type; its divisions follow once the catalogue has loaded
+  // (the catalogue load itself defaults to the MADRASA divisions).
+  useEffect(() => {
+    if (!leadType) return;
+    setInstitutionType(leadType);
+    setDefaultLanguage((prev) => normalizeDefaultLanguage(leadType, prev));
+    if (!allDivisionItems.length) return;
+    setDivisions(allDivisionItems.filter((d) => d.institutionType === leadType).map((d) => d.key));
+    setLeadType(null);
+  }, [leadType, allDivisionItems]);
 
   // Only the catalogue divisions of the selected institution type are offered.
   const divisionItems = useMemo<Item[]>(
@@ -396,7 +461,7 @@ export default function SuperAdminCreateMadrasaPage() {
     const p = getText(madrasasProgressText);
     setSaving(true);
     try {
-      await progressTask.run(
+      const result = await progressTask.run(
         {
           title: p.createTitle,
           estimate: { msPerStep: 1300 },
@@ -404,6 +469,25 @@ export default function SuperAdminCreateMadrasaPage() {
         },
         () => createMadrasa(payload),
       );
+      // Created from a lead: mark it converted. A failure here must never
+      // block the success flow - it can still be linked from the lead later.
+      const newMadrasaId = Number(result?.madrasa_id);
+      if (fromLeadId && !sourceLead?.convertedMadrasa && Number.isInteger(newMadrasaId) && newMadrasaId > 0) {
+        const leadNo = formatNumber(fromLeadId, lang);
+        try {
+          await adminApi.post(`/super/leads/${fromLeadId}/convert`, { madrasaId: newMadrasaId });
+          show(lang === "bn" ? `লিড #${leadNo} গ্রাহক হিসেবে চিহ্নিত হয়েছে` : `Lead #${leadNo} marked as converted`, "success");
+        } catch (convertErr) {
+          logger.error("Lead convert failed:", convertErr);
+          show(
+            lang === "bn"
+              ? `প্রতিষ্ঠান তৈরি হয়েছে, কিন্তু লিড #${leadNo} গ্রাহক হিসেবে চিহ্নিত করা যায়নি। লিড পেজ থেকে আপডেট করুন।`
+              : `Institution created, but lead #${leadNo} could not be marked converted. Update it from the leads page.`,
+            "info",
+            { duration: 8000 },
+          );
+        }
+      }
       // The list opens on page 1, where the new institution comes first.
       navigate("/madrasas");
     } catch (err) {
@@ -476,6 +560,39 @@ export default function SuperAdminCreateMadrasaPage() {
           }
         />
       </div>
+
+      {fromLeadId && (
+        <div
+          role="status"
+          className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border px-4 py-2.5 text-sm lg:shrink-0 ${
+            leadLoadFailed || sourceLead?.convertedMadrasa
+              ? "border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+              : "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200"
+          }`}
+        >
+          <Megaphone size={16} aria-hidden="true" className="shrink-0" />
+          <span className="min-w-0 flex-1">
+            {lang === "bn" ? `লিড #${num(fromLeadId)} থেকে তৈরি হচ্ছে` : `Creating from lead #${fromLeadId}`}
+            {sourceLead?.institution && (
+              <>
+                {" — "}
+                <strong className="font-semibold">{sourceLead.institution}</strong>
+              </>
+            )}
+            {leadLoadFailed && (lang === "bn" ? " (লিডের তথ্য লোড করা যায়নি)" : " (could not load the lead)")}
+            {sourceLead?.convertedMadrasa &&
+              (lang === "bn"
+                ? ` · এই লিড আগেই "${sourceLead.convertedMadrasa.name}"-এ গ্রাহক হয়েছে`
+                : ` · already converted to "${sourceLead.convertedMadrasa.name}"`)}
+          </span>
+          <Link
+            to={`/leads?search=${encodeURIComponent(sourceLead?.phone || String(fromLeadId))}`}
+            className="shrink-0 font-semibold underline-offset-4 hover:underline"
+          >
+            {lang === "bn" ? "লিডে ফিরে যান" : "Back to lead"}
+          </Link>
+        </div>
+      )}
 
       <div ref={topRef} className="scroll-mt-4 lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[264px_minmax(0,1fr)] lg:gap-5">
         {/* ===== Side rail (lg+): title, steps, live preview ===== */}

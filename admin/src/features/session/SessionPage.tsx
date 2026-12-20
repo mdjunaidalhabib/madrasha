@@ -44,18 +44,64 @@ const GENERIC_DIVISION_KEY = "generic";
 type SessionForm = { name: string; division_ids: number[]; start_date: string; end_date: string };
 const emptyForm: SessionForm = { name: "", division_ids: [], start_date: "", end_date: "" };
 
-/** "সকল বিভাগ" chip + one toggle chip per বিভাগ. Nothing picked = সকল বিভাগ. */
+/** Which বিভাগ are already in another শিক্ষাবর্ষ running at the same time
+ *  (dates overlap) - those can't be picked. A same-time "সকল বিভাগ"
+ *  session takes every বিভাগ. Mirrors SessionService.assertDivisionsFree. */
+type Availability = { ready: boolean; taken: Map<number, string>; anyOther: boolean; sharedBy: string };
+const divisionAvailability = (
+  sessions: Session[],
+  divisions: Division[],
+  startDate: string,
+  endDate: string,
+  excludeId?: number,
+): Availability => {
+  const taken = new Map<number, string>();
+  if (!startDate || !endDate || startDate >= endDate) return { ready: false, taken, anyOther: false, sharedBy: "" };
+  const others = sessions.filter(
+    (s) => s.id !== excludeId && s.startDate.slice(0, 10) <= endDate && s.endDate.slice(0, 10) >= startDate,
+  );
+  let sharedBy = "";
+  others.forEach((s) => {
+    const shared = !s.divisionIds?.length;
+    if (shared && !sharedBy) sharedBy = s.name;
+    (shared ? divisions.map((d) => d.division_id) : s.divisionIds!).forEach((id) => {
+      if (!taken.has(id)) taken.set(id, s.name);
+    });
+  });
+  return { ready: true, taken, anyOther: others.length > 0, sharedBy };
+};
+
+/** "সকল বিভাগ" chip + one toggle chip per free বিভাগ. Nothing picked = সকল
+ *  বিভাগ, offered only while no other same-time শিক্ষাবর্ষ exists. বিভাগ in
+ *  another same-time শিক্ষাবর্ষ are hidden (ones already picked stay). */
 const DivisionPicker = ({
   divisions,
   value,
   onChange,
   allLabel,
+  availability,
+  keep = [],
+  keepAll = false,
 }: {
   divisions: Division[];
   value: number[];
   onChange: (next: number[]) => void;
   allLabel: string;
+  availability: Availability;
+  /** বিভাগ the session already had - always shown so they can be removed. */
+  keep?: number[];
+  /** The session already was "সকল বিভাগ" - keep that choice visible. */
+  keepAll?: boolean;
 }) => {
+  const t = useText(sessionText);
+  if (!availability.ready) {
+    return <p className="text-xs text-gray-500 dark:text-slate-400">{t.pickDatesFirst}</p>;
+  }
+  const visible = divisions.filter(
+    (d) => !availability.taken.has(d.division_id) || value.includes(d.division_id) || keep.includes(d.division_id),
+  );
+  const hidden = divisions.filter((d) => !visible.includes(d));
+  const allowAll = !availability.anyOther || keepAll;
   const chip = (active: boolean) =>
     `inline-flex h-8 items-center gap-1 rounded-full border px-3 text-xs font-medium transition ${
       active
@@ -65,10 +111,12 @@ const DivisionPicker = ({
   const toggle = (id: number) => onChange(value.includes(id) ? value.filter((v) => v !== id) : [...value, id]);
   return (
     <div className="flex flex-wrap gap-1.5" role="group">
-      <button type="button" aria-pressed={!value.length} onClick={() => onChange([])} className={chip(!value.length)}>
-        {allLabel}
-      </button>
-      {divisions.map((d) => {
+      {allowAll && (
+        <button type="button" aria-pressed={!value.length} onClick={() => onChange([])} className={chip(!value.length)}>
+          {allLabel}
+        </button>
+      )}
+      {visible.map((d) => {
         const active = value.includes(d.division_id);
         return (
           <button key={d.division_id} type="button" aria-pressed={active} onClick={() => toggle(d.division_id)} className={chip(active)}>
@@ -77,6 +125,16 @@ const DivisionPicker = ({
           </button>
         );
       })}
+      {!visible.length && (
+        <span className="text-xs text-amber-700 dark:text-amber-400">
+          {availability.sharedBy ? t.allTakenByShared(availability.sharedBy) : t.noFreeDivision}
+        </span>
+      )}
+      {hidden.length > 0 && visible.length > 0 && (
+        <p className="w-full text-[11px] text-gray-500 dark:text-slate-400">
+          {t.hiddenDivisions(hidden.map((d) => `${d.division_name_bn} (${availability.taken.get(d.division_id)})`).join(", "))}
+        </p>
+      )}
     </div>
   );
 };
@@ -192,6 +250,24 @@ const SessionPage = () => {
   );
   const showCoverage = divisions.length > 1 && sessions.some((s) => s.divisionIds?.length);
 
+  const createAvailability = useMemo(
+    () => divisionAvailability(sessions, divisions, form.start_date, form.end_date),
+    [sessions, divisions, form.start_date, form.end_date],
+  );
+  const editAvailability = useMemo(
+    () => divisionAvailability(sessions, divisions, editForm.start_date, editForm.end_date, editTarget?.id),
+    [sessions, divisions, editForm.start_date, editForm.end_date, editTarget?.id],
+  );
+
+  // তারিখ বদলালে যে বিভাগ এখন অন্য শিক্ষাবর্ষে পড়ে গেছে, সেটি বাছাই থেকে বাদ।
+  useEffect(() => {
+    if (!createAvailability.ready) return;
+    setForm((p) => {
+      const next = p.division_ids.filter((id) => !createAvailability.taken.has(id));
+      return next.length === p.division_ids.length ? p : { ...p, division_ids: next };
+    });
+  }, [createAvailability]);
+
   const handleCreate = async () => {
     if (!form.name.trim() || !form.start_date || !form.end_date) {
       useToastStore.getState().show(getText(sessionText).fillRequired, "error");
@@ -199,6 +275,11 @@ const SessionPage = () => {
     }
     if (form.start_date >= form.end_date) {
       useToastStore.getState().show(getText(sessionText).startBeforeEnd, "error");
+      return;
+    }
+    // "সকল বিভাগ" (কিছুই বাছাই না) শুধু তখনই, যখন এই সময়ে অন্য কোনো শিক্ষাবর্ষ নেই।
+    if (divisions.length > 0 && !form.division_ids.length && createAvailability.anyOther) {
+      useToastStore.getState().show(getText(sessionText).pickDivision, "error");
       return;
     }
     try {
@@ -242,6 +323,18 @@ const SessionPage = () => {
     }
     if (editForm.start_date >= editForm.end_date) {
       useToastStore.getState().show(getText(sessionText).startBeforeEnd, "error");
+      return;
+    }
+    const wasShared = !editTarget.divisionIds?.length;
+    const datesChanged =
+      editForm.start_date !== editTarget.startDate.slice(0, 10) || editForm.end_date !== editTarget.endDate.slice(0, 10);
+    if (
+      divisions.length > 0 &&
+      !editForm.division_ids.length &&
+      editAvailability.anyOther &&
+      (!wasShared || datesChanged)
+    ) {
+      setEditError(getText(sessionText).pickDivision);
       return;
     }
     try {
@@ -424,6 +517,7 @@ const SessionPage = () => {
                 value={form.division_ids}
                 onChange={(division_ids) => setForm((p) => ({ ...p, division_ids }))}
                 allLabel={t.allDivisions}
+                availability={createAvailability}
               />
               <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">{t.divisionsHint}</p>
             </div>
@@ -665,6 +759,9 @@ const SessionPage = () => {
               value={editForm.division_ids}
               onChange={(division_ids) => setEditForm((p) => ({ ...p, division_ids }))}
               allLabel={t.allDivisions}
+              availability={editAvailability}
+              keep={editTarget?.divisionIds ?? []}
+              keepAll={!!editTarget && !editTarget.divisionIds?.length}
             />
             <p className="mt-1.5 text-[11px] leading-relaxed text-gray-500 dark:text-slate-400">{t.divisionsHint}</p>
           </div>

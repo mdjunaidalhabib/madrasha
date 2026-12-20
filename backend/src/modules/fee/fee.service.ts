@@ -32,7 +32,8 @@ import {
   PAYMENT_METHOD_TYPES,
 } from "./fee.constants";
 import { t } from "../../shared/i18n";
-import { planInvoiceSync } from "./fee-override.util";
+import { pickMostSpecificStructures, planInvoiceSync } from "./fee-override.util";
+import { FeeCopyPlan, planSessionFeeCopy, sourceNames } from "./fee-copy-plan";
 import { resolveInvoiceSessionId } from "./carry-forward.util";
 
 const isEmpty = (value: unknown) =>
@@ -987,9 +988,10 @@ export class FeeService {
    * has any structure (even inactive) is left alone - its fees were set up
    * deliberately, and can always be edited separately afterwards.
    *
-   * Source: for an upcoming session, the current session of its বিভাগ bucket;
-   * for a session that is already current (just switched / created as
-   * current), the latest earlier session in that bucket that has fees.
+   * Source(s): see planSessionFeeCopy (fee-copy-plan.ts) - a সকল বিভাগ session
+   * copies from one session (upcoming → the current one, current → the latest
+   * earlier one with fees); a বিভাগ-specific session gets each বিভাগ's class
+   * fees from that বিভাগ's own source and the general fees from one source.
    *
    * Called on: admission open, admission approval, fee preview, set-current,
    * create-as-current, promotion, session transfer. Idempotent.
@@ -997,22 +999,16 @@ export class FeeService {
   async ensureSessionFeeStructures(madrasaId: number, sessionId: number) {
     const target = await this.repository.findSessionForTenant(madrasaId, sessionId);
     if (!target) return { copied: 0, invoicesCreated: 0 };
-    const divisionIds = target.divisionIds;
-    const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionIds);
-    const source =
-      current && current.id !== target.id
-        ? current
-        : await this.repository.findPreviousSessionWithFees(madrasaId, divisionIds, target.id, target.startDate);
-    if (!source || source.id === target.id) return { copied: 0, invoicesCreated: 0 };
+    // Same plan the promotion preview shows (fee-copy-plan.ts).
+    const plan = await planSessionFeeCopy(this.repository, madrasaId, target);
+    if (!plan.rows.length) return { copied: 0, invoicesCreated: 0 };
 
     const copied = await this.repository.runTransaction(async (tx) => {
       await this.repository.lockSessionStructureCopyOnTx(tx, madrasaId, target.id);
       if ((await this.repository.countStructuresForSessionOnTx(tx, madrasaId, target.id)) > 0) return 0;
-      const structures = await this.repository.findCopyableStructuresOnTx(tx, madrasaId, source.id);
-      if (!structures.length) return 0;
       const result = await this.repository.createStructuresOnTx(
         tx,
-        structures.map((s) => ({
+        plan.rows.map((s) => ({
           madrasaId,
           classId: s.classId,
           name: s.name,
@@ -1028,7 +1024,8 @@ export class FeeService {
     });
     if (!copied) return { copied: 0, invoicesCreated: 0 };
 
-    logger.info(`Copied ${copied} fee structure(s) from session ${source.id} to upcoming session ${target.id} (madrasa ${madrasaId})`);
+    const from = plan.sources.map((s) => s.id).join(", ");
+    logger.info(`Copied ${copied} fee structure(s) from session(s) ${from} to session ${target.id} (madrasa ${madrasaId})`);
     const { invoicesCreated } = await this.backfillInvoicesForAllStudents(madrasaId, undefined, target.id);
     return { copied, invoicesCreated };
   }
@@ -1042,7 +1039,7 @@ export class FeeService {
   /** প্রমোশনের আগে: what each promoted group (target class + session) WILL
    * be billed - READ-ONLY (never calls ensureSessionFeeStructures). Mirrors
    * billing exactly: an empty target session shows the source session's
-   * copyable fees (same source rule as ensureSessionFeeStructures); a
+   * copyable fees (the same planSessionFeeCopy plan ensureSessionFeeStructures uses); a
    * carried-in student never pays ভর্তি-ধরণের ফি but does pay সেশন চার্জ
    * (applyBillingRules); MONTHLY fees count the months buildAutoInvoiceRows
    * would bill today for a student admitted before the session start.
@@ -1065,28 +1062,19 @@ export class FeeService {
 
     type SessionPlan = {
       session: Awaited<ReturnType<FeeRepository["findSessionForTenant"]>>;
-      /** Session whose structures will be billed (target, or copy source). */
-      billFromId: number | null;
-      copiedFrom: { id: number; name: string } | null;
+      /** Set when the target is empty: what ensureSessionFeeStructures will copy in. */
+      copy: FeeCopyPlan | null;
     };
     const plans = new Map<number, SessionPlan>();
     const planFor = async (sessionId: number): Promise<SessionPlan> => {
       const cached = plans.get(sessionId);
       if (cached) return cached;
       const target = await this.repository.findSessionForTenant(madrasaId, sessionId);
-      let plan: SessionPlan = { session: target, billFromId: target ? target.id : null, copiedFrom: null };
-      if (target && (await this.repository.countStructuresForSession(madrasaId, target.id)) === 0) {
-        const divisionIds = target.divisionIds;
-        const current = target.isActive ? null : await this.repository.findCurrentSessionForBucket(madrasaId, divisionIds);
-        const source =
-          current && current.id !== target.id
-            ? current
-            : await this.repository.findPreviousSessionWithFees(madrasaId, divisionIds, target.id, target.startDate);
-        plan =
-          source && source.id !== target.id
-            ? { session: target, billFromId: source.id, copiedFrom: { id: source.id, name: source.name } }
-            : { session: target, billFromId: null, copiedFrom: null };
-      }
+      const copy =
+        target && (await this.repository.countStructuresForSession(madrasaId, target.id)) === 0
+          ? await planSessionFeeCopy(this.repository, madrasaId, target)
+          : null;
+      const plan: SessionPlan = { session: target, copy };
       plans.set(sessionId, plan);
       return plan;
     };
@@ -1094,13 +1082,22 @@ export class FeeService {
     const round2 = (n: number) => Math.round(n * 100) / 100;
     const result = [];
     for (const group of groups) {
-      const { session, billFromId, copiedFrom } = await planFor(group.sessionId);
-      let structures =
-        session && billFromId != null
-          ? await this.repository.findActiveStructuresForBilling(madrasaId, group.classId, billFromId)
-          : [];
-      // Only active, non-exam-linked rows are copied (findCopyableStructuresOnTx).
-      if (copiedFrom) structures = structures.filter((s) => s.examId == null);
+      const { session, copy } = await planFor(group.sessionId);
+      let structures: Array<{ name: string; feeType: string; frequency: string; amount: unknown; examId: number | null }> = [];
+      let copiedFrom: string | null = null;
+      if (copy) {
+        // The rows that will be copied, resolved for this class exactly like
+        // findActiveStructuresForBilling (class fee replaces the general one,
+        // ৳0 = প্রযোজ্য নয়). Copied rows are never exam-linked.
+        const forClass = copy.rows
+          .filter((r) => r.classId === group.classId || r.classId == null)
+          .map((r, i) => ({ ...r, id: i + 1, isActive: true, examId: null }));
+        const billed = pickMostSpecificStructures(forClass).filter((r) => Number(r.amount) > 0);
+        structures = billed;
+        copiedFrom = sourceNames(billed) || null;
+      } else if (session) {
+        structures = await this.repository.findActiveStructuresForBilling(madrasaId, group.classId, session.id);
+      }
 
       const excluded: string[] = [];
       const fees: Array<{ name: string; fee_type: string; frequency: string; amount: number; exam_linked: boolean; session_charge: boolean }> = [];
@@ -1134,7 +1131,7 @@ export class FeeService {
         session_id: group.sessionId,
         session_name: group.sessionName ?? session?.name ?? "",
         student_count: group.studentCount,
-        fees_copied_from: copiedFrom ? copiedFrom.name : null,
+        fees_copied_from: copiedFrom,
         fees,
         excluded_admission_fees: excluded,
         months_now: monthsNow,
