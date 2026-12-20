@@ -65,6 +65,18 @@ export interface StudentGenderBreakdown {
   unspecified: number;
 }
 
+export interface ClassStudentCountRow {
+  classId: number;
+  divisionId: number | null;
+  sessionId: number;
+  sessionName: string | null;
+  className: string | null;
+  divisionName: string | null;
+  total: number;
+  male: number;
+  female: number;
+}
+
 export interface ImportantLinkRow {
   id: number;
   label: string;
@@ -129,6 +141,7 @@ export interface DashboardSummary {
   paymentMethodTotals: PaymentMethodTotalRow[];
   recentTransactions: RecentTransactionRow[];
   studentsByGender: StudentGenderBreakdown;
+  studentsByClass: ClassStudentCountRow[];
   attendanceToday: AttendanceTodaySummary;
   pendingAdmissionsCount: number;
   overdueFees: OverdueFeesSummary;

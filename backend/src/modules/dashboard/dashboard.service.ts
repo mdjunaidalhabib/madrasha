@@ -33,6 +33,7 @@ export class DashboardService {
       importantLinks,
       currentIncome,
       currentExpense,
+      classCounts,
     ] = await Promise.all([
       this.repository.countActiveStudents(madrasaId, scope),
       this.repository.countActiveTeachers(madrasaId),
@@ -51,6 +52,7 @@ export class DashboardService {
       this.repository.findActiveImportantLinks(),
       this.repository.sumAccountsByType(madrasaId, "income"),
       this.repository.sumAccountsByType(madrasaId, "expense"),
+      this.repository.findStudentCountsByClass(madrasaId, scope),
     ]);
 
     const income = Number(incomeAgg._sum.amount || 0);
@@ -96,6 +98,17 @@ export class DashboardService {
       })),
       recentTransactions: recent,
       studentsByGender,
+      studentsByClass: classCounts.map((row) => ({
+        classId: Number(row.classId),
+        divisionId: row.divisionId == null ? null : Number(row.divisionId),
+        sessionId: Number(row.sessionId),
+        sessionName: row.sessionName,
+        className: row.className,
+        divisionName: row.divisionName,
+        total: Number(row.total || 0),
+        male: Number(row.male || 0),
+        female: Number(row.female || 0),
+      })),
       attendanceToday: {
         present: PRESENT,
         absent: ABSENT,

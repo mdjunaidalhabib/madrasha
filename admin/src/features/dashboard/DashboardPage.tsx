@@ -42,6 +42,7 @@ import { useAuthStore } from "../../store/authStore";
 import { getPublicSiteUrl } from "../../utils/publicSiteUrl";
 import VendorPromoCard from "../vendor/VendorPromoCard";
 import DashboardSkeleton from "./DashboardSkeleton";
+import ClassWiseStudents from "./ClassWiseStudents";
 import type { Session } from "../../services/sessionApi";
 
 const money = (value: number | string) => formatCurrency(value || 0, getLang());
@@ -514,6 +515,10 @@ export default function DashboardPage() {
                   )}
                 </div>
               </DashboardSection>
+
+              {!loading && (
+                <ClassWiseStudents rows={data.studentsByClass || []} />
+              )}
 
               <div className="xl:hidden">{quickActions}</div>
 

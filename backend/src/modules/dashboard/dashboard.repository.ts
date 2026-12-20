@@ -13,6 +13,7 @@ import {
 } from "./dashboard.constants";
 import {
   AttendanceTrendRow,
+  ClassStudentCountRow,
   OverdueFeesSummary,
   FundBalanceRow,
   IncomeExpenseTrendRow,
@@ -82,6 +83,45 @@ export class DashboardRepository {
       },
       _count: { _all: true },
     });
+  }
+
+  /** শ্রেণিভিত্তিক শিক্ষার্থী সংখ্যা (ছাত্র/ছাত্রী সহ) - countActiveStudents-এর
+   * একই শর্ত, তাই সব শ্রেণির যোগফল = মোট শিক্ষার্থী। ক্রম ও নাম এই মাদ্রাসার
+   * নিজস্ব (বিভাগ সিরিয়াল → শ্রেণি সিরিয়াল, MadrasaClass.nameBn)। */
+  findStudentCountsByClass(madrasaId: number, scope: DashboardScope) {
+    const sessionFilter =
+      scope.mode === "all"
+        ? Prisma.sql`TRUE`
+        : scope.selected.length
+          ? Prisma.sql`s.session_id IN (${Prisma.join(scope.selected.map((x) => x.id))})`
+          : Prisma.sql`FALSE`;
+    return prisma.$queryRaw<ClassStudentCountRow[]>`
+      SELECT
+        c.id AS "classId",
+        c.division_id AS "divisionId",
+        s.session_id AS "sessionId",
+        ses.name AS "sessionName",
+        COALESCE(mc.name_bn, c.name_bn, c.name) AS "className",
+        COALESCE(md.name_bn, d.name_bn, d.name) AS "divisionName",
+        COUNT(*)::int AS total,
+        COUNT(*) FILTER (WHERE s.gender = 1)::int AS male,
+        COUNT(*) FILTER (WHERE s.gender = 2)::int AS female
+      FROM students s
+      JOIN classes c ON c.id = s.class_id
+      LEFT JOIN divisions d ON d.id = c.division_id
+      JOIN sessions ses ON ses.id = s.session_id
+      LEFT JOIN madrasa_classes mc ON mc.madrasa_id = ${madrasaId} AND mc.class_id = c.id
+      LEFT JOIN madrasa_divisions md ON md.madrasa_id = ${madrasaId} AND md.division_id = d.id
+      WHERE s.madrasa_id = ${madrasaId}
+        AND s.is_active = 1
+        AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
+        AND ${sessionFilter}
+      GROUP BY c.id, mc.name_bn, c.name_bn, c.name, md.name_bn, d.name_bn, d.name,
+        md.sort_order, d.id, mc.sort_order, s.session_id, ses.name, ses.start_date
+      ORDER BY md.sort_order ASC NULLS LAST, d.id ASC, ses.start_date DESC, s.session_id DESC,
+        mc.sort_order ASC NULLS LAST, c.id ASC
+    `;
   }
 
   countUsers(madrasaId: number) {
