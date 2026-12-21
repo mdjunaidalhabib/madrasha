@@ -1,16 +1,18 @@
-/** Ad-platform conversion hooks for the demo funnel. Nothing is loaded here:
- * when a Meta Pixel (fbq), Google tag (gtag) or Tag Manager (dataLayer) has
- * been added to the page they receive the event, otherwise this is a no-op. */
+import { trackMetaEvent } from "./metaPixel";
+
+/** Ad-platform conversion hooks for the demo funnel. The Meta Pixel is loaded
+ * by metaPixel.ts from the Super Admin setting (events wait for it, and are
+ * dropped when it is off). A Google tag (gtag) or Tag Manager (dataLayer)
+ * receives the event when one has been added to the page, otherwise no-op. */
 type AdWindow = Window & {
-  fbq?: (...args: unknown[]) => void;
   gtag?: (...args: unknown[]) => void;
   dataLayer?: unknown[];
 };
 
 function send(fbEvent: string, gaEvent: string) {
   const w = window as AdWindow;
+  trackMetaEvent(fbEvent);
   try {
-    w.fbq?.("track", fbEvent);
     w.gtag?.("event", gaEvent);
     w.dataLayer?.push({ event: gaEvent });
   } catch {

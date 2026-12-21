@@ -161,3 +161,17 @@ model PlatformLeadConfirmEmail {
 
   @@map("platform_lead_confirm_email")
 }
+
+/// Singleton (id = 1): the Meta (Facebook) Pixel on the EMS marketing site
+/// (home, pricing, demo, thank-you), managed in Super Admin → Settings →
+/// Facebook / Meta Pixel. No row, enabled = false or an empty ID => no Pixel
+/// code is loaded at all. Never hardcoded in code or env.
+model PlatformMetaPixel {
+  id        Int      @id @default(1)
+  enabled   Boolean  @default(false)
+  /// Digits only, 15–16 long (validated in meta-pixel.ts).
+  pixelId   String?  @map("pixel_id") @db.VarChar(20)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("platform_meta_pixel")
+}

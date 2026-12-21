@@ -20,7 +20,7 @@ const fields: Record<string, string> = {
   reason: "কারণ", note: "মন্তব্য", suspensionReason: "স্থগিতের কারণ", suspensionNote: "স্থগিতের নোট", suspendedAt: "স্থগিতের সময়", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য",
   channel: "মাধ্যম", quantity: "পরিমাণ", credits: "ক্রেডিট", credit: "ক্রেডিট", unit_price: "একক মূল্য",
   sortOrder: "ক্রম", sort_order: "ক্রম", url: "লিংক", type: "ধরন", mode: "ক্লিনের ধরন",
-  enabled: "চালু", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
+  enabled: "চালু", pixelId: "Meta Pixel ID", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
   sections: "নির্বাচিত অংশ", modules: "মডিউল", divisions: "বিভাগ", classes: "শ্রেণি", books: "বই",
   permission_ids: "পারমিশন", permissions: "পারমিশন", ids: "নির্বাচিত রেকর্ড", items: "এন্ট্রি",
   default_users: "প্রাথমিক ইউজার", users: "ইউজার", limits: "সীমা", config: "কনফিগারেশন",

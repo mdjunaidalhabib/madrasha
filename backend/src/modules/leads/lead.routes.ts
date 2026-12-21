@@ -21,6 +21,7 @@ import {
   sendTestConfirmation,
 } from "./lead.confirm";
 import { confirmLogQuerySchema, listConfirmLog } from "./lead.confirm-log";
+import { getMetaPixelSettings, getPublicMetaPixelId, metaPixelSettingsSchema, saveMetaPixelSettings } from "./meta-pixel";
 
 const router = Router();
 
@@ -69,6 +70,13 @@ router.post("/public/leads", rateLimit({
   }
   // Same response whatever happened - never reveal existing lead data.
   res.status(201).json({ message: "আপনার অনুরোধ পেয়েছি। / Your request has been received." });
+}));
+
+/* ---------- Meta Pixel for the EMS marketing site (public read) ---------- */
+router.get("/public/meta-pixel", handle(async (_req, res) => {
+  // Always fresh, so a save in Super Admin works on the next page load.
+  res.set("Cache-Control", "no-store");
+  res.json({ data: { pixelId: await getPublicMetaPixelId() } });
 }));
 
 /* ---------- super admin (static paths before /:id) ---------- */
@@ -142,6 +150,15 @@ router.post("/super/leads/confirm-email/test", superAdminMiddleware, rateLimit({
 }), handle(async (req, res) => {
   const { to, institutionType } = parse(confirmTestSchema, req.body, "সঠিক ইমেইল দিন। / Give a valid email.");
   res.json({ data: await sendTestConfirmation(to, institutionType) });
+}));
+
+/* ---------- Facebook / Meta Pixel (Super Admin → Settings) ---------- */
+router.get("/super/leads/meta-pixel", superAdminMiddleware, handle(async (_req, res) => {
+  res.json({ data: await getMetaPixelSettings() });
+}));
+router.put("/super/leads/meta-pixel", superAdminMiddleware, handle(async (req, res) => {
+  const data = await saveMetaPixelSettings(parse(metaPixelSettingsSchema, req.body, "সেটিংস সঠিক নয়। / Invalid settings."));
+  res.json({ data, message: "Meta Pixel সেটিং সেভ হয়েছে। / Meta Pixel settings saved." });
 }));
 
 /* ---------- অটো ইমেইল লগ ---------- */

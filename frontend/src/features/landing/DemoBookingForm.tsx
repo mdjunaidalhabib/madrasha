@@ -9,33 +9,10 @@ import { useToastStore, type ToastOptions, type ToastType } from "@madrasha/shar
 import { demoPlanText } from "./demo-plan.text";
 import { suggestEmailFix } from "./emailTypos";
 import { FieldError, FieldHint, RequiredMark, invalidFieldClass } from "./DemoFormFeedback";
+import { campaignAttribution } from "./campaignAttribution";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10";
-function campaignAttribution() {
-  const params = new URLSearchParams(window.location.search);
-  const keys = {
-    utm_source: "utmSource",
-    utm_medium: "utmMedium",
-    utm_campaign: "utmCampaign",
-    utm_content: "utmContent",
-    utm_term: "utmTerm",
-    fbclid: "fbclid",
-  };
-  const current: Record<string, string> = {};
-  for (const [key, field] of Object.entries(keys)) {
-    const value = params.get(key);
-    if (value) current[field] = value.slice(0, field === "fbclid" ? 500 : 200);
-  }
-  try {
-    if (Object.keys(current).length)
-      sessionStorage.setItem("ems-lead-attribution", JSON.stringify(current));
-    else Object.assign(current, JSON.parse(sessionStorage.getItem("ems-lead-attribution") || "{}"));
-  } catch {
-    /* Forms still work when browser storage is disabled. */
-  }
-  return { ...current, landingPath: window.location.pathname.slice(0, 300) };
-}
 
 /** The demo-request form. The page around it decides what happens after a
  * successful submit (DemoBookingPage moves to the thank-you page). */

@@ -10,6 +10,8 @@ import { DEMO_PATH } from "./demo-link";
 import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_INTL, whatsappLink } from "./landingContact";
 import { useLightLandingTheme } from "./useLightLandingTheme";
 import { getAdminAppLoginUrl } from "../../utils/adminAppUrl";
+import { rememberCampaign } from "./campaignAttribution";
+import { trackMetaPageView } from "./metaPixel";
 
 export const HOME_PATH = "/";
 export const PRICING_PATH = "/pricing";
@@ -84,6 +86,13 @@ export default function PlatformSiteLayout({
   const adminAppLoginUrl = getAdminAppLoginUrl();
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const activeSection = useActiveHomeSection(onHome);
+
+  // Every EMS page: Meta Pixel PageView (only when switched on in Super
+  // Admin) and remember the ad link's utm_* / fbclid for the demo form.
+  useEffect(() => {
+    rememberCampaign();
+    trackMetaPageView(pathname);
+  }, [pathname]);
 
   const isActive = (item: SiteNavItem) => {
     if (item.key === "home") return onHome && activeSection === HOME_TOP_ID;

@@ -8,10 +8,10 @@ import {
   ChevronDown,
   ClipboardList,
   Globe,
+  MailCheck,
   MessageSquareText,
   MonitorPlay,
   Phone,
-  PhoneCall,
   ShieldCheck,
   Sparkles,
   UserPlus,
@@ -29,7 +29,7 @@ import { CONTACT_PHONE_DISPLAY, whatsappLink } from "./landingContact";
 import { trackDemoView } from "./leadTracking";
 
 const MODULE_ICONS: LucideIcon[] = [UserPlus, CalendarCheck, ClipboardList, Wallet, MessageSquareText, Globe];
-const STEP_ICONS: LucideIcon[] = [ClipboardList, PhoneCall, MonitorPlay];
+const STEP_ICONS: LucideIcon[] = [ClipboardList, MailCheck, MonitorPlay];
 
 /** Pricing links carry the chosen plan as ?plan=<id|custom>&students=<n>, so
  * the form is pre-filled even when the link is opened in a new tab. */

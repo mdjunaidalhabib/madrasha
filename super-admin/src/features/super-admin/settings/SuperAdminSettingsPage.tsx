@@ -3,6 +3,7 @@ import { Cloud, MessageSquare, Mail, RefreshCw, ShieldCheck, Eye, EyeOff, ImageI
 import PageHeader from "../../../components/ui/SaPageHeader";
 import LeadAlertSettingsCard from "../leads/LeadAlertSettingsCard";
 import LeadConfirmEmailCard from "../leads/LeadConfirmEmailCard";
+import MetaPixelSettingsCard from "../leads/MetaPixelSettingsCard";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import {
   getPlatformStorageConfig,
@@ -1131,6 +1132,7 @@ export default function SuperAdminSettingsPage() {
       <EmailSettingsCard />
       <LeadAlertSettingsCard />
       <LeadConfirmEmailCard />
+      <MetaPixelSettingsCard />
       <SuperAdminAccountsCard />
     </div>
   );
