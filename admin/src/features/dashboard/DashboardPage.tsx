@@ -516,11 +516,12 @@ export default function DashboardPage() {
                 </div>
               </DashboardSection>
 
+              {/* মোবাইল/ট্যাবলেটে দ্রুত কাজ শ্রেণিভিত্তিক কার্ডের আগে; xl-এ ডান কলামে থাকে। */}
+              <div className="xl:hidden">{quickActions}</div>
+
               {!loading && (
                 <ClassWiseStudents rows={data.studentsByClass || []} />
               )}
-
-              <div className="xl:hidden">{quickActions}</div>
 
               <DashboardSection
                 id="reports-overview"

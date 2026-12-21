@@ -10,6 +10,7 @@
  * delays the public form.
  */
 import { z } from "zod";
+import type { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { env } from "../../shared/config/env";
 import { logger } from "../../shared/logger/logger";
@@ -182,40 +183,71 @@ export type ConfirmLogStatus = "sent" | "failed" | "skipped";
 /** One row per attempt on the lead's timeline: sent / failed (with the SMTP
  * error) / skipped (switched off or no demo link). success is true / false /
  * null so the log page can filter on it exactly. */
-async function logConfirmation(leadId: number, to: string, status: ConfirmLogStatus, error: string | null, actorId?: number) {
+async function logConfirmation(leadId: number, to: string, status: ConfirmLogStatus, error: string | null, actorId?: number, again = false) {
   const manual = actorId != null;
+  const auto = again ? "আবার অনুরোধের পর স্বয়ংক্রিয় কনফার্মেশন ইমেইল" : "স্বয়ংক্রিয় কনফার্মেশন ইমেইল";
   const body = status === "sent"
-    ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো হয়েছে" : "স্বয়ংক্রিয় কনফার্মেশন ইমেইল (ডেমো লিংকসহ) পাঠানো হয়েছে"}: ${to}`
+    ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো হয়েছে" : `${auto} (ডেমো লিংকসহ) পাঠানো হয়েছে`}: ${to}`
     : status === "failed"
-      ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো যায়নি" : "স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি"} (${to}): ${error ?? ""}`.trim()
-      : `স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো হয়নি (${to}): ${error ?? ""}`.trim();
+      ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো যায়নি" : `${auto} পাঠানো যায়নি`} (${to}): ${error ?? ""}`.trim()
+      : `${auto} পাঠানো হয়নি (${to}): ${error ?? ""}`.trim();
   await prisma.platformLeadActivity.create({
     data: {
       leadId, type: "NOTE", body, actorId: actorId ?? null,
-      meta: { auto: CONFIRM_LOG_KEY, success: status === "sent" ? true : status === "failed" ? false : null, status, to, error, manual },
+      meta: { auto: CONFIRM_LOG_KEY, success: status === "sent" ? true : status === "failed" ? false : null, status, to, error, manual, again },
     },
   }).catch((e) => logger.error("Lead confirmation activity failed", e));
 }
 
-/** Sends the confirmation to a newly created lead. Returns true when delivered. */
-export async function sendLeadConfirmation(lead: ConfirmLead): Promise<boolean> {
+/** A repeat request within this window doesn't email the same address twice. */
+export const CONFIRM_RESEND_GUARD_MS = 10 * 60 * 1000;
+
+/** Sends the confirmation to a new lead, or (again: true) to an existing lead
+ * that submitted the demo form once more. Returns true when delivered. */
+export async function sendLeadConfirmation(lead: ConfirmLead, opts: { again?: boolean } = {}): Promise<boolean> {
   if (env.nodeEnv !== "production" || !lead.email) return false;
+  const again = opts.again === true;
+  if (again && lead.id) {
+    // Anti-spam: the demo already reached this address a moment ago.
+    const recent = await prisma.platformLeadActivity.findFirst({
+      where: {
+        AND: [
+          { leadId: lead.id, createdAt: { gte: new Date(Date.now() - CONFIRM_RESEND_GUARD_MS) } },
+          { meta: { path: ["auto"], equals: CONFIRM_LOG_KEY } },
+          { meta: { path: ["success"], equals: true } },
+          { meta: { path: ["to"], equals: lead.email } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (recent) return false;
+  }
   const settings = await readConfirm();
-  const skipReason = !settings.enabled ? "কনফার্মেশন ইমেইল বন্ধ ছিল" : !settings.demoUrl ? "ডেমো লিংক দেওয়া ছিল না" : null;
+  const skipReason = !settings.enabled ? "কনফার্মেশন ইমেইল বন্ধ ছিল" : !demoFor(settings, lead.institutionType).url ? "ডেমো লিংক দেওয়া ছিল না" : null;
   if (skipReason) {
-    if (lead.id) await logConfirmation(lead.id, lead.email, "skipped", skipReason);
+    if (lead.id) await logConfirmation(lead.id, lead.email, "skipped", skipReason, undefined, again);
     return false;
   }
   const result = await deliver(settings, lead, lead.email);
   if (!result.success) logger.warn("Lead confirmation email failed", { leadId: lead.id, error: result.error });
   // Timeline entry so the team knows the demo link already went out.
-  if (lead.id) await logConfirmation(lead.id, lead.email, result.success ? "sent" : "failed", result.success ? null : result.error ?? "পাঠানো যায়নি");
+  if (lead.id) await logConfirmation(lead.id, lead.email, result.success ? "sent" : "failed", result.success ? null : result.error ?? "পাঠানো যায়নি", undefined, again);
   return result.success;
 }
 
+export const confirmResendSchema = z.object({
+  /** The log row whose "আবার পাঠান" was clicked; that row is updated in place. */
+  logId: z.coerce.number().int().positive().optional(),
+}).strict();
+
+const confirmRowOf = (leadId: number): Prisma.PlatformLeadActivityWhereInput =>
+  ({ leadId, meta: { path: ["auto"], equals: CONFIRM_LOG_KEY } });
+
 /** "আবার পাঠান" on the log page: sends to the lead's email now, even when the
- * automatic email is switched off (an explicit action, like the test button). */
-export async function resendLeadConfirmation(leadId: number, actorId: number): Promise<SendOutcome> {
+ * automatic email is switched off (an explicit action, like the test button).
+ * The result UPDATES the clicked log row (or the lead's latest one) instead of
+ * adding a new row, so one lead = one row whose status is the latest attempt. */
+export async function resendLeadConfirmation(leadId: number, actorId: number, logId?: number): Promise<SendOutcome> {
   const lead = await prisma.platformLead.findUnique({ where: { id: leadId }, select: { id: true, name: true, institution: true, email: true, institutionType: true } });
   if (!lead) throw new LeadHttpError(404, { message: "লিড পাওয়া যায়নি। / Lead not found." });
   if (!lead.email) throw new LeadHttpError(400, { message: "এই লিডের কোনো ইমেইল নেই। / This lead has no email." });
@@ -224,7 +256,36 @@ export async function resendLeadConfirmation(leadId: number, actorId: number): P
     throw new LeadHttpError(400, { message: "আগে সেটিংসে ডেমো লিংক দিন। / Add the demo link in settings first." });
   }
   const result = await deliver(settings, lead, lead.email);
-  await logConfirmation(lead.id, lead.email, result.success ? "sent" : "failed", result.success ? null : result.error ?? "পাঠানো যায়নি", actorId);
+  const status: ConfirmLogStatus = result.success ? "sent" : "failed";
+  const error = result.success ? null : result.error ?? "পাঠানো যায়নি";
+
+  const target = await prisma.platformLeadActivity.findFirst({
+    where: logId ? { ...confirmRowOf(lead.id), id: logId } : confirmRowOf(lead.id),
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { id: true, meta: true },
+  });
+  if (!target) {
+    await logConfirmation(lead.id, lead.email, status, error, actorId);
+    return result;
+  }
+  const old = (target.meta && typeof target.meta === "object" && !Array.isArray(target.meta) ? target.meta : {}) as Record<string, unknown>;
+  const body = result.success
+    ? `কনফার্মেশন ইমেইল আবার পাঠানো হয়েছে: ${lead.email}`
+    : `কনফার্মেশন ইমেইল আবার পাঠানো যায়নি (${lead.email}): ${error}`;
+  await prisma.platformLeadActivity.update({
+    where: { id: target.id },
+    data: {
+      body, actorId,
+      meta: {
+        ...old, auto: CONFIRM_LOG_KEY, success: result.success, status, to: lead.email, error, manual: true,
+        resentAt: new Date().toISOString(), resendCount: (typeof old.resendCount === "number" ? old.resendCount : 0) + 1,
+      } as Prisma.InputJsonObject,
+    },
+  }).catch((e) => logger.error("Lead confirmation activity update failed", e));
+  // Rows that older resends added as separate entries are folded into this one.
+  await prisma.platformLeadActivity.deleteMany({
+    where: { AND: [confirmRowOf(lead.id), { id: { not: target.id } }, { meta: { path: ["manual"], equals: true } }] },
+  }).catch((e) => logger.error("Lead confirmation duplicate cleanup failed", e));
   return result;
 }
 
@@ -234,6 +295,6 @@ export async function sendTestConfirmation(to: string, institutionType?: string 
   return deliver(settings, { name: "টেস্ট ব্যক্তি", institution: "টেস্ট প্রতিষ্ঠান", institutionType }, to);
 }
 
-export function notifyLeadConfirmation(lead: ConfirmLead): void {
-  sendLeadConfirmation(lead).catch((error) => logger.error("Lead confirmation email failed", error));
+export function notifyLeadConfirmation(lead: ConfirmLead, opts: { again?: boolean } = {}): void {
+  sendLeadConfirmation(lead, opts).catch((error) => logger.error("Lead confirmation email failed", error));
 }

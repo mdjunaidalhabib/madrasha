@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const { db, envMock, email } = vi.hoisted(() => ({
   db: {
     platformLeadConfirmEmail: { findUnique: vi.fn(), upsert: vi.fn() },
-    platformLeadActivity: { create: vi.fn() },
+    platformLeadActivity: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
     platformLead: { findUnique: vi.fn() },
   },
   envMock: { nodeEnv: "production" },
@@ -30,6 +30,9 @@ beforeEach(() => {
   envMock.nodeEnv = "production";
   db.platformLeadConfirmEmail.findUnique.mockResolvedValue(saved);
   db.platformLeadActivity.create.mockResolvedValue({});
+  db.platformLeadActivity.findFirst.mockResolvedValue(null);
+  db.platformLeadActivity.update.mockResolvedValue({});
+  db.platformLeadActivity.deleteMany.mockResolvedValue({ count: 0 });
   email.mockResolvedValue({ success: true, provider: "smtp" });
 });
 
@@ -118,6 +121,17 @@ describe("sendLeadConfirmation", () => {
     expect(metas[1].error).toBe("ডেমো লিংক দেওয়া ছিল না");
   });
 
+  it("a repeat request emails the demo again, but not twice within 10 minutes", async () => {
+    expect(await sendLeadConfirmation(lead, { again: true })).toBe(true);
+    expect(email).toHaveBeenCalledTimes(1);
+    expect(db.platformLeadActivity.create.mock.calls[0][0].data.meta).toMatchObject({ status: "sent", again: true });
+    expect(db.platformLeadActivity.create.mock.calls[0][0].data.body).toContain("আবার অনুরোধের পর");
+
+    db.platformLeadActivity.findFirst.mockResolvedValueOnce({ id: 9 });
+    expect(await sendLeadConfirmation(lead, { again: true })).toBe(false);
+    expect(email).toHaveBeenCalledTimes(1);
+  });
+
   it("treats the console-only fallback as not delivered", async () => {
     email.mockResolvedValue({ success: true, provider: "console-dev-log" });
     expect(await sendLeadConfirmation(lead)).toBe(false);
@@ -132,6 +146,28 @@ describe("sendLeadConfirmation", () => {
     expect(await resendLeadConfirmation(7, 3)).toEqual({ success: true });
     expect(email.mock.calls[0][0].to).toBe("karim@example.com");
     expect(db.platformLeadActivity.create.mock.calls[0][0].data).toMatchObject({ actorId: 3, meta: { status: "sent", manual: true } });
+  });
+
+  it("resend updates the clicked log row in place instead of adding a new one", async () => {
+    db.platformLead.findUnique.mockResolvedValue({ ...lead, institutionType: null });
+    db.platformLeadActivity.findFirst.mockResolvedValue({
+      id: 40, meta: { auto: "confirm_email", success: null, status: "skipped", to: lead.email, error: "বন্ধ ছিল", manual: false },
+    });
+    expect(await resendLeadConfirmation(7, 3, 40)).toEqual({ success: true });
+    expect(db.platformLeadActivity.findFirst.mock.calls[0][0].where).toMatchObject({ id: 40, leadId: 7 });
+    expect(db.platformLeadActivity.create).not.toHaveBeenCalled();
+    const upd = db.platformLeadActivity.update.mock.calls[0][0];
+    expect(upd.where).toEqual({ id: 40 });
+    expect(upd.data).toMatchObject({ actorId: 3, meta: { status: "sent", success: true, error: null, manual: true, resendCount: 1 } });
+    expect(typeof upd.data.meta.resentAt).toBe("string");
+    // Separate rows from older resends are folded away.
+    expect(db.platformLeadActivity.deleteMany).toHaveBeenCalledTimes(1);
+
+    // A second, failing resend counts up and records the failure.
+    db.platformLeadActivity.findFirst.mockResolvedValue({ id: 40, meta: upd.data.meta });
+    email.mockResolvedValue({ success: false, errorMessage: "SMTP down" });
+    expect(await resendLeadConfirmation(7, 3, 40)).toEqual({ success: false, error: "SMTP down" });
+    expect(db.platformLeadActivity.update.mock.calls[1][0].data.meta).toMatchObject({ status: "failed", success: false, error: "SMTP down", resendCount: 2 });
   });
 
   it("resend refuses a missing lead, a lead without email, or no demo link", async () => {

@@ -2,6 +2,7 @@ import { Router, Request, Response, NextFunction } from "express";
 import rateLimit from "express-rate-limit";
 import type { z, ZodError } from "zod";
 import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middleware";
+import { prisma } from "../../shared/database/prisma";
 import {
   addActivitySchema, analyticsQuerySchema, convertLeadSchema, createLeadSchema, leadFilterSchema,
   leadListQuerySchema, manualLeadSchema, updateLeadSchema,
@@ -17,7 +18,7 @@ import {
 } from "./lead.notify";
 import { checkLeadEmail } from "./lead.email-check";
 import {
-  confirmSettingsSchema, confirmTestSchema, getConfirmSettings, notifyLeadConfirmation, resendLeadConfirmation, saveConfirmSettings,
+  confirmResendSchema, confirmSettingsSchema, confirmTestSchema, getConfirmSettings, notifyLeadConfirmation, resendLeadConfirmation, saveConfirmSettings,
   sendTestConfirmation,
 } from "./lead.confirm";
 import { confirmLogQuerySchema, listConfirmLog } from "./lead.confirm-log";
@@ -67,6 +68,15 @@ router.post("/public/leads", rateLimit({
   if (result.kind === "created") {
     notifyNewLead(result.lead);
     notifyLeadConfirmation(result.lead);
+  } else {
+    // Same phone asked again: no duplicate lead, but the person still gets the
+    // demo email (to the newest address) and the team is told it came back.
+    // A quick retry (< 10 min) only re-sends the email if it hadn't gone out.
+    const lead = await prisma.platformLead.findUnique({ where: { id: result.leadId } });
+    if (lead) {
+      if (result.kind === "reenquiry") notifyNewLead({ ...lead, message: data.message || lead.message });
+      notifyLeadConfirmation(lead, { again: true });
+    }
   }
   // Same response whatever happened - never reveal existing lead data.
   res.status(201).json({ message: "আপনার অনুরোধ পেয়েছি। / Your request has been received." });
@@ -195,7 +205,8 @@ router.post("/super/leads/:id/confirm-email/resend", superAdminMiddleware, rateL
   windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
   message: { message: "অনেকবার পাঠিয়েছেন। কিছুক্ষণ পরে চেষ্টা করুন। / Too many sends, try again later." },
 }), handle(async (req, res) => {
-  res.json({ data: await resendLeadConfirmation(leadId(req), adminId(req)) });
+  const { logId } = parse(confirmResendSchema, req.body ?? {}, "সঠিক তথ্য দিন। / Invalid request.");
+  res.json({ data: await resendLeadConfirmation(leadId(req), adminId(req), logId) });
 }));
 
 router.post("/super/leads/:id/convert", superAdminMiddleware, handle(async (req, res) => {

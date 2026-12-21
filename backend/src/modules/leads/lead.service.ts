@@ -113,7 +113,8 @@ export function toActivityJson(activity: ActivityRecord) {
 export function leadOrderBy(sort: LeadFilters["sort"]): Prisma.PlatformLeadOrderByWithRelationInput[] {
   if (sort === "followup") return [{ followUpAt: { sort: "asc", nulls: "last" } }, { createdAt: "desc" }, { id: "desc" }];
   if (sort === "lastEnquiry") return [{ lastEnquiryAt: "desc" }, { id: "desc" }];
-  return [{ createdAt: "desc" }, { id: "desc" }];
+  // "নতুন আগে" = newest request: a lead that asked again comes back to the top.
+  return [{ lastEnquiryAt: "desc" }, { id: "desc" }];
 }
 
 export async function hotLeadIds(db: Db = prisma): Promise<number[]> {
@@ -225,7 +226,7 @@ export async function getLeadSummary(currentAdminId: number, now = new Date()) {
     prisma.platformLead.groupBy({ by: ["status"], orderBy: { status: "asc" }, _count: { _all: true } }),
     prisma.platformLead.count({ where: { createdAt: { gte: dayStart } } }),
     prisma.platformLead.count({ where: { followUpAt: { lte: now }, status: open } }),
-    prisma.platformLead.findMany({ take: 5, orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: leadInclude }),
+    prisma.platformLead.findMany({ take: 5, orderBy: [{ lastEnquiryAt: "desc" }, { id: "desc" }], include: leadInclude }),
     prisma.platformLead.count({ where: { status: "NEW", firstContactedAt: null } }),
     prisma.platformLead.count({ where: { status: "NEW", firstContactedAt: null, createdAt: { lt: new Date(now.getTime() - UNCONTACTED_OVERDUE_MS) } } }),
     prisma.platformLead.count({ where: { assignedToId: currentAdminId, status: open } }),

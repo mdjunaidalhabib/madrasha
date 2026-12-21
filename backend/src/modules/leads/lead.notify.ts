@@ -104,9 +104,14 @@ export type AlertLead = {
   institution: string; name: string; phone: string; email?: string | null;
   institutionType?: string | null; studentCount?: string | null; message?: string | null;
   utmSource?: string | null; utmCampaign?: string | null; fbclid?: string | null;
+  /** > 1 = an existing lead submitted the demo form again. */
+  enquiryCount?: number | null;
 };
 
-export const leadAlertMessage = (lead: AlertLead) => `নতুন লিড: ${lead.institution}, ${lead.name}, ${lead.phone}`;
+const isRepeat = (lead: AlertLead) => (lead.enquiryCount ?? 1) > 1;
+const alertTitle = (lead: AlertLead) => (isRepeat(lead) ? `আবার ডেমো অনুরোধ (${lead.enquiryCount} বার)` : "নতুন লিড");
+
+export const leadAlertMessage = (lead: AlertLead) => `${alertTitle(lead)}: ${lead.institution}, ${lead.name}, ${lead.phone}`;
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -120,10 +125,12 @@ export function leadAlertEmail(lead: AlertLead, test = false) {
   ];
   const body = rows.filter(([, v]) => v).map(([k, v]) =>
     `<tr><td style="padding:6px 12px;color:#64748b;white-space:nowrap">${k}</td><td style="padding:6px 12px;color:#0f172a">${escapeHtml(String(v))}</td></tr>`).join("");
-  const subject = `${test ? "[টেস্ট] " : ""}নতুন লিড: ${lead.institution}`;
+  const subject = `${test ? "[টেস্ট] " : ""}${alertTitle(lead)}: ${lead.institution}`;
   const html = `<div style="font-family:Arial,sans-serif;max-width:560px">
-<h2 style="color:#4f46e5;margin:0 0 4px">${test ? "টেস্ট সতর্কতা — " : ""}নতুন ডেমো অনুরোধ</h2>
-<p style="color:#475569;margin:0 0 16px">দ্রুত যোগাযোগ করুন — প্রথম ৫ মিনিটে সাড়া দিলে গ্রাহক হওয়ার সম্ভাবনা সবচেয়ে বেশি।</p>
+<h2 style="color:#4f46e5;margin:0 0 4px">${test ? "টেস্ট সতর্কতা — " : ""}${isRepeat(lead) ? alertTitle(lead) : "নতুন ডেমো অনুরোধ"}</h2>
+<p style="color:#475569;margin:0 0 16px">${isRepeat(lead)
+    ? "এই প্রতিষ্ঠান আগেও অনুরোধ করেছিল এবং আবার আগ্রহ দেখিয়েছে — এখনই যোগাযোগ করুন।"
+    : "দ্রুত যোগাযোগ করুন — প্রথম ৫ মিনিটে সাড়া দিলে গ্রাহক হওয়ার সম্ভাবনা সবচেয়ে বেশি।"}</p>
 <table style="border-collapse:collapse;border:1px solid #e2e8f0;border-radius:8px;width:100%">${body}</table>
 <p style="margin-top:16px"><a href="tel:${escapeHtml(lead.phone)}" style="background:#4f46e5;color:#fff;padding:10px 16px;border-radius:8px;text-decoration:none">কল করুন ${escapeHtml(lead.phone)}</a></p>
 </div>`;

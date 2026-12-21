@@ -28,7 +28,7 @@ const STATUS_WHERE: Record<ConfirmLogStatus, Prisma.PlatformLeadActivityWhereInp
   skipped: { meta: { path: ["status"], equals: "skipped" } },
 };
 
-type Meta = { success?: unknown; status?: unknown; to?: unknown; error?: unknown; manual?: unknown };
+type Meta = { success?: unknown; status?: unknown; to?: unknown; error?: unknown; manual?: unknown; resentAt?: unknown; resendCount?: unknown };
 
 export function statusOf(meta: Meta | null): ConfirmLogStatus {
   if (meta?.status === "sent" || meta?.status === "failed" || meta?.status === "skipped") return meta.status;
@@ -88,6 +88,9 @@ export async function listConfirmLog(query: ConfirmLogQuery) {
         to: typeof meta?.to === "string" ? meta.to : row.lead.email,
         error: errorOf(meta, row.body),
         manual: meta?.manual === true,
+        /** Set when "আবার পাঠান" updated this row: last attempt time + how many. */
+        resentAt: typeof meta?.resentAt === "string" ? meta.resentAt : null,
+        resendCount: typeof meta?.resendCount === "number" ? meta.resendCount : 0,
         actorName: row.actor?.name ?? null,
         lead: row.lead,
       };

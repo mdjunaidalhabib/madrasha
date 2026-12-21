@@ -13,6 +13,7 @@ type Status = "sent" | "failed" | "skipped";
 type Filter = "all" | Status;
 type LogRow = {
   id: number; createdAt: string; status: Status; to: string | null; error: string | null; manual: boolean; actorName: string | null;
+  resentAt: string | null; resendCount: number;
   lead: { id: number; name: string; institution: string; email: string | null; phone: string };
 };
 type LogResponse = { data: LogRow[]; total: number; page: number; pageSize: number; counts: Record<Status, number> };
@@ -95,7 +96,7 @@ export default function ConfirmEmailLogPage() {
   const resend = async (row: LogRow) => {
     setResending(row.id);
     try {
-      const res = await adminApi.post(`/super/leads/${row.lead.id}/confirm-email/resend`);
+      const res = await adminApi.post(`/super/leads/${row.lead.id}/confirm-email/resend`, { logId: row.id });
       const result = res.data?.data as { success: boolean; error?: string };
       toast(result.success ? say("ইমেইল আবার পাঠানো হয়েছে", "Email sent again") : `${say("পাঠানো যায়নি", "Could not send")}: ${result.error ?? ""}`, result.success ? "success" : "error");
       setReload((v) => v + 1);
@@ -225,8 +226,13 @@ export default function ConfirmEmailLogPage() {
                         <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-600 dark:text-slate-300">
                           {leadDate(row.createdAt, bn)}
                           {row.manual && (
-                            <p className="mt-1 inline-flex items-center gap-1 text-[11px] text-slate-400">
-                              <UserRound size={11} /> {say("আবার পাঠিয়েছেন", "Resent by")} {row.actorName ?? say("টিম", "team")}
+                            <p className="mt-1 flex items-center gap-1 text-[11px] text-slate-400">
+                              <UserRound size={11} className="shrink-0" />
+                              <span>
+                                {say("আবার পাঠিয়েছেন", "Resent by")} {row.actorName ?? say("টিম", "team")}
+                                {row.resentAt && <> · {leadDate(row.resentAt, bn)}</>}
+                                {row.resendCount > 1 && <> ({formatNumber(row.resendCount, bn)} {say("বার", "times")})</>}
+                              </span>
                             </p>
                           )}
                         </td>
