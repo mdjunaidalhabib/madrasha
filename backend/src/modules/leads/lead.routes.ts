@@ -17,8 +17,10 @@ import {
 } from "./lead.notify";
 import { checkLeadEmail } from "./lead.email-check";
 import {
-  confirmSettingsSchema, confirmTestSchema, getConfirmSettings, notifyLeadConfirmation, saveConfirmSettings, sendTestConfirmation,
+  confirmSettingsSchema, confirmTestSchema, getConfirmSettings, notifyLeadConfirmation, resendLeadConfirmation, saveConfirmSettings,
+  sendTestConfirmation,
 } from "./lead.confirm";
+import { confirmLogQuerySchema, listConfirmLog } from "./lead.confirm-log";
 
 const router = Router();
 
@@ -142,6 +144,11 @@ router.post("/super/leads/confirm-email/test", superAdminMiddleware, rateLimit({
   res.json({ data: await sendTestConfirmation(to, institutionType) });
 }));
 
+/* ---------- অটো ইমেইল লগ ---------- */
+router.get("/super/leads/confirm-email/log", superAdminMiddleware, handle(async (req, res) => {
+  res.json(await listConfirmLog(parse(confirmLogQuerySchema, req.query, "ফিল্টার সঠিক নয়। / Invalid filters.")));
+}));
+
 router.get("/super/leads", superAdminMiddleware, handle(async (req, res) => {
   res.json(await listLeads(parse(leadListQuerySchema, req.query, "ফিল্টার সঠিক নয়। / Invalid filters."), adminId(req)));
 }));
@@ -165,6 +172,13 @@ router.post("/super/leads/:id/activities", superAdminMiddleware, handle(async (r
   const id = leadId(req);
   const input = parse(addActivitySchema, req.body, "কার্যক্রমের তথ্য সঠিক নয়। / Invalid activity.");
   res.status(201).json({ data: await addLeadActivity(id, input, adminId(req)) });
+}));
+
+router.post("/super/leads/:id/confirm-email/resend", superAdminMiddleware, rateLimit({
+  windowMs: 10 * 60 * 1000, limit: 20, standardHeaders: true, legacyHeaders: false,
+  message: { message: "অনেকবার পাঠিয়েছেন। কিছুক্ষণ পরে চেষ্টা করুন। / Too many sends, try again later." },
+}), handle(async (req, res) => {
+  res.json({ data: await resendLeadConfirmation(leadId(req), adminId(req)) });
 }));
 
 router.post("/super/leads/:id/convert", superAdminMiddleware, handle(async (req, res) => {

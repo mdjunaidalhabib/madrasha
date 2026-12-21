@@ -148,7 +148,7 @@ export default function LeadConfirmEmailCard() {
             মূল বার্তা
             <textarea className={`${input} mt-1 min-h-[160px] leading-relaxed`} maxLength={5000} value={form.body} onChange={(e) => set("body", e.target.value)} />
             <span className="mt-1 block text-xs font-normal text-slate-500">
-              <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{name}"}</code> = নাম, <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{institution}"}</code> = প্রতিষ্ঠান, <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{demo_link}"}</code> = ডেমো লিংক। ফাঁকা লাইন দিলে নতুন অনুচ্ছেদ। বার্তার নিচে বাটন নিজে থেকেই যোগ হবে।
+              <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{name}"}</code> = নাম, <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{institution}"}</code> = প্রতিষ্ঠান, <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{demo_link}"}</code> = ডেমো লিংক, <code className="rounded bg-slate-100 px-1 dark:bg-slate-800">{"{demo_button}"}</code> = বাটন ও লগইন তথ্য এখানে বসবে (আলাদা অনুচ্ছেদে লিখুন; না লিখলে বার্তার শেষে বসবে)। ফাঁকা লাইন দিলে নতুন অনুচ্ছেদ।
             </span>
           </label>
 

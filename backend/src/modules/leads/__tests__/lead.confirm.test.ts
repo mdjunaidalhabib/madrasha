@@ -4,6 +4,7 @@ const { db, envMock, email } = vi.hoisted(() => ({
   db: {
     platformLeadConfirmEmail: { findUnique: vi.fn(), upsert: vi.fn() },
     platformLeadActivity: { create: vi.fn() },
+    platformLead: { findUnique: vi.fn() },
   },
   envMock: { nodeEnv: "production" },
   email: vi.fn(),
@@ -16,8 +17,10 @@ vi.mock("../../super-admin/platform-settings.service", () => ({
 }));
 
 import {
-  DEFAULT_CONFIRM_BODY, buildConfirmEmail, confirmSettingsSchema, saveConfirmSettings, sendLeadConfirmation, sendTestConfirmation,
+  DEFAULT_CONFIRM_BODY, buildConfirmEmail, confirmSettingsSchema, resendLeadConfirmation, saveConfirmSettings, sendLeadConfirmation,
+  sendTestConfirmation,
 } from "../lead.confirm";
+import { errorOf, statusOf } from "../lead.confirm-log";
 
 const saved = { id: 1, enabled: true, subject: "ধন্যবাদ {name}", body: "প্রিয় {name},\n\n{institution} — {demo_link}", demoUrl: "https://demo.example.com", demoNote: "ইউজার: demo", demoByType: null as unknown };
 const lead = { id: 7, name: "করিম <b>", institution: "দারুল উলুম", email: "karim@example.com" };
@@ -39,6 +42,16 @@ describe("buildConfirmEmail", () => {
     expect(mail.html).toContain('href="https://demo.example.com"');
     expect(mail.html).toContain("ইউজার: demo");
     expect(mail.text).toContain("দারুল উলুম — https://demo.example.com");
+  });
+
+  it("puts the button + login box at {demo_button}, not at the end", () => {
+    const mail = buildConfirmEmail({ ...saved, body: "শুরু\n\n{demo_button}\n\nশেষ কথা" }, lead);
+    expect(mail.html).not.toContain("{demo_button}");
+    expect(mail.html.indexOf("ডেমো দেখুন")).toBeLessThan(mail.html.indexOf("শেষ কথা"));
+    expect(mail.html.indexOf("ইউজার: demo")).toBeLessThan(mail.html.indexOf("শেষ কথা"));
+    expect(mail.text).toBe("শুরু\n\nডেমো লিংক: https://demo.example.com\n\nইউজার: demo\n\nশেষ কথা");
+    const def = buildConfirmEmail({ ...saved, body: DEFAULT_CONFIRM_BODY }, lead);
+    expect(def.html.match(/ডেমো দেখুন/g)).toHaveLength(1);
   });
 });
 
@@ -79,7 +92,10 @@ describe("sendLeadConfirmation", () => {
   it("emails the lead and logs a timeline note", async () => {
     expect(await sendLeadConfirmation(lead)).toBe(true);
     expect(email.mock.calls[0][0].to).toBe("karim@example.com");
-    expect(db.platformLeadActivity.create.mock.calls[0][0].data).toMatchObject({ leadId: 7, type: "NOTE" });
+    expect(db.platformLeadActivity.create.mock.calls[0][0].data).toMatchObject({
+      leadId: 7, type: "NOTE", actorId: null,
+      meta: { auto: "confirm_email", success: true, status: "sent", to: "karim@example.com", error: null, manual: false },
+    });
   });
 
   it("does nothing outside production, when off, without demo link or without an email", async () => {
@@ -94,12 +110,39 @@ describe("sendLeadConfirmation", () => {
     expect(await sendLeadConfirmation(lead)).toBe(false);
     expect(await sendLeadConfirmation({ ...lead, email: null })).toBe(false);
     expect(email).not.toHaveBeenCalled();
+    // Off / no demo link (3 calls) are logged as skipped; dev and no-email are not.
+    const metas = db.platformLeadActivity.create.mock.calls.map((c) => c[0].data.meta);
+    expect(metas).toHaveLength(3);
+    expect(metas.every((m) => m.status === "skipped" && m.success === null)).toBe(true);
+    expect(metas[0].error).toBe("কনফার্মেশন ইমেইল বন্ধ ছিল");
+    expect(metas[1].error).toBe("ডেমো লিংক দেওয়া ছিল না");
   });
 
   it("treats the console-only fallback as not delivered", async () => {
     email.mockResolvedValue({ success: true, provider: "console-dev-log" });
     expect(await sendLeadConfirmation(lead)).toBe(false);
     expect(db.platformLeadActivity.create.mock.calls[0][0].data.body).toContain("পাঠানো যায়নি");
+    expect(db.platformLeadActivity.create.mock.calls[0][0].data.meta).toMatchObject({ status: "failed", success: false, error: "ইমেইল (SMTP) কনফিগার করা নেই" });
+  });
+
+  it("resend sends now (even when off) and logs who did it", async () => {
+    envMock.nodeEnv = "development";
+    db.platformLeadConfirmEmail.findUnique.mockResolvedValue({ ...saved, enabled: false });
+    db.platformLead.findUnique.mockResolvedValue({ ...lead, institutionType: null });
+    expect(await resendLeadConfirmation(7, 3)).toEqual({ success: true });
+    expect(email.mock.calls[0][0].to).toBe("karim@example.com");
+    expect(db.platformLeadActivity.create.mock.calls[0][0].data).toMatchObject({ actorId: 3, meta: { status: "sent", manual: true } });
+  });
+
+  it("resend refuses a missing lead, a lead without email, or no demo link", async () => {
+    db.platformLead.findUnique.mockResolvedValueOnce(null);
+    await expect(resendLeadConfirmation(7, 3)).rejects.toMatchObject({ status: 404 });
+    db.platformLead.findUnique.mockResolvedValueOnce({ ...lead, email: null });
+    await expect(resendLeadConfirmation(7, 3)).rejects.toMatchObject({ status: 400 });
+    db.platformLead.findUnique.mockResolvedValueOnce(lead);
+    db.platformLeadConfirmEmail.findUnique.mockResolvedValueOnce({ ...saved, demoUrl: null });
+    await expect(resendLeadConfirmation(7, 3)).rejects.toMatchObject({ status: 400 });
+    expect(email).not.toHaveBeenCalled();
   });
 
   it("test send works in any environment and while switched off", async () => {
@@ -126,5 +169,19 @@ describe("settings", () => {
   it("validates the demo link", () => {
     expect(confirmSettingsSchema.safeParse({ demoUrl: "javascript:alert(1)" }).success).toBe(false);
     expect(confirmSettingsSchema.safeParse({ demoUrl: "" }).data).toEqual({ demoUrl: null });
+  });
+});
+
+describe("confirm log rows", () => {
+  it("reads status from new and old rows", () => {
+    expect(statusOf({ status: "skipped", success: null })).toBe("skipped");
+    expect(statusOf({ success: true })).toBe("sent");
+    expect(statusOf({ success: false })).toBe("failed");
+  });
+
+  it("takes the error from meta, or from an old row's body", () => {
+    expect(errorOf({ success: false, error: "timeout" }, null)).toBe("timeout");
+    expect(errorOf({ success: false }, "স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি (a@x.com): Invalid login")).toBe("Invalid login");
+    expect(errorOf({ success: true }, "পাঠানো হয়েছে: a@x.com")).toBeNull();
   });
 });

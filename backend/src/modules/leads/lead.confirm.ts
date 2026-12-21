@@ -19,12 +19,25 @@ import { LeadHttpError } from "./lead.service";
 
 export const DEFAULT_CONFIRM_SUBJECT = "আপনার ডেমো অনুরোধ পেয়েছি — {institution}";
 export const DEFAULT_CONFIRM_BODY = [
-  "আসসালামু আলাইকুম {name},",
+  "আসসালামু আলাইকুম ওয়া রাহমাতুল্লাহ,",
+  "সম্মানিত {name},",
   "",
-  "{institution}-এর জন্য ডেমো অনুরোধ করায় আপনাকে ধন্যবাদ। নিচের বাটনে ক্লিক করে এখনই সফটওয়্যারটি ঘুরে দেখতে পারেন।",
+  "{institution}-এর পক্ষ থেকে EMS শিক্ষা প্রতিষ্ঠান ব্যবস্থাপনা সফটওয়্যারের ডেমো অনুরোধ পাঠানোর জন্য আপনাকে আন্তরিক ধন্যবাদ। আপনার অনুরোধটি আমরা গ্রহণ করেছি।",
   "",
-  "আমাদের টিম শিগগিরই কল বা WhatsApp-এ যোগাযোগ করে আপনার সুবিধামতো সময়ে লাইভ ডেমো দেখাবে।",
+  "আপনার জন্য একটি ডেমো অ্যাকাউন্ট প্রস্তুত রাখা হয়েছে। নিচের বাটনে ক্লিক করে প্রদত্ত লগইন তথ্য দিয়ে প্রবেশ করুন এবং ভর্তি, হাজিরা, ফি ও হিসাব, পরীক্ষা-ফলাফলসহ প্রতিটি অংশ নিজের মতো করে ঘুরে দেখুন।",
+  "",
+  "{demo_button}",
+  "",
+  "ডেমো ব্যবহারের সময় কোনো প্রশ্ন জাগলে বা কোনো অংশ বুঝতে অসুবিধা হলে নিঃসংকোচে আমাদের জানান। আপনার প্রতিষ্ঠানের প্রয়োজন বুঝে উপযুক্ত প্ল্যান বেছে নেওয়া, পুরনো তথ্য স্থানান্তর এবং শিক্ষক-কর্মীদের প্রশিক্ষণ পর্যন্ত প্রতিটি ধাপে আমাদের টিম আপনার পাশে থাকবে, ইনশাআল্লাহ। শিগগিরই আমাদের একজন প্রতিনিধি কল বা WhatsApp-এ আপনার সঙ্গে যোগাযোগ করবেন।",
+  "",
+  "যোগাযোগ:\nফোন ও WhatsApp: 01624114405\nওয়েবসাইট: https://hikmahit.com",
+  "",
+  "শুভেচ্ছান্তে,\nEMS টিম\nHikmah IT",
 ].join("\n");
+
+/** A paragraph that is exactly this marks where the demo button + login box
+ *  go; a body without it gets them at the end (older saved bodies). */
+export const DEMO_BUTTON_MARK = "{demo_button}";
 
 /* ======================= validation ======================= */
 const httpUrl = z.string().trim().max(500).url("সঠিক লিংক দিন (https://...)")
@@ -127,8 +140,6 @@ export function buildConfirmEmail(settings: ConfirmSettings, lead: ConfirmLead) 
   const demo = demoFor(settings, lead.institutionType);
   const subject = fill(settings.subject, lead, demo.url).replace(/[\r\n]+/g, " ").trim();
   const bodyText = fill(settings.body, lead, demo.url);
-  const paragraphs = bodyText.split(/\n{2,}/).map((p) =>
-    `<p style="margin:0 0 14px;line-height:1.7;color:#1e293b">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
   const url = demo.url ? escapeHtml(demo.url) : null;
   const button = url
     ? `<p style="margin:22px 0;text-align:center"><a href="${url}" style="display:inline-block;background:#4f46e5;color:#ffffff;padding:13px 28px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:16px">ডেমো দেখুন</a></p>
@@ -137,8 +148,15 @@ export function buildConfirmEmail(settings: ConfirmSettings, lead: ConfirmLead) 
   const note = demo.note
     ? `<div style="margin:0 0 18px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#334155;font-size:14px;line-height:1.7">${escapeHtml(demo.note).replace(/\n/g, "<br>")}</div>`
     : "";
-  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:8px">${paragraphs}${button}${note}</div>`;
-  const text = [bodyText, demo.url ? `ডেমো লিংক: ${demo.url}` : "", demo.note ?? ""].filter(Boolean).join("\n\n");
+  const blocks = bodyText.split(/\n{2,}/);
+  const isMark = (p: string) => p.trim() === DEMO_BUTTON_MARK;
+  const hasMark = blocks.some(isMark);
+  const paragraphs = blocks.map((p) => isMark(p)
+    ? `${button}${note}`
+    : `<p style="margin:0 0 14px;line-height:1.7;color:#1e293b">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:8px">${paragraphs}${hasMark ? "" : `${button}${note}`}</div>`;
+  const demoText = [demo.url ? `ডেমো লিংক: ${demo.url}` : "", demo.note ?? ""].filter(Boolean).join("\n\n");
+  const text = (hasMark ? blocks.map((p) => (isMark(p) ? demoText : p)) : [...blocks, demoText]).filter(Boolean).join("\n\n");
   return { subject, html, text };
 }
 
@@ -157,26 +175,57 @@ async function deliver(settings: ConfirmSettings, lead: ConfirmLead, to: string)
   }
 }
 
+/** meta.auto of every confirmation-email timeline row (the লগ page reads these). */
+export const CONFIRM_LOG_KEY = "confirm_email";
+export type ConfirmLogStatus = "sent" | "failed" | "skipped";
+
+/** One row per attempt on the lead's timeline: sent / failed (with the SMTP
+ * error) / skipped (switched off or no demo link). success is true / false /
+ * null so the log page can filter on it exactly. */
+async function logConfirmation(leadId: number, to: string, status: ConfirmLogStatus, error: string | null, actorId?: number) {
+  const manual = actorId != null;
+  const body = status === "sent"
+    ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো হয়েছে" : "স্বয়ংক্রিয় কনফার্মেশন ইমেইল (ডেমো লিংকসহ) পাঠানো হয়েছে"}: ${to}`
+    : status === "failed"
+      ? `${manual ? "কনফার্মেশন ইমেইল আবার পাঠানো যায়নি" : "স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি"} (${to}): ${error ?? ""}`.trim()
+      : `স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো হয়নি (${to}): ${error ?? ""}`.trim();
+  await prisma.platformLeadActivity.create({
+    data: {
+      leadId, type: "NOTE", body, actorId: actorId ?? null,
+      meta: { auto: CONFIRM_LOG_KEY, success: status === "sent" ? true : status === "failed" ? false : null, status, to, error, manual },
+    },
+  }).catch((e) => logger.error("Lead confirmation activity failed", e));
+}
+
 /** Sends the confirmation to a newly created lead. Returns true when delivered. */
 export async function sendLeadConfirmation(lead: ConfirmLead): Promise<boolean> {
   if (env.nodeEnv !== "production" || !lead.email) return false;
   const settings = await readConfirm();
-  if (!settings.enabled || !settings.demoUrl) return false;
+  const skipReason = !settings.enabled ? "কনফার্মেশন ইমেইল বন্ধ ছিল" : !settings.demoUrl ? "ডেমো লিংক দেওয়া ছিল না" : null;
+  if (skipReason) {
+    if (lead.id) await logConfirmation(lead.id, lead.email, "skipped", skipReason);
+    return false;
+  }
   const result = await deliver(settings, lead, lead.email);
   if (!result.success) logger.warn("Lead confirmation email failed", { leadId: lead.id, error: result.error });
-  if (lead.id) {
-    // Timeline entry so the team knows the demo link already went out.
-    await prisma.platformLeadActivity.create({
-      data: {
-        leadId: lead.id, type: "NOTE",
-        body: result.success
-          ? `স্বয়ংক্রিয় কনফার্মেশন ইমেইল (ডেমো লিংকসহ) পাঠানো হয়েছে: ${lead.email}`
-          : `স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি (${lead.email}): ${result.error ?? ""}`.trim(),
-        meta: { auto: "confirm_email", success: result.success },
-      },
-    }).catch((e) => logger.error("Lead confirmation activity failed", e));
-  }
+  // Timeline entry so the team knows the demo link already went out.
+  if (lead.id) await logConfirmation(lead.id, lead.email, result.success ? "sent" : "failed", result.success ? null : result.error ?? "পাঠানো যায়নি");
   return result.success;
+}
+
+/** "আবার পাঠান" on the log page: sends to the lead's email now, even when the
+ * automatic email is switched off (an explicit action, like the test button). */
+export async function resendLeadConfirmation(leadId: number, actorId: number): Promise<SendOutcome> {
+  const lead = await prisma.platformLead.findUnique({ where: { id: leadId }, select: { id: true, name: true, institution: true, email: true, institutionType: true } });
+  if (!lead) throw new LeadHttpError(404, { message: "লিড পাওয়া যায়নি। / Lead not found." });
+  if (!lead.email) throw new LeadHttpError(400, { message: "এই লিডের কোনো ইমেইল নেই। / This lead has no email." });
+  const settings = await readConfirm();
+  if (!demoFor(settings, lead.institutionType).url) {
+    throw new LeadHttpError(400, { message: "আগে সেটিংসে ডেমো লিংক দিন। / Add the demo link in settings first." });
+  }
+  const result = await deliver(settings, lead, lead.email);
+  await logConfirmation(lead.id, lead.email, result.success ? "sent" : "failed", result.success ? null : result.error ?? "পাঠানো যায়নি", actorId);
+  return result;
 }
 
 /** "টেস্ট ইমেইল পাঠান" — the saved template to any address, even when switched off. */
