@@ -1,0 +1,190 @@
+/**
+ * Automatic confirmation email to the person who filled the public demo form
+ * ("আপনার অনুরোধ পেয়েছি" + our demo link). Configured in Super Admin →
+ * Settings → গ্রাহককে কনফার্মেশন ইমেইল (PlatformLeadConfirmEmail, id = 1),
+ * sent through the platform SMTP account (Settings → Email, e.g. Resend).
+ *
+ * Real sends are PRODUCTION ONLY (a local backend talks to the real database
+ * and must never email real people); the settings page's test button is an
+ * explicit action and works anywhere. Fire-and-forget: never throws, never
+ * delays the public form.
+ */
+import { z } from "zod";
+import { prisma } from "../../shared/database/prisma";
+import { env } from "../../shared/config/env";
+import { logger } from "../../shared/logger/logger";
+import { emailService } from "../../shared/notifications/email.service";
+import { platformSettingsService } from "../super-admin/platform-settings.service";
+import { LeadHttpError } from "./lead.service";
+
+export const DEFAULT_CONFIRM_SUBJECT = "আপনার ডেমো অনুরোধ পেয়েছি — {institution}";
+export const DEFAULT_CONFIRM_BODY = [
+  "আসসালামু আলাইকুম {name},",
+  "",
+  "{institution}-এর জন্য ডেমো অনুরোধ করায় আপনাকে ধন্যবাদ। নিচের বাটনে ক্লিক করে এখনই সফটওয়্যারটি ঘুরে দেখতে পারেন।",
+  "",
+  "আমাদের টিম শিগগিরই কল বা WhatsApp-এ যোগাযোগ করে আপনার সুবিধামতো সময়ে লাইভ ডেমো দেখাবে।",
+].join("\n");
+
+/* ======================= validation ======================= */
+const httpUrl = z.string().trim().max(500).url("সঠিক লিংক দিন (https://...)")
+  .refine((v) => /^https?:\/\//i.test(v), "লিংক http:// বা https:// দিয়ে শুরু হতে হবে");
+const optionalText = (max: number) => z.union([z.null(), z.string().trim().max(max).transform((v) => v || null)]).optional();
+
+const optionalUrl = z.union([z.null(), z.literal("").transform(() => null), httpUrl]).optional();
+
+/** Demo-form institution types that can have their own demo (the form's
+ * "other" uses the general demo). */
+export const DEMO_TYPES = ["madrasa", "school", "college", "kindergarten"] as const;
+export type DemoType = (typeof DEMO_TYPES)[number];
+export type TypeDemo = { url: string | null; note: string | null };
+export type DemoByType = Partial<Record<DemoType, TypeDemo>>;
+
+const typeDemoSchema = z.object({ url: optionalUrl, note: optionalText(1000) }).strict();
+const demoByTypeSchema = z.object(Object.fromEntries(DEMO_TYPES.map((t) => [t, typeDemoSchema.optional()])) as Record<DemoType, z.ZodOptional<typeof typeDemoSchema>>).strict();
+
+export const confirmSettingsSchema = z.object({
+  enabled: z.boolean().optional(),
+  subject: z.string().trim().min(1, "বিষয় দিন").max(200).optional(),
+  body: z.string().trim().min(1, "বার্তা দিন").max(5000).optional(),
+  demoUrl: optionalUrl,
+  demoNote: optionalText(1000),
+  demoByType: demoByTypeSchema.optional(),
+}).strict().refine((v) => Object.keys(v).length > 0);
+
+export const confirmTestSchema = z.object({
+  to: z.string().trim().toLowerCase().email("সঠিক ইমেইল দিন").max(200),
+  institutionType: z.string().trim().max(40).optional(),
+}).strict();
+
+/* ======================= settings ======================= */
+export type ConfirmSettings = {
+  enabled: boolean; subject: string; body: string;
+  /** General demo - used for "other" and for any type without its own link. */
+  demoUrl: string | null; demoNote: string | null;
+  demoByType: DemoByType;
+};
+
+/** Keeps only well-formed, non-empty per-type entries from the stored JSON. */
+function cleanDemoByType(value: unknown): DemoByType {
+  const out: DemoByType = {};
+  if (!value || typeof value !== "object") return out;
+  for (const t of DEMO_TYPES) {
+    const raw = (value as Record<string, unknown>)[t] as { url?: unknown; note?: unknown } | undefined;
+    if (!raw || typeof raw !== "object") continue;
+    const url = typeof raw.url === "string" && raw.url.trim() ? raw.url.trim() : null;
+    const note = typeof raw.note === "string" && raw.note.trim() ? raw.note.trim() : null;
+    if (url || note) out[t] = { url, note };
+  }
+  return out;
+}
+
+/** The demo link + login box for a lead's institution type: the type's own
+ * demo when it has a link, otherwise the general one. */
+export function demoFor(settings: ConfirmSettings, institutionType?: string | null): TypeDemo {
+  const own = institutionType ? settings.demoByType[institutionType as DemoType] : undefined;
+  return own?.url ? { url: own.url, note: own.note } : { url: settings.demoUrl, note: settings.demoNote };
+}
+
+async function readConfirm(): Promise<ConfirmSettings> {
+  const row = await prisma.platformLeadConfirmEmail.findUnique({ where: { id: 1 } });
+  return row
+    ? { enabled: row.enabled, subject: row.subject, body: row.body, demoUrl: row.demoUrl, demoNote: row.demoNote, demoByType: cleanDemoByType(row.demoByType) }
+    : { enabled: false, subject: DEFAULT_CONFIRM_SUBJECT, body: DEFAULT_CONFIRM_BODY, demoUrl: null, demoNote: null, demoByType: {} };
+}
+
+export async function getConfirmSettings() {
+  const [settings, smtp] = await Promise.all([readConfirm(), platformSettingsService.resolveEmailConfig().catch(() => null)]);
+  return { ...settings, emailConfigured: Boolean(smtp), defaults: { subject: DEFAULT_CONFIRM_SUBJECT, body: DEFAULT_CONFIRM_BODY } };
+}
+
+export async function saveConfirmSettings(input: z.output<typeof confirmSettingsSchema>) {
+  const current = await readConfirm();
+  const next = { ...current, ...input, demoByType: input.demoByType ? cleanDemoByType(input.demoByType) : current.demoByType };
+  if (next.enabled && !next.demoUrl) {
+    throw new LeadHttpError(400, { message: "চালু করার আগে সাধারণ ডেমো লিংক দিন। / Add the general demo link before switching it on." });
+  }
+  const { enabled, subject, body, demoUrl, demoNote, demoByType } = next;
+  const data = { enabled, subject, body, demoUrl, demoNote, demoByType };
+  await prisma.platformLeadConfirmEmail.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
+  return getConfirmSettings();
+}
+
+/* ======================= email ======================= */
+export type ConfirmLead = { id?: number; name: string; institution: string; email?: string | null; institutionType?: string | null };
+
+const escapeHtml = (value: string) =>
+  value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
+
+const fill = (template: string, lead: ConfirmLead, demoUrl: string | null) =>
+  template
+    .replace(/\{name\}/g, lead.name)
+    .replace(/\{institution\}/g, lead.institution)
+    .replace(/\{demo_link\}/g, demoUrl ?? "");
+
+/** Builds the confirmation email; every user-supplied value is HTML-escaped. */
+export function buildConfirmEmail(settings: ConfirmSettings, lead: ConfirmLead) {
+  const demo = demoFor(settings, lead.institutionType);
+  const subject = fill(settings.subject, lead, demo.url).replace(/[\r\n]+/g, " ").trim();
+  const bodyText = fill(settings.body, lead, demo.url);
+  const paragraphs = bodyText.split(/\n{2,}/).map((p) =>
+    `<p style="margin:0 0 14px;line-height:1.7;color:#1e293b">${escapeHtml(p).replace(/\n/g, "<br>")}</p>`).join("");
+  const url = demo.url ? escapeHtml(demo.url) : null;
+  const button = url
+    ? `<p style="margin:22px 0;text-align:center"><a href="${url}" style="display:inline-block;background:#4f46e5;color:#ffffff;padding:13px 28px;border-radius:10px;text-decoration:none;font-weight:bold;font-size:16px">ডেমো দেখুন</a></p>
+<p style="margin:0 0 18px;text-align:center;font-size:13px;color:#64748b">বাটন কাজ না করলে এই লিংকটি খুলুন:<br><a href="${url}" style="color:#4f46e5;word-break:break-all">${url}</a></p>`
+    : "";
+  const note = demo.note
+    ? `<div style="margin:0 0 18px;padding:12px 14px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;color:#334155;font-size:14px;line-height:1.7">${escapeHtml(demo.note).replace(/\n/g, "<br>")}</div>`
+    : "";
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:8px">${paragraphs}${button}${note}</div>`;
+  const text = [bodyText, demo.url ? `ডেমো লিংক: ${demo.url}` : "", demo.note ?? ""].filter(Boolean).join("\n\n");
+  return { subject, html, text };
+}
+
+type SendOutcome = { success: boolean; error?: string };
+
+async function deliver(settings: ConfirmSettings, lead: ConfirmLead, to: string): Promise<SendOutcome> {
+  const mail = buildConfirmEmail(settings, lead);
+  const config = await platformSettingsService.resolveEmailConfig().catch(() => null);
+  try {
+    const res = await emailService.send({ to, ...mail }, config);
+    // No SMTP anywhere -> the service only prints to the console; not a delivery.
+    if (res.success && res.provider === "console-dev-log") return { success: false, error: "ইমেইল (SMTP) কনফিগার করা নেই" };
+    return res.success ? { success: true } : { success: false, error: res.errorMessage || "পাঠানো যায়নি" };
+  } catch (e) {
+    return { success: false, error: String((e as Error)?.message || e) };
+  }
+}
+
+/** Sends the confirmation to a newly created lead. Returns true when delivered. */
+export async function sendLeadConfirmation(lead: ConfirmLead): Promise<boolean> {
+  if (env.nodeEnv !== "production" || !lead.email) return false;
+  const settings = await readConfirm();
+  if (!settings.enabled || !settings.demoUrl) return false;
+  const result = await deliver(settings, lead, lead.email);
+  if (!result.success) logger.warn("Lead confirmation email failed", { leadId: lead.id, error: result.error });
+  if (lead.id) {
+    // Timeline entry so the team knows the demo link already went out.
+    await prisma.platformLeadActivity.create({
+      data: {
+        leadId: lead.id, type: "NOTE",
+        body: result.success
+          ? `স্বয়ংক্রিয় কনফার্মেশন ইমেইল (ডেমো লিংকসহ) পাঠানো হয়েছে: ${lead.email}`
+          : `স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি (${lead.email}): ${result.error ?? ""}`.trim(),
+        meta: { auto: "confirm_email", success: result.success },
+      },
+    }).catch((e) => logger.error("Lead confirmation activity failed", e));
+  }
+  return result.success;
+}
+
+/** "টেস্ট ইমেইল পাঠান" — the saved template to any address, even when switched off. */
+export async function sendTestConfirmation(to: string, institutionType?: string | null) {
+  const settings = await readConfirm();
+  return deliver(settings, { name: "টেস্ট ব্যক্তি", institution: "টেস্ট প্রতিষ্ঠান", institutionType }, to);
+}
+
+export function notifyLeadConfirmation(lead: ConfirmLead): void {
+  sendLeadConfirmation(lead).catch((error) => logger.error("Lead confirmation email failed", error));
+}

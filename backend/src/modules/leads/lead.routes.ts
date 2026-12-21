@@ -16,6 +16,9 @@ import {
   notifyNewLead, saveAlertSettings, sendTestLeadAlert, updateRecipient, updateRecipientSchema,
 } from "./lead.notify";
 import { checkLeadEmail } from "./lead.email-check";
+import {
+  confirmSettingsSchema, confirmTestSchema, getConfirmSettings, notifyLeadConfirmation, saveConfirmSettings, sendTestConfirmation,
+} from "./lead.confirm";
 
 const router = Router();
 
@@ -58,7 +61,10 @@ router.post("/public/leads", rateLimit({
     });
   }
   const result = await submitPublicLead(data);
-  if (result.kind === "created") notifyNewLead(result.lead);
+  if (result.kind === "created") {
+    notifyNewLead(result.lead);
+    notifyLeadConfirmation(result.lead);
+  }
   // Same response whatever happened - never reveal existing lead data.
   res.status(201).json({ message: "আপনার অনুরোধ পেয়েছি। / Your request has been received." });
 }));
@@ -119,6 +125,21 @@ router.post("/super/leads/alert-settings/test", superAdminMiddleware, rateLimit(
   message: { message: "অনেকবার টেস্ট পাঠিয়েছেন। কিছুক্ষণ পরে চেষ্টা করুন। / Too many tests, try again later." },
 }), handle(async (_req, res) => {
   res.json({ data: await sendTestLeadAlert() });
+}));
+
+/* ---------- confirmation email to the lead (Super Admin → Settings) ---------- */
+router.get("/super/leads/confirm-email", superAdminMiddleware, handle(async (_req, res) => {
+  res.json({ data: await getConfirmSettings() });
+}));
+router.put("/super/leads/confirm-email", superAdminMiddleware, handle(async (req, res) => {
+  res.json({ data: await saveConfirmSettings(parse(confirmSettingsSchema, req.body, "সেটিংস সঠিক নয়। / Invalid settings.")) });
+}));
+router.post("/super/leads/confirm-email/test", superAdminMiddleware, rateLimit({
+  windowMs: 10 * 60 * 1000, limit: 5, standardHeaders: true, legacyHeaders: false,
+  message: { message: "অনেকবার টেস্ট পাঠিয়েছেন। কিছুক্ষণ পরে চেষ্টা করুন। / Too many tests, try again later." },
+}), handle(async (req, res) => {
+  const { to, institutionType } = parse(confirmTestSchema, req.body, "সঠিক ইমেইল দিন। / Give a valid email.");
+  res.json({ data: await sendTestConfirmation(to, institutionType) });
 }));
 
 router.get("/super/leads", superAdminMiddleware, handle(async (req, res) => {

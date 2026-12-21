@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Cloud, MessageSquare, Mail, RefreshCw, ShieldCheck, Eye, EyeOff, ImageIcon } from "lucide-react";
 import PageHeader from "../../../components/ui/SaPageHeader";
 import LeadAlertSettingsCard from "../leads/LeadAlertSettingsCard";
+import LeadConfirmEmailCard from "../leads/LeadConfirmEmailCard";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import {
   getPlatformStorageConfig,
@@ -1129,6 +1130,7 @@ export default function SuperAdminSettingsPage() {
       <SmsSettingsCard />
       <EmailSettingsCard />
       <LeadAlertSettingsCard />
+      <LeadConfirmEmailCard />
       <SuperAdminAccountsCard />
     </div>
   );

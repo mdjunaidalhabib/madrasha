@@ -1006,7 +1006,7 @@ const FeeStructurePage = () => {
               </div>
             ) : (
               <>
-                <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
+                <div className="sm:rounded-xl sm:bg-white sm:p-4 sm:shadow-sm sm:dark:bg-slate-900">
                   <div className="mb-4">
                     <div className="flex flex-wrap items-center gap-2">
                       <Layers size={16} className="shrink-0 text-gray-400 dark:text-slate-500" />
@@ -1079,7 +1079,7 @@ const FeeStructurePage = () => {
                   {structuresLoading ? (
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                       {Array.from({ length: 3 }).map((_, groupIdx) => (
-                        <div key={groupIdx} className="min-w-0 rounded-xl border border-gray-200 p-3 dark:border-slate-700">
+                        <div key={groupIdx} className="min-w-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
                           <div className="mb-2 flex items-center justify-between gap-2">
                             <SkeletonText width="w-24" />
                             <Skeleton className="h-4 w-8 rounded-full" />
@@ -1105,7 +1105,7 @@ const FeeStructurePage = () => {
                     <div className="space-y-4">
                       {visibleGroups.map((division) => (
                         <section key={division.key}>
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-gray-50 px-3 py-2.5 dark:bg-slate-800/60">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white px-3 py-2.5 shadow-sm dark:bg-slate-900 sm:bg-gray-50 sm:shadow-none sm:dark:bg-slate-800/60">
                             <div className="flex min-w-0 items-center gap-2">
                               <span
                                 className={`h-4 w-1 shrink-0 rounded-full ${
@@ -1145,7 +1145,7 @@ const FeeStructurePage = () => {
                               {division.classGroups.map((group) => (
                                 <div
                                   key={group.key}
-                                  className="min-w-0 rounded-xl border border-gray-200 p-3 dark:border-slate-700"
+                                  className="min-w-0 rounded-xl border border-gray-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900"
                                 >
                                   <div className="mb-2 flex items-center justify-between gap-2">
                                     <h4 className="truncate text-sm font-semibold text-gray-800 dark:text-slate-200">
@@ -1188,9 +1188,9 @@ const FeeStructurePage = () => {
                                   </div>
                                   <div className="divide-y divide-gray-100 dark:divide-slate-800">
                                     {group.items.map((row) => (
-                                      <div key={row.id} className="flex items-start gap-1 py-2 text-sm first:pt-0 last:pb-0">
-                                        <div className="min-w-0 flex-1">
-                                          <div className="break-words font-medium text-gray-800 dark:text-slate-200">
+                                      <div key={row.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-1 py-2 text-sm first:pt-0 last:pb-0">
+                                        <div className="contents">
+                                          <div className="col-start-1 row-start-1 min-w-0 break-words font-medium text-gray-800 dark:text-slate-200">
                                             {row.name}{" "}
                                             {Number(row.amount) > 0 ? (
                                               <span className="font-normal text-gray-500 dark:text-slate-400">
@@ -1203,7 +1203,7 @@ const FeeStructurePage = () => {
                                               </span>
                                             )}
                                           </div>
-                                          <div className="mt-1 flex flex-wrap gap-1">
+                                          <div className="col-span-2 mt-1 flex flex-wrap gap-1 [&>span]:max-w-full [&>span]:truncate">
                                             {row.feeType && (
                                               <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
                                                 {row.feeType}
@@ -1286,7 +1286,7 @@ const FeeStructurePage = () => {
                                               const missing = missingGeneralSessions(row);
                                               if (!missing.length) return null;
                                               return (
-                                                <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                                                <div className="col-span-2 mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-amber-700 dark:text-amber-400">
                                                   <span>{t.missingInDivisions(sessionsLabel(missing))}</span>
                                                   <button
                                                     type="button"
@@ -1301,7 +1301,7 @@ const FeeStructurePage = () => {
                                               );
                                             })()}
                                         </div>
-                                        <div className="flex shrink-0 items-center gap-1">
+                                        <div className="col-start-2 row-start-1 flex shrink-0 items-center gap-1">
                                           <ToggleSwitch
                                             checked={row.isActive}
                                             onChange={() => handleToggleStructureActive(row)}
@@ -1350,9 +1350,9 @@ const FeeStructurePage = () => {
                                         {group.inherited.map((g) => (
                                           <div
                                             key={g.id}
-                                            className="flex items-center gap-2 rounded-md bg-emerald-50/60 px-2.5 py-1.5 text-xs dark:bg-emerald-950/20"
+                                            className="flex items-start gap-2 rounded-md bg-emerald-50/60 px-2.5 py-1.5 text-xs dark:bg-emerald-950/20"
                                           >
-                                            <span className="min-w-0 flex-1 truncate text-gray-700 dark:text-slate-300">
+                                            <span className="min-w-0 flex-1 break-words leading-relaxed text-gray-700 dark:text-slate-300">
                                               <span className="font-medium">{g.name}</span>{" "}
                                               <span className="text-gray-500 dark:text-slate-400">৳{formatNumber(g.amount, lang)}</span>
                                               <span className="text-gray-400 dark:text-slate-500">
