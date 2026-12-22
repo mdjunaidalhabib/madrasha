@@ -32,7 +32,20 @@ export class AccountRepository {
       where: { madrasaId, deletedAt: null, ...where },
       orderBy: [{ entryDate: "desc" }, { entryTime: "desc" }, { id: "desc" }],
       take,
+      // দাতা সদস্য চাঁদা থেকে আসা এন্ট্রি - the list shows the member no.
+      include: { donorPayment: { select: { member: { select: { memberNo: true } } } } },
     });
+  }
+
+  /** Which of `ids` were auto-created by a দাতা সদস্য payment (those are
+   * edited/deleted from the member page only). */
+  async findDonorLinkedIds(ids: number[]): Promise<number[]> {
+    if (!ids.length) return [];
+    const rows = await prisma.donorPayment.findMany({
+      where: { accountId: { in: ids } },
+      select: { accountId: true },
+    });
+    return rows.map((r) => r.accountId).filter((id): id is number => id !== null);
   }
 
   findForTenant(id: number, madrasaId: number) {

@@ -1,0 +1,35 @@
+/* দাতা সদস্য পোর্টাল - small additions on top of Tailwind. */
+
+.donor-portal-mobile-nav {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.donor-period-PAID { background: #dcfce7; border-color: #86efac; color: #166534; }
+.donor-period-PARTIAL { background: #fef3c7; border-color: #fcd34d; color: #92400e; }
+.donor-period-DUE { background: #ffe4e6; border-color: #fda4af; color: #9f1239; }
+.donor-period-WAIVED { background: #f1f5f9; border-color: #cbd5e1; color: #475569; }
+.donor-period-ADVANCE { background: #dbeafe; border-color: #93c5fd; color: #1e40af; }
+
+.donor-dot-PAID { background: #22c55e; }
+.donor-dot-PARTIAL { background: #f59e0b; }
+.donor-dot-DUE { background: #f43f5e; }
+.donor-dot-WAIVED { background: #94a3b8; }
+.donor-dot-ADVANCE { background: #3b82f6; }
+
+/* Receipt print: only the receipt sheet goes to paper (A5 portrait). */
+@media print {
+  @page { size: A5 portrait; margin: 10mm; }
+  body * { visibility: hidden !important; }
+  .donor-receipt-sheet,
+  .donor-receipt-sheet * { visibility: visible !important; }
+  .donor-receipt-sheet {
+    position: fixed;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    border: 0 !important;
+    box-shadow: none !important;
+    font-size: 15px;
+  }
+  .donor-no-print { display: none !important; }
+}

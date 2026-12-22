@@ -14,6 +14,7 @@ const RESERVED_ROOT_PATHS = new Set([
   "m",
   "super-admin",
   "guardian",
+  "donor",
   "admission",
   "results",
 ]);
@@ -34,4 +35,11 @@ export function getTenantSlugFromPath(pathname = window.location.pathname) {
 export function getTenantGuardianBase(slug = getTenantSlugFromPath()) {
   if (!isPlatformRootHost()) return "/guardian";
   return slug ? `/${slug}/guardian` : "/demo-madrasa/guardian";
+}
+
+/** Donor member (দাতা সদস্য) portal base: "/donor" on a custom domain,
+ * "/<slug>/donor" on the platform host. */
+export function getTenantDonorBase(slug = getTenantSlugFromPath()) {
+  if (!isPlatformRootHost()) return "/donor";
+  return slug ? `/${slug}/donor` : "/demo-madrasa/donor";
 }

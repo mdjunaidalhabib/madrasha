@@ -822,6 +822,8 @@ export const findSnapshotLoader = (entity: string): SnapshotLoader | null => {
   if (entity === "payroll/pay") return extendedSnapshotLoaders.payroll;
   if (entity.startsWith("library/borrow-records/")) return extendedSnapshotLoaders["library/borrow-records"];
   if (entity.startsWith("online-classes/")) return extendedSnapshotLoaders["online-classes"];
+  if (entity === "trash/donor-members" || entity === "trash/donor-members/restore")
+    return extendedSnapshotLoaders["trash/donor-members"];
   if (entity.startsWith("attendance-devices/devices/")) return extendedSnapshotLoaders["attendance-devices/devices"];
   if (entity === "roles/permissions") return extendedSnapshotLoaders.roles;
   return null;

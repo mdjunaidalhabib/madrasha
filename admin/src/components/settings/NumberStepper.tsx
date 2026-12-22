@@ -6,7 +6,8 @@ const toAsciiDigits = (s: string) => s.replace(/[০-৯]/g, (d) => String("০�
 
 // −  [ value ]  +  stepper used for every font-size/logo-size/height knob.
 // − / + (and ↑/↓ in the box) update the preview instantly via onDraft and
-// save via onCommit after a short pause, so rapid clicks = one request.
+// call onCommit (optional) after a short pause, so rapid clicks = one call.
+// Pages with an explicit "সংরক্ষণ করুন" bar pass only onDraft.
 // Typing a number saves on Enter/blur, clamped to [min, max].
 export default function NumberStepper({
   value,
@@ -25,7 +26,7 @@ export default function NumberStepper({
   step?: number;
   label: string;
   onDraft: (v: number) => void;
-  onCommit: (v: number) => void;
+  onCommit?: (v: number) => void;
 }) {
   const [text, setText] = useState(String(value));
   const timerRef = useRef<number | undefined>(undefined);
@@ -40,7 +41,7 @@ export default function NumberStepper({
     if (pendingRef.current !== null) {
       const v = pendingRef.current;
       pendingRef.current = null;
-      commitRef.current(v);
+      commitRef.current?.(v);
     }
   };
   // Never lose a pending save when the row unmounts.

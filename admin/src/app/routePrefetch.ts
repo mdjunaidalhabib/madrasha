@@ -76,6 +76,22 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "online-classes/new": () => import("../features/online-class/OnlineClassFormPage"),
   "online-classes/recordings": () => import("../features/online-class/OnlineClassRecordingsPage"),
   "online-classes/report": () => import("../features/online-class/OnlineClassReportPage"),
+  "donor-members": () => import("../features/donor-member/DonorMemberListPage"),
+  "donor-members/new": () => import("../features/donor-member/DonorMemberFormPage"),
+  "donor-members/collect": () => import("../features/donor-member/DonorCollectPage"),
+  "donor-members/reports/dues": () => import("../features/donor-member/DonorDuesReportPage"),
+  "donor-members/reports/collection": () => import("../features/donor-member/DonorCollectionReportPage"),
+  "donor-members/types": () => import("../features/donor-member/DonorMemberTypesPage"),
+  "donor-members/areas": () => import("../features/donor-member/DonorAreasPage"),
+  "donor-members/collectors": () => import("../features/donor-member/DonorCollectorsPage"),
+  "donor-members/receipt-books": () => import("../features/donor-member/DonorReceiptBooksPage"),
+  "donor-members/reminders": () => import("../features/donor-member/DonorRemindersPage"),
+  "donor-members/my": () => import("../features/donor-member/DonorMyCollectionPage"),
+  "donor-members/reports/collectors": () => import("../features/donor-member/DonorCollectorsReportPage"),
+  "donor-members/reports/receipt-audit": () => import("../features/donor-member/DonorReceiptAuditPage"),
+  "donor-members/claims": () => import("../features/donor-member/DonorClaimsPage"),
+  "donor-members/portal": () => import("../features/donor-member/DonorPortalSettingsPage"),
+  "donor-members/import": () => import("../features/donor-member/DonorImportPage"),
 };
 
 const prefetchedRoutes = new Set<string>();

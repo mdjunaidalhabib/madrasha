@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { Pencil, Printer, Trash2 } from "lucide-react";
 import api from "../../services/api";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
@@ -168,9 +168,11 @@ export default function AccountListPage() {
     });
   };
 
-  const allVisibleSelected = rows.length > 0 && rows.every((row) => selectedIds.has(row.id));
+  // দাতা সদস্যের চাঁদা থেকে আসা এন্ট্রি এখান থেকে মোছা যায় না - বাছাইয়েও আসে না।
+  const selectableRows = rows.filter((row) => !row.donorMemberNo);
+  const allVisibleSelected = selectableRows.length > 0 && selectableRows.every((row) => selectedIds.has(row.id));
   const toggleSelectAll = () => {
-    setSelectedIds(allVisibleSelected ? new Set() : new Set(rows.map((row) => row.id)));
+    setSelectedIds(allVisibleSelected ? new Set() : new Set(selectableRows.map((row) => row.id)));
   };
   const toggleSelectRow = (id: number) => {
     setSelectedIds((prev) => {
@@ -365,6 +367,8 @@ export default function AccountListPage() {
                         type="checkbox"
                         checked={selectedIds.has(row.id)}
                         onChange={() => toggleSelectRow(row.id)}
+                        disabled={!!row.donorMemberNo}
+                        title={row.donorMemberNo ? t.donorMemberLocked : undefined}
                         aria-label={t.selectEntry}
                       />
                     </td>
@@ -386,7 +390,18 @@ export default function AccountListPage() {
                     <td className="px-4 py-3 text-slate-700 dark:text-slate-300">
                       {row.fund} <span className="text-slate-400 dark:text-slate-500">/ {row.category}</span>
                     </td>
-                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">{partyName(row)}</td>
+                    <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-100">
+                      {partyName(row)}
+                      {!!row.donorMemberNo && (
+                        <Link
+                          to={`/donor-members/${row.donorMemberNo}`}
+                          title={t.donorMemberLocked}
+                          className="ms-2 inline-flex rounded-full bg-teal-50 px-2 py-0.5 text-xs font-medium text-teal-700 hover:bg-teal-100 dark:bg-teal-950/40 dark:text-teal-300"
+                        >
+                          {t.donorMemberLink} #{formatNumber(row.donorMemberNo, lang)}
+                        </Link>
+                      )}
+                    </td>
                     <td
                       className={`px-4 py-3 font-semibold ${
                         row.type === "income" ? "text-emerald-700 dark:text-emerald-400" : "text-rose-700 dark:text-rose-400"
@@ -408,16 +423,18 @@ export default function AccountListPage() {
                         <button
                           type="button"
                           onClick={() => setEditing(row)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
-                          title={c.edit}
+                          disabled={!!row.donorMemberNo}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                          title={row.donorMemberNo ? t.donorMemberLocked : c.edit}
                         >
                           <Pencil size={16} />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(row)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-500 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
-                          title={c.delete}
+                          disabled={!!row.donorMemberNo}
+                          className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-slate-400 dark:text-slate-500 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                          title={row.donorMemberNo ? t.donorMemberLocked : c.delete}
                         >
                           <Trash2 size={16} />
                         </button>

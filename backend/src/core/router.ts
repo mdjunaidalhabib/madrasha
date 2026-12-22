@@ -14,6 +14,10 @@ import settingsRoutes from "../modules/settings/settings.routes";
 import noticeRoutes from "../modules/notices/notice.routes";
 import questionPaperRoutes from "../modules/question-paper/question-paper.routes";
 import onlineClassRoutes from "../modules/online-class/online-class.routes";
+import donorMemberRoutes from "../modules/donor-member/donor-member.routes";
+import donorMemberClaimsRoutes from "../modules/donor-member/donor-member-claims.routes";
+import donorPortalRoutes from "../modules/donor-portal/donor-portal.routes";
+import donorMemberImportRoutes from "../modules/donor-member/donor-member-import.routes";
 import activityRoutes from "../modules/activity/activity.routes";
 import sidebarRoutes from "../modules/sidebar/sidebar.routes";
 
@@ -140,6 +144,8 @@ router.use("/sidebar", sidebarRoutes);
    auth check.
 ========================================================= */
 router.use("/guardian", guardianRoutes);
+// দাতা সদস্য পোর্টাল (donor bearer token) - same reasoning as /guardian above.
+router.use("/donor-portal", donorPortalRoutes);
 
 /* =========================================================
    💳 SMS/EMAIL BILLING
@@ -197,6 +203,13 @@ router.use("/question-papers", questionPaperRoutes);
 // অনলাইন ক্লাস - prefixed mount before the "/"-root routers below, so their
 // blanket tenant/auth middleware never runs twice for these requests.
 router.use("/online-classes", onlineClassRoutes);
+// দাতা সদস্য - same reasoning as /online-classes above.
+// পুরনো দাতা আমদানি: static prefix first so "/import" never reaches "/:memberNo".
+router.use("/donor-members/import", donorMemberImportRoutes);
+// অনলাইন আবেদন + পোর্টাল settings/reset: per-route middleware, so every other
+// /donor-members request falls through to the main router untouched.
+router.use("/donor-members", donorMemberClaimsRoutes);
+router.use("/donor-members", donorMemberRoutes);
 router.use("/activity", activityRoutes);
 
 /* =========================

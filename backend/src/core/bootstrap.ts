@@ -11,6 +11,7 @@ import { smsQueueService } from "../modules/attendance-device/sms-queue.service"
 import { attendanceDeviceJobsService } from "../modules/attendance-device/attendance-device-jobs.service";
 import { attendanceAlertsService } from "../modules/attendance-leave/attendance-alerts.service";
 import { onlineClassReminderJob } from "../modules/online-class/online-class-reminder.job";
+import { donorMemberReminderJob } from "../modules/donor-member/donor-member-reminder.job";
 import { createDatabaseMaintenanceJob } from "../shared/database/maintenance-job";
 
 /**
@@ -191,6 +192,15 @@ export const startOnlineClassReminderJob = (): void => {
 };
 
 /**
+ * দাতা সদস্য auto reminder SMS (hourly, same pattern). Each member is
+ * claimed by a unique (member, month, AUTO) log insert, so several backend
+ * instances are safe; sends only in production, 09:00-20:00 Dhaka.
+ */
+export const startDonorMemberReminderJob = (): void => {
+  donorMemberReminderJob.start();
+};
+
+/**
  * Last line of defence against a single stray failure taking the whole
  * server down. Node terminates the process on any unhandled promise
  * rejection / uncaught exception by default - so one dropped network
@@ -221,6 +231,7 @@ export const registerGracefulShutdown = (server: Server): void => {
     attendanceDeviceJobsService.stop();
     attendanceAlertsService.stop();
     onlineClassReminderJob.stop();
+    donorMemberReminderJob.stop();
     server.close(async () => {
       await prisma.$disconnect();
       logger.info("Shutdown complete");

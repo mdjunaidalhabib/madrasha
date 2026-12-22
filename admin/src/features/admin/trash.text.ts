@@ -22,6 +22,7 @@ export const trashText = defineText({
       classes: "{{class}}",
       books: "{{subject}}",
       results: "রেজাল্ট",
+      "donor-members": "দাতা সদস্য",
     },
     deletesToday: "আজই মুছে যাবে",
     daysLeft: (n: string) => `বাকি আছে: ${n} দিন`,
@@ -64,6 +65,10 @@ export const trashText = defineText({
     deletedAt: "মুছে ফেলা হয়েছে",
     validity: "মেয়াদ",
     permanentDelete: "স্থায়ী মুছুন",
+    memberNo: "সদস্য নং",
+    area: "এলাকা",
+    deleteDonorMessage: (name: string) =>
+      `"${name}" স্থায়ীভাবে মুছে ফেলতে চান? এই কাজটি আর ফিরিয়ে আনা যাবে না — সদস্যের অঙ্গীকার, মাফ ও চাঁদার ইতিহাস মুছে যাবে। তবে হিসাবে যে আয়ের এন্ট্রি হয়েছিল, সেগুলো থেকে যাবে।`,
   },
   en: {
     progRestoreTitle: "Restoring",
@@ -86,6 +91,7 @@ export const trashText = defineText({
       classes: "{{class}}es",
       books: "{{subject}}s",
       results: "Results",
+      "donor-members": "Donor members",
     },
     deletesToday: "Deleted today",
     daysLeft: (n) => `${n} days left`,
@@ -128,5 +134,9 @@ export const trashText = defineText({
     deletedAt: "Deleted on",
     validity: "Expires",
     permanentDelete: "Delete permanently",
+    memberNo: "Member no.",
+    area: "Area",
+    deleteDonorMessage: (name) =>
+      `Permanently delete "${name}"? This cannot be undone — the member's pledges, waivers and payment history will be deleted. The income entries already in accounts will stay.`,
   },
 });

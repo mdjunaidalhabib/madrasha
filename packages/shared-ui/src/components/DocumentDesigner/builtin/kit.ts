@@ -10,6 +10,9 @@ import type { DocumentLayer, LayerType } from "../types";
  * সব মান design-time px (Canvas-এর সাথে একই একক) - 1mm ≈ 3.78px।
  */
 
+/** Tag on every layer of a হাজিরা QR badge (see qrBadge) - cards without attendance QR (দাতা সদস্য) drop them. */
+export const ATTENDANCE_QR_TAG = "attendance-qr";
+
 export type Align = "left" | "center" | "right";
 export type VAlign = "top" | "center" | "bottom";
 
@@ -199,7 +202,8 @@ export const createKit = () => {
         }),
       );
     }
-    return layers;
+    // One tag on the whole badge, so a card without attendance QR can drop it.
+    return layers.map((layer) => ({ ...layer, tag: ATTENDANCE_QR_TAG }));
   };
 
   return { text, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, qrBadge, image };

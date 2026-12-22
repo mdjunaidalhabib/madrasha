@@ -18,6 +18,8 @@ export type AccountRow = {
   note: string | null;
   entryDate: string | null;
   entryTime: string | null;
+  /** Set when the row was auto-created by a দাতা সদস্য payment - edit/delete happen there. */
+  donorMemberNo?: number | null;
 };
 
 /** Money in `lang` (defaults to the current UI language). Print output passes the print language. */

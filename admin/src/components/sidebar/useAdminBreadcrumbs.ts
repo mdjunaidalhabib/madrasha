@@ -44,6 +44,27 @@ const FALLBACK_LABELS: { test: RegExp; labels: CrumbKey[] }[] = [
   { test: /^online-classes\/report$/, labels: ["onlineClasses", "onlineClassReport"] },
   { test: /^online-classes\/\d+\/edit$/, labels: ["onlineClasses", "edit"] },
   { test: /^online-classes\/\d+$/, labels: ["onlineClasses", "onlineClassDetail"] },
+  // দাতা সদস্য - only used until the sidebar API lists the module.
+  { test: /^donor-members$/, labels: ["donorMembers"] },
+  { test: /^donor-members\/new$/, labels: ["donorMembers", "donorMemberNew"] },
+  { test: /^donor-members\/collect$/, labels: ["donorMembers", "donorMemberCollect"] },
+  { test: /^donor-members\/reports\/dues$/, labels: ["donorMembers", "donorMemberDuesReport"] },
+  { test: /^donor-members\/reports\/collection$/, labels: ["donorMembers", "donorMemberCollectionReport"] },
+  { test: /^donor-members\/types$/, labels: ["donorMembers", "donorMemberTypes"] },
+  { test: /^donor-members\/areas$/, labels: ["donorMembers", "donorAreas"] },
+  { test: /^donor-members\/collectors$/, labels: ["donorMembers", "donorCollectors"] },
+  { test: /^donor-members\/collectors\/\d+$/, labels: ["donorMembers", "donorCollectors", "donorCollectorDetail"] },
+  { test: /^donor-members\/receipt-books$/, labels: ["donorMembers", "donorReceiptBooks"] },
+  { test: /^donor-members\/receipt-books\/\d+$/, labels: ["donorMembers", "donorReceiptBooks", "donorReceiptBookDetail"] },
+  { test: /^donor-members\/reminders$/, labels: ["donorMembers", "donorReminders"] },
+  { test: /^donor-members\/my$/, labels: ["donorMembers", "donorMyCollection"] },
+  { test: /^donor-members\/reports\/collectors$/, labels: ["donorMembers", "donorCollectorsReport"] },
+  { test: /^donor-members\/reports\/receipt-audit$/, labels: ["donorMembers", "donorReceiptAudit"] },
+  { test: /^donor-members\/claims$/, labels: ["donorMembers", "donorClaims"] },
+  { test: /^donor-members\/portal$/, labels: ["donorMembers", "donorPortal"] },
+  { test: /^donor-members\/import$/, labels: ["donorMembers", "donorImport"] },
+  { test: /^donor-members\/\d+\/edit$/, labels: ["donorMembers", "edit"] },
+  { test: /^donor-members\/\d+$/, labels: ["donorMembers", "donorMemberDetail"] },
 ];
 
 /**

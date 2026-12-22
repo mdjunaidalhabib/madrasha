@@ -22,7 +22,8 @@ export const authMiddleware = async (req: Request, res: Response, next: NextFunc
     // Guardian tokens carry no role_id/RBAC identity - they must never be
     // accepted by tenant-admin routes, including ones that only have
     // tenantMiddleware+authMiddleware (no rbacMiddleware) such as GET /dashboard.
-    if (decoded?.type === "guardian") {
+    // Same for দাতা সদস্য পোর্টাল tokens (type "donor").
+    if (decoded?.type === "guardian" || (decoded as { type?: unknown })?.type === "donor") {
       return res.status(401).json({ message: t({ bn: "টোকেন সঠিক নয়", en: "Invalid token" }) });
     }
 

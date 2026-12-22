@@ -43,6 +43,8 @@ export const accountsText = defineText({
     fundCategory: "ফান্ড / খাত",
     noTransactions: "কোনো লেনদেন পাওয়া যায়নি",
     printReceipt: "রশিদ প্রিন্ট",
+    donorMemberLink: "দাতা সদস্য",
+    donorMemberLocked: "এই এন্ট্রি দাতা সদস্যের চাঁদা থেকে এসেছে — সদস্যের পাতা থেকে পরিবর্তন করুন",
     printVoucher: "ভাউচার প্রিন্ট",
     unassigned: "নির্ধারিত নয়",
     // Delete
@@ -207,6 +209,8 @@ export const accountsText = defineText({
     fundCategory: "Fund / Category",
     noTransactions: "No transactions found",
     printReceipt: "Print receipt",
+    donorMemberLink: "Donor member",
+    donorMemberLocked: "This entry came from a donor member payment — change it from the member page",
     printVoucher: "Print voucher",
     unassigned: "Unassigned",
     deleteEntryTitle: "Delete Entry",

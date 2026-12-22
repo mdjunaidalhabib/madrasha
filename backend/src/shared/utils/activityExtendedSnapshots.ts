@@ -309,6 +309,22 @@ export const extendedSnapshotLoaders: Record<
         isActive: "সক্রিয়",
       },
     ),
+  // দাতা সদস্য trash restore / permanent delete (/trash/donor-members/:id).
+  // The /donor-members routes themselves are self-logged by the service
+  // (their URL carries the per-madrasa memberNo, not this row id).
+  "trash/donor-members": async (id) => {
+    const row = await prisma.donorMember.findUnique({
+      where: { id },
+      select: { madrasaId: true, memberNo: true, name: true, phone: true, area: true, status: true },
+    });
+    return snapshot(row, "দাতা সদস্য", "name", {
+      memberNo: "সদস্য নং",
+      name: "নাম",
+      phone: "ফোন",
+      area: "এলাকা",
+      status: "অবস্থা",
+    });
+  },
   // অনলাইন ক্লাস edits (PATCH /online-classes/:id, /recording) - the meeting
   // password is deliberately left out of the snapshot.
   "online-classes": async (id) => {

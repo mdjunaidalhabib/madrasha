@@ -43,6 +43,7 @@ export const reportsText = defineText({
       "exam-absentees": { title: "অনুপস্থিত পরীক্ষার্থী তালিকা", subtitle: "যেসব শিক্ষার্থী কোনো {{subject}}ে পরীক্ষায় অনুপস্থিত ছিল তাদের তালিকা" },
       "student-marksheets": { title: "মার্কশিট", subtitle: "শিক্ষার্থীর ফলাফল ও মার্কশিট রিপোর্ট" },
       "student-id-cards": { title: "আইডি কার্ড", subtitle: "শিক্ষার্থীদের আইডি কার্ড রিপোর্ট ও প্রিন্ট" },
+      "donor-member-id-cards": { title: "দাতা সদস্য আইডি কার্ড", subtitle: "দাতা সদস্যদের আইডি কার্ড - ধরণ ও এলাকা অনুযায়ী প্রিন্ট" },
       "student-admit-cards": { title: "প্রবেশপত্র", subtitle: "শিক্ষার্থীদের পরীক্ষার প্রবেশপত্র তৈরি ও প্রিন্ট" },
       "student-admit-cards-with-rules": { title: "পরীক্ষার নিয়মাবলী", subtitle: "প্রবেশপত্রের সাথে দেওয়ার জন্য পরীক্ষার নিয়মাবলীর একটি মাত্র নোটিশ পৃষ্ঠা তৈরি ও প্রিন্ট" },
       "notice-board": { title: "নোটিশ বোর্ড", subtitle: "দেয়ালে টানানোর নোটিশ লিখুন, সেভ রাখুন ও যেকোনোটি প্রিন্ট করুন" },
@@ -79,6 +80,13 @@ export const reportsText = defineText({
       prev: "আগের",
       next: "পরের",
       addExamRoutine: "পরীক্ষার রুটিন যোগ করুন →",
+    },
+    donor: {
+      allTypes: "সকল ধরণ",
+      allAreas: "সকল এলাকা",
+      memberNo: "সদস্য নং",
+      type: "ধরণ",
+      area: "এলাকা",
     },
   },
   en: {
@@ -119,6 +127,7 @@ export const reportsText = defineText({
       "exam-absentees": { title: "Absent Examinee List", subtitle: "Students absent in any {{subject}} of the exam" },
       "student-marksheets": { title: "Marksheet", subtitle: "Student result and marksheet report" },
       "student-id-cards": { title: "ID Card", subtitle: "Student ID card report and print" },
+      "donor-member-id-cards": { title: "Donor Member ID Card", subtitle: "Donor member ID cards - print by type and area" },
       "student-admit-cards": { title: "Admit Card", subtitle: "Create and print student exam admit cards" },
       "student-admit-cards-with-rules": { title: "Examination Rules", subtitle: "A single notice page of exam rules to hand out with admit cards" },
       "notice-board": { title: "Notice Board", subtitle: "Write wall notices, save them and print any of them" },
@@ -155,6 +164,13 @@ export const reportsText = defineText({
       prev: "Prev",
       next: "Next",
       addExamRoutine: "Add exam routine →",
+    },
+    donor: {
+      allTypes: "All types",
+      allAreas: "All areas",
+      memberNo: "Member No.",
+      type: "Type",
+      area: "Area",
     },
   },
 });

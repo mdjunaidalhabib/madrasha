@@ -6,6 +6,14 @@ export type ReportColumn = {
   className?: string;
 };
 
+export type ReportSelectFilter = {
+  /** Query param name sent to the endpoint (and kept in the page URL). */
+  param: string;
+  /** First option = no filter, e.g. "সকল ধরণ". */
+  allLabel: string;
+  options: { value: string; label: string }[];
+};
+
 export type ReportMenuItem = {
   key: string;
   title: string;
@@ -43,7 +51,14 @@ export type ReportMenuItem = {
   backOnly?: boolean;
   // id-card only: শিক্ষক/স্টাফের আইডি কার্ড (row-এ শ্রেণি নেই; স্টাফের বিভাগও নেই) - ReportFilterBar
   // সেই অনুযায়ী শ্রেণি/বিভাগ ফিল্টার লুকায়। না থাকলে = শিক্ষার্থী।
-  idCardPerson?: "TEACHER" | "STAFF";
+  // DONOR = দাতা সদস্য (বিভাগ/শ্রেণি নেই, হাজিরা QR নেই; ধরণ/এলাকা ফিল্টার selectFilters দিয়ে)।
+  idCardPerson?: "TEACHER" | "STAFF" | "DONOR";
+  // Extra dropdown filters (e.g. দাতা সদস্যের ধরণ / এলাকা) - each value is sent to the
+  // endpoint as `param`, hydrated from the page URL and forwarded to the server PDF export.
+  selectFilters?: ReportSelectFilter[];
+  // Page-URL query params passed straight through to the endpoint + PDF export
+  // (no UI control) - e.g. ?members=101,102 from the দাতা সদস্য পাতার "আইডি কার্ড" বাটন.
+  urlParams?: string[];
   // Extra static query params merged into the endpoint request alongside
   // exam_id (e.g. distinguishing two menu entries that hit the same
   // endpoint with a different filter flag, like the plain-rank vs.
@@ -86,6 +101,8 @@ export type ReportMenuItem = {
   // account-register only: label/value pairs printed in an info strip under
   // the heading (period, type, fund...) - see AccountRegisterPrint.
   printMeta?: { label: string; value: string }[];
+  // account-register only: replaces the "মোট আয়" summary label (e.g. দাতা সদস্যের বকেয়া রিপোর্ট).
+  printSummaryLabel?: string;
 };
 
 export type Division = {
@@ -126,6 +143,9 @@ export type ReportShellProps = {
   // ("academic"/"student"/"exam"/"teacher"/"documents") - router.tsx-এর
   // /print/reports/:key রুটগুলোর সাথে মিলিয়ে রাখা।
   reportsPageKey: string;
+  // Skip the বিভাগ/পরীক্ষা list requests (documents page opened with only
+  // donor_member.read - those lists aren't used and may be forbidden).
+  skipAcademicLoad?: boolean;
   // true হলে sidebar/filter-bar/হেডার লুকিয়ে শুধু প্রিভিউ রেন্ডার হয়, এবং
   // URL query params থেকে ফিল্টার state হাইড্রেট হয় - server-side PDF export
   // (backend/report-export.service.ts) এই মোডে headless browser দিয়ে পেজটা

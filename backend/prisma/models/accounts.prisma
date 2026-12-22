@@ -31,7 +31,9 @@ model Account {
   createdAt     DateTime     @default(now()) @map("created_at")
   updatedAt     DateTime     @default(now()) @updatedAt @map("updated_at")
 
-  madrasa Madrasa? @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  madrasa      Madrasa?      @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  /// Set when this income row was auto-created by a দাতা সদস্য payment.
+  donorPayment DonorPayment?
 
   @@index([madrasaId, type], map: "idx_accounts_madrasa_type")
   @@index([fund], map: "idx_accounts_fund")

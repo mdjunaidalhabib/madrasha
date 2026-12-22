@@ -11,6 +11,9 @@ import {
   SIDEBAR_MUHTAMIM_ROLE,
   SIDEBAR_SUPER_ADMIN_ROLE,
   MODULE_PERMISSION_PREFIXES,
+  DONOR_MEMBER_FALLBACK_FEATURES,
+  DONOR_MEMBER_SIDEBAR_HUBS,
+  DONOR_MEMBER_FEATURE_PERMISSIONS,
 } from "./sidebar.constants";
 
 /** Settings-module sidebar children a WEBSITE_ONLY institution keeps. */
@@ -24,6 +27,36 @@ const isModuleAllowed = (role: string, permissionKeys: string[], moduleKey: stri
   if (prefixes.length === 0) return true; // e.g. dashboard - always visible
 
   return permissionKeys.some((key) => prefixes.some((prefix) => key === prefix || key.startsWith(prefix)));
+};
+
+/** Collapses the (already permission-filtered) দাতা সদস্য children into one
+ * entry per DONOR_MEMBER_SIDEBAR_HUBS group; children outside every group
+ * (e.g. "list") stay as they are. */
+export const groupDonorChildren = (children: SidebarChildItem[]): SidebarChildItem[] => {
+  const grouped = new Set(DONOR_MEMBER_SIDEBAR_HUBS.flatMap((hub) => hub.members));
+  const out = children.filter((child) => !grouped.has(child.key || ""));
+  DONOR_MEMBER_SIDEBAR_HUBS.forEach((hub, index) => {
+    const members = children.filter((child) => hub.members.includes(child.key || ""));
+    if (!members.length) return;
+    const count = members.reduce((sum, child) => sum + (child.count ?? 0), 0);
+    out.push({
+      id: -(7100 + index),
+      key: hub.key,
+      label: hub.label,
+      sort_order: hub.sortOrder,
+      disabled: members.every((child) => child.disabled),
+      ...(count > 0 ? { count } : {}),
+    });
+  });
+  return out;
+};
+
+/** দাতা সদস্য children are filtered per permission (e.g. a pure আদায়কারী sees only "আমার আদায়"). */
+export const isDonorFeatureVisible = (role: string, permissionKeys: string[], featureKey: string) => {
+  if (!role || role === SIDEBAR_MUHTAMIM_ROLE || role === SIDEBAR_SUPER_ADMIN_ROLE) return true;
+  const required = DONOR_MEMBER_FEATURE_PERMISSIONS[featureKey];
+  if (!required) return true;
+  return required.some((key) => permissionKeys.includes(key));
 };
 
 export class SidebarService {
@@ -231,12 +264,17 @@ export class SidebarService {
       rejectedAdmissionsCount,
       pendingFeeStudentsCount,
       overdueFeeStudentsCount,
+      pendingDonorClaimsCount,
     ] = await Promise.all([
       this.repository.findFeaturesByModuleIds(moduleIds),
       this.repository.countPendingAdmissions(madrasaId),
       this.repository.countRejectedAdmissions(madrasaId),
       this.repository.countPendingFeeStudents(madrasaId, admissionFeeTypes),
       this.repository.countOverdueFeeStudents(madrasaId),
+      // Only tenants with the দাতা সদস্য module pay for this query.
+      modules.some((m) => m.keyName === "donor_member")
+        ? this.repository.countPendingDonorClaims(madrasaId).catch(() => 0)
+        : Promise.resolve(0),
     ]);
 
     return modules.sort((a, b) => (a.sortOrder ?? 999) - (b.sortOrder ?? 999)).map((mod) => {
@@ -758,6 +796,23 @@ export class SidebarService {
             });
           }
         }
+      }
+
+      if (mod.keyName === "donor_member") {
+        // Phase 2 menus before the seed adds their rows - same fallback
+        // reasoning as every other module above.
+        for (const fallback of DONOR_MEMBER_FALLBACK_FEATURES) {
+          if (!children.some((child) => child.key === fallback.key)) {
+            children.push({ id: -(7000 + fallback.sortOrder), key: fallback.key, label: fallback.label, sort_order: fallback.sortOrder, disabled });
+          }
+        }
+        for (let i = children.length - 1; i >= 0; i--) {
+          if (!isDonorFeatureVisible(roleKey, permissionKeys, children[i].key || "")) children.splice(i, 1);
+        }
+        const claimsChild = children.find((child) => child.key === "claims");
+        if (claimsChild && pendingDonorClaimsCount > 0) claimsChild.count = pendingDonorClaimsCount;
+        const grouped = groupDonorChildren(children);
+        children.splice(0, children.length, ...grouped);
       }
 
       // WEBSITE_ONLY: the settings entry keeps only website-relevant pages

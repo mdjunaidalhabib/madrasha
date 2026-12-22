@@ -5,7 +5,7 @@ const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) =>
 export function tenantSlug(pathname) {
   const parts = pathname.split("/").filter(Boolean);
   const slug = parts[0] === "m" ? parts[1] : parts[0];
-  if (!slug || ["admission", "contact", "results", "guardian", "demo", "pricing", "index.html"].includes(slug)) return null;
+  if (!slug || ["admission", "contact", "results", "guardian", "donor", "demo", "pricing", "index.html"].includes(slug)) return null;
   return /^[a-z0-9-]+$/i.test(slug) ? slug : null;
 }
 

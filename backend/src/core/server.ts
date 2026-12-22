@@ -15,6 +15,7 @@ import {
   startSmsQueueWorker,
   startAttendanceDeviceJobs,
   startOnlineClassReminderJob,
+  startDonorMemberReminderJob,
 } from "./bootstrap";
 import { startSubscriptionExpiryReminderJob } from "../modules/super-admin/subscription-expiry-reminder.job";
 
@@ -37,6 +38,7 @@ async function start() {
   startSmsQueueWorker();
   startAttendanceDeviceJobs();
   startOnlineClassReminderJob();
+  startDonorMemberReminderJob();
   startSubscriptionExpiryReminderJob();
 }
 

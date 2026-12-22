@@ -93,6 +93,9 @@ type ReportFilterBarProps = {
   beforeMargins?: ReactNode;
   /** টুলবারের ২য় লাইনে এক্সপোর্ট বাটনের আগে বসে (যেমন পেজিনেশন)। */
   summary?: ReactNode;
+  /** activeReport.selectFilters-এর মান (param → value), যেমন দাতা সদস্যের ধরণ/এলাকা। */
+  extraFilters?: Record<string, string>;
+  onExtraFilterChange?: (param: string, value: string) => void;
 };
 
 // আইডি কার্ড / বই-লেবেলের পাতা-বিন্যাস অপশন - অন্য রিপোর্টে এই ড্রপডাউন দেখায় না।
@@ -156,6 +159,8 @@ const ReportFilterBar = ({
   setupExtras,
   beforeMargins,
   summary,
+  extraFilters = {},
+  onExtraFilterChange,
 }: ReportFilterBarProps) => {
   const ui = useText(reportUiText);
   const builtinDesigns = activeReport.documentType ? listBuiltinDesigns(activeReport.documentType) : [];
@@ -294,8 +299,28 @@ const ReportFilterBar = ({
           </FilterSelect>
         )}
 
-        {/* স্টাফ কোনো বিভাগের নয় - বিভাগ বাছলে সব row বাদ পড়ত, তাই স্টাফের আইডি কার্ডে লুকানো। */}
-        {activeReport.idCardPerson !== "STAFF" && (
+        {/* রিপোর্টের নিজস্ব ড্রপডাউন ফিল্টার (যেমন দাতা সদস্যের ধরণ / এলাকা)। */}
+        {activeReport.selectFilters?.map((filter) => (
+          <FilterSelect
+            key={filter.param}
+            value={extraFilters[filter.param] ?? ""}
+            onChange={(value) => onExtraFilterChange?.(filter.param, value)}
+            wrapperClassName="min-w-[110px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            <option value="">{filter.allLabel}</option>
+            {filter.options.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </FilterSelect>
+        ))}
+
+        {/* স্টাফ কোনো বিভাগের নয় - বিভাগ বাছলে সব row বাদ পড়ত, তাই স্টাফের আইডি কার্ডে লুকানো।
+            দাতা সদস্যেরও বিভাগ নেই। */}
+        {activeReport.idCardPerson !== "STAFF" && activeReport.idCardPerson !== "DONOR" && (
           <FilterSelect
             value={selectedDivision}
             onChange={onDivisionChange}
@@ -362,7 +387,7 @@ const ReportFilterBar = ({
           </FilterSelect>
         )}
 
-        {(search || selectedDivision || selectedClass || selectedSubject) && (
+        {(search || selectedDivision || selectedClass || selectedSubject || Object.values(extraFilters).some(Boolean)) && (
           <button
             type="button"
             onClick={onClear}

@@ -91,6 +91,11 @@ export class SidebarRepository {
    * distinct students have at least one overdue invoice (any fee type, due
    * today or earlier), same "overdue" definition as
    * FeeRepository.findOverdueInvoices/dashboard's বকেয়া ফি widget. */
+  /** দাতা সদস্য → অনলাইন আবেদন badge: claims still waiting for office verification. */
+  countPendingDonorClaims(madrasaId: number) {
+    return prisma.donorPaymentClaim.count({ where: { madrasaId, status: "PENDING", member: { deletedAt: null } } });
+  }
+
   countOverdueFeeStudents(madrasaId: number) {
     return prisma.student.count({
       where: {

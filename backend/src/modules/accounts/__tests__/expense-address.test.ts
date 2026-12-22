@@ -17,6 +17,7 @@ const makeRepository = () => ({
   create: vi.fn(async (data) => ({ id: 9, ...data })),
   findForTenant: vi.fn(async () => entry),
   update: vi.fn(async (_id, data) => ({ ...entry, ...data })),
+  findDonorLinkedIds: vi.fn(async () => [] as number[]),
 });
 
 describe("expense voucher address", () => {

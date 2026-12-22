@@ -32,6 +32,18 @@ const GuardianOnlineClassesPage = lazy(
   () => import("../features/guardian/GuardianOnlineClassesPage"),
 );
 
+// দাতা সদস্য পোর্টাল (donor member portal) - "/:slug/donor" and custom-domain "/donor".
+const DonorPortalGate = lazy(() => import("../features/donor-portal/DonorPortalGate"));
+const DonorLayout = lazy(() => import("../features/donor-portal/DonorLayout"));
+const DonorLoginPage = lazy(() => import("../features/donor-portal/DonorLoginPage"));
+const DonorChangePasswordPage = lazy(
+  () => import("../features/donor-portal/DonorChangePasswordPage"),
+);
+const DonorHomePage = lazy(() => import("../features/donor-portal/DonorHomePage"));
+const DonorStatementPage = lazy(() => import("../features/donor-portal/DonorStatementPage"));
+const DonorPayPage = lazy(() => import("../features/donor-portal/DonorPayPage"));
+const DonorClaimsPage = lazy(() => import("../features/donor-portal/DonorClaimsPage"));
+
 const NotFoundPage = lazy(() => import("../features/common/NotFoundPage"));
 
 // Wraps a lazy-loaded page element in its own <Suspense> boundary so each
@@ -56,6 +68,26 @@ const guardianPortalChildren = () => [
   { path: "online-classes", element: withSuspense(<GuardianOnlineClassesPage />) },
   { path: "*", element: withSuspense(<NotFoundPage />) },
 ];
+
+// Donor portal routes below a base path ("/:madrasaSlug/donor" or "donor").
+const donorPortalRoutes = (base: string) => ({
+  element: withSuspense(<DonorPortalGate />),
+  children: [
+    { path: `${base}/login`, element: withSuspense(<DonorLoginPage />) },
+    { path: `${base}/change-password`, element: withSuspense(<DonorChangePasswordPage />) },
+    {
+      path: base,
+      element: withSuspense(<DonorLayout />),
+      children: [
+        { index: true, element: withSuspense(<DonorHomePage />) },
+        { path: "m/:memberNo", element: withSuspense(<DonorStatementPage />) },
+        { path: "m/:memberNo/pay", element: withSuspense(<DonorPayPage />) },
+        { path: "claims", element: withSuspense(<DonorClaimsPage />) },
+        { path: "*", element: withSuspense(<NotFoundPage />) },
+      ],
+    },
+  ],
+});
 
 export const router = createBrowserRouter([
   { path: "/", element: withSuspense(<RootRoute />) },
@@ -86,6 +118,8 @@ export const router = createBrowserRouter([
       },
     ],
   },
+
+  donorPortalRoutes("/:madrasaSlug/donor"),
 
   { path: "/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
   { path: "/:madrasaSlug/contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
@@ -118,6 +152,7 @@ export const router = createBrowserRouter([
           { path: "guardian/change-password", element: withSuspense(<GuardianChangePasswordPage />) },
         ],
       },
+      donorPortalRoutes("donor"),
     ],
   },
 

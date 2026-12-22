@@ -104,6 +104,32 @@ const OnlineClassDetailPage = lazy(() => import("../features/online-class/Online
 const OnlineClassRecordingsPage = lazy(() => import("../features/online-class/OnlineClassRecordingsPage"));
 const OnlineClassReportPage = lazy(() => import("../features/online-class/OnlineClassReportPage"));
 
+// দাতা সদস্য - any donor permission opens the read-only pages.
+const DONOR_VIEW = ["donor_member.read", "donor_member.manage", "donor_member.collect"];
+// আমার আদায়: a scoped collector (.own) or a collector-role user (.collect) with a linked collector.
+const DONOR_MY = ["donor_member.own", "donor_member.collect"];
+const DonorHubLayout = lazy(() => import("../features/donor-member/DonorHubLayout"));
+const DonorHubRedirect = lazy(() => import("../features/donor-member/DonorHubLayout").then((m) => ({ default: m.DonorHubRedirect })));
+const DonorMemberListPage = lazy(() => import("../features/donor-member/DonorMemberListPage"));
+const DonorMemberFormPage = lazy(() => import("../features/donor-member/DonorMemberFormPage"));
+const DonorMemberDetailPage = lazy(() => import("../features/donor-member/DonorMemberDetailPage"));
+const DonorCollectPage = lazy(() => import("../features/donor-member/DonorCollectPage"));
+const DonorDuesReportPage = lazy(() => import("../features/donor-member/DonorDuesReportPage"));
+const DonorCollectionReportPage = lazy(() => import("../features/donor-member/DonorCollectionReportPage"));
+const DonorMemberTypesPage = lazy(() => import("../features/donor-member/DonorMemberTypesPage"));
+const DonorAreasPage = lazy(() => import("../features/donor-member/DonorAreasPage"));
+const DonorCollectorsPage = lazy(() => import("../features/donor-member/DonorCollectorsPage"));
+const DonorCollectorDetailPage = lazy(() => import("../features/donor-member/DonorCollectorDetailPage"));
+const DonorReceiptBooksPage = lazy(() => import("../features/donor-member/DonorReceiptBooksPage"));
+const DonorReceiptBookDetailPage = lazy(() => import("../features/donor-member/DonorReceiptBookDetailPage"));
+const DonorRemindersPage = lazy(() => import("../features/donor-member/DonorRemindersPage"));
+const DonorMyCollectionPage = lazy(() => import("../features/donor-member/DonorMyCollectionPage"));
+const DonorCollectorsReportPage = lazy(() => import("../features/donor-member/DonorCollectorsReportPage"));
+const DonorReceiptAuditPage = lazy(() => import("../features/donor-member/DonorReceiptAuditPage"));
+const DonorClaimsPage = lazy(() => import("../features/donor-member/DonorClaimsPage"));
+const DonorPortalSettingsPage = lazy(() => import("../features/donor-member/DonorPortalSettingsPage"));
+const DonorImportPage = lazy(() => import("../features/donor-member/DonorImportPage"));
+
 const TeacherStaffDashboardPage = lazy(() => import("../features/teachers/TeacherStaffDashboardPage"));
 const TeacherAdmissionPage = lazy(() => import("../features/teachers/TeacherPage"));
 const TeacherListPage = lazy(() => import("../features/teachers/TeacherListPage"));
@@ -117,6 +143,7 @@ const StudentReportPage = lazy(() => import("../features/reports/StudentReportPa
 const ExamReportPage = lazy(() => import("../features/reports/ExamReportPage"));
 const TeacherReportPage = lazy(() => import("../features/reports/TeacherReportPage"));
 const DocumentsReportPage = lazy(() => import("../features/reports/DocumentsReportPage"));
+import DocumentsAccessGuard from "../features/reports/DocumentsAccessGuard";
 
 const ReportPage = lazy(() => import("../features/accounts/ReportPage"));
 const IncomePage = lazy(() => import("../features/accounts/IncomePage"));
@@ -300,13 +327,9 @@ const madrasaAdminChildren = [
   },
   {
     path: "reports/documents",
-    element: (
-      <ModuleGuard module="reports">
-        <PermissionGuard permission={["reports.read", "reports.student", "reports.academic"]}>
-          {withSuspense(<DocumentsReportPage />)}
-        </PermissionGuard>
-      </ModuleGuard>
-    ),
+    // reports.* opens every document; donor_member.read alone opens only the
+    // দাতা সদস্য আইডি কার্ড (see features/reports/documentsAccess.ts).
+    element: <DocumentsAccessGuard>{withSuspense(<DocumentsReportPage />)}</DocumentsAccessGuard>,
   },
 
   {
@@ -819,6 +842,94 @@ const madrasaAdminChildren = [
     element: (
       <ModuleGuard module="online_class">
         <PermissionGuard permission="online_class.manage">{withSuspense(<OnlineClassFormPage key="edit" />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+
+  // দাতা সদস্য - static segments (new/collect/reports/types) outrank ":memberNo".
+  {
+    path: "donor-members",
+    element: (
+      <ModuleGuard module="donor_member">
+        <PermissionGuard permission={DONOR_VIEW}>{withSuspense(<DonorMemberListPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "donor-members/new",
+    element: (
+      <ModuleGuard module="donor_member">
+        <PermissionGuard permission="donor_member.manage">{withSuspense(<DonorMemberFormPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  // দাতা সদস্য groups (settings-style): one sidebar entry per group, its pages
+  // behind an inner menu (DonorHubLayout). Pathless layout routes - URLs unchanged.
+  // /donor-members/hub/:hub = the sidebar entry → first page the user may open.
+  {
+    path: "donor-members/hub/:hub",
+    element: <ModuleGuard module="donor_member">{withSuspense(<DonorHubRedirect />)}</ModuleGuard>,
+  },
+  ...(
+    [
+      [
+        "collection",
+        [
+          ["donor-members/collect", "donor_member.collect", <DonorCollectPage />],
+          // own-only collectors are refused inside the page + by the API
+          ["donor-members/claims", "donor_member.collect", <DonorClaimsPage />],
+          ["donor-members/my", DONOR_MY, <DonorMyCollectionPage />],
+        ],
+      ],
+      [
+        "field",
+        [
+          ["donor-members/collectors", "donor_member.manage", <DonorCollectorsPage />],
+          ["donor-members/collectors/:id", "donor_member.manage", <DonorCollectorDetailPage />],
+          ["donor-members/receipt-books", "donor_member.manage", <DonorReceiptBooksPage />],
+          ["donor-members/receipt-books/:id", "donor_member.manage", <DonorReceiptBookDetailPage />],
+        ],
+      ],
+      [
+        "reports",
+        [
+          ["donor-members/reports/dues", DONOR_VIEW, <DonorDuesReportPage />],
+          ["donor-members/reports/collection", DONOR_VIEW, <DonorCollectionReportPage />],
+          ["donor-members/reports/collectors", "donor_member.read", <DonorCollectorsReportPage />],
+          ["donor-members/reports/receipt-audit", "donor_member.read", <DonorReceiptAuditPage />],
+        ],
+      ],
+      [
+        "settings",
+        [
+          ["donor-members/types", "donor_member.manage", <DonorMemberTypesPage />],
+          ["donor-members/areas", "donor_member.manage", <DonorAreasPage />],
+          ["donor-members/reminders", "donor_member.manage", <DonorRemindersPage />],
+          ["donor-members/portal", "donor_member.manage", <DonorPortalSettingsPage />],
+          ["donor-members/import", "donor_member.manage", <DonorImportPage />],
+        ],
+      ],
+    ] as const
+  ).map(([hub, pages]) => ({
+    element: <ModuleGuard module="donor_member">{withSuspense(<DonorHubLayout hub={hub} />)}</ModuleGuard>,
+    children: pages.map(([path, permission, page]) => ({
+      path,
+      element: <PermissionGuard permission={permission as string | string[]}>{withSuspense(page)}</PermissionGuard>,
+    })),
+  })),
+  {
+    path: "donor-members/:memberNo",
+    element: (
+      <ModuleGuard module="donor_member">
+        <PermissionGuard permission={DONOR_VIEW}>{withSuspense(<DonorMemberDetailPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
+  },
+  {
+    path: "donor-members/:memberNo/edit",
+    element: (
+      <ModuleGuard module="donor_member">
+        <PermissionGuard permission="donor_member.manage">{withSuspense(<DonorMemberFormPage key="edit" />)}</PermissionGuard>
       </ModuleGuard>
     ),
   },

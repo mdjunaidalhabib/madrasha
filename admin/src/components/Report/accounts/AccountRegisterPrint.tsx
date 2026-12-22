@@ -188,7 +188,7 @@ export default function AccountRegisterPrint({
             </div>
             {hasIncome && (
               <div className="is-income">
-                <span>{p.total} {p.income}</span>
+                <span>{report.printSummaryLabel ?? `${p.total} ${p.income}`}</span>
                 <strong>৳ {money(totals.income)}</strong>
               </div>
             )}

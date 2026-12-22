@@ -28,6 +28,9 @@ import {
   permanentDeleteClass,
   permanentDeleteBook,
   permanentDeleteResult,
+  getTrashedDonorMembers,
+  restoreDonorMember,
+  permanentDeleteDonorMember,
 } from "./trash.controller";
 
 const router = Router();
@@ -75,5 +78,11 @@ router.delete("/books/:id", rbacMiddleware("talimat.manage"), permanentDeleteBoo
 router.get("/results", rbacMiddleware("result.manage"), getTrashedResults);
 router.post("/results/:id/restore", rbacMiddleware("result.manage"), restoreResult);
 router.delete("/results/:id", rbacMiddleware("result.manage"), permanentDeleteResult);
+
+/* ================= DONOR MEMBERS (দাতা সদস্য) ================= */
+// :id is the member's row id (trash rows carry both id and memberNo).
+router.get("/donor-members", rbacMiddleware("donor_member.manage"), getTrashedDonorMembers);
+router.post("/donor-members/:id/restore", rbacMiddleware("donor_member.manage"), restoreDonorMember);
+router.delete("/donor-members/:id", rbacMiddleware("donor_member.manage"), permanentDeleteDonorMember);
 
 export default router;

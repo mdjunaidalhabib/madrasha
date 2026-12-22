@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { BadRequestError, NotFoundError } from "../../shared/errors";
+import { BadRequestError, ConflictError, NotFoundError } from "../../shared/errors";
 import { logActivity } from "../../shared/utils/activity.util";
 import { buildPeriodExpr } from "../../shared/utils/period-expr.util";
 import { accountRepository, AccountRepository } from "./account.repository";
@@ -51,6 +51,13 @@ const numberValue = (value: unknown): number | null => {
   const amount = Number(value);
   return Number.isFinite(amount) && amount > 0 ? amount : null;
 };
+
+/** Ledger rows a দাতা সদস্য payment created are changed from the member page only. */
+export const DONOR_LINKED_ACCOUNT_MESSAGE = () =>
+  t({
+    bn: "এই এন্ট্রি দাতা সদস্যের চাঁদা থেকে এসেছে — সদস্যের পাতা থেকে পরিবর্তন করুন",
+    en: "This entry came from a donor member payment — change it from the member page",
+  });
 
 const activeLabel = (isActive: unknown) => (isActive ? "সক্রিয়" : "নিষ্ক্রিয়");
 
@@ -383,12 +390,19 @@ export class AccountService {
       if (query.from) where.entryDate.gte = new Date(query.from);
       if (query.to) where.entryDate.lte = new Date(query.to);
     }
-    return this.repository.findMany(madrasaId, where, ACCOUNT_LIST_ROW_LIMIT);
+    const rows = await this.repository.findMany(madrasaId, where, ACCOUNT_LIST_ROW_LIMIT);
+    return rows.map(({ donorPayment, ...row }) => ({ ...row, donorMemberNo: donorPayment?.member?.memberNo ?? null }));
+  }
+
+  private async assertNotDonorLinked(ids: number[]) {
+    const linked = await this.repository.findDonorLinkedIds(ids);
+    if (linked.length) throw new ConflictError(DONOR_LINKED_ACCOUNT_MESSAGE());
   }
 
   async update(madrasaId: number, userId: number, id: number, body: UpdateAccountRequestDto) {
     const existing = await this.repository.findForTenant(id, madrasaId);
     if (!existing) throw new NotFoundError(ACCOUNT_NOT_FOUND_MESSAGE());
+    await this.assertNotDonorLinked([id]);
 
     const data: Prisma.AccountUpdateInput = {};
     if (body.amount !== undefined) {
@@ -472,6 +486,7 @@ export class AccountService {
   async remove(madrasaId: number, userId: number, id: number) {
     const existing = await this.repository.findForTenant(id, madrasaId);
     if (!existing) throw new NotFoundError(ACCOUNT_NOT_FOUND_MESSAGE());
+    await this.assertNotDonorLinked([id]);
 
     await this.repository.softDelete(id);
 
@@ -498,6 +513,7 @@ export class AccountService {
     );
     if (numericIds.length === 0) throw new BadRequestError(t({ bn: "মুছে ফেলার জন্য কোনো এন্ট্রি নির্বাচন করা হয়নি", en: "No entries selected for deletion" }));
 
+    await this.assertNotDonorLinked(numericIds);
     const entries = await this.repository.findManyForTenant(numericIds, madrasaId);
     const result = await this.repository.softDeleteMany(numericIds, madrasaId);
 

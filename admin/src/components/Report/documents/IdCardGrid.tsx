@@ -1,9 +1,10 @@
 import { useDocumentLayout, useBrandedRows, useBackLayout } from "./engine/useDocumentLayout";
 import { useIdCardBackRows } from "./engine/useIdCardBackRows";
-import { useIdCardPersonRows } from "./engine/useIdCardPersonRows";
+import { isDonorIdCardRow, useIdCardPersonRows } from "./engine/useIdCardPersonRows";
 import { useSelectedTemplateOverrideStore } from "../../../store/selectedTemplateOverrideStore";
 import { DEFAULT_ID_CARD_BACK_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { ID_CARD_SIGNATURE_TAG } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/idCardDesigns";
+import { ATTENDANCE_QR_TAG } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/kit";
 import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { useIdCardBackStore } from "../../../store/idCardBackStore";
 import { CardSheet } from "./engine/CardSheet";
@@ -54,8 +55,18 @@ const IdCardGrid = ({ rows, templateId, cardsPerSheet, backOnly }: IdCardGridPro
   const brandedRows = useIdCardBackRows(useBrandedRows(useIdCardPersonRows(rows)), !!(chosenBack || pairLayout));
   // "কার্ড সেটিং"-এ স্বাক্ষর বন্ধ: স্বাক্ষরের ছবি, রেখা ও পদবি - পুরো দলটাই কার্ড থেকে বাদ।
   const showSignature = useIdCardBackStore((s) => s.settings?.show_signature) !== false;
-  const withSignature = (l: DocumentLayout | null) =>
-    !l || showSignature ? l : { ...l, layers: l.layers.filter((layer) => layer.tag !== ID_CARD_SIGNATURE_TAG) };
+  // দাতা সদস্যের কার্ডে হাজিরা QR নেই (QR হাজিরা স্টেশন শুধু শিক্ষার্থী/শিক্ষক/স্টাফের) - পুরো QR ব্যাজ বাদ।
+  const noAttendanceQr = rows.length > 0 && rows.every(isDonorIdCardRow);
+  const isAttendanceQr = (layer: DocumentLayout["layers"][number]) =>
+    layer.tag === ATTENDANCE_QR_TAG ||
+    (layer.type === "qrcode" && (layer.content as { field?: string } | undefined)?.field === "attendance_qr");
+  const withSignature = (l: DocumentLayout | null) => {
+    if (!l) return l;
+    const layers = l.layers.filter(
+      (layer) => (showSignature || layer.tag !== ID_CARD_SIGNATURE_TAG) && !(noAttendanceQr && isAttendanceQr(layer)),
+    );
+    return layers.length === l.layers.length ? l : { ...l, layers };
+  };
   // backOnly: শুধু পিছন হলে পিছনের ডিজাইনই কার্ড; দুই পাশ হলে সামনে + পিছন।
   const layout = withSignature(backOnly && !backWithFrontActive ? chosenBack : frontLayout);
   const secondLayout = withSignature(backWithFrontActive ? chosenBack : pairLayout);

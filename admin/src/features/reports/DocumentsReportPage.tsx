@@ -1,5 +1,9 @@
+import { useMemo } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
 import ReportShell, { ReportMenuItem } from "./ReportShell";
 import { useLocalizedReports, type ReportBuilder } from "./useLocalizedReports";
+import { DONOR_ID_CARD_REPORT_KEY, useDonorIdCardReport } from "./useDonorIdCardReport";
+import { useDocumentsAccess } from "./documentsAccess";
 import type { ReportText } from "../../components/Report/report.text";
 
 const prizeBookLabelColumns = (col: ReportText["col"]) => [
@@ -245,16 +249,48 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     : []),
 ];
 
+/** দাতা সদস্য আইডি কার্ড goes right after the student ID card. */
+const withDonorReport = (list: ReportMenuItem[], donor: ReportMenuItem | null) => {
+  if (!donor) return list;
+  const at = list.findIndex((item) => item.key === "student-id-cards");
+  return at < 0 ? [...list, donor] : [...list.slice(0, at + 1), donor, ...list.slice(at + 1)];
+};
+
 const DocumentsReportPage = ({ printMode }: { printMode?: boolean }) => {
-  const { reports, printReports } = useLocalizedReports(buildReports);
+  const [searchParams] = useSearchParams();
+  const { reports: baseReports, printReports: basePrintReports } = useLocalizedReports(buildReports);
+  const [donorReport, donorPrintReport] = useDonorIdCardReport();
+  // Without report permissions (only donor_member.read) the page offers just the donor ID card.
+  const { donorOnly } = useDocumentsAccess();
+  const reports = useMemo(
+    () => (donorOnly ? (donorReport ? [donorReport] : []) : withDonorReport(baseReports, donorReport)),
+    [donorOnly, baseReports, donorReport],
+  );
+  const printReports = useMemo(
+    () => (donorOnly ? (donorPrintReport ? [donorPrintReport] : []) : withDonorReport(basePrintReports, donorPrintReport)),
+    [donorOnly, basePrintReports, donorPrintReport],
+  );
+
+  // Short link from the দাতা সদস্য পাতা: ?doc=id_card&person=donor&members=101,102 →
+  // the canonical ?key=donor-member-id-cards&members=101,102 (ReportShell prefills from ?key=).
+  if (!printMode && !searchParams.has("key") && searchParams.get("doc") === "id_card" && searchParams.get("person") === "donor") {
+    const next = new URLSearchParams({ key: DONOR_ID_CARD_REPORT_KEY });
+    const members = searchParams.get("members");
+    if (members) next.set("members", members);
+    return <Navigate to={{ search: `?${next.toString()}` }} replace />;
+  }
+
   return (
     <ReportShell
+      // Remount when the donor entry appears (auth/modules load) so a ?key= link to it still opens it.
+      key={donorReport ? "with-donor" : "base"}
       reports={reports}
       printReports={printReports}
       reportsPageKey="documents"
       printMode={printMode}
       hideBrandHeader
       showSearch
+      skipAcademicLoad={donorOnly}
     />
   );
 };

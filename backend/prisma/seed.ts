@@ -627,13 +627,22 @@ async function main() {
       groupName: "education",
       sortOrder: 12,
     },
-    { keyName: "settings", name: "Settings", nameBn: "সেটিং", groupName: "core", sortOrder: 13 },
+    // দাতা সদস্য (regular donors: pledges, dues, collections) - FULL package
+    // only; WEBSITE_ONLY never shows it (WEBSITE_ONLY_MODULES allowlist).
+    {
+      keyName: "donor_member",
+      name: "Donor Members",
+      nameBn: "দাতা সদস্য",
+      groupName: "core",
+      sortOrder: 13,
+    },
+    { keyName: "settings", name: "Settings", nameBn: "সেটিং", groupName: "core", sortOrder: 14 },
     {
       keyName: "website",
       name: "Website Settings",
       nameBn: "ওয়েবসাইট সেটিংস",
       groupName: "core",
-      sortOrder: 14,
+      sortOrder: 15,
     },
   ];
   const moduleIds: Record<string, number> = {};
@@ -867,6 +876,36 @@ async function main() {
       { keyName: "recordings", name: "Recordings & Materials", nameBn: "রেকর্ডিং ও উপকরণ", sortOrder: 3 },
       { keyName: "report", name: "Report", nameBn: "রিপোর্ট", sortOrder: 4 },
     ],
+    // Admin paths (sidebarPaths.ts): list → /donor-members, collect →
+    // /donor-members/collect, my → /donor-members/my, dues_report →
+    // /donor-members/reports/dues, collection_report →
+    // /donor-members/reports/collection, collectors_report →
+    // /donor-members/reports/collectors, receipt_audit →
+    // /donor-members/reports/receipt-audit, collectors →
+    // /donor-members/collectors, areas → /donor-members/areas,
+    // receipt_books → /donor-members/receipt-books, reminders →
+    // /donor-members/reminders, types → /donor-members/types.
+    // Which child a role sees is filtered by permission in
+    // sidebar.service.ts (DONOR_MEMBER_FEATURE_PERMISSIONS).
+    donor_member: [
+      { keyName: "list", name: "Member List", nameBn: "সদস্য তালিকা", sortOrder: 1 },
+      { keyName: "collect", name: "Collect Donation", nameBn: "চাঁদা গ্রহণ", sortOrder: 2 },
+      { keyName: "my", name: "My Collection", nameBn: "আমার আদায়", sortOrder: 3 },
+      { keyName: "dues_report", name: "Dues Report", nameBn: "বকেয়া রিপোর্ট", sortOrder: 4 },
+      { keyName: "collection_report", name: "Collection Report", nameBn: "আদায় রিপোর্ট", sortOrder: 5 },
+      { keyName: "collectors_report", name: "Collectors Report", nameBn: "আদায়কারী রিপোর্ট", sortOrder: 6 },
+      { keyName: "receipt_audit", name: "Receipt Audit", nameBn: "রসিদ অডিট", sortOrder: 7 },
+      { keyName: "collectors", name: "Collectors", nameBn: "আদায়কারী", sortOrder: 8 },
+      { keyName: "areas", name: "Areas", nameBn: "এলাকা", sortOrder: 9 },
+      { keyName: "receipt_books", name: "Receipt Books", nameBn: "রসিদ বই", sortOrder: 10 },
+      { keyName: "reminders", name: "Reminder SMS", nameBn: "রিমাইন্ডার SMS", sortOrder: 11 },
+      { keyName: "types", name: "Member Types", nameBn: "সদস্যের ধরণ", sortOrder: 12 },
+      // Phase 3: claims → /donor-members/claims (collect), portal →
+      // /donor-members/portal (manage), import → /donor-members/import (manage).
+      { keyName: "claims", name: "Online Claims", nameBn: "অনলাইন আবেদন", sortOrder: 13 },
+      { keyName: "portal", name: "Member Portal", nameBn: "সদস্য পোর্টাল", sortOrder: 14 },
+      { keyName: "import", name: "Import Old Donors", nameBn: "পুরনো দাতা আমদানি", sortOrder: 15 },
+    ],
   };
 
   const featureIds: number[] = [];
@@ -1007,6 +1046,13 @@ async function main() {
     { keyName: "online_class.read", name: "অনলাইন ক্লাস দেখুন" },
     { keyName: "online_class.manage", name: "অনলাইন ক্লাস তৈরি ও ব্যবস্থাপনা" },
     { keyName: "online_class.attendance", name: "অনলাইন ক্লাসের হাজিরা" },
+
+    { keyName: "donor_member.read", name: "দাতা সদস্য ও রিপোর্ট দেখুন" },
+    { keyName: "donor_member.manage", name: "দাতা সদস্য, ধরণ, অঙ্গীকার ও মাফ ব্যবস্থাপনা" },
+    { keyName: "donor_member.collect", name: "দাতা সদস্যের চাঁদা গ্রহণ" },
+    // আদায়কারী role: only the members assigned to the collector linked to
+    // this user (list/collect/receipt) - assign manually to collector roles.
+    { keyName: "donor_member.own", name: "নিজের সদস্যদের চাঁদা আদায় (আদায়কারী)" },
   ];
   const permissionIds: number[] = [];
   for (const p of permissions) {

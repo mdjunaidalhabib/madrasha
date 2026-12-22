@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   ExternalLink,
   GraduationCap,
+  HeartHandshake,
   Hourglass,
   Link2,
   ReceiptText,
@@ -43,6 +44,7 @@ import { getPublicSiteUrl } from "../../utils/publicSiteUrl";
 import VendorPromoCard from "../vendor/VendorPromoCard";
 import DashboardSkeleton from "./DashboardSkeleton";
 import ClassWiseStudents from "./ClassWiseStudents";
+import DonorSummaryTiles, { useDonorSummaryVisible } from "./DonorSummaryTiles";
 import type { Session } from "../../services/sessionApi";
 
 const money = (value: number | string) => formatCurrency(value || 0, getLang());
@@ -118,6 +120,9 @@ export default function DashboardPage() {
   const [refreshKey, setRefreshKey] = useState(0);
   const madrasaSlug = useAuthStore((s) => s.madrasaSlug) || "";
   const publicUrl = getPublicSiteUrl(madrasaSlug);
+  // দাতা সদস্য সারি: মডিউল চালু + পড়ার অনুমতি থাকলে; API ব্যর্থ হলে লুকায়।
+  const donorVisible = useDonorSummaryVisible();
+  const [donorUnavailable, setDonorUnavailable] = useState(false);
 
   useEffect(() => {
     let controller: AbortController | undefined;
@@ -515,6 +520,25 @@ export default function DashboardPage() {
                   )}
                 </div>
               </DashboardSection>
+
+              {donorVisible && !donorUnavailable && (
+                <DashboardSection
+                  id="donor-overview"
+                  title={t.donorOverview}
+                  subtitle={t.donorOverviewSub}
+                  icon={<HeartHandshake className="h-5 w-5" strokeWidth={1.75} />}
+                  action={
+                    <Link
+                      to="/donor-members"
+                      className="shrink-0 text-xs font-semibold text-indigo-600 dark:text-indigo-400"
+                    >
+                      {t.donorViewAll}
+                    </Link>
+                  }
+                >
+                  <DonorSummaryTiles refreshKey={refreshKey} onUnavailable={() => setDonorUnavailable(true)} />
+                </DashboardSection>
+              )}
 
               {/* মোবাইল/ট্যাবলেটে দ্রুত কাজ শ্রেণিভিত্তিক কার্ডের আগে; xl-এ ডান কলামে থাকে। */}
               <div className="xl:hidden">{quickActions}</div>

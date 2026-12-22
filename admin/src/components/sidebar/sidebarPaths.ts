@@ -1,3 +1,4 @@
+import { DONOR_HUB_ROUTE_PREFIXES } from "../../features/donor-member/donorHubs";
 // Shared between Sidebar.tsx (nav links) and Breadcrumbs (page trail) so the
 // route-path mapping for a sidebar module/child key only lives in one place.
 
@@ -9,6 +10,7 @@ export const MODULE_PATHS: Record<string, string> = {
   website: "settings/website",
   website_settings: "settings/website",
   online_class: "online-classes",
+  donor_member: "donor-members",
 };
 
 export const FEATURE_PATHS: Record<string, string> = {
@@ -65,6 +67,27 @@ export const MODULE_CHILD_PATHS: Record<string, string> = {
   // create = /online-classes/new; recordings/report follow module/childKey.
   "online_class/list": "online-classes",
   "online_class/create": "online-classes/new",
+  // দাতা সদস্য: list = /donor-members (prefix covers /donor-members/:memberNo).
+  "donor_member/list": "donor-members",
+  "donor_member/collect": "donor-members/collect",
+  "donor_member/dues_report": "donor-members/reports/dues",
+  "donor_member/collection_report": "donor-members/reports/collection",
+  "donor_member/types": "donor-members/types",
+  "donor_member/collectors": "donor-members/collectors",
+  "donor_member/areas": "donor-members/areas",
+  "donor_member/receipt_books": "donor-members/receipt-books",
+  "donor_member/reminders": "donor-members/reminders",
+  "donor_member/my": "donor-members/my",
+  "donor_member/collectors_report": "donor-members/reports/collectors",
+  "donor_member/receipt_audit": "donor-members/reports/receipt-audit",
+  "donor_member/claims": "donor-members/claims",
+  "donor_member/portal": "donor-members/portal",
+  "donor_member/import": "donor-members/import",
+  // Groups (backend DONOR_MEMBER_SIDEBAR_HUBS) - each opens its first allowed page.
+  "donor_member/hub_collection": "donor-members/hub/collection",
+  "donor_member/hub_field": "donor-members/hub/field",
+  "donor_member/hub_reports": "donor-members/hub/reports",
+  "donor_member/hub_settings": "donor-members/hub/settings",
   // "সাধারণ সেটিংস" opens the settings hub (its first visible tab) and stays
   // active on every settings tab; "settings/website" is longer, so it still wins there.
   "settings/profile": "settings",
@@ -89,6 +112,18 @@ const ROUTE_ALIASES: Record<string, string> = {
   "attendance/device-cards": "attendance/device-today",
   "attendance/device-settings": "attendance/device-today",
 };
+
+// Prefix aliases: a group page and its sub-pages light up the group's entry.
+const ROUTE_PREFIX_ALIASES: [string, string][] = DONOR_HUB_ROUTE_PREFIXES;
+
+function prefixAlias(subpath: string): string | undefined {
+  let best: [string, string] | undefined;
+  for (const pair of ROUTE_PREFIX_ALIASES) {
+    const [prefix] = pair;
+    if ((subpath === prefix || subpath.startsWith(`${prefix}/`)) && (!best || prefix.length > best[0].length)) best = pair;
+  }
+  return best?.[1];
+}
 
 export function modulePath(key: string) {
   return MODULE_PATHS[key] || key;
@@ -122,7 +157,7 @@ export function matchSidebarPath(
   modules: SidebarItem[],
   subpath: string,
 ): { module: SidebarItem; child: SidebarChildItem | null } | null {
-  subpath = ROUTE_ALIASES[subpath] ?? subpath;
+  subpath = ROUTE_ALIASES[subpath] ?? prefixAlias(subpath) ?? subpath;
   let best: { module: SidebarItem; child: SidebarChildItem | null } | null = null;
   let bestLen = -1;
 

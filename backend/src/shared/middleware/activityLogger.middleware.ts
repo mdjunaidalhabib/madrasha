@@ -38,6 +38,8 @@ const IGNORED_PATHS = new Set([
   // অনলাইন ক্লাস: preview only computes dates/conflicts; a guardian's join
   // click is attendance, not an institution action.
   "online-classes/preview",
+  // দাতা সদস্য: reminder preview only renders the SMS list.
+  "donor-members/reminders/preview",
   "guardian/students/online-classes/join",
 ]);
 

@@ -57,6 +57,30 @@ export class TrashService {
     if (!result.count) throw new NotFoundError(t({ bn: "ট্র্যাশে স্টাফ পাওয়া যায়নি", en: "Trashed staff member not found" }));
   }
 
+  async listDonorMembers(madrasaId: number) {
+    const rows = await this.repository.findTrashedDonorMembers(madrasaId);
+    return rows.map((row) => ({
+      id: row.id,
+      memberNo: row.memberNo,
+      name: row.name,
+      phone: row.phone,
+      area: row.area,
+      photoUrl: row.photoUrl,
+      deleted_at: row.deletedAt,
+      days_remaining: daysRemaining(row.deletedAt),
+    }));
+  }
+
+  async restoreDonorMember(id: number, madrasaId: number) {
+    const result = await this.repository.restoreDonorMember(id, madrasaId);
+    if (!result.count) throw new NotFoundError(t({ bn: "ট্র্যাশে দাতা সদস্য পাওয়া যায়নি", en: "Trashed donor member not found" }));
+  }
+
+  async permanentDeleteDonorMember(id: number, madrasaId: number) {
+    const result = await this.repository.permanentDeleteDonorMember(id, madrasaId);
+    if (!result.count) throw new NotFoundError(t({ bn: "ট্র্যাশে দাতা সদস্য পাওয়া যায়নি", en: "Trashed donor member not found" }));
+  }
+
   async listExams(madrasaId: number) {
     const rows = await this.repository.findTrashedExams(madrasaId);
     return rows.map((row) => ({

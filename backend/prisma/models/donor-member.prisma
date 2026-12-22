@@ -1,0 +1,426 @@
+// ============================================================
+// DONOR MEMBER (দাতা সদস্য)
+// Regular donors of the institution: each member pledges an amount per
+// period (monthly/quarterly/yearly/one-time). Dues are computed at read time
+// from the pledge history (see donor-member.rules.ts); payments are
+// allocated FIFO to the oldest due period. Every payment mirrors into the
+// accounts ledger (Account income row, accountId) in the same transaction.
+// Money = Decimal(12,2); "month" columns hold the first day of the month.
+// FULL service package only.
+// ============================================================
+
+enum DonorFrequency {
+  MONTHLY
+  QUARTERLY
+  YEARLY
+  ONE_TIME
+}
+
+enum DonorMemberStatus {
+  ACTIVE
+  INACTIVE
+  DECEASED
+  CANCELLED
+}
+
+/// সদস্যের ধরণ - per madrasa, user-defined. fundName/categoryName are the
+/// default ফান্ড/খাত (plain strings, like Account.fund/category).
+model DonorMemberType {
+  id            Int            @id @default(autoincrement())
+  madrasaId     Int            @map("madrasa_id")
+  name          String         @db.VarChar(120)
+  frequency     DonorFrequency
+  defaultAmount Decimal        @default(0) @map("default_amount") @db.Decimal(12, 2)
+  fundName      String?        @map("fund_name") @db.VarChar(120)
+  categoryName  String?        @map("category_name") @db.VarChar(120)
+  sortOrder     Int            @default(0) @map("sort_order")
+  isActive      Boolean        @default(true) @map("is_active")
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa       @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  members DonorMember[]
+
+  @@index([madrasaId, sortOrder], map: "idx_donor_member_types_madrasa_sort")
+  @@map("donor_member_types")
+}
+
+model DonorMember {
+  id            Int               @id @default(autoincrement())
+  madrasaId     Int               @map("madrasa_id")
+  /// Per-madrasa serial (max+1, starting at 101) - the id shown in the UI/URL.
+  memberNo      Int               @map("member_no")
+  typeId        Int?              @map("type_id")
+  name          String            @db.VarChar(200)
+  phone         String?           @db.VarChar(30)
+  altPhone      String?           @map("alt_phone") @db.VarChar(30)
+  address       String?           @db.VarChar(255)
+  /// Denormalized name of `areaRef` (kept in sync), so text search/reports keep working.
+  area          String?           @db.VarChar(120)
+  areaId        Int?              @map("area_id")
+  /// আদায়কারী responsible for this member (defaults from the area's collector).
+  collectorId   Int?              @map("collector_id")
+  photoUrl      String?           @map("photo_url") @db.VarChar(500)
+  referenceName String?           @map("reference_name") @db.VarChar(200)
+  joinDate      DateTime?         @map("join_date") @db.Date
+  status        DonorMemberStatus @default(ACTIVE)
+  smsOptIn      Boolean           @default(true) @map("sms_opt_in")
+  note          String?           @db.VarChar(500)
+  createdById   Int?              @map("created_by")
+  deletedAt     DateTime?         @map("deleted_at")
+  createdAt     DateTime          @default(now()) @map("created_at")
+  updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at")
+
+  madrasa      Madrasa            @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  type         DonorMemberType?   @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  areaRef      DonorArea?         @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  collector    DonorCollector?    @relation(fields: [collectorId], references: [id], onDelete: SetNull)
+  pledges      DonorPledge[]
+  payments     DonorPayment[]
+  waivers      DonorWaiver[]
+  reminderLogs DonorReminderLog[]
+  paymentClaims DonorPaymentClaim[]
+
+  @@unique([madrasaId, memberNo], map: "uq_donor_members_madrasa_member_no")
+  @@index([madrasaId, deletedAt], map: "idx_donor_members_madrasa_deleted")
+  @@index([madrasaId, area], map: "idx_donor_members_madrasa_area")
+  @@index([typeId], map: "idx_donor_members_type")
+  @@index([areaId], map: "idx_donor_members_area_id")
+  @@index([collectorId], map: "idx_donor_members_collector")
+  @@map("donor_members")
+}
+
+/// অঙ্গীকার history - at most one open (endMonth null) pledge per member.
+model DonorPledge {
+  id          Int            @id @default(autoincrement())
+  madrasaId   Int            @map("madrasa_id")
+  memberId    Int            @map("member_id")
+  amount      Decimal        @db.Decimal(12, 2)
+  frequency   DonorFrequency
+  startMonth  DateTime       @map("start_month") @db.Date
+  endMonth    DateTime?      @map("end_month") @db.Date
+  createdById Int?           @map("created_by")
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  madrasa Madrasa     @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member  DonorMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@index([memberId, startMonth], map: "idx_donor_pledges_member_start")
+  @@index([madrasaId], map: "idx_donor_pledges_madrasa")
+  @@map("donor_pledges")
+}
+
+model DonorPayment {
+  id            Int       @id @default(autoincrement())
+  madrasaId     Int       @map("madrasa_id")
+  memberId      Int       @map("member_id")
+  amount        Decimal   @db.Decimal(12, 2)
+  paidOn        DateTime  @map("paid_on") @db.Date
+  method        String?   @db.VarChar(80)
+  /// Per-madrasa running number as a string ("1", "2", ...).
+  receiptNo     String    @map("receipt_no") @db.VarChar(40)
+  /// The auto-created accounts ledger income row.
+  accountId     Int?      @unique(map: "uq_donor_payments_account") @map("account_id")
+  note          String?   @db.VarChar(500)
+  collectedById Int?      @map("collected_by")
+  /// আদায়কারী who physically received the money.
+  collectorId   Int?      @map("collector_id")
+  /// Manual (printed) receipt book + its leaf number.
+  bookId        Int?      @map("book_id")
+  bookReceiptNo Int?      @map("book_receipt_no")
+  /// Set once this payment's cash was handed over (জমা মেলানো).
+  handoverId    Int?      @map("handover_id")
+  /// Derived from method at create; only cash payments count towards cash in hand.
+  isCash        Boolean   @default(true) @map("is_cash")
+  /// Phase 3: where the payment came from - OFFICE (collect page / আমার আদায়),
+  /// PORTAL (approved online claim), IMPORT (old accounts entry linked to the member).
+  source        String    @default("OFFICE") @db.VarChar(20)
+  /// IMPORT rows are history only: shown in the statement but NEVER allocated to
+  /// pledge periods (they predate the pledge) and never create an Account row.
+  isLegacy      Boolean   @default(false) @map("is_legacy")
+  deletedAt     DateTime? @map("deleted_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  madrasa   Madrasa           @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member    DonorMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  account   Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  collector DonorCollector?   @relation(fields: [collectorId], references: [id], onDelete: SetNull)
+  book      DonorReceiptBook? @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  handover  DonorHandover?    @relation(fields: [handoverId], references: [id], onDelete: SetNull)
+  claim     DonorPaymentClaim?
+
+  @@unique([madrasaId, receiptNo], map: "uq_donor_payments_madrasa_receipt")
+  @@index([collectorId, handoverId], map: "idx_donor_payments_collector_handover")
+  @@index([bookId, bookReceiptNo], map: "idx_donor_payments_book_leaf")
+  @@index([handoverId], map: "idx_donor_payments_handover")
+  @@index([memberId, deletedAt], map: "idx_donor_payments_member_deleted")
+  @@index([madrasaId, paidOn], map: "idx_donor_payments_madrasa_paid_on")
+  @@map("donor_payments")
+}
+
+/// মাফ of one period (periodStart = first day of the period's first month).
+model DonorWaiver {
+  id          Int      @id @default(autoincrement())
+  madrasaId   Int      @map("madrasa_id")
+  memberId    Int      @map("member_id")
+  periodStart DateTime @map("period_start") @db.Date
+  reason      String   @db.VarChar(255)
+  createdById Int?     @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  madrasa Madrasa     @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member  DonorMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, periodStart], map: "uq_donor_waivers_member_period")
+  @@index([madrasaId], map: "idx_donor_waivers_madrasa")
+  @@map("donor_waivers")
+}
+
+// ============================================================
+// Phase 2 - এলাকা, আদায়কারী, জমা মেলানো, রসিদ বই, রিমাইন্ডার SMS
+// ============================================================
+
+enum DonorReceiptBookStatus {
+  ACTIVE
+  RETURNED
+  CLOSED
+}
+
+/// এলাকা - managed list per madrasa (DonorMember.area keeps the name text in sync).
+model DonorArea {
+  id                 Int      @id @default(autoincrement())
+  madrasaId          Int      @map("madrasa_id")
+  name               String   @db.VarChar(120)
+  defaultCollectorId Int?     @map("default_collector_id")
+  sortOrder          Int      @default(0) @map("sort_order")
+  isActive           Boolean  @default(true) @map("is_active")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa          Madrasa         @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  defaultCollector DonorCollector? @relation(fields: [defaultCollectorId], references: [id], onDelete: SetNull)
+  members          DonorMember[]
+
+  @@unique([madrasaId, name], map: "uq_donor_areas_madrasa_name")
+  @@index([madrasaId, sortOrder], map: "idx_donor_areas_madrasa_sort")
+  @@map("donor_areas")
+}
+
+/// আদায়কারী - may or may not have a login (userId = the linked user).
+model DonorCollector {
+  id        Int      @id @default(autoincrement())
+  madrasaId Int      @map("madrasa_id")
+  name      String   @db.VarChar(200)
+  phone     String?  @db.VarChar(30)
+  userId    Int?     @map("user_id")
+  isActive  Boolean  @default(true) @map("is_active")
+  note      String?  @db.VarChar(255)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa      Madrasa            @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  user         User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+  members      DonorMember[]
+  areas        DonorArea[]
+  payments     DonorPayment[]
+  handovers    DonorHandover[]
+  receiptBooks DonorReceiptBook[]
+
+  @@unique([madrasaId, userId], map: "uq_donor_collectors_madrasa_user")
+  @@index([madrasaId], map: "idx_donor_collectors_madrasa")
+  @@map("donor_collectors")
+}
+
+/// জমা - a collector handing over the cash of specific payments.
+model DonorHandover {
+  id           Int       @id @default(autoincrement())
+  madrasaId    Int       @map("madrasa_id")
+  /// Per-madrasa serial (max+1, starting at 1) - the জমা রসিদ নং shown in the UI.
+  handoverNo   Int       @map("handover_no")
+  collectorId  Int       @map("collector_id")
+  amount       Decimal   @db.Decimal(12, 2)
+  handedOn     DateTime  @map("handed_on") @db.Date
+  receivedById Int?      @map("received_by")
+  note         String?   @db.VarChar(255)
+  createdAt    DateTime  @default(now()) @map("created_at")
+  deletedAt    DateTime? @map("deleted_at")
+
+  madrasa   Madrasa        @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  collector DonorCollector @relation(fields: [collectorId], references: [id], onDelete: Cascade)
+  payments  DonorPayment[]
+
+  @@unique([madrasaId, handoverNo], map: "uq_donor_handovers_madrasa_no")
+  @@index([madrasaId, collectorId, deletedAt], map: "idx_donor_handovers_collector")
+  @@map("donor_handovers")
+}
+
+/// রসিদ বই - printed manual receipt book with a leaf range.
+model DonorReceiptBook {
+  id          Int                    @id @default(autoincrement())
+  madrasaId   Int                    @map("madrasa_id")
+  bookNo      String                 @map("book_no") @db.VarChar(40)
+  startNo     Int                    @map("start_no")
+  endNo       Int                    @map("end_no")
+  collectorId Int?                   @map("collector_id")
+  issuedOn    DateTime?              @map("issued_on") @db.Date
+  status      DonorReceiptBookStatus @default(ACTIVE)
+  note        String?                @db.VarChar(255)
+  createdAt   DateTime               @default(now()) @map("created_at")
+  updatedAt   DateTime               @default(now()) @updatedAt @map("updated_at")
+
+  madrasa   Madrasa            @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  collector DonorCollector?    @relation(fields: [collectorId], references: [id], onDelete: SetNull)
+  payments  DonorPayment[]
+  voids     DonorReceiptVoid[]
+
+  @@unique([madrasaId, bookNo], map: "uq_donor_receipt_books_madrasa_book")
+  @@index([madrasaId, status], map: "idx_donor_receipt_books_madrasa_status")
+  @@map("donor_receipt_books")
+}
+
+/// বাতিল পাতা of a receipt book.
+model DonorReceiptVoid {
+  id          Int      @id @default(autoincrement())
+  madrasaId   Int      @map("madrasa_id")
+  bookId      Int      @map("book_id")
+  leafNo      Int      @map("leaf_no")
+  reason      String   @db.VarChar(255)
+  createdById Int?     @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  madrasa Madrasa          @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  book    DonorReceiptBook @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, leafNo], map: "uq_donor_receipt_voids_book_leaf")
+  @@index([madrasaId], map: "idx_donor_receipt_voids_madrasa")
+  @@map("donor_receipt_voids")
+}
+
+/// রিমাইন্ডার SMS settings - one row per madrasa.
+model DonorReminderSetting {
+  madrasaId    Int      @id @map("madrasa_id")
+  autoEnabled  Boolean  @default(false) @map("auto_enabled")
+  /// 1-28: the auto job sends on/after this Dhaka day of the month.
+  dayOfMonth   Int      @default(5) @map("day_of_month")
+  minDueMonths Int      @default(1) @map("min_due_months")
+  /// null = the default Bangla text.
+  template     String?  @db.Text
+  updatedAt    DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@map("donor_reminder_settings")
+}
+
+/// One row per reminder attempt. (memberId, month, kind) is unique, so the
+/// AUTO row doubles as the cross-instance claim; MANUAL rows of an already
+/// logged month are updated in place.
+model DonorReminderLog {
+  id          Int      @id @default(autoincrement())
+  madrasaId   Int      @map("madrasa_id")
+  memberId    Int      @map("member_id")
+  /// First day of the month the reminder belongs to.
+  month       DateTime @db.Date
+  channel     String   @default("SMS") @db.VarChar(20)
+  /// "AUTO" | "MANUAL"
+  kind        String   @db.VarChar(20)
+  /// "SENT" | "FAILED" | "SKIPPED"
+  status      String   @db.VarChar(20)
+  error       String?  @db.VarChar(255)
+  createdById Int?     @map("created_by")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  madrasa Madrasa     @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member  DonorMember @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, month, kind], map: "uq_donor_reminder_logs_member_month_kind")
+  @@index([madrasaId, createdAt], map: "idx_donor_reminder_logs_madrasa_created")
+  @@map("donor_reminder_logs")
+}
+
+
+// ============================================================
+// PHASE 3 - সদস্য পোর্টাল (phone + password login, like guardian), অনলাইন চাঁদা জমার আবেদন
+// ============================================================
+
+enum DonorClaimStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+/// One row per madrasa. Portal is OFF until the admin turns it on.
+model DonorPortalSetting {
+  madrasaId        Int      @id @map("madrasa_id")
+  enabled          Boolean  @default(false)
+  /// Members may submit "I paid via bKash/Nagad..." claims for office verification.
+  allowOnlineClaim Boolean  @default(true) @map("allow_online_claim")
+  /// Shown on the portal pay page (e.g. which number to send money to).
+  payInstructions  String?  @map("pay_instructions") @db.Text
+  updatedAt        DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@map("donor_portal_settings")
+}
+
+/// Portal login account = one phone in one madrasa (covers every member that has
+/// this phone as phone/altPhone, e.g. a family) - same scheme as Guardian:
+/// default password = last 4 digits of the phone, must change after first
+/// login, admin can reset back to the default. Created on first successful login.
+model DonorPortalAccount {
+  id                  Int       @id @default(autoincrement())
+  madrasaId           Int       @map("madrasa_id")
+  /// Normalised 11-digit BD mobile (01XXXXXXXXX).
+  phone               String    @db.VarChar(20)
+  passwordHash        String    @map("password_hash") @db.VarChar(255)
+  /// True until the member replaces the default password.
+  mustChangePassword  Boolean   @default(true) @map("must_change_password")
+  isActive            Boolean   @default(true) @map("is_active")
+  lastLoginAt         DateTime? @map("last_login_at")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  passwordResetAt     DateTime? @map("password_reset_at")
+  passwordResetById   Int?      @map("password_reset_by")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@unique([madrasaId, phone], map: "uq_donor_portal_accounts_phone")
+  @@map("donor_portal_accounts")
+}
+
+/// A member's "I sent money online" claim. Approving it creates a normal
+/// DonorPayment (source PORTAL, + Account income row) and links it here.
+model DonorPaymentClaim {
+  id           Int              @id @default(autoincrement())
+  madrasaId    Int              @map("madrasa_id")
+  memberId     Int              @map("member_id")
+  amount       Decimal          @db.Decimal(12, 2)
+  /// bkash | nagad | rocket | bank | other
+  method       String           @db.VarChar(40)
+  senderNumber String?          @map("sender_number") @db.VarChar(40)
+  trxId        String?          @map("trx_id") @db.VarChar(80)
+  paidOn       DateTime         @map("paid_on") @db.Date
+  note         String?          @db.VarChar(500)
+  status       DonorClaimStatus @default(PENDING)
+  reviewedById Int?             @map("reviewed_by")
+  reviewedAt   DateTime?        @map("reviewed_at")
+  rejectReason String?          @map("reject_reason") @db.VarChar(255)
+  paymentId    Int?             @unique(map: "uq_donor_payment_claims_payment") @map("payment_id")
+  /// Phone of the portal account that submitted it.
+  submittedPhone String?        @map("submitted_phone") @db.VarChar(30)
+  createdAt    DateTime         @default(now()) @map("created_at")
+  updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa       @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member  DonorMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  payment DonorPayment? @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+
+  /// Same TrxID can't be claimed twice for one method (NULL trxId allowed many times).
+  @@unique([madrasaId, method, trxId], map: "uq_donor_payment_claims_trx")
+  @@index([madrasaId, status, createdAt], map: "idx_donor_payment_claims_status")
+  @@index([memberId], map: "idx_donor_payment_claims_member")
+  @@map("donor_payment_claims")
+}

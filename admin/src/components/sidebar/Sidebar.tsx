@@ -37,6 +37,7 @@ import {
   Video,
   PlayCircle,
   X,
+  HandHeart,
 } from "lucide-react";
 
 type SidebarProps = { closeSidebar?: () => void };
@@ -60,6 +61,7 @@ const ICONS: Record<string, any> = {
   settings: Settings,
   library: Library,
   online_class: Video,
+  donor_member: HandHeart,
 };
 
 // Kalpurush has one weight; a light stroke gives menu labels a semibold appearance.

@@ -53,6 +53,8 @@ const MODULES = [
   "promotion",
   "library",
   "online-classes",
+  "donor-members",
+  "donor-portal",
   "roles",
   "teacher-assignments",
   "talimat",
@@ -183,12 +185,13 @@ function ActivityDetails({ text, t }: { text: string; t: ActivityLogText }) {
   );
 }
 
-type ActorKind = "user" | "support" | "guardian" | "system";
+type ActorKind = "user" | "support" | "guardian" | "donor" | "system";
 
 const ACTOR_ICON: Record<ActorKind, typeof UserRound> = {
   user: UserRound,
   support: Headset,
   guardian: Users,
+  donor: Users,
   system: Cpu,
 };
 
@@ -486,7 +489,9 @@ export default function ActivityPage({ scope }: { scope?: "accounts" } = {}) {
                       ? "support"
                       : r.entity.startsWith("guardian/")
                         ? "guardian"
-                        : r.user_id
+                        : r.entity.startsWith("donor-portal/")
+                          ? "donor"
+                          : r.user_id
                           ? "user"
                           : "system";
                   const actor =
@@ -495,7 +500,9 @@ export default function ActivityPage({ scope }: { scope?: "accounts" } = {}) {
                       ? t.superAdminUser
                       : actorKind === "guardian"
                         ? t.guardianUser
-                        : r.user_id
+                        : actorKind === "donor"
+                          ? t.donorUser
+                          : r.user_id
                         ? `${t.formerUser} #${r.user_id}`
                         : t.systemUser);
                   const kind = KIND_STYLE[activityKind(r.entity, r.action)];

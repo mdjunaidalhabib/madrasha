@@ -28,6 +28,26 @@ export class TrashRepository {
       return result;
     });
   }
+  /* ================= DONOR MEMBERS (দাতা সদস্য) ================= */
+
+  findTrashedDonorMembers(madrasaId: number) {
+    return prisma.donorMember.findMany({
+      where: { madrasaId, deletedAt: { not: null } },
+      select: { id: true, memberNo: true, name: true, phone: true, area: true, photoUrl: true, deletedAt: true },
+      orderBy: { deletedAt: "desc" },
+    });
+  }
+
+  restoreDonorMember(id: number, madrasaId: number) {
+    return prisma.donorMember.updateMany({ where: { id, madrasaId, deletedAt: { not: null } }, data: { deletedAt: null } });
+  }
+
+  /** Pledges/payments/waivers cascade; the accounts ledger rows the payments
+   * created stay (that money was really received). */
+  permanentDeleteDonorMember(id: number, madrasaId: number) {
+    return prisma.donorMember.deleteMany({ where: { id, madrasaId, deletedAt: { not: null } } });
+  }
+
   /* ================= LIST ================= */
 
   async findTrashedStudents(madrasaId: number) {
@@ -402,6 +422,7 @@ export class TrashRepository {
     classes: number;
     books: number;
     results: number;
+    donorMembers: number;
   }> {
     const [expiredStudents, expiredTeachers, expiredExams, expiredDivisions, expiredClasses, expiredBooks, expiredResults] =
       await Promise.all([
@@ -426,6 +447,7 @@ export class TrashRepository {
       });
     }
     const expiredStaff = await prisma.staff.deleteMany({ where: { deletedAt: { lt: cutoff } } });
+    const expiredDonorMembers = await prisma.donorMember.deleteMany({ where: { deletedAt: { lt: cutoff } } });
     if (expiredTeachers.length) {
       await prisma.teacher.deleteMany({
         where: { id: { in: expiredTeachers.map((t) => t.id) } },
@@ -482,6 +504,7 @@ export class TrashRepository {
       classes: expiredClasses.length,
       books: expiredBooks.length,
       results: expiredResults.length,
+      donorMembers: expiredDonorMembers.count,
     };
   }
 }

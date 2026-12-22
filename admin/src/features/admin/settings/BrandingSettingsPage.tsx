@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Link, useBlocker } from "react-router-dom";
 import {
   ArrowDown,
   ArrowLeft,
@@ -9,9 +9,11 @@ import {
   FileText,
   Image as ImageIcon,
   LayoutTemplate,
+  Loader2,
   MapPin,
   Move,
   RotateCcw,
+  Save,
   Type,
 } from "lucide-react";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
@@ -55,7 +57,6 @@ function LayoutStepperRow({
   max,
   step = 1,
   onDraft,
-  onCommit,
 }: {
   icon?: ReactNode;
   label: string;
@@ -65,7 +66,6 @@ function LayoutStepperRow({
   max: number;
   step?: number;
   onDraft: (v: number) => void;
-  onCommit: (v: number) => void;
 }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 p-4 dark:border-slate-800">
@@ -87,7 +87,6 @@ function LayoutStepperRow({
         max={max}
         step={step}
         onDraft={onDraft}
-        onCommit={onCommit}
       />
     </div>
   );
@@ -107,8 +106,24 @@ const LOGO_OFFSET_Y_LIMIT = 40;
 const RESET_BTN =
   "flex shrink-0 items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition border-blue-200 bg-blue-50 text-blue-700 hover:border-blue-300 hover:bg-blue-100 dark:border-blue-900/60 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-950/70 disabled:cursor-not-allowed disabled:border-gray-200 disabled:bg-transparent disabled:text-gray-400 disabled:hover:bg-transparent dark:disabled:border-slate-800 dark:disabled:bg-transparent dark:disabled:text-slate-600";
 
-// Small shared row: label + native color swatch input, saved immediately on
-// change (color pickers don't have the "drag spam" problem sliders do).
+// Comparable form of a layout value: colors case-insensitive, "" = null.
+const normLayoutValue = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() || null : v ?? null);
+
+// The report-design values as last saved on the server (the draft's baseline).
+function savedOf(branding: BrandingPayload | null | undefined) {
+  return {
+    layout: { ...BRAND_LAYOUT_DEFAULTS, ...(branding?.report_brand_layout ?? {}) } as BrandLayout,
+    opacity:
+      branding?.report_watermark_opacity !== undefined && branding?.report_watermark_opacity !== null
+        ? Number(branding.report_watermark_opacity)
+        : DEFAULT_WATERMARK_OPACITY,
+    headerFooterEnabled: !!branding?.report_header_footer_enabled,
+    printMode: (branding?.report_print_mode ?? "normal") as ReportPrintMode,
+  };
+}
+
+// Small shared row: label + native color swatch input (draft only - saved
+// together with everything else from the bottom save bar).
 function ColorPickerRow({
   label,
   value,
@@ -186,26 +201,70 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     setLogo(branding.report_logo ?? null);
     setBackground(branding.report_banner ?? null);
     setWatermark(branding.report_watermark ?? null);
-    setOpacity(
-      branding.report_watermark_opacity !== undefined && branding.report_watermark_opacity !== null
-        ? Number(branding.report_watermark_opacity)
-        : 0.08,
-    );
-    setHeaderFooterEnabled(!!branding.report_header_footer_enabled);
     setHeaderImage(branding.report_header_image ?? null);
     setFooterImage(branding.report_footer_image ?? null);
-    setPrintMode(branding.report_print_mode ?? "normal");
-    setBrandLayout({ ...BRAND_LAYOUT_DEFAULTS, ...(branding.report_brand_layout ?? {}) });
+    const saved = savedOf(branding);
+    // Design knobs are a draft until "সংরক্ষণ করুন": an image upload or a
+    // signature-caption save refreshes the store, but must not wipe edits
+    // the user hasn't saved yet (only the caption, saved on its own, syncs).
+    if (dirtyRef.current) {
+      setBrandLayout((prev) => ({ ...prev, signature_text: saved.layout.signature_text }));
+      return;
+    }
+    setOpacity(saved.opacity);
+    setHeaderFooterEnabled(saved.headerFooterEnabled);
+    setPrintMode(saved.printMode);
+    setBrandLayout(saved.layout);
   }, [branding]);
+
+  // ---- Draft vs saved (রিপোর্ট ডিজাইন = explicit save, no auto-save) ----
+  const saved = useMemo(() => savedOf(branding), [branding]);
+
+  const layoutChanges = useMemo(() => {
+    const patch: BrandLayoutPatch = {};
+    (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
+      .filter((k) => k !== "signature_text")
+      .forEach((k) => {
+        if (normLayoutValue(brandLayout[k]) !== normLayoutValue(saved.layout[k])) {
+          (patch as Record<string, unknown>)[k] =
+            k === "footer_text" ? (brandLayout.footer_text || "").trim() || null : brandLayout[k];
+        }
+      });
+    return patch;
+  }, [brandLayout, saved]);
+
+  const opacityChanged = Math.round(opacity * 100) !== Math.round(saved.opacity * 100);
+  const headerFooterChanged = headerFooterEnabled !== saved.headerFooterEnabled;
+  const printModeChanged = printMode !== saved.printMode;
+  // Logo X+Y nudges count as one change, like the user thinks of it.
+  const layoutKeys = Object.keys(layoutChanges);
+  const changeCount =
+    layoutKeys.filter((k) => k !== "logo_offset_y" || !("logo_offset_x" in layoutChanges)).length +
+    (opacityChanged ? 1 : 0) +
+    (headerFooterChanged ? 1 : 0) +
+    (printModeChanged ? 1 : 0);
+  const isDirty = isReport && changeCount > 0;
+  const dirtyRef = useRef(isDirty);
+  dirtyRef.current = isDirty;
+
+  const [savingDraft, setSavingDraft] = useState(false);
+
+  const discardDraft = useCallback(() => {
+    setBrandLayout(saved.layout);
+    setOpacity(saved.opacity);
+    setHeaderFooterEnabled(saved.headerFooterEnabled);
+    setPrintMode(saved.printMode);
+  }, [saved]);
 
   // True while every knob of "ডিফল্ট হেডার-ফুটার ডিজাইন" still equals its
   // shipped default - the reset button stays disabled until something changes.
-  const isLayoutDefault = useMemo(() => {
-    const norm = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() || null : v ?? null);
-    return (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
-      .filter((k) => k !== "signature_text")
-      .every((k) => norm(brandLayout[k]) === norm(BRAND_LAYOUT_DEFAULTS[k]));
-  }, [brandLayout]);
+  const isLayoutDefault = useMemo(
+    () =>
+      (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
+        .filter((k) => k !== "signature_text")
+        .every((k) => normLayoutValue(brandLayout[k]) === normLayoutValue(BRAND_LAYOUT_DEFAULTS[k])),
+    [brandLayout],
+  );
 
   // Unsaved draft values fed to the live preview, so it reacts on every click.
   const previewBranding = useMemo<BrandingPayload>(
@@ -245,15 +304,18 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       if (patch.report_header_image !== undefined) setHeaderImage(patch.report_header_image);
       if (patch.report_footer_image !== undefined) setFooterImage(patch.report_footer_image);
       if (patch.report_print_mode !== undefined) setPrintMode(patch.report_print_mode);
-      let nextBrandLayout = brandLayout;
+      // The store holds SAVED values only: unsaved design-draft knobs
+      // (layout/opacity/print mode/custom header) are never written here.
+      const current = useBrandingStore.getState().branding;
+      const savedLayout = savedOf(current).layout;
       if (patch.report_brand_layout !== undefined) {
-        nextBrandLayout = { ...brandLayout, ...patch.report_brand_layout };
-        setBrandLayout(nextBrandLayout);
+        const layoutPatch = patch.report_brand_layout;
+        setBrandLayout((prev) => ({ ...prev, ...layoutPatch }));
       }
       setBranding({
         // Keep fields this page doesn't manage (marksheet/admit-card field
         // lists) - replacing the store wholesale dropped them until reload.
-        ...useBrandingStore.getState().branding,
+        ...current,
         name,
         address,
         phones,
@@ -262,13 +324,10 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
         report_logo: logo,
         report_banner: background,
         report_watermark: watermark,
-        report_watermark_opacity: opacity,
-        report_header_footer_enabled: headerFooterEnabled,
         report_header_image: headerImage,
         report_footer_image: footerImage,
-        report_print_mode: printMode,
         ...patch,
-        report_brand_layout: nextBrandLayout,
+        report_brand_layout: { ...savedLayout, ...(patch.report_brand_layout ?? {}) },
       });
       useToastStore.getState().show(getText(brandingText).saved, "success");
     } catch {
@@ -318,82 +377,105 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     await patchBranding({ [field]: value });
   };
 
-  const toggleHeaderFooterEnabled = (checked: boolean) => {
-    patchBranding({ report_header_footer_enabled: checked }).catch(() => {});
-  };
+  // ---- Every design control below only edits the draft. Nothing reaches
+  // the server until "সংরক্ষণ করুন" in the bottom bar (or Ctrl+S). ----
+  const toggleHeaderFooterEnabled = (checked: boolean) => setHeaderFooterEnabled(checked);
+  const changePrintMode = (mode: ReportPrintMode) => setPrintMode(mode);
 
-  const changePrintMode = (mode: ReportPrintMode) => {
-    patchBranding({ report_print_mode: mode }).catch(() => {});
-  };
-
-  // Every default-header/footer control below saves through this one
-  // helper — each slider/color-picker/button sends just the single key it
-  // owns as a BrandLayoutPatch, same partial-update pattern as the rest of
-  // the page (patchBranding merges it onto the existing layout server-side).
-  const patchBrandLayout = (patch: BrandLayoutPatch) => {
-    patchBranding({ report_brand_layout: patch }).catch(() => {});
-  };
-
-  // Local-only draft values for the range sliders: update the number shown
-  // next to the slider on every drag tick, but only PUT to the server on
-  // release (onMouseUp/onTouchEnd), matching the watermark opacity slider's
-  // existing pattern - avoids one network request per pixel of drag.
   const setLayoutDraft = <K extends keyof BrandLayout>(key: K, value: BrandLayout[K]) => {
     setBrandLayout((prev) => ({ ...prev, [key]: value }));
+  };
+  const patchLayoutDraft = (patch: BrandLayoutPatch) => {
+    setBrandLayout((prev) => ({ ...prev, ...patch }));
   };
 
   // Fine logo nudge: each arrow click adds a few px on top of whatever
   // left/center/right base position is already picked, clamped to the same
-  // range the backend enforces. Saves immediately (no drag-in-progress
-  // state to debounce here, unlike the sliders).
+  // range the backend enforces.
   const nudgeLogo = (dx: number, dy: number) => {
-    const nextX = Math.max(-LOGO_OFFSET_X_LIMIT, Math.min(LOGO_OFFSET_X_LIMIT, brandLayout.logo_offset_x + dx));
-    const nextY = Math.max(-LOGO_OFFSET_Y_LIMIT, Math.min(LOGO_OFFSET_Y_LIMIT, brandLayout.logo_offset_y + dy));
-    setLayoutDraft("logo_offset_x", nextX);
-    setLayoutDraft("logo_offset_y", nextY);
-    patchBrandLayout({ logo_offset_x: nextX, logo_offset_y: nextY });
+    setBrandLayout((prev) => ({
+      ...prev,
+      logo_offset_x: Math.max(-LOGO_OFFSET_X_LIMIT, Math.min(LOGO_OFFSET_X_LIMIT, prev.logo_offset_x + dx)),
+      logo_offset_y: Math.max(-LOGO_OFFSET_Y_LIMIT, Math.min(LOGO_OFFSET_Y_LIMIT, prev.logo_offset_y + dy)),
+    }));
   };
 
-  const resetLogoOffset = () => {
-    setLayoutDraft("logo_offset_x", 0);
-    setLayoutDraft("logo_offset_y", 0);
-    patchBrandLayout({ logo_offset_x: 0, logo_offset_y: 0 });
-  };
+  const resetLogoOffset = () => patchLayoutDraft({ logo_offset_x: 0, logo_offset_y: 0 });
 
-  // Resets every knob in "ডিফল্ট হেডার-ফুটার ডিজাইন" (name/address size &
-  // color, logo size/position/offset, header height, footer text/size/
-  // color/height) back to BRAND_LAYOUT_DEFAULTS in one shot, after an
-  // explicit confirmation since it overwrites everything at once.
+  // Resets every knob in "ডিফল্ট হেডার-ফুটার ডিজাইন" back to the defaults -
+  // in the draft only, so no confirm needed: "বাতিল" undoes it.
   // signature_text lives in its own section, so this reset never touches it.
   const resetBrandLayoutToDefault = () => {
     if (isLayoutDefault) return;
     const defaults: BrandLayoutPatch = { ...BRAND_LAYOUT_DEFAULTS };
     delete defaults.signature_text;
-    useConfirmStore.getState().show({
-      title: t.resetDefault,
-      message:
-        t.resetDefaultConfirm,
-      confirmText: t.resetDefault,
-      danger: true,
-      onConfirm: async () => {
-        await patchBranding({ report_brand_layout: defaults });
-      },
-    });
+    patchLayoutDraft(defaults);
   };
 
   const isOpacityDefault = Math.round(opacity * 100) === Math.round(DEFAULT_WATERMARK_OPACITY * 100);
   const resetOpacityToDefault = () => {
-    if (isOpacityDefault) return;
-    useConfirmStore.getState().show({
-      title: t.resetDefault,
-      message: t.watermarkResetConfirm,
-      confirmText: t.resetDefault,
-      onConfirm: async () => {
-        setOpacity(DEFAULT_WATERMARK_OPACITY);
-        await patchBranding({ report_watermark_opacity: DEFAULT_WATERMARK_OPACITY });
-      },
-    });
+    if (!isOpacityDefault) setOpacity(DEFAULT_WATERMARK_OPACITY);
   };
+
+  // One PUT with only what changed; the toast shows once.
+  const saveDraft = useCallback(async () => {
+    if (!dirtyRef.current || savingDraft) return;
+    const patch: BrandingPayload = {};
+    if (Object.keys(layoutChanges).length) patch.report_brand_layout = layoutChanges;
+    if (opacityChanged) patch.report_watermark_opacity = Math.round(opacity * 100) / 100;
+    if (headerFooterChanged) patch.report_header_footer_enabled = headerFooterEnabled;
+    if (printModeChanged) patch.report_print_mode = printMode;
+    setSavingDraft(true);
+    try {
+      await patchBranding(patch);
+    } catch {
+      /* toast already shown; draft kept so nothing is lost */
+    } finally {
+      setSavingDraft(false);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savingDraft, layoutChanges, opacityChanged, opacity, headerFooterChanged, headerFooterEnabled, printModeChanged, printMode]);
+
+  // Ctrl+S / ⌘S saves the draft instead of the browser's "save page".
+  useEffect(() => {
+    if (!isDirty) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void saveDraft();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isDirty, saveDraft]);
+
+  // Unsaved-changes guards: tab close/reload + in-app navigation.
+  useEffect(() => {
+    if (!isDirty) return;
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", onBeforeUnload);
+    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+  }, [isDirty]);
+
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname,
+  );
+  const blockerRef = useRef(blocker);
+  blockerRef.current = blocker;
+  useEffect(() => {
+    if (blocker.state !== "blocked") return;
+    useConfirmStore.getState().show({
+      title: getText(brandingText).leaveTitle,
+      message: getText(brandingText).leaveMessage,
+      confirmText: getText(brandingText).leaveConfirm,
+      danger: true,
+      onConfirm: () => blockerRef.current.proceed?.(),
+      onCancel: () => blockerRef.current.reset?.(),
+    });
+  }, [blocker.state]);
 
   if (loading) {
     return (
@@ -515,14 +597,12 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                 min={12}
                 max={48}
                 onDraft={(v) => setLayoutDraft("name_font_size", v)}
-                onCommit={(v) => patchBrandLayout({ name_font_size: v })}
               />
               <ColorPickerRow
                 label={t.nameColor}
                 value={brandLayout.name_color}
                 onChange={(v) => {
                   setLayoutDraft("name_color", v);
-                  patchBrandLayout({ name_color: v });
                 }}
               />
             </div>
@@ -542,14 +622,12 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                 min={10}
                 max={28}
                 onDraft={(v) => setLayoutDraft("address_font_size", v)}
-                onCommit={(v) => patchBrandLayout({ address_font_size: v })}
               />
               <ColorPickerRow
                 label={t.addressColor}
                 value={brandLayout.address_color}
                 onChange={(v) => {
                   setLayoutDraft("address_color", v);
-                  patchBrandLayout({ address_color: v });
                 }}
               />
             </div>
@@ -570,7 +648,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                   min={40}
                   max={160}
                   onDraft={(v) => setLayoutDraft("logo_size", v)}
-                  onCommit={(v) => patchBrandLayout({ logo_size: v })}
                 />
                 <div className="rounded-xl border border-gray-100 p-4 dark:border-slate-800">
                   <p className="mb-2 text-sm font-medium text-gray-700 dark:text-slate-300">{t.basePosition}</p>
@@ -587,7 +664,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                         type="button"
                         onClick={() => {
                           setLayoutDraft("logo_position", opt.key);
-                          patchBrandLayout({ logo_position: opt.key });
                         }}
                         className={`rounded-lg border px-3 py-2 text-sm font-medium transition ${
                           brandLayout.logo_position === opt.key
@@ -690,8 +766,8 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               type="button"
               onClick={() =>
                 brandLayout.header_height === null
-                  ? patchBrandLayout({ header_height: 40 })
-                  : patchBrandLayout({ header_height: null })
+                  ? patchLayoutDraft({ header_height: 40 })
+                  : patchLayoutDraft({ header_height: null })
               }
               className={`rounded-lg border px-3 py-2 text-xs font-medium transition ${
                 brandLayout.header_height === null
@@ -709,7 +785,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                 min={20}
                 max={80}
                 onDraft={(v) => setLayoutDraft("header_height", v)}
-                onCommit={(v) => patchBrandLayout({ header_height: v })}
               />
             )}
           </div>
@@ -725,7 +800,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
             value={brandLayout.footer_text ?? ""}
             placeholder={t.footerPlaceholder}
             onChange={(e) => setLayoutDraft("footer_text", e.target.value)}
-            onBlur={(e) => patchBrandLayout({ footer_text: e.target.value || null })}
             className="w-full rounded-lg border border-gray-200 p-2 text-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
           />
           <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
@@ -740,7 +814,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               min={8}
               max={20}
               onDraft={(v) => setLayoutDraft("footer_font_size", v)}
-              onCommit={(v) => patchBrandLayout({ footer_font_size: v })}
             />
             <LayoutStepperRow
               label={t.footerSpace}
@@ -749,14 +822,12 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               min={8}
               max={40}
               onDraft={(v) => setLayoutDraft("footer_height", v)}
-              onCommit={(v) => patchBrandLayout({ footer_height: v })}
             />
             <ColorPickerRow
               label={t.footerTextColor}
               value={brandLayout.footer_color}
               onChange={(v) => {
                 setLayoutDraft("footer_color", v);
-                patchBrandLayout({ footer_color: v });
               }}
             />
           </div>
@@ -827,7 +898,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
             min={2}
             max={40}
             onDraft={(v) => setOpacity(v / 100)}
-            onCommit={(v) => patchBranding({ report_watermark_opacity: v / 100 }).catch(() => {})}
           />
         </div>
       </SectionCard>
@@ -916,6 +986,53 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           )}
         </div>
       </SectionCard>
+          </div>
+        </div>
+      )}
+
+      {/* Save bar: slides up only while the design draft has unsaved changes. */}
+      {isReport && (
+        <div
+          aria-hidden={!isDirty}
+          className={`sticky bottom-4 z-30 transition-all duration-200 ${
+            isDirty ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
+          }`}
+        >
+          <div
+            role="status"
+            className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3 rounded-2xl border border-gray-200 bg-white/95 px-4 py-3 shadow-xl shadow-gray-900/10 backdrop-blur dark:border-slate-700 dark:bg-slate-900/95 dark:shadow-black/40"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="relative flex h-2.5 w-2.5">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-amber-400 opacity-60" />
+                <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-amber-500" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-gray-800 dark:text-slate-100">{t.unsavedChanges(changeCount)}</p>
+                <p className="hidden text-xs text-gray-500 sm:block dark:text-slate-400">{t.unsavedHint}</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={discardDraft}
+                disabled={savingDraft}
+                tabIndex={isDirty ? 0 : -1}
+                className="rounded-lg border border-gray-200 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+              >
+                {t.discardChanges}
+              </button>
+              <button
+                type="button"
+                onClick={() => void saveDraft()}
+                disabled={savingDraft}
+                tabIndex={isDirty ? 0 : -1}
+                className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-700 disabled:opacity-70"
+              >
+                {savingDraft ? <Loader2 size={15} className="animate-spin" /> : <Save size={15} />}
+                {savingDraft ? t.savingChanges : t.saveChanges}
+              </button>
+            </div>
           </div>
         </div>
       )}

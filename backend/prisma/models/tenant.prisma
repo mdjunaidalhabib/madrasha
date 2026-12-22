@@ -63,7 +63,7 @@ model Madrasa {
   /// (new admissions/approvals allowed past studentLimit). Null = enforced.
   /// See shared/subscription/student-limit.ts.
   studentLimitExemptUntil     DateTime?                    @map("student_limit_exempt_until")
-  websiteStatus             WebsiteStatus                @default(active) @map("website_status")
+  websiteStatus               WebsiteStatus                @default(active) @map("website_status")
   customDomain                String?                      @unique @map("custom_domain") @db.VarChar(190)
   adminDomain                 String?                      @unique @map("admin_domain") @db.VarChar(190)
   planStatus                  PlanStatus                   @default(active) @map("plan_status")
@@ -123,7 +123,7 @@ model Madrasa {
   // রিপোর্ট/ডকুমেন্টে ছাপা স্বাক্ষরের ছবি - { head, exam_controller,
   // education_secretary, authority, class_teachers: { [classId]: url } }
   // (ReportSignaturesData in settings.types.ts). খালি = শুধু দাগ ও লেখা ছাপা হয়।
-  reportSignatures    Json?    @map("report_signatures")
+  reportSignatures Json? @map("report_signatures")
 
   // Custom report header/footer IMAGE, shown on every printed report/document
   // INSTEAD of the default logo+name+address header when enabled - not text,
@@ -285,6 +285,21 @@ model Madrasa {
   onlineClasses                 OnlineClass[]
   onlineClassAttendances        OnlineClassAttendance[]
   onlineClassMaterials          OnlineClassMaterial[]
+  donorMemberTypes              DonorMemberType[]
+  donorMembers                  DonorMember[]
+  donorPledges                  DonorPledge[]
+  donorPayments                 DonorPayment[]
+  donorWaivers                  DonorWaiver[]
+  donorAreas                    DonorArea[]
+  donorCollectors               DonorCollector[]
+  donorHandovers                DonorHandover[]
+  donorReceiptBooks             DonorReceiptBook[]
+  donorReceiptVoids             DonorReceiptVoid[]
+  donorReminderSetting          DonorReminderSetting?
+  donorReminderLogs             DonorReminderLog[]
+  donorPortalSetting            DonorPortalSetting?
+  donorPortalAccounts           DonorPortalAccount[]
+  donorPaymentClaims            DonorPaymentClaim[]
   messageSubscriptions          MessageSubscription[]
   messageUsageLogs              MessageUsageLog[]
   billingTransactions           BillingTransaction[]
@@ -325,27 +340,27 @@ enum SubscriptionCycle {
 }
 
 model MadrasaSubscription {
-  cycle               SubscriptionCycle @default(FIRST)
-  pricePaid           Decimal?          @map("price_paid") @db.Decimal(10, 2)
-  agreedAmount        Decimal?          @map("agreed_amount") @db.Decimal(10, 2)
-  studentLimitAtStart Int?              @map("student_limit_at_start")
-  cancelledAt         DateTime?         @map("cancelled_at")
-  refundedAt          DateTime?         @map("refunded_at")
-  refundAmount        Decimal?          @map("refund_amount") @db.Decimal(10, 2)
-  id                  Int               @id @default(autoincrement())
-  madrasaId           Int               @map("madrasa_id")
-  planId              Int               @map("plan_id")
-  startDate           DateTime?         @map("start_date") @db.Date
-  endDate             DateTime?         @map("end_date") @db.Date
-  isActive            Int?              @default(1) @map("is_active")
+  cycle                 SubscriptionCycle @default(FIRST)
+  pricePaid             Decimal?          @map("price_paid") @db.Decimal(10, 2)
+  agreedAmount          Decimal?          @map("agreed_amount") @db.Decimal(10, 2)
+  studentLimitAtStart   Int?              @map("student_limit_at_start")
+  cancelledAt           DateTime?         @map("cancelled_at")
+  refundedAt            DateTime?         @map("refunded_at")
+  refundAmount          Decimal?          @map("refund_amount") @db.Decimal(10, 2)
+  id                    Int               @id @default(autoincrement())
+  madrasaId             Int               @map("madrasa_id")
+  planId                Int               @map("plan_id")
+  startDate             DateTime?         @map("start_date") @db.Date
+  endDate               DateTime?         @map("end_date") @db.Date
+  isActive              Int?              @default(1) @map("is_active")
   /// Expiry-reminder SMS bookkeeping (subscription-expiry-reminder.job.ts):
   /// the end date the reminders were sent for, and the smallest "days left"
   /// stage already sent (7, then 3). A renewal moves endDate, which makes the
   /// stored pair stale, so the next term's reminders go out again.
-  expiryReminderEndDate DateTime?       @map("expiry_reminder_end_date") @db.Date
-  expiryReminderStage   Int?            @map("expiry_reminder_stage")
-  createdAt           DateTime          @default(now()) @map("created_at")
-  updatedAt           DateTime          @default(now()) @updatedAt @map("updated_at")
+  expiryReminderEndDate DateTime?         @map("expiry_reminder_end_date") @db.Date
+  expiryReminderStage   Int?              @map("expiry_reminder_stage")
+  createdAt             DateTime          @default(now()) @map("created_at")
+  updatedAt             DateTime          @default(now()) @updatedAt @map("updated_at")
 
   madrasa  Madrasa               @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   plan     Plan                  @relation(fields: [planId], references: [id], onDelete: Cascade)
@@ -451,6 +466,7 @@ model User {
   role                Role                 @relation(fields: [roleId], references: [id])
   passwordResetTokens PasswordResetToken[]
   refreshTokens       RefreshToken[]
+  donorCollectors     DonorCollector[]
 
   @@unique([madrasaId, email], map: "uniq_email_madrasa")
   @@index([madrasaId], map: "idx_users_madrasa")

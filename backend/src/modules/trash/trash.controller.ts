@@ -11,6 +11,21 @@ const getMadrasaId = (req: Request): number => {
   return Number(madrasaId);
 };
 
+/* ================= DONOR MEMBERS (দাতা সদস্য) ================= */
+
+export const getTrashedDonorMembers = asyncHandler(async (req: Request, res: Response) =>
+  ApiResponse.success(res, { data: await trashService.listDonorMembers(getMadrasaId(req)) }));
+
+export const restoreDonorMember = asyncHandler(async (req: Request, res: Response) => {
+  await trashService.restoreDonorMember(Number(req.params.id), getMadrasaId(req));
+  return ApiResponse.message(res, t({ bn: "দাতা সদস্য পুনরুদ্ধার করা হয়েছে", en: "Donor member restored" }));
+});
+
+export const permanentDeleteDonorMember = asyncHandler(async (req: Request, res: Response) => {
+  await trashService.permanentDeleteDonorMember(Number(req.params.id), getMadrasaId(req));
+  return ApiResponse.message(res, t({ bn: "দাতা সদস্য স্থায়ীভাবে মুছে ফেলা হয়েছে", en: "Donor member permanently deleted" }));
+});
+
 /* ================= LIST ================= */
 export const getTrashedStaff = asyncHandler(async (req: Request, res: Response) =>
   ApiResponse.success(res, { data: await trashService.listStaff(getMadrasaId(req)) }));

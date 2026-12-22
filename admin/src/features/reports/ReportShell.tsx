@@ -90,6 +90,7 @@ const ReportShell = ({
   showSearch = false,
   reportsPageKey,
   printMode = false,
+  skipAcademicLoad = false,
 }: ReportShellProps) => {
   const [searchParams] = useSearchParams();
   const ui = useText(reportsText).shell;
@@ -138,6 +139,9 @@ const ReportShell = ({
   // একজন নির্দিষ্ট শিক্ষার্থীতে সীমাবদ্ধ (প্রোফাইল থেকে আসা ?student_id=) - DB id,
   // registration_no/roll নয়, কারণ ছোট রেজি. নম্বর অন্য কারো রোলের সাথে মিলে যেতে পারে।
   const [studentFilter, setStudentFilter] = useState("");
+  // রিপোর্টের নিজস্ব ফিল্টার (ReportMenuItem.selectFilters / urlParams) - param → value,
+  // যেমন দাতা সদস্যের ধরণ/এলাকা বা ?members=101,102।
+  const [extraFilters, setExtraFilters] = useState<Record<string, string>>({});
   const [selectedDivision, setSelectedDivision] = useState("");
   const [selectedClass, setSelectedClass] = useState("");
   const [selectedExam, setSelectedExam] = useState("");
@@ -183,6 +187,19 @@ const ReportShell = ({
     () => (baseReport.printable === "id-card" && idCardBackOnly ? { ...baseReport, backOnly: true } : baseReport),
     [baseReport, idCardBackOnly],
   );
+
+  const extraFilterParams = useMemo(
+    () => [...(activeReport.selectFilters?.map((f) => f.param) ?? []), ...(activeReport.urlParams ?? [])],
+    [activeReport.selectFilters, activeReport.urlParams],
+  );
+  const activeExtraFilters = useMemo(
+    () =>
+      Object.fromEntries(
+        extraFilterParams.map((param) => [param, extraFilters[param] ?? ""]).filter(([, value]) => value),
+      ) as Record<string, string>,
+    [extraFilterParams, extraFilters],
+  );
+  const extraFiltersKey = JSON.stringify(activeExtraFilters);
 
   // Reports that offer a "কলাম" menu (ReportMenuItem.columnOptions) get the
   // user's own show/hide/order pick swapped in for `columns` below, so the
@@ -379,6 +396,7 @@ const ReportShell = ({
       if (activeReport.extraParams) {
         Object.entries(activeReport.extraParams).forEach(([key, value]) => params.set(key, value));
       }
+      Object.entries(activeExtraFilters).forEach(([key, value]) => params.set(key, value));
       if (divisionRequired) {
         if (selectedDivision && selectedDivision !== "all") params.set("division_id", selectedDivision);
         if (selectedClass && selectedClass !== "all") params.set("class_id", selectedClass);
@@ -459,6 +477,12 @@ const ReportShell = ({
   };
 
   useEffect(() => {
+    // Donor-only visitors (no report permissions) have no use for - and may
+    // not read - বিভাগ/পরীক্ষা lists; skip them to avoid 403 toasts.
+    if (skipAcademicLoad) {
+      setExamsLoaded(true);
+      return;
+    }
     loadDivisions();
     loadExams();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -467,6 +491,7 @@ const ReportShell = ({
   useEffect(() => {
     setSearch("");
     setStudentFilter("");
+    setExtraFilters({});
     setSelectedSubject("");
     setPage(1);
     setOrientation(activeReport.defaultOrientation || "portrait");
@@ -576,6 +601,13 @@ const ReportShell = ({
     const studentIdParam = searchParams.get("student_id");
     if (studentIdParam) setStudentFilter(studentIdParam);
 
+    const urlExtra: Record<string, string> = {};
+    extraFilterParams.forEach((param) => {
+      const value = searchParams.get(param);
+      if (value) urlExtra[param] = value;
+    });
+    if (Object.keys(urlExtra).length) setExtraFilters(urlExtra);
+
     const pageParam = Number(searchParams.get("page"));
     if (Number.isInteger(pageParam) && pageParam >= 1) setPage(pageParam);
 
@@ -648,8 +680,8 @@ const ReportShell = ({
   // (see hasSearchQuery above). Folded into one string so the effect fires
   // exactly once per meaningful change instead of racing two effects.
   const loadTrigger = divisionRequired
-    ? `${activeKey}|${selectedExam}|${selectedDivision}|${selectedClass}|${hasSearchQuery}|${isPaginatedAcademicResult ? `${page}|${pageSize}` : ""}`
-    : `${activeKey}|${selectedExam}`;
+    ? `${activeKey}|${selectedExam}|${selectedDivision}|${selectedClass}|${hasSearchQuery}|${isPaginatedAcademicResult ? `${page}|${pageSize}` : ""}|${extraFiltersKey}`
+    : `${activeKey}|${selectedExam}|${extraFiltersKey}`;
 
   useEffect(() => {
     // Print mode: don't fire on the pre-hydration state (selectedDivision
@@ -751,6 +783,7 @@ const ReportShell = ({
   const clearFilters = () => {
     setSearch("");
     setStudentFilter("");
+    setExtraFilters({});
     setSelectedDivision("");
     setSelectedClass("");
     setClasses([]);
@@ -780,6 +813,7 @@ const ReportShell = ({
     reportsPage: reportsPageKey,
     reportKey: activeReport.key,
     filters: {
+      ...activeExtraFilters,
       exam_id: selectedExam || undefined,
       division_id: selectedDivision || undefined,
       class_id: selectedClass || undefined,
@@ -895,6 +929,24 @@ const ReportShell = ({
                     </button>
                   </div>
                 )}
+                {activeExtraFilters.members && (
+                  <div className="flex w-fit items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 py-1 ps-2.5 pe-1 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300 sm:text-[13px]">
+                    <span>
+                      {ui.onlyLabel}{" "}
+                      <b className="font-bold">
+                        {filteredRows[0]?.name || filteredRows[0]?.student_name || ui.selectedStudent}
+                        {filteredRows.length > 1 ? ` +${localizeDigits(filteredRows.length - 1, lang)}` : ""}
+                      </b>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setExtraFilters((previous) => ({ ...previous, members: "" }))}
+                      className="rounded px-1.5 py-0.5 font-medium hover:bg-blue-100 dark:hover:bg-blue-900/60"
+                    >
+                      {ui.showAll}
+                    </button>
+                  </div>
+                )}
                 <div className="w-fit rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 sm:text-[13px]">
                   {ui.totalRecords(localizeDigits(totalRecords, lang))}
                 </div>
@@ -916,6 +968,8 @@ const ReportShell = ({
               activeReport={activeReport}
               divisionRequired={divisionRequired}
               onSearchChange={setSearch}
+              extraFilters={activeExtraFilters}
+              onExtraFilterChange={(param, value) => setExtraFilters((previous) => ({ ...previous, [param]: value }))}
               onDivisionChange={(value) => {
                 setSelectedDivision(value);
                 loadClassesByDivision(value);

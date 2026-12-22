@@ -39,7 +39,8 @@ export default function AttendanceHubLayout({
   const visibleItems = items.filter(
     (item) => !item.permission || item.permission.some((p) => hasPermission(user, permissions, p)),
   );
-  const activeItem = visibleItems.find((item) => pathname === `/${item.path}`);
+  // Prefix match too, so a page's sub-pages (e.g. /donor-members/collectors/5) keep its menu item active.
+  const activeItem = visibleItems.find((item) => pathname === `/${item.path}` || pathname.startsWith(`/${item.path}/`));
 
   return (
     <div className="w-full max-w-7xl space-y-2">

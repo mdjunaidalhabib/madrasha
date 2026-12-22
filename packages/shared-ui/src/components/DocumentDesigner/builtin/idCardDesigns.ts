@@ -16,7 +16,7 @@ const H = ID_CARD_HEIGHT;
 export const ID_CARD_SIGNATURE_TAG = "signature";
 const signatureGroup = (layers: DocumentLayer[]) => layers.map((layer) => ({ ...layer, tag: ID_CARD_SIGNATURE_TAG }));
 
-export type IdCardPersonType = "STUDENT" | "TEACHER" | "STAFF";
+export type IdCardPersonType = "STUDENT" | "TEACHER" | "STAFF" | "DONOR";
 
 /**
  * একই ডিজাইন শিক্ষার্থী, শিক্ষক ও স্টাফ - তিনজনের কার্ডেই চলে: তথ্যের লেবেলগুলো ({{l_class}},
@@ -27,6 +27,8 @@ export const ID_CARD_LABELS: Record<IdCardPersonType, Record<"l_class" | "l_roll
   STUDENT: { l_class: "শ্রেণি", l_roll: "রোল", l_roll_no: "রোল নং", l_reg: "রেজি. নং", l_role: "শিক্ষার্থী" },
   TEACHER: { l_class: "পদবি", l_roll: "বিভাগ", l_roll_no: "বিভাগ", l_reg: "আইডি নং", l_role: "শিক্ষক" },
   STAFF: { l_class: "পদবি", l_roll: "বিভাগ", l_roll_no: "বিভাগ", l_reg: "আইডি নং", l_role: "স্টাফ" },
+  // দাতা সদস্য: class slot = সদস্যের ধরণ, roll slot = এলাকা, reg slot = সদস্য নং (হাজিরা QR নেই - IdCardGrid বাদ দেয়)।
+  DONOR: { l_class: "ধরণ", l_roll: "এলাকা", l_roll_no: "এলাকা", l_reg: "সদস্য নং", l_role: "দাতা সদস্য" },
 };
 
 /** সাধারণ - সাদামাটা, অন্যান্য রিপোর্টের মতো কালো-সাদা (রেডিমেড তালিকায়; ডিফল্ট = ডিপ ব্লু ক্লাসিক)। */

@@ -58,9 +58,17 @@ const MODULE_GROUPS: { key: string; label: string; prefixes: string[] }[] = [
   { key: "communication", label: "SMS/ইমেইল", prefixes: ["notifications."] },
   { key: "library", label: "লাইব্রেরি", prefixes: ["library."] },
   { key: "online_class", label: "অনলাইন ক্লাস", prefixes: ["online_class."] },
+  { key: "donor_member", label: "দাতা সদস্য", prefixes: ["donor_member."] },
   { key: "settings", label: "সেটিং", prefixes: ["settings.", "roles.manage", "users.", "website.manage"] },
   { key: "website", label: "ওয়েবসাইট সেটিংস", prefixes: ["website.manage"] },
 ];
+
+/** Labels for permission keys whose catalogue name may still be missing/old in the DB. */
+const PERMISSION_LABELS: Record<string, string> = {
+  "donor_member.own": "নিজের সদস্যদের চাঁদা আদায় (আদায়কারী)",
+  "donor_member.collect": "দাতা সদস্যের চাঁদা গ্রহণ ও অনলাইন আবেদন যাচাই",
+  "donor_member.manage": "দাতা সদস্য, ধরণ, অঙ্গীকার, মাফ, সদস্য পোর্টাল ও পুরনো দাতা আমদানি ব্যবস্থাপনা",
+};
 
 const matchesPrefix = (keyName: string, prefixes: string[]) =>
   prefixes.some((prefix) => keyName === prefix || keyName.startsWith(prefix));
@@ -361,7 +369,7 @@ const RolesPermissionsPage = () => {
                           onChange={() => toggleKey(permission.keyName)}
                           className="h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                         />
-                        {permission.name}
+                        {PERMISSION_LABELS[permission.keyName] || permission.name}
                       </label>
                     ))}
                   </div>

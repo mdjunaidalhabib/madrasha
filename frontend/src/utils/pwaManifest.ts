@@ -17,7 +17,7 @@ import { guardianPwaText } from "../features/guardian/guardianPwa.text";
 // First path segments that are never an institution slug. EMS marketing
 // pages (/demo, /pricing) belong here, or they would be treated as an
 // unknown institution and lose the platform favicon.
-const RESERVED = new Set(["", "m", "demo", "pricing", "admin", "api", "assets", "login", "super-admin", "guardian", "admission", "contact", "results"]);
+const RESERVED = new Set(["", "m", "demo", "pricing", "admin", "api", "assets", "login", "super-admin", "guardian", "donor", "admission", "contact", "results"]);
 const platformTitle = document.title;
 
 /** Both public URL aliases identify the same installed institution app. */

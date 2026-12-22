@@ -42,6 +42,10 @@ import {
   getTeacherIdCardsReport,
   getStaffIdCardsReport,
 } from "./controllers/teacher-report.controller";
+import { getDonorIdCardsReport } from "./controllers/donor-report.controller";
+
+/** Same key as admin features/reports/useDonorIdCardReport.ts DONOR_ID_CARD_REPORT_KEY. */
+const DONOR_ID_CARD_REPORT_KEY = "donor-member-id-cards";
 
 const router = Router();
 
@@ -98,14 +102,25 @@ router.get("/teacher/list", teacherAccess, getTeacherListReport);
 router.get("/teacher/phones", teacherAccess, getTeacherPhoneReport);
 router.get("/teacher/id-cards", teacherAccess, getTeacherIdCardsReport);
 router.get("/staff/id-cards", teacherAccess, getStaffIdCardsReport);
+// দাতা সদস্য আইডি কার্ড (documents page) - the donor module's own read permission.
+router.get("/donor/id-cards", requireAnyPermission("donor_member.read"), getDonorIdCardsReport);
 
 // Server-side PDF export (Playwright) - see report-export.service.ts for why
 // this replaced the old client-side html2canvas rendering. `reports.read`
 // alone is enough since it's just a different output format of reports the
 // requester can already view via the endpoints above.
+// The দাতা সদস্য আইডি কার্ড is also open to donor_member.read alone (an
+// accountant without reports.* can print member cards); everything else still
+// needs reports.read.
+const exportPdfPermission = requireAnyPermission("reports.read");
+const donorIdCardExportPermission = requireAnyPermission("reports.read", "donor_member.read");
+export const isDonorIdCardExport = (body: unknown) => {
+  const b = (body ?? {}) as { reports_page?: unknown; report_key?: unknown };
+  return b.reports_page === "documents" && b.report_key === DONOR_ID_CARD_REPORT_KEY;
+};
 router.post(
   "/export-pdf",
-  requireAnyPermission("reports.read"),
+  (req, res, next) => (isDonorIdCardExport(req.body) ? donorIdCardExportPermission : exportPdfPermission)(req, res, next),
   asyncHandler(exportReportPdf),
 );
 

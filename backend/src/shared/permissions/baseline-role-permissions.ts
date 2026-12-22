@@ -81,6 +81,10 @@ export const ACCOUNTANT_DEFAULT_PERMISSION_KEYS = [
   "fee.collect_payment",
   "payroll.read",
   "payroll.manage",
+  // দাতা সদস্য - donor dues/collections are an accounts job.
+  "donor_member.read",
+  "donor_member.manage",
+  "donor_member.collect",
 ];
 
 export const DEFAULT_ROLE_PERMISSION_KEYS: Record<string, string[]> = {

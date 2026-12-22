@@ -8,10 +8,12 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonTable } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { commonText, formatDate as formatLangDate, localizeDigits, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import { trashText } from "./trash.text";
+import { useAuthStore } from "../../store/authStore";
+import { hasPermission } from "../../utils/permissions";
 
 type TrashText = typeof trashText.bn;
 
-type TabKey = "students" | "teachers" | "staff" | "exams" | "divisions" | "classes" | "books" | "results";
+type TabKey = "students" | "teachers" | "staff" | "exams" | "divisions" | "classes" | "books" | "results" | "donor-members";
 
 interface TrashStudentRow {
   id: number | string;
@@ -77,6 +79,16 @@ interface TrashResultRow {
   days_remaining: number;
 }
 
+interface TrashDonorMemberRow {
+  id: number | string;
+  memberNo?: number | null;
+  name?: string | null;
+  phone?: string | null;
+  area?: string | null;
+  deleted_at?: string | null;
+  days_remaining: number;
+}
+
 type TrashRow =
   | TrashStudentRow
   | TrashTeacherRow
@@ -84,13 +96,16 @@ type TrashRow =
   | TrashDivisionRow
   | TrashClassRow
   | TrashBookRow
-  | TrashResultRow;
+  | TrashResultRow
+  | TrashDonorMemberRow;
 
-const TABS: TabKey[] = ["students", "teachers", "staff", "exams", "divisions", "classes", "books", "results"];
+const BASE_TABS: TabKey[] = ["students", "teachers", "staff", "exams", "divisions", "classes", "books", "results"];
+// দাতা সদস্য tab only for users who may manage donor members (its trash API
+// is gated by donor_member.manage).
+const DONOR_TAB: TabKey = "donor-members";
 
 // "all" is a virtual view: every tab's rows in one list, newest deletion first.
 type ViewKey = "all" | TabKey;
-const VIEWS: ViewKey[] = ["all", ...TABS];
 
 interface TrashItem {
   tab: TabKey;
@@ -116,6 +131,8 @@ const getRowName = (tab: TabKey, row: TrashRow): string => {
       const r = row as TrashResultRow;
       return [r.exam_name, r.class_name_bn].filter(Boolean).join(" - ");
     }
+    case "donor-members":
+      return (row as TrashDonorMemberRow).name || "";
     default:
       return (row as TrashStudentRow | TrashTeacherRow).name_bn || "";
   }
@@ -152,6 +169,11 @@ export default function TrashPage() {
   const lang = useLang();
   const n = (value: number) => localizeDigits(value, lang);
   const progressTask = useProgressTask();
+  const authUser = useAuthStore((s) => s.user);
+  const authPermissions = useAuthStore((s) => s.permissions);
+  const canDonor = hasPermission(authUser, authPermissions, "donor_member.manage");
+  const TABS: TabKey[] = canDonor ? [...BASE_TABS, DONOR_TAB] : BASE_TABS;
+  const VIEWS: ViewKey[] = ["all", ...TABS];
   const [activeTab, setActiveTab] = useState<ViewKey>("all");
   const [rowsByTab, setRowsByTab] = useState<Record<TabKey, TrashRow[]>>({
     students: [],
@@ -162,6 +184,7 @@ export default function TrashPage() {
     classes: [],
     books: [],
     results: [],
+    "donor-members": [],
   });
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -173,7 +196,7 @@ export default function TrashPage() {
   const loadAll = useCallback(async () => {
     try {
       setLoading(true);
-      const [students, teachers, staff, exams, divisions, classes, books, results] = await Promise.all([
+      const [students, teachers, staff, exams, divisions, classes, books, results, donorMembers] = await Promise.all([
         api.get("/trash/students"),
         api.get("/trash/teachers"),
         api.get("/trash/staff"),
@@ -182,6 +205,9 @@ export default function TrashPage() {
         api.get("/trash/classes"),
         api.get("/trash/books"),
         api.get("/trash/results"),
+        // Optional module: a failure here (module off / no permission) must
+        // never break the rest of the trash.
+        canDonor ? api.get("/trash/donor-members", { silent: true }).catch(() => null) : Promise.resolve(null),
       ]);
       setRowsByTab({
         students: extractArray(students),
@@ -192,6 +218,7 @@ export default function TrashPage() {
         classes: extractArray(classes),
         books: extractArray(books),
         results: extractArray(results),
+        "donor-members": extractArray(donorMembers),
       });
     } catch (err) {
       logger.error("LOAD TRASH ERROR:", err);
@@ -199,7 +226,7 @@ export default function TrashPage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [canDonor]);
 
   useEffect(() => {
     loadAll();
@@ -315,7 +342,7 @@ export default function TrashPage() {
     const name = getRowName(tab, row);
     useConfirmStore.getState().show({
       title: t.deleteTitle,
-      message: t.deleteMessage(name || ""),
+      message: tab === DONOR_TAB ? t.deleteDonorMessage(name || "") : t.deleteMessage(name || ""),
       confirmText: t.deleteForever,
       danger: true,
       onConfirm: async () => {
@@ -473,6 +500,10 @@ export default function TrashPage() {
       case "results": {
         const r = row as TrashResultRow;
         return `${t.year}: ${r.exam_year || t.none} | ${t.state}: ${r.status || t.none}`;
+      }
+      case "donor-members": {
+        const r = row as TrashDonorMemberRow;
+        return `${t.memberNo}: ${r.memberNo != null ? localizeDigits(r.memberNo, lang) : t.none} | ${t.phone}: ${r.phone || t.none}`;
       }
       default:
         return "";
@@ -656,6 +687,13 @@ export default function TrashPage() {
                           <th className="px-3 py-2">{t.state}</th>
                         </>
                       )}
+                      {activeTab === DONOR_TAB && (
+                        <>
+                          <th className="px-3 py-2">{t.memberNo}</th>
+                          <th className="px-3 py-2">{t.phone}</th>
+                          <th className="px-3 py-2">{t.area}</th>
+                        </>
+                      )}
                       <th className="px-3 py-2">{t.deletedAt}</th>
                       <th className="px-3 py-2">{t.validity}</th>
                       <th className="px-3 py-2 text-end">{c.actions}</th>
@@ -711,6 +749,17 @@ export default function TrashPage() {
                             <>
                               <td className="px-3 py-2">{(row as TrashResultRow).exam_year || t.none}</td>
                               <td className="px-3 py-2">{(row as TrashResultRow).status || t.none}</td>
+                            </>
+                          )}
+                          {activeTab === DONOR_TAB && (
+                            <>
+                              <td className="px-3 py-2">
+                                {(row as TrashDonorMemberRow).memberNo != null
+                                  ? localizeDigits((row as TrashDonorMemberRow).memberNo as number, lang)
+                                  : t.none}
+                              </td>
+                              <td className="px-3 py-2">{(row as TrashDonorMemberRow).phone || t.none}</td>
+                              <td className="px-3 py-2">{(row as TrashDonorMemberRow).area || t.none}</td>
                             </>
                           )}
                           <td className="px-3 py-2 text-gray-500 dark:text-slate-400">{formatDate(row.deleted_at, lang)}</td>
