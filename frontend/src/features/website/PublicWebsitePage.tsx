@@ -751,16 +751,16 @@ export default function PublicWebsitePage({
 
     if (key === "muhtamim" || key === "sovapoti") {
       const people = key === "muhtamim" ? headMessages : presidentMessages;
-      const fallbackTitle = key === "muhtamim" ? t.headMessage : t.presidentMessage;
+      // Heading always shows (even for one person) and follows the admin's
+      // own menu name (ওয়েবসাইট সেটিংস → মেনুর নাম) when one is set.
+      const fallbackTitle = customTitle(key) || (key === "muhtamim" ? t.headMessage : t.presidentMessage);
       return (
         <div
           key={key}
           id={withId ? key : undefined}
           className={`reveal scroll-mt-28 ${theme.card} ${theme.panelSurface} p-5`}
         >
-          {people.length > 1 && (
-            <h3 className="mb-3 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">{fallbackTitle}</h3>
-          )}
+          <h3 className="mb-3 border-b border-slate-100 pb-3 text-base font-bold text-slate-900">{fallbackTitle}</h3>
           <div className="divide-y divide-slate-100">
             {people.map((person: any) => (
               <div key={person.id} className="py-4 first:pt-0 last:pb-0">

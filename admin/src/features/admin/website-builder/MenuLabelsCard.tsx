@@ -22,7 +22,7 @@ export const menuLabelsText = defineText({
     labels: {
       home: "হোম",
       about: "পরিচিতি",
-      muhtamim: "{{head}}ের বাণী",
+      muhtamim: "প্রতিষ্ঠাতা ও পরিচালকের বাণী",
       sovapoti: "সভাপতির বাণী",
       admission: "ভর্তি তথ্য",
       teachers: "{{teacher}}বৃন্দ",
@@ -54,7 +54,7 @@ export const menuLabelsText = defineText({
     labels: {
       home: "Home",
       about: "About",
-      muhtamim: "{{head}}'s Message",
+      muhtamim: "Founder & Director's Message",
       sovapoti: "President's Message",
       admission: "Admission",
       teachers: "{{teacher}}s",
