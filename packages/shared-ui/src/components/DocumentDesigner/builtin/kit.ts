@@ -163,7 +163,46 @@ export const createKit = () => {
   const qr = (field: string, x: number, y: number, size: number, style?: CSSProperties) =>
     base("qrcode", x, y, size, size, { field }, style);
 
-  return { text, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, image };
+  /**
+   * হাজিরার QR ব্যাজ - সাদা গোলকোণা টাইল (থিম-রঙের বর্ডার + হালকা ছায়া), ভিতরে
+   * `attendance_qr` (সাইন করা টোকেন, QR উপস্থিতি স্টেশন যেটা যাচাই করে)। চারপাশে
+   * সাদা "কোয়ায়েট জোন" রাখা হয় যাতে ক্যামেরা সহজে পড়তে পারে। `caption` দিলে টাইলের
+   * নিচে রঙিন ফিতায় ছোট লেখা (যেমন "হাজিরা QR") - টাইলের অংশ হিসেবেই আঁকা হয়।
+   */
+  const qrBadge = (
+    x: number,
+    y: number,
+    size: number,
+    o: { accent?: string; caption?: string; captionColor?: string; radius?: number; shadow?: boolean } = {},
+  ) => {
+    const pad = Math.max(3, Math.round(size * 0.07));
+    const capH = o.caption ? Math.max(10, Math.round(size * 0.24)) : 0;
+    const radius = o.radius ?? 6;
+    const accent = o.accent ?? "#0f172a";
+    const layers: DocumentLayer[] = [
+      rect(x, y, size, size + capH, "#ffffff", {
+        stroke: accent,
+        strokeWidth: 1.2,
+        radius,
+        style: o.shadow === false ? undefined : { boxShadow: "0 2px 6px rgba(15,23,42,0.22)" },
+      }),
+      qr("attendance_qr", x + pad, y + pad, size - pad * 2),
+    ];
+    if (o.caption) {
+      layers.push(
+        rect(x, y + size - 1, size, capH + 1, accent, { radius: `0 0 ${radius}px ${radius}px` }),
+        text(o.caption, x, y + size - 1, size, capH + 1, {
+          size: Math.max(7, Math.round(capH * 0.66 * 10) / 10),
+          bold: true,
+          color: o.captionColor ?? "#ffffff",
+          spacing: 0.3,
+        }),
+      );
+    }
+    return layers;
+  };
+
+  return { text, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, qrBadge, image };
 };
 
 export type Kit = ReturnType<typeof createKit>;

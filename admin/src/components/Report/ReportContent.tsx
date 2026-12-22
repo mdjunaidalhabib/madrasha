@@ -28,6 +28,7 @@ import StudentListPrint from "./student/StudentListPrint";
 import TeacherListPrint from "./teacher/TeacherListPrint";
 import TeacherPhoneListPrint from "./teacher/TeacherPhoneListPrint";
 import ReportTable from "./ReportTable";
+import AccountRegisterPrint from "./accounts/AccountRegisterPrint";
 import { useSelectedTemplateOverrideStore } from "../../store/selectedTemplateOverrideStore";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { getPrintableConfig } from "./pagination/printableConfig";
@@ -307,6 +308,19 @@ const ReportBody = ({
         selectedDivisionName={selectedDivisionName}
         startIndex={startIndex}
         isFirstPage={isFirstPage}
+      />
+    );
+  }
+
+  if (report.printable === "account-register") {
+    return (
+      <AccountRegisterPrint
+        report={report}
+        rows={rows}
+        groupRows={subjectSourceRows ?? rows}
+        startIndex={startIndex}
+        isFirstPage={isFirstPage}
+        isLastPage={isLastPage}
       />
     );
   }

@@ -41,6 +41,9 @@ export type ReportMenuItem = {
   // (the "আইডি কার্ড ব্যাক" report) - no front design, so ReportFilterBar hides
   // the front-design select and IdCardGrid renders the chosen back as the card.
   backOnly?: boolean;
+  // id-card only: শিক্ষক/স্টাফের আইডি কার্ড (row-এ শ্রেণি নেই; স্টাফের বিভাগও নেই) - ReportFilterBar
+  // সেই অনুযায়ী শ্রেণি/বিভাগ ফিল্টার লুকায়। না থাকলে = শিক্ষার্থী।
+  idCardPerson?: "TEACHER" | "STAFF";
   // Extra static query params merged into the endpoint request alongside
   // exam_id (e.g. distinguishing two menu entries that hit the same
   // endpoint with a different filter flag, like the plain-rank vs.
@@ -78,7 +81,11 @@ export type ReportMenuItem = {
     | "exam-number-sheet"
     | "exam-signature-number-sheet"
     | "book-label"
-    | "notice-board";
+    | "notice-board"
+    | "account-register";
+  // account-register only: label/value pairs printed in an info strip under
+  // the heading (period, type, fund...) - see AccountRegisterPrint.
+  printMeta?: { label: string; value: string }[];
 };
 
 export type Division = {

@@ -13,8 +13,10 @@ import { useAccountOptions } from "./useAccountOptions";
 import { AccountRow, AccountType, daysAgoInput, formatDateInput, money, partyName, toDateInput, toTimeInput } from "./accountHelpers";
 import AccountReceiptModal from "./AccountReceiptModal";
 import AccountEditModal from "./AccountEditModal";
-import { commonText, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
-import { accountsText } from "./accounts.text";
+import AccountPrintPreviewModal from "./AccountPrintPreviewModal";
+import { buildLedgerPrint } from "./accountPrint";
+import { commonText, formatNumber, useLang, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
+import { accountsPrintText, accountsText } from "./accounts.text";
 
 const datePresets = [
   { key: "all", days: null },
@@ -79,6 +81,8 @@ export default function AccountListPage() {
 
   const [editing, setEditing] = useState<AccountRow | null>(null);
   const [printingRow, setPrintingRow] = useState<AccountRow | null>(null);
+  const [listPrintOpen, setListPrintOpen] = useState(false);
+  const p = usePrintText(accountsPrintText);
 
   const load = useCallback(async () => {
     try {
@@ -121,6 +125,15 @@ export default function AccountListPage() {
         { income: 0, expense: 0 },
       ),
     [rows],
+  );
+
+  // বর্তমান ফিল্টারের সব লেনদেন রেজিস্টার আকারে প্রিন্ট (মডাল খোলা থাকলেই তৈরি হয়)।
+  const ledgerPrint = useMemo(
+    () =>
+      listPrintOpen
+        ? buildLedgerPrint(rows, { type: typeFilter, from, to, fund: fundFilter.trim(), category: categoryFilter }, p)
+        : null,
+    [listPrintOpen, rows, typeFilter, from, to, fundFilter, categoryFilter, p],
   );
 
   const categoryFilterOptions = useMemo(() => {
@@ -273,6 +286,14 @@ export default function AccountListPage() {
           <span className="rounded-lg bg-rose-50 px-3 py-2 font-semibold text-rose-700 dark:bg-rose-950/40 dark:text-rose-400">
             {t.totalExpense}: {money(totals.expense)}
           </span>
+          <button
+            type="button"
+            onClick={() => setListPrintOpen(true)}
+            disabled={loading || rows.length === 0}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-800 px-3 py-2 font-semibold text-white shadow-sm transition hover:bg-slate-700 disabled:opacity-50 dark:bg-slate-700 dark:hover:bg-slate-600"
+          >
+            <Printer size={16} /> {c.print}
+          </button>
         </div>
       </div>
 
@@ -412,6 +433,15 @@ export default function AccountListPage() {
 
       <AccountEditModal row={editing} onClose={closeEdit} onSaved={load} />
       <AccountReceiptModal row={printingRow} onClose={() => setPrintingRow(null)} />
+      {ledgerPrint && (
+        <AccountPrintPreviewModal
+          open={listPrintOpen}
+          onClose={() => setListPrintOpen(false)}
+          report={ledgerPrint.report}
+          rows={ledgerPrint.rows}
+          fileName={`transactions-${from || "all"}-${to || "all"}`}
+        />
+      )}
     </div>
   );
 }

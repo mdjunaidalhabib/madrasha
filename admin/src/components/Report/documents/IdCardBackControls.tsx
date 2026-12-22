@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { IdCard, X } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -8,13 +9,14 @@ import {
   listBuiltinBackDesigns,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useText } from "@madrasha/shared-ui/src/i18n";
-import BrandImageBox from "../../settings/BrandImageBox";
 import { useBrandingStore } from "../../../store/brandingStore";
 import { useIdCardBackStore } from "../../../store/idCardBackStore";
 import { useAuthStore } from "../../../store/authStore";
 import { hasPermission } from "../../../utils/permissions";
 import { EMPTY_ID_CARD_BACK, saveIdCardBack, type IdCardBackSettings } from "../../../services/idCardBackApi";
 import { idCardBackPanelText } from "./idCardBackPanel.text";
+import { usePrintText } from "@madrasha/shared-ui/src/i18n";
+import { reportText } from "../report.text";
 
 const inputClass =
   "h-9 w-full rounded-lg border border-gray-200 bg-white px-2.5 text-sm text-gray-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100 disabled:bg-gray-50 disabled:text-gray-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-blue-900/40";
@@ -44,6 +46,7 @@ const IdCardBackForm = () => {
   const user = useAuthStore((s) => s.user);
   const permissions = useAuthStore((s) => s.permissions);
   const canEdit = hasPermission(user, permissions, "settings.manage");
+  const headTitle = usePrintText(reportText).headTitle;
 
   // সর্বশেষ সার্ভারে সেভ হওয়া মান - বাতিল/বন্ধ করলে এটাতেই ফিরে যায়।
   const savedRef = useRef<IdCardBackSettings | null>(null);
@@ -103,6 +106,8 @@ const IdCardBackForm = () => {
   }
 
   const defaultDesignId = draft.default_design_id ?? DEFAULT_ID_CARD_BACK_ID;
+  const headSignature = branding?.report_signatures?.head || null;
+  const headCaption = branding?.report_brand_layout?.signature_text?.trim() || headTitle;
   const fallbackReturn = [branding?.address, branding?.phones?.filter(Boolean).join(", ")].filter(Boolean).join("\n");
 
   return (
@@ -155,26 +160,50 @@ const IdCardBackForm = () => {
           </Field>
         </div>
 
-        <Field label={t.principalTitle} hint={t.principalTitleHint}>
-          <input
-            className={inputClass}
-            value={draft.principal_title || ""}
-            maxLength={60}
-            placeholder={t.principalPlaceholder}
-            onChange={(e) => patch({ principal_title: e.target.value })}
-          />
-        </Field>
+        {/* স্বাক্ষর: এখানে শুধু চালু/বন্ধ - ছবি ও পদবি ব্র্যান্ডিং সেটিং-এর "প্রতিষ্ঠান প্রধান" থেকে। */}
+        <div className="rounded-lg border border-slate-200 p-2.5 dark:border-slate-700">
+          <button
+            type="button"
+            role="switch"
+            aria-checked={draft.show_signature}
+            onClick={() => patch({ show_signature: !draft.show_signature })}
+            className="flex w-full items-center justify-between gap-3 text-start"
+          >
+            <span>
+              <span className="block text-[13px] font-semibold text-gray-800 dark:text-slate-200">{t.showSignature}</span>
+              <span className="mt-0.5 block text-xs text-gray-500 dark:text-slate-400">{t.showSignatureHint}</span>
+            </span>
+            <span
+              aria-hidden="true"
+              className={`relative inline-block h-5 w-9 shrink-0 rounded-full transition-colors ${
+                draft.show_signature ? "bg-blue-600" : "bg-slate-300 dark:bg-slate-600"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${
+                  draft.show_signature ? "start-[18px]" : "start-0.5"
+                }`}
+              />
+            </span>
+          </button>
 
-        <div className={canEdit ? "" : "pointer-events-none"}>
-          <BrandImageBox
-            label={t.principalSignature}
-            hint={t.signatureHint}
-            shape="wide"
-            ratioLabel={t.ratio}
-            value={draft.principal_signature}
-            onChange={(value) => patch({ principal_signature: value })}
-            onRemove={() => patch({ principal_signature: null })}
-          />
+          {draft.show_signature && (
+            <div className="mt-2.5 flex items-center gap-2.5 border-t border-slate-100 pt-2.5 dark:border-slate-800">
+              <div className="flex h-10 w-20 shrink-0 items-center justify-center rounded-md border border-dashed border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                {headSignature ? (
+                  <img src={headSignature} alt="" className="max-h-9 max-w-[76px] object-contain" />
+                ) : (
+                  <span className="text-[10px] text-slate-400">{t.noSignature}</span>
+                )}
+              </div>
+              <div className="min-w-0 text-xs">
+                <p className="truncate font-semibold text-gray-700 dark:text-slate-200">{headCaption}</p>
+                <Link to="/settings/report-design" className="font-medium text-blue-600 hover:underline dark:text-blue-400">
+                  {headSignature ? t.changeInBranding : t.addInBranding}
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
 
         <Field label={t.returnAddress} hint={t.returnAddressHint}>

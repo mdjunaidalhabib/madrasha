@@ -14,14 +14,15 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import InvoicePrintModal from "./InvoicePrintModal";
+import FeeReceiptModal, { type FeeReceiptData, type FeeReceiptStudent } from "./FeeReceiptModal";
 import ExamFeeBulkCollectModal from "./ExamFeeBulkCollectModal";
 import { useAuthStore } from "../../store/authStore";
 import { hasPermission } from "../../utils/permissions";
-import { commonText, formatNumber, getLang, getText, localizeDigits, useLang, usePrintText, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
+import { commonText, formatNumber, getLang, getText, localizeDigits, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { feeInvoicesText } from "./FeeInvoicesPage.text";
-import { invoicePrintText, invoiceStatusText } from "./fee.text";
+import { invoiceStatusText } from "./fee.text";
 import PreviousSessionDuesCard from "./PreviousSessionDuesCard";
 import { previousDuesText } from "./PreviousSessionDues.text";
 import SearchInput from "../../components/common/SearchInput";
@@ -103,7 +104,6 @@ const FeeInvoicesPage = () => {
   const progressTask = useProgressTask();
   const c = useText(commonText);
   const st = useText(invoiceStatusText);
-  const printT = usePrintText(invoicePrintText);
   const lang = useLang();
   const money = (value: number | string) => formatNumber(Number(value || 0), lang);
   const monthLabel = (month: string) => monthLabelIn(month, t.months, lang);
@@ -177,6 +177,8 @@ const FeeInvoicesPage = () => {
   const [configuredMethods, setConfiguredMethods] = useState<PaymentMethodSetting[]>([]);
 
   const [printTarget, setPrintTarget] = useState<InvoiceRow | null>(null);
+  // ফি গ্রহণ সফল হলে সেই লেনদেনের রশিদ (এক রশিদে সব ফি) স্বয়ংক্রিয়ভাবে খোলে।
+  const [receiptData, setReceiptData] = useState<FeeReceiptData | null>(null);
 
   // শ্রেণিভিত্তিক পরীক্ষার ফি গ্রহণ (একসাথে বহু ছাত্র) - fee.collect_payment লাগে।
   const authUser = useAuthStore((s) => s.user);
@@ -383,10 +385,13 @@ const FeeInvoicesPage = () => {
       setPaying(true);
       let success = 0;
       let failed = 0;
+      const paymentIds: number[] = [];
+      let receiptNo: string | undefined;
+      const receiptLines: FeeReceiptData["lines"] = [];
       const payAll = async ({ advance }: { advance: () => void }) => {
         for (const [invoiceIdStr, line] of selected) {
           try {
-            await invoiceApi.pay(Number(invoiceIdStr), {
+            const res: any = await invoiceApi.pay(Number(invoiceIdStr), {
               amount: Number(line.amount),
               method: payCommon.method,
               transaction_ref: payCommon.transaction_ref.trim() || undefined,
@@ -395,6 +400,22 @@ const FeeInvoicesPage = () => {
                 : undefined,
               note: payCommon.note.trim() || undefined,
               paid_at: payCommon.paid_at || undefined,
+              receipt_no: receiptNo,
+            });
+            const result = res?.data?.data ?? res?.data ?? {};
+            if (!receiptNo && typeof result.receiptNo === "string") receiptNo = result.receiptNo;
+            const inv = payTarget.find((x) => x.id === Number(invoiceIdStr));
+            const paidNow = Number(line.amount);
+            if (Number(result.paymentId)) paymentIds.push(Number(result.paymentId));
+            receiptLines.push({
+              title: inv?.title || `#${invoiceIdStr}`,
+              month: inv?.month,
+              amount: Number(inv?.amount || 0),
+              paidNow,
+              dueAfter:
+                result.dueAmount !== undefined
+                  ? Number(result.dueAmount)
+                  : Math.max((inv ? remainingDue(inv) : 0) - paidNow, 0),
             });
             success += 1;
           } catch (err) {
@@ -422,6 +443,21 @@ const FeeInvoicesPage = () => {
         );
       } else {
         await payAll({ advance: () => undefined });
+      }
+
+      if (success > 0) {
+        const method = configuredMethods.find((m) => String(m.id) === payCommon.payment_method_setting_id);
+        setReceiptData({
+          receiptNo,
+          paymentIds,
+          paidAt: payCommon.paid_at || todayIso(),
+          method: payCommon.method,
+          methodLabel: method?.label || null,
+          transactionRef: payCommon.transaction_ref.trim() || null,
+          note: payCommon.note.trim() || null,
+          student: receiptStudent,
+          lines: receiptLines,
+        });
       }
 
       if (failed === 0) {
@@ -543,6 +579,19 @@ const FeeInvoicesPage = () => {
     const year = new Date().getFullYear();
     return Array.from({ length: 12 }, (_, i) => `${year}-${String(i + 1).padStart(2, "0")}`);
   }, [allMonths]);
+
+  // রশিদ/ইনভয়েস প্রিন্টে শিক্ষার্থীর পরিচয়।
+  const receiptStudent = useMemo<FeeReceiptStudent>(
+    () => ({
+      name: selectedStudent?.name_bn || "",
+      regNo: selectedStudent?.registration_no ?? null,
+      className: studentDetail?.current_class || selectedStudent?.current_class || null,
+      roll: selectedStudent?.roll ?? null,
+      father: studentDetail?.father_name || null,
+      mobile: studentDetail?.guardian_phone || null,
+    }),
+    [selectedStudent, studentDetail],
+  );
 
   const studentAddress = useMemo(() => {
     if (!studentDetail) return "";
@@ -1251,13 +1300,10 @@ const FeeInvoicesPage = () => {
 
       <InvoicePrintModal
         invoice={printTarget}
-        studentLabel={
-          printTarget
-            ? `${printTarget.student?.nameBn || ""}${printTarget.student?.roll ? ` (${printT.roll} ${printTarget.student.roll})` : ""}`
-            : ""
-        }
+        student={receiptStudent}
         onClose={() => setPrintTarget(null)}
       />
+      <FeeReceiptModal data={receiptData} justPaid onClose={() => setReceiptData(null)} />
     </div>
   );
 };

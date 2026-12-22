@@ -49,6 +49,8 @@ export interface DocumentLayer<TContent = unknown> {
   locked: boolean;
   style?: CSSProperties;
   content?: TContent;
+  /** ঐচ্ছিক দল-চিহ্ন - যেমন "signature": আইডি কার্ডে স্বাক্ষর বন্ধ থাকলে এই দলের সব লেয়ার বাদ যায়। */
+  tag?: string;
 }
 
 /** Convenience constructor so callers never hand-assemble a partial layer. */

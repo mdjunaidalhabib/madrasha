@@ -52,6 +52,8 @@ model PlatformLead {
   institution        String                 @db.VarChar(180)
   institutionType    String                 @map("institution_type") @db.VarChar(40)
   studentCount       String?                @map("student_count") @db.VarChar(30)
+  /// Bangla district name from the demo form ("ঢাকা"); optional.
+  district           String?                @db.VarChar(60)
   message            String?                @db.VarChar(2000)
   status             LeadStatus             @default(NEW)
   /// Legacy single-text notes (pre-timeline). Read-only in the UI now; new

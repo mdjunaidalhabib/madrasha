@@ -32,12 +32,13 @@ export const useIdCardBackRows = (rows: Record<string, any>[], enabled: boolean)
 
     const phone = branding?.phones?.filter(Boolean).join(", ");
     const defaultReturn = [branding?.address, phone ? `${t.phoneLabel} ${phone}` : ""].filter(Boolean).join("\n");
+    // স্বাক্ষর ও পদবি ব্র্যান্ডিং সেটিং-এর "প্রতিষ্ঠান প্রধান" থেকে (কার্ড সেটিং-এ শুধু চালু/বন্ধ;
+    // বন্ধ হলে IdCardGrid স্বাক্ষরের লেয়ারগুলোই বাদ দেয়)।
     const extra = {
       id_issue_date: formatCardDate(settings?.issue_date),
       id_expiry_date: formatCardDate(settings?.expiry_date),
-      principal_title: settings?.principal_title || t.headTitle,
-      // কার্ড সেটিং-এ আলাদা ছবি না দিলে রিপোর্ট ডিজাইনের "প্রতিষ্ঠান প্রধানের স্বাক্ষর"।
-      principal_signature: settings?.principal_signature || branding?.report_signatures?.head || "",
+      principal_title: branding?.report_brand_layout?.signature_text?.trim() || t.headTitle,
+      principal_signature: branding?.report_signatures?.head || "",
       id_lost_return: settings?.lost_return_text || defaultReturn || " ",
     };
     return rows.map((row) => ({ ...row, ...extra }));

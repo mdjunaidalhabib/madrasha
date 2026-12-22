@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { Pencil, Printer, Trash2 } from "lucide-react";
 import api from "../../services/api";
@@ -10,8 +10,10 @@ import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { AccountRow, AccountType, money, partyName, toDateInput, toTimeInput } from "./accountHelpers";
 import AccountReceiptModal from "./AccountReceiptModal";
 import AccountEditModal from "./AccountEditModal";
-import { commonText, formatNumber, useLang, useText } from "@madrasha/shared-ui/src/i18n";
-import { accountsText } from "./accounts.text";
+import AccountPrintPreviewModal from "./AccountPrintPreviewModal";
+import { buildLedgerPrint } from "./accountPrint";
+import { commonText, formatNumber, useLang, usePrintLang, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
+import { accountsPrintText, accountsText } from "./accounts.text";
 
 const RECENT_LIMIT = 8;
 
@@ -30,6 +32,16 @@ export default function AccountRecentPanel({ type, refreshKey }: Props) {
   const [printingRow, setPrintingRow] = useState<AccountRow | null>(null);
   const [editingRow, setEditingRow] = useState<AccountRow | null>(null);
   const isIncome = type === "income";
+  const p = usePrintText(accountsPrintText);
+  const { lang: printLang } = usePrintLang();
+  const [listPrintOpen, setListPrintOpen] = useState(false);
+  const ledgerPrint = useMemo(
+    () =>
+      listPrintOpen
+        ? buildLedgerPrint(rows, { type, subtitle: p.recentSubtitle(formatNumber(rows.length, printLang)) }, p)
+        : null,
+    [listPrintOpen, rows, type, p, printLang],
+  );
 
   const load = useCallback(async () => {
     try {
@@ -75,7 +87,7 @@ export default function AccountRecentPanel({ type, refreshKey }: Props) {
           <p className="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{t.lastNEntries(formatNumber(RECENT_LIMIT, lang))}</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button type="button" variant="secondary" onClick={() => window.print()} disabled={!rows.length}>
+          <Button type="button" variant="secondary" onClick={() => setListPrintOpen(true)} disabled={!rows.length}>
             <Printer size={16} className="me-1 inline" /> {c.print}
           </Button>
           <Link
@@ -87,7 +99,7 @@ export default function AccountRecentPanel({ type, refreshKey }: Props) {
         </div>
       </div>
 
-      <div className="print-area">
+      <div>
         {loading ? (
           <div className="p-4">
             <SkeletonList items={4} />
@@ -166,6 +178,15 @@ export default function AccountRecentPanel({ type, refreshKey }: Props) {
 
       <AccountEditModal row={editingRow} onClose={() => setEditingRow(null)} onSaved={load} />
       <AccountReceiptModal row={printingRow} onClose={() => setPrintingRow(null)} />
+      {ledgerPrint && (
+        <AccountPrintPreviewModal
+          open={listPrintOpen}
+          onClose={() => setListPrintOpen(false)}
+          report={ledgerPrint.report}
+          rows={ledgerPrint.rows}
+          fileName={`recent-${type}`}
+        />
+      )}
     </Card>
   );
 }

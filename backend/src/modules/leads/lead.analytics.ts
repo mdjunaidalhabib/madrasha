@@ -185,6 +185,7 @@ const CSV_COLUMNS: [string, (lead: LeadJson) => unknown][] = [
   ["প্রতিষ্ঠান", (l) => l.institution],
   ["প্রতিষ্ঠানের ধরন", (l) => l.institutionType],
   ["শিক্ষার্থী সংখ্যা", (l) => l.studentCount],
+  ["জেলা", (l) => l.district],
   ["অবস্থা", (l) => STATUS_LABELS[l.status] ?? l.status],
   ["উৎস", (l) => SOURCE_LABELS[l.source] ?? l.source],
   ["দায়িত্বপ্রাপ্ত", (l) => l.assignedTo?.name],

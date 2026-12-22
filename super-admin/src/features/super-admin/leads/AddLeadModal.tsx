@@ -4,12 +4,12 @@ import { UserPlus, AlertTriangle, ArrowUpRight } from "lucide-react";
 import adminApi from "../../../services/adminApi";
 import LeadModal, { field, ghostBtn, labelCls, primaryBtn } from "./LeadModal";
 import {
-  type InstitutionType, type Lead, type LeadSource, type PersonRef, errorMessage, followUpPresets, fromDhakaInput, institutionTypeLabels,
+  type InstitutionType, type Lead, type LeadSource, type PersonRef, districtOptions, errorMessage, followUpPresets, fromDhakaInput, institutionTypeLabels,
   institutionTypes, isValidBdPhone, manualLeadSources, normalizeBdPhone, pick, sourceLabels, toDhakaInput,
 } from "./lead.types";
 
 type Form = {
-  name: string; phone: string; email: string; institution: string; institutionType: InstitutionType; studentCount: string;
+  name: string; phone: string; email: string; institution: string; institutionType: InstitutionType; studentCount: string; district: string;
   source: LeadSource; assignedToId: string; followUp: string; message: string;
 };
 
@@ -19,7 +19,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const [form, setForm] = useState<Form>({
-    name: "", phone: "", email: "", institution: "", institutionType: "madrasa", studentCount: "", source: "PHONE",
+    name: "", phone: "", email: "", institution: "", institutionType: "madrasa", studentCount: "", district: "", source: "PHONE",
     assignedToId: myId ? String(myId) : "", followUp: "", message: "",
   });
   const [touched, setTouched] = useState(false);
@@ -47,6 +47,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
         name: form.name.trim(), phone: normalizeBdPhone(form.phone), institution: form.institution.trim(),
         institutionType: form.institutionType, source: form.source,
         ...(form.studentCount ? { studentCount: normalizeBdPhone(form.studentCount) } : {}),
+        ...(form.district ? { district: form.district } : {}),
         ...(form.email.trim() ? { email: form.email.trim() } : {}),
         ...(form.message.trim() ? { message: form.message.trim() } : {}),
         ...(form.assignedToId ? { assignedToId: Number(form.assignedToId) } : {}),
@@ -73,6 +74,7 @@ export default function AddLeadModal({ bn, assignees, myId, onClose, onCreated, 
         <label className={`${labelCls} sm:col-span-2`}>{say("প্রতিষ্ঠানের নাম", "Institution")}{req}<input value={form.institution} maxLength={180} onChange={(e) => set("institution", e.target.value)} aria-invalid={touched && !!errors.institution} className={`${field} mt-1.5`} />{err("institution")}</label>
         <label className={labelCls}>{say("প্রতিষ্ঠানের ধরন", "Institution type")}<select value={form.institutionType} onChange={(e) => set("institutionType", e.target.value as InstitutionType)} className={`${field} mt-1.5`}>{institutionTypes.map((t) => <option key={t} value={t}>{pick(institutionTypeLabels[t], bn)}</option>)}</select></label>
         <label className={labelCls}>{say("শিক্ষার্থী সংখ্যা", "Student count")}<input inputMode="numeric" value={form.studentCount} maxLength={7} onChange={(e) => set("studentCount", e.target.value)} className={`${field} mt-1.5`} />{err("studentCount")}</label>
+        <label className={`${labelCls} sm:col-span-2`}>{say("জেলা (ঐচ্ছিক)", "District (optional)")}<select value={form.district} onChange={(e) => set("district", e.target.value)} className={`${field} mt-1.5`}><option value="">{say("জেলা বেছে নিন", "Select district")}</option>{districtOptions.map((d) => <option key={d.id} value={d.bn_name}>{bn ? d.bn_name : d.name}</option>)}</select></label>
         <label className={labelCls}>{say("উৎস", "Source")}<select value={form.source} onChange={(e) => set("source", e.target.value as LeadSource)} className={`${field} mt-1.5`}>{manualLeadSources.map((s) => <option key={s} value={s}>{pick(sourceLabels[s], bn)}</option>)}</select></label>
         <label className={labelCls}>{say("দায়িত্বে", "Owner")}<select value={form.assignedToId} onChange={(e) => set("assignedToId", e.target.value)} className={`${field} mt-1.5`}><option value="">{say("দায়িত্বহীন", "Unassigned")}</option>{assignees.map((a) => <option key={a.id} value={a.id}>{a.name}{a.id === myId ? say(" (আমি)", " (me)") : ""}</option>)}</select></label>
         <div className="sm:col-span-2">

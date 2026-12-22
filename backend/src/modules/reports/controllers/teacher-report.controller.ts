@@ -25,3 +25,25 @@ export const getTeacherPhoneReport = async (req: Request, res: Response) => {
     return fail(res, error);
   }
 };
+
+export const getTeacherIdCardsReport = async (req: Request, res: Response) => {
+  const madrasaId = requireTenant(req, res);
+  if (!madrasaId) return;
+
+  try {
+    return ok(res, await teacherReportService.getIdCards(madrasaId, getDivisionClassFilters(req).divisionId));
+  } catch (error) {
+    return fail(res, error);
+  }
+};
+
+export const getStaffIdCardsReport = async (req: Request, res: Response) => {
+  const madrasaId = requireTenant(req, res);
+  if (!madrasaId) return;
+
+  try {
+    return ok(res, await teacherReportService.getStaffIdCards(madrasaId));
+  } catch (error) {
+    return fail(res, error);
+  }
+};

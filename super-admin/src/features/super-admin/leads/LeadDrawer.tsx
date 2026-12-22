@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { X, Phone, Mail, MessageCircle, MessageSquareText, Building2, ChevronDown, UserCheck, CalendarClock, Save, Ban, ExternalLink, AlertTriangle } from "lucide-react";
+import { X, Phone, Mail, MessageCircle, MessageSquareText, Building2, ChevronDown, UserCheck, CalendarClock, Save, Ban, ExternalLink, AlertTriangle, MapPin } from "lucide-react";
 import {
   type Lead, type LeadStatus, type LoggableActivityType, type PersonRef, errorMessage, followUpPresets, formatNumber, fromDhakaInput,
-  institutionTypeLabel, isFollowUpOverdue, leadDate, leadSourceText, leadStatuses, lostReasonLabels, pick, relativeTime, statusLabels, toDhakaInput,
+  districtLabel, institutionTypeLabel, isFollowUpOverdue, leadDate, leadSourceText, lostReasonLabels, stageOptions, pick, relativeTime, statusLabels, toDhakaInput,
 } from "./lead.types";
 import { EnquiryChip, HotBadge, StageBadge, UncontactedChip, useNow } from "./LeadBadges";
 import LeadTimeline, { TimelineSkeleton } from "./LeadTimeline";
+import LeadMessage from "./LeadMessage";
 import MessageComposerDialog, { type MessageChannel } from "./MessageComposerDialog";
 import { field, primaryBtn } from "./LeadModal";
 import { useDialog } from "./useDialog";
@@ -15,7 +16,7 @@ import { useStageFlow } from "./useStageFlow";
 
 const composerTypes: { type: LoggableActivityType; label: [string, string] }[] = [
   { type: "NOTE", label: ["নোট", "Note"] }, { type: "CALL", label: ["কল", "Call"] },
-  { type: "MEETING", label: ["মিটিং", "Meeting"] }, { type: "DEMO", label: ["ডেমো", "Demo"] },
+  { type: "MEETING", label: ["মিটিং", "Meeting"] },
 ];
 const sectionTitle = "text-xs font-bold uppercase tracking-widest text-slate-500";
 
@@ -63,25 +64,25 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
   return <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/50 backdrop-blur-sm" onClick={() => { if (!saving) onClose(); }}>
     <section ref={ref} id="lead-dialog" role="dialog" aria-modal="true" aria-labelledby="lead-title" onClick={(e) => e.stopPropagation()} className="flex h-full w-full max-w-xl flex-col bg-white shadow-2xl dark:bg-slate-900">
       {/* Header */}
-      <header className="border-b border-slate-100 p-6 dark:border-slate-800">
+      <header className="border-b border-slate-100 p-4 sm:p-6 dark:border-slate-800">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-indigo-500">LEAD #{formatNumber(leadId, bn)}</p>
-            <h2 id="lead-title" className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white">{lead?.institution ?? say("লোড হচ্ছে…", "Loading…")}</h2>
-            {lead && <p className="mt-1 text-sm text-slate-500">{lead.name} · {institutionTypeLabel(lead.institutionType, bn)}{lead.studentCount ? ` · ${say("শিক্ষার্থী", "Students")} ${lead.studentCount}` : ""}</p>}
+            <h2 id="lead-title" className="mt-1.5 break-words text-lg font-bold sm:text-xl text-slate-900 dark:text-white">{lead?.institution ?? say("লোড হচ্ছে…", "Loading…")}</h2>
+            {lead && <p className="mt-1 text-sm text-slate-500">{lead.name} · {institutionTypeLabel(lead.institutionType, bn)}{lead.studentCount ? ` · ${say("শিক্ষার্থী", "Students")} ${lead.studentCount}` : ""}{lead.district ? <> · <span className="inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={13} aria-hidden="true" />{districtLabel(lead.district, bn)}</span></> : null}</p>}
             {lead && <div className="mt-2.5 flex flex-wrap items-center gap-1.5"><StageBadge status={lead.status} bn={bn} />{lead.hot && <HotBadge bn={bn} />}<EnquiryChip count={lead.enquiryCount} bn={bn} /><UncontactedChip lead={lead} bn={bn} now={now} /></div>}
           </div>
           <button type="button" disabled={!!saving} aria-label={say("বন্ধ করুন", "Close")} onClick={onClose} className="shrink-0 rounded-full bg-slate-100 p-2 text-slate-500 disabled:opacity-50 dark:bg-slate-800"><X size={20} /></button>
         </div>
         {lead && <div className="mt-5 grid grid-cols-3 gap-2">
-          <a href={`tel:${lead.phone}`} onClick={() => { void log("CALL"); }} className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 p-2.5 text-sm font-semibold text-white hover:bg-indigo-700"><Phone size={16} />{say("কল", "Call")}</a>
+          <a href={`tel:${lead.phone}`} onClick={() => { void log("CALL"); }} title={lead.phone} className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 p-2.5 text-sm font-semibold text-white hover:bg-indigo-700"><Phone size={16} />{say("কল", "Call")}</a>
           <button type="button" onClick={() => setComposer("WHATSAPP")} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle size={16} />WhatsApp</button>
           <button type="button" onClick={() => setComposer("SMS")} className="flex items-center justify-center gap-2 rounded-xl bg-teal-50 p-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300"><MessageSquareText size={16} />SMS</button>
         </div>}
         {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{lead.phone}</span>{lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a>}</p>}
       </header>
 
-      <div className="flex-1 space-y-7 overflow-y-auto p-6">
+      <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:space-y-7 sm:p-6">
         {detail.error && !lead && <div role="alert" className="text-center text-sm text-rose-600">{say("লিড লোড করা যায়নি।", "Could not load the lead.")} <button className="underline" onClick={detail.reload}>{say("আবার চেষ্টা", "Retry")}</button></div>}
         {error && <p role="alert" className="flex items-start gap-2 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950 dark:text-rose-300"><AlertTriangle size={16} className="mt-0.5 shrink-0" />{error}</p>}
 
@@ -100,7 +101,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-300">{say("ধাপ", "Stage")}
               <select value={lead.status} disabled={!!saving} onChange={(e) => stage.request(lead, e.target.value as LeadStatus)} className={`${field} mt-2`}>
-                {leadStatuses.map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
+                {stageOptions(lead.status).map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
               </select>
             </label>
             <div>
@@ -133,7 +134,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
           </div>
 
           {/* Visitor message */}
-          {lead.message && <div className="rounded-xl bg-slate-50 p-4 dark:bg-slate-800"><p className="text-xs font-semibold text-slate-500">{say("ভিজিটরের বার্তা", "Visitor's message")}</p><p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700 dark:text-slate-300">{lead.message}</p></div>}
+          {lead.message && <LeadMessage message={lead.message} bn={bn} />}
 
           {/* Quick log */}
           <div className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
@@ -163,7 +164,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
               ["Facebook click ID", lead.fbclid], [say("পেজ", "Page"), lead.landingPath], [say("তৈরি হয়েছে", "Received"), leadDate(lead.createdAt, bn)],
               [say("সর্বশেষ অনুরোধ", "Last enquiry"), lead.lastEnquiryAt ? leadDate(lead.lastEnquiryAt, bn) : null],
               [say("প্রথম যোগাযোগ", "First contacted"), lead.firstContactedAt ? leadDate(lead.firstContactedAt, bn) : null],
-            ] as [string, string | null][]).map(([label, value]) => <div key={label} className="grid grid-cols-[130px_1fr] gap-3"><dt className="text-slate-500">{label}</dt><dd className="break-all text-slate-800 dark:text-slate-300">{value || "—"}</dd></div>)}</dl>
+            ] as [string, string | null][]).map(([label, value]) => <div key={label} className="grid grid-cols-[110px_1fr] gap-3 sm:grid-cols-[130px_1fr]"><dt className="text-slate-500">{label}</dt><dd className="break-all text-slate-800 dark:text-slate-300">{value || "—"}</dd></div>)}</dl>
           </details>
         </>}
       </div>

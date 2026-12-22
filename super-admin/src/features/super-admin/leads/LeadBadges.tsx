@@ -34,9 +34,10 @@ export function UncontactedChip({ lead, bn, now }: { lead: Lead; bn: boolean; no
 }
 
 /** Hot + enquiry + SLA chips in one row. */
-export function LeadFlags({ lead, bn, now }: { lead: Lead; bn: boolean; now: number }) {
+/** inline: chips join the parent flex row instead of forming their own row. */
+export function LeadFlags({ lead, bn, now, inline = false }: { lead: Lead; bn: boolean; now: number; inline?: boolean }) {
   if (!lead.hot && lead.enquiryCount <= 1 && !isUncontactedOverdue(lead, now)) return null;
-  return <span className="flex flex-wrap items-center gap-1.5">
+  return <span className={inline ? "contents" : "flex flex-wrap items-center gap-1.5"}>
     {lead.hot && <HotBadge bn={bn} />}
     <EnquiryChip count={lead.enquiryCount} bn={bn} />
     <UncontactedChip lead={lead} bn={bn} now={now} />

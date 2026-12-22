@@ -1646,8 +1646,14 @@ export class FeeService {
       );
     }
 
+    // একই আদায়ের বাকি পেমেন্টগুলো প্রথমটার রশিদ নং পায় (শুধু বৈধ FR- নম্বর গ্রহণযোগ্য)।
+    const sharedReceiptNo = /^FR-\d{1,12}$/.test(String(dto.receipt_no || "").trim())
+      ? String(dto.receipt_no).trim()
+      : null;
+
     let result: {
       paymentId: number;
+      receiptNo: string;
       invoiceStatus: string;
       paidAmount: number;
       studentId: number;
@@ -1679,7 +1685,13 @@ export class FeeService {
         });
 
         // Mirror into the general ledger so this payment appears in the
-        // existing accounts/income reports too.
+        // existing accounts/income reports too - with the student as the
+        // donor, the guardian's phone and which fee it was, so the সকল লেনদেন
+        // list and its receipt print are meaningful on their own.
+        const student = await tx.student.findFirst({
+          where: { id: invoice.studentId, madrasaId },
+          select: { nameBn: true, guardianPhone: true },
+        });
         const ledgerEntry = await tx.account.create({
           data: {
             madrasaId,
@@ -1688,6 +1700,9 @@ export class FeeService {
             category: feeCategory,
             fund: feeFund,
             description: `Invoice #${invoiceId}: ${invoice.title}`,
+            donorName: student?.nameBn || null,
+            mobile: student?.guardianPhone || null,
+            note: [invoice.title, invoice.month ? `(${invoice.month})` : null].filter(Boolean).join(" ").slice(0, 500) || null,
             paymentMethod: methodLabel || dto.method,
             entryDate: paidAt,
             createdBy: receivedById ?? null,
@@ -1710,8 +1725,13 @@ export class FeeService {
           accountEntryId: ledgerEntry.id,
         });
 
+        // রশিদ নং পেমেন্টের id থেকে (FR-000123) - ফি আদায় রশিদে ছাপা নম্বরের সাথে মেলে।
+        const receiptNo = sharedReceiptNo || `FR-${String(payment.id).padStart(6, "0")}`;
+        await tx.account.update({ where: { id: ledgerEntry.id }, data: { receiptNo } });
+
         return {
           paymentId: payment.id,
+          receiptNo,
           invoiceStatus: newStatus,
           paidAmount: newPaidAmount,
           studentId: invoice.studentId,

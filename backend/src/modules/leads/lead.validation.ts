@@ -31,6 +31,8 @@ const leadInstitution = z.string().trim().min(2).max(180);
 const leadInstitutionType = z.enum(["madrasa", "school", "college", "kindergarten", "other"]);
 // Preserve historical reporting bands while accepting the demo form's exact count.
 const leadStudentCount = z.union([z.enum(["1-100", "101-300", "301-500", "501-1000", "1000+"]), z.string().regex(/^[1-9]\d{0,6}$/)]).optional();
+// Optional district (Bangla name from the shared 64-district list); "" = not given.
+const leadDistrict = z.union([z.literal("").transform(() => undefined), z.string().trim().min(2).max(60)]).optional();
 const isoDateTime = z.string().datetime({ offset: true });
 const adminId = z.number().int().positive().max(2147483647);
 
@@ -42,6 +44,7 @@ export const createLeadSchema = z.object({
   institution: leadInstitution,
   institutionType: leadInstitutionType,
   studentCount: leadStudentCount,
+  district: leadDistrict,
   message: optionalText(2000),
   consent: z.literal(true),
   website: z.string().max(0).optional(),
@@ -57,6 +60,7 @@ export const manualLeadSchema = z.object({
   institution: leadInstitution,
   institutionType: leadInstitutionType,
   studentCount: leadStudentCount,
+  district: leadDistrict,
   message: optionalText(2000),
   source: z.enum(manualLeadSources),
   assignedToId: adminId.nullable().optional(),
@@ -89,6 +93,7 @@ export const leadFilterSchema = z.object({
   due: queryText.transform((value) => value === "true"),
   assigned: z.preprocess(emptyToUndefined, z.union([z.enum(["me", "none"]), z.string().regex(/^[1-9]\d{0,9}$/)]).optional()),
   source: z.preprocess(emptyToUndefined, z.enum(leadSources).optional()),
+  district: queryText.transform((value) => (value || "").trim().slice(0, 60) || undefined),
   hot: queryText.transform((value) => value === "true"),
   sort: z.preprocess(emptyToUndefined, z.enum(["newest", "followup", "lastEnquiry"]).default("newest")),
 });

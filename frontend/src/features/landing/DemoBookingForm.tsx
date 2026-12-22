@@ -10,6 +10,10 @@ import { demoPlanText } from "./demo-plan.text";
 import { suggestEmailFix } from "./emailTypos";
 import { FieldError, FieldHint, RequiredMark, invalidFieldClass } from "./DemoFormFeedback";
 import { campaignAttribution } from "./campaignAttribution";
+import { districts } from "@madrasha/shared-ui/src/data/bdGeo";
+
+/** 64 districts, Bangla A→Z; the Bangla name is what the lead stores. */
+const DISTRICTS = [...districts].sort((a, b) => a.bn_name.localeCompare(b.bn_name, "bn"));
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10";
@@ -133,6 +137,7 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
           ...values,
           message: [planDetails, values.message].filter(Boolean).join("\n\n"),
           studentCount: values.studentCount ? String(Number(values.studentCount)) : undefined,
+          district: values.district || undefined,
           consent: values.consent === "on",
           ...attribution,
         },
@@ -284,7 +289,7 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
         />
         <FieldError name="institution" message={errors.institution} />
       </label>
-      <div>
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         <label className="block text-base font-medium text-slate-700">
           {say("প্রতিষ্ঠানের ধরন", "Institution type")}
           <RequiredMark />
@@ -314,6 +319,18 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
             ))}
           </select>
           <FieldError name="institutionType" message={errors.institutionType} />
+        </label>
+        <label className="block text-base font-medium text-slate-700">
+          {say("জেলা", "District")}{" "}
+          <span className="text-sm font-normal text-slate-400">{say("(ঐচ্ছিক)", "(optional)")}</span>
+          <select name="district" defaultValue="" autoComplete="address-level2" className={fieldClass("district")}>
+            <option value="">{say("জেলা বেছে নিন", "Select district")}</option>
+            {DISTRICTS.map((d) => (
+              <option key={d.id} value={d.bn_name}>
+                {say(d.bn_name, d.name)}
+              </option>
+            ))}
+          </select>
         </label>
       </div>
       <DemoPlanFields

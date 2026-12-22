@@ -29,6 +29,9 @@ export interface CreateExpenseRequestDto {
 export interface GetReportQueryDto {
   type?: string;
   groupBy?: string;
+  /** Inclusive YYYY-MM-DD bounds; malformed values are ignored. */
+  from?: string;
+  to?: string;
 }
 
 export interface ListAccountsQueryDto {

@@ -4,7 +4,7 @@ import { lazy, useEffect, useState, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
   ArrowRight, ArrowUpRight, Building2, CheckCircle2, CirclePause, Trash2,
-  GraduationCap, Plus, Search, Inbox, CalendarClock, AlertTriangle, ShieldCheck,
+  GraduationCap, Plus, Search, Inbox, CalendarClock, AlertTriangle, ShieldCheck, Target,
 } from "lucide-react";
 
 import adminApi from "../../../services/adminApi";
@@ -17,7 +17,6 @@ import {
   useText,
 } from "@madrasha/shared-ui/src/i18n";
 import { dashboardText } from "./dashboard.text";
-import LeadSummary from "../leads/LeadSummary";
 import { Link } from "react-router-dom";
 import PlatformActivityTable from "../activity/PlatformActivityTable";
 import { useAdminAuthStore } from "../../../store/adminAuthStore";
@@ -67,13 +66,14 @@ type Trends = {
   revenue: { period: string; total: number }[];
 };
 
-type KpiTone = "teal" | "emerald" | "amber" | "rose" | "indigo";
+type KpiTone = "teal" | "emerald" | "amber" | "rose" | "indigo" | "sky";
 
 const KPI_TONES: Record<KpiTone, { icon: string; bar: string }> = {
   teal: { icon: "bg-teal-50 text-teal-600 ring-teal-100 dark:bg-teal-500/10 dark:text-teal-300 dark:ring-teal-500/20", bar: "from-teal-400 to-emerald-500" },
   emerald: { icon: "bg-emerald-50 text-emerald-600 ring-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300 dark:ring-emerald-500/20", bar: "from-emerald-400 to-green-500" },
   amber: { icon: "bg-amber-50 text-amber-600 ring-amber-100 dark:bg-amber-500/10 dark:text-amber-300 dark:ring-amber-500/20", bar: "from-amber-400 to-orange-500" },
   rose: { icon: "bg-rose-50 text-rose-600 ring-rose-100 dark:bg-rose-500/10 dark:text-rose-300 dark:ring-rose-500/20", bar: "from-rose-400 to-pink-500" },
+  sky: { icon: "bg-sky-50 text-sky-600 ring-sky-100 dark:bg-sky-500/10 dark:text-sky-300 dark:ring-sky-500/20", bar: "from-sky-400 to-blue-500" },
   indigo: { icon: "bg-indigo-50 text-indigo-600 ring-indigo-100 dark:bg-indigo-500/10 dark:text-indigo-300 dark:ring-indigo-500/20", bar: "from-indigo-400 to-blue-500" },
 };
 
@@ -153,10 +153,14 @@ export default function SuperAdminDashboardPage() {
   const [loading, setLoading] = useState(true);
   const [trends, setTrends] = useState<Trends | null>(null);
   const [trendsLoading, setTrendsLoading] = useState(true);
+  const [leads, setLeads] = useState<{ newCount: number; uncontacted?: number } | null>(null);
 
   useEffect(() => {
     load();
     loadTrends();
+    adminApi.get("/super/leads/summary")
+      .then((res) => setLeads({ newCount: res.data.data?.counts?.NEW ?? 0, uncontacted: res.data.data?.uncontacted }))
+      .catch(() => setLeads({ newCount: 0 }));
   }, []);
 
   const load = async () => {
@@ -219,7 +223,8 @@ export default function SuperAdminDashboardPage() {
       </section>
 
       {/* KPI */}
-      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6">
+        <KpiCard label={t.newLeads} value={n(leads?.newCount ?? 0)} icon={Target} tone="sky" to="/leads?status=NEW&sort=newest" loading={!leads} hint={leads?.uncontacted !== undefined ? t.leadsNotContacted(n(leads.uncontacted)) : undefined} />
         <KpiCard label={t.totalInstitutions} value={n(total)} icon={Building2} tone="teal" to="/madrasas" loading={loading} hint={stats ? t.activeRate(n(activeRate)) : undefined} />
         <KpiCard label={t.active} value={n(stats?.activeMadrasas ?? 0)} icon={CheckCircle2} tone="emerald" to="/madrasas" loading={loading} />
         <KpiCard label={t.inactive} value={n(stats?.inactiveMadrasas ?? 0)} icon={CirclePause} tone="amber" to="/madrasas" loading={loading} />
@@ -351,9 +356,6 @@ export default function SuperAdminDashboardPage() {
           </Card>
         </div>
       </section>
-
-      {/* LEADS */}
-      <LeadSummary recent />
 
       {/* RECENT ACTIVITY */}
       <Card padding="none" className="overflow-hidden">

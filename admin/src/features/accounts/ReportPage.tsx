@@ -2,16 +2,18 @@ import { useEffect, useMemo, useState } from "react";
 import { cachedGet } from "../../services/api";
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
+import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import DataExportPrintActions, { Orientation, PaperSize } from "../../components/common/DataExportPrintActions";
 import PaginatedReportPreview from "../../components/Report/PaginatedReportPreview";
 import { ReportMenuItem } from "../../features/reports/types";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
-import { formatCurrency, usePrintLang, usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
-import { money } from "./accountHelpers";
+import { usePrintText, useText } from "@madrasha/shared-ui/src/i18n";
+import { formatDateInput, money } from "./accountHelpers";
 import { accountsPrintText, accountsText } from "./accounts.text";
+import { displayDate, periodLabel } from "./accountPrint";
 
 type Row = {
-  period?: string;
+  period?: string | number;
   fund?: string;
   category?: string;
   total_income: number | string;
@@ -27,75 +29,114 @@ const filters = [
   { key: "fundCategory", type: "monthly", groupBy: "fund_category" },
 ] as const;
 
+type RangeKey = "all" | "thisMonth" | "lastMonth" | "thisYear" | "";
+
+const rangeFor = (key: RangeKey): { from: string; to: string } => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = now.getMonth();
+  if (key === "thisMonth") return { from: formatDateInput(new Date(y, m, 1)), to: formatDateInput(now) };
+  if (key === "lastMonth") {
+    return { from: formatDateInput(new Date(y, m - 1, 1)), to: formatDateInput(new Date(y, m, 0)) };
+  }
+  if (key === "thisYear") return { from: formatDateInput(new Date(y, 0, 1)), to: formatDateInput(now) };
+  return { from: "", to: "" };
+};
+
+const RANGE_KEYS = ["all", "thisMonth", "lastMonth", "thisYear"] as const;
+
+type PrintRow = {
+  period?: string;
+  fund?: string;
+  category?: string;
+  income: number;
+  expense: number;
+  balance: number;
+  __bold?: boolean;
+};
+
 export default function ReportPage() {
   const t = useText(accountsText);
   const p = usePrintText(accountsPrintText);
-  const { lang: printLang } = usePrintLang();
-  const printMoney = (value: number | string) => formatCurrency(Number(value || 0), printLang);
   const [active, setActive] = useState<(typeof filters)[number]>(filters[1]);
+  const [rangeKey, setRangeKey] = useState<RangeKey>("all");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [rows, setRows] = useState<Row[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [paperSize, setPaperSize] = useState<PaperSize>("a4");
   const [orientation, setOrientation] = useState<Orientation>("portrait");
 
+  const applyRange = (key: (typeof RANGE_KEYS)[number]) => {
+    const range = rangeFor(key);
+    setRangeKey(key);
+    setFrom(range.from);
+    setTo(range.to);
+  };
+
   const isFundCategory = active.groupBy === "fund_category";
-  const columns = useMemo(
-    () =>
-      isFundCategory
-        ? [
-            { header: p.fund, key: "fund" },
-            { header: p.category, key: "category" },
-            { header: p.income, key: "total_income" },
-            { header: p.expense, key: "total_expense" },
-            { header: p.balance, key: "balance" },
-          ]
-        : [
-            { header: p.description, key: "period" },
-            { header: p.income, key: "total_income" },
-            { header: p.expense, key: "total_expense" },
-            { header: p.balance, key: "balance" },
-          ],
-    [isFundCategory, p],
-  );
+  const isPeriod = active.groupBy === "period";
+
+  // ছাপায় সময়ের লেবেল: দিন = DD-MM-YYYY, মাস = "ডিসেম্বর ২০২৬", বছর = "২০২৬"।
+  const periodText = (value: Row["period"]) => {
+    if (value === null || value === undefined || value === "") return p.unassigned;
+    const s = String(value);
+    if (active.key === "daily") return displayDate(s);
+    if (active.key === "monthly") {
+      const [y, mm] = s.split("-");
+      const month = p.months[Number(mm) - 1];
+      return month && y ? `${month} ${y}` : s;
+    }
+    if (active.key === "yearly") return String(Math.trunc(Number(s)) || s);
+    return s;
+  };
+
+  const columns = useMemo(() => {
+    const money3 = [
+      { header: p.incomeTk, key: "income" },
+      { header: p.expenseTk, key: "expense" },
+      { header: p.balanceTk, key: "balance" },
+    ];
+    if (isFundCategory) {
+      return [
+        { header: p.serial, key: "serial" },
+        { header: p.fund, key: "fund" },
+        { header: p.category, key: "category" },
+        ...money3,
+      ];
+    }
+    const label = active.groupBy === "fund" ? p.fund : active.groupBy === "category" ? p.category : p.description;
+    return [{ header: p.serial, key: "serial" }, { header: label, key: "period" }, ...money3];
+  }, [isFundCategory, active.groupBy, p]);
 
   const reportMeta: ReportMenuItem = useMemo(
     () => ({
       key: "income-expense-report",
-      title: p.reportTitle,
-      subtitle: p.reportSubtitle(p.reportFilters[active.key]),
+      title: p.statementTitle,
+      subtitle: p.statementSubtitle(p.reportFilters[active.key]),
       endpoint: "/accounts/report",
-      printable: "table",
+      printable: "account-register",
       columns,
+      printMeta: [
+        { label: p.period, value: periodLabel(p, from, to) },
+        { label: p.printedOn, value: displayDate(formatDateInput(new Date())) },
+      ],
     }),
-    [columns, active.key, p],
+    [columns, active.key, p, from, to],
   );
 
-  type ExportRow = {
-    period?: string;
-    fund?: string;
-    category?: string;
-    total_income: number;
-    total_expense: number;
-    balance: number;
-    __bold?: boolean;
-  };
+  // ফান্ড ও খাত বিস্তারিত মোডে প্রতিটি ফান্ডের খাতগুলো আগে, তারপর সেই ফান্ডের
+  // বোল্ড "ফান্ডের মোট" সারি - সর্বমোট হিসাবে সাবটোটাল সারি ধরা হয় না।
+  const printRows = useMemo<PrintRow[]>(() => {
+    const amounts = (row: Row) => {
+      const income = Number(row.total_income || 0);
+      const expense = Number(row.total_expense || 0);
+      return { income, expense, balance: income - expense };
+    };
 
-  // ফান্ড ও খাত বিস্তারিত মোডে প্রতিটি ফান্ডের জন্য একটি বোল্ড সাবটোটাল সারি,
-  // তারপর সেই ফান্ডের আওতাধীন প্রতিটি খাতের নিজস্ব সারি দেখানো হয় - যাতে
-  // প্রত্যেক ফান্ড ও খাতের বিস্তারিত তথ্য এক নজরে বোঝা যায়।
-  const exportRows = useMemo<ExportRow[]>(() => {
     if (!isFundCategory) {
-      return rows.map((row) => {
-        const income = Number(row.total_income || 0);
-        const expense = Number(row.total_expense || 0);
-        return {
-          period: row.period || p.unassigned,
-          total_income: income,
-          total_expense: expense,
-          balance: income - expense,
-        };
-      });
+      return rows.map((row) => ({ period: isPeriod ? periodText(row.period) : String(row.period || p.unassigned), ...amounts(row) }));
     }
 
     const fundOrder: string[] = [];
@@ -109,44 +150,27 @@ export default function ReportPage() {
       byFund.get(fund)!.push(row);
     });
 
-    const result: ExportRow[] = [];
-
+    const result: PrintRow[] = [];
     fundOrder.forEach((fund) => {
       const categoryRows = byFund.get(fund)!;
-      const fundIncome = categoryRows.reduce((sum, r) => sum + Number(r.total_income || 0), 0);
-      const fundExpense = categoryRows.reduce((sum, r) => sum + Number(r.total_expense || 0), 0);
-
-      result.push({
-        fund,
-        category: p.grandTotal,
-        total_income: fundIncome,
-        total_expense: fundExpense,
-        balance: fundIncome - fundExpense,
-        __bold: true,
+      let income = 0;
+      let expense = 0;
+      categoryRows.forEach((row, index) => {
+        const a = amounts(row);
+        income += a.income;
+        expense += a.expense;
+        result.push({ fund: index === 0 ? fund : "", category: row.category || p.unassigned, ...a });
       });
-
-      categoryRows.forEach((row) => {
-        const income = Number(row.total_income || 0);
-        const expense = Number(row.total_expense || 0);
-        result.push({
-          fund: "",
-          category: row.category || p.unassigned,
-          total_income: income,
-          total_expense: expense,
-          balance: income - expense,
-        });
-      });
+      result.push({ fund: "", category: `${p.fundTotal} (${fund})`, income, expense, balance: income - expense, __bold: true });
     });
-
     return result;
-  }, [rows, isFundCategory, p]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, isFundCategory, isPeriod, active.key, p]);
 
-  const previewRows = exportRows.map((row) => ({
-    ...row,
-    total_income: printMoney(row.total_income),
-    total_expense: printMoney(row.total_expense),
-    balance: printMoney(row.balance),
-  }));
+  const exportRows = useMemo(() => {
+    let serial = 0;
+    return printRows.map((row) => ({ ...row, serial: row.__bold ? "" : ++serial }));
+  }, [printRows]);
 
   const totals = useMemo(
     () =>
@@ -166,7 +190,10 @@ export default function ReportPage() {
       try {
         setLoading(true);
         setError("");
-        const res = await cachedGet(`/accounts/report?type=${active.type}&groupBy=${active.groupBy}`);
+        const params = new URLSearchParams({ type: active.type, groupBy: active.groupBy });
+        if (from) params.set("from", from);
+        if (to) params.set("to", to);
+        const res = await cachedGet(`/accounts/report?${params.toString()}`);
         const data = Array.isArray(res.data)
           ? res.data
           : Array.isArray(res.data?.data)
@@ -181,17 +208,17 @@ export default function ReportPage() {
         setLoading(false);
       }
     })();
-  }, [active]);
+  }, [active, from, to]);
 
   return (
     <div className="space-y-6">
       <div className="no-print flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
         <PageHeader title={t.incomeExpenseReport} subtitle={t.reportSubtitle} />
         <DataExportPrintActions
-          title={p.reportTitle}
+          title={p.statementTitle}
           columns={columns}
           data={exportRows}
-          fileName={`income-expense-${active.type}-${active.groupBy}`}
+          fileName={`income-expense-${active.key}-${from || "all"}-${to || "all"}`}
           paperSize={paperSize}
           orientation={orientation}
           onPaperSizeChange={setPaperSize}
@@ -209,6 +236,52 @@ export default function ReportPage() {
             {t.reportFilters[filter.key]}
           </Button>
         ))}
+      </div>
+
+      <div className="no-print flex flex-wrap items-end gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        <div>
+          <span className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{t.reportRange}</span>
+          <div className="flex flex-wrap gap-2">
+            {RANGE_KEYS.map((key) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => applyRange(key)}
+                className={`h-10 rounded-full px-3.5 text-sm font-medium transition ${
+                  rangeKey === key
+                    ? "bg-indigo-600 text-white shadow-sm"
+                    : "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                }`}
+              >
+                {t.rangePresets[key]}
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{t.startDate}</label>
+          <Input
+            type="date"
+            className="h-10 w-40"
+            value={from}
+            onChange={(e) => {
+              setRangeKey("");
+              setFrom(e.target.value);
+            }}
+          />
+        </div>
+        <div>
+          <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">{t.endDate}</label>
+          <Input
+            type="date"
+            className="h-10 w-40"
+            value={to}
+            onChange={(e) => {
+              setRangeKey("");
+              setTo(e.target.value);
+            }}
+          />
+        </div>
       </div>
 
       <div className="no-print grid gap-4 md:grid-cols-3">
@@ -239,7 +312,7 @@ export default function ReportPage() {
           <PaginatedReportPreview
             loading={loading}
             report={reportMeta}
-            rows={previewRows}
+            rows={printRows}
             paperSize={paperSize}
             orientation={orientation}
           />

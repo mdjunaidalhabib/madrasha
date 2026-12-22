@@ -101,6 +101,11 @@ export const getPrintableConfig = (report: ReportMenuItem): PrintableConfig => {
     return { kind: "table", hasHeading: true, hasFooter: false, getGroupKey: noGrouping };
   }
 
+  if (printable === "account-register") {
+    // Own footer (totals row + summary + signatures) on the last page only.
+    return { kind: "table", hasHeading: true, hasFooter: true, getGroupKey: noGrouping };
+  }
+
   if (printable === "teacher-list" || printable === "teacher-phone-list") {
     return { kind: "table", hasHeading: true, hasFooter: false, getGroupKey: noGrouping };
   }

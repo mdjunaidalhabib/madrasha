@@ -39,6 +39,8 @@ import {
 import {
   getTeacherListReport,
   getTeacherPhoneReport,
+  getTeacherIdCardsReport,
+  getStaffIdCardsReport,
 } from "./controllers/teacher-report.controller";
 
 const router = Router();
@@ -94,6 +96,8 @@ router.get("/student/transfer-letters", studentAccess, getStudentTransferLetters
 
 router.get("/teacher/list", teacherAccess, getTeacherListReport);
 router.get("/teacher/phones", teacherAccess, getTeacherPhoneReport);
+router.get("/teacher/id-cards", teacherAccess, getTeacherIdCardsReport);
+router.get("/staff/id-cards", teacherAccess, getStaffIdCardsReport);
 
 // Server-side PDF export (Playwright) - see report-export.service.ts for why
 // this replaced the old client-side html2canvas rendering. `reports.read`

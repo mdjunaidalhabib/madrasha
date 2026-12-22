@@ -171,8 +171,8 @@ export interface MyPlanData {
 export interface IdCardBackData {
   issue_date: string | null;
   expiry_date: string | null;
-  principal_title: string | null;
-  principal_signature: string | null;
+  /** পিছনের পাতায় প্রতিষ্ঠান প্রধানের স্বাক্ষর দেখাবে কি না (ছবি ও পদবি ব্র্যান্ডিং সেটিং থেকে)। */
+  show_signature: boolean;
   lost_return_text: string | null;
   /** ডিফল্ট পিছনের ডিজাইনের id (বিল্ট-ইন, ঋণাত্মক) - null = "সাধারণ পিছন"। রিপোর্টের "পিছনের পাতা" ড্রপডাউন এটা দিয়েই শুরু হয়। */
   default_design_id: number | null;

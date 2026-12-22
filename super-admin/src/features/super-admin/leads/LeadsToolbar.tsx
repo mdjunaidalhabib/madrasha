@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Search, Flame, CalendarClock, X, LayoutList, Columns3 } from "lucide-react";
-import { type PersonRef, leadSources, leadStatuses, pick, sourceLabels, statusLabels } from "./lead.types";
+import { type LeadStatus, type PersonRef, districtOptions, leadSources, leadStatuses, pick, sourceLabels, stageOptions, statusLabels } from "./lead.types";
 import { type LeadFilters, type LeadSort } from "./useLeads";
 import { field } from "./LeadModal";
 
@@ -28,9 +28,9 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
   }, [draft]);
 
   const board = filters.view === "board";
-  const active = !!(filters.search || filters.assigned || filters.source || filters.hot || (!board && (filters.status || filters.due || filters.sort !== "newest")));
+  const active = !!(filters.search || filters.assigned || filters.source || filters.district || filters.hot || (!board && (filters.status || filters.due || filters.sort !== "newest")));
 
-  return <div className="space-y-3 p-5">
+  return <div className="space-y-3 p-4 sm:p-5">
     <div className="flex flex-col gap-3 lg:flex-row">
       <form role="search" onSubmit={(e) => { e.preventDefault(); update({ search: draft.trim() }); }} className="relative min-w-0 flex-1">
         <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -42,10 +42,10 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
         {active && <button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 hover:text-rose-600"><X size={15} />{say("ফিল্টার মুছুন", "Clear")}</button>}
       </div>
     </div>
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
       {!board && <select aria-label={say("ধাপ ফিল্টার", "Filter by stage")} value={filters.status} onChange={(e) => update({ status: e.target.value, due: null })} className={field}>
         <option value="">{say("সব ধাপ", "All stages")}</option>
-        {leadStatuses.map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
+        {stageOptions((leadStatuses as readonly string[]).includes(filters.status) ? filters.status as LeadStatus : "NEW").map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
       </select>}
       <select aria-label={say("দায়িত্বপ্রাপ্ত ফিল্টার", "Filter by owner")} value={filters.assigned} onChange={(e) => update({ assigned: e.target.value })} className={field}>
         <option value="">{say("সবাই", "Everyone")}</option>
@@ -56,6 +56,10 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
       <select aria-label={say("উৎস ফিল্টার", "Filter by source")} value={filters.source} onChange={(e) => update({ source: e.target.value })} className={field}>
         <option value="">{say("সব উৎস", "All sources")}</option>
         {leadSources.map((s) => <option key={s} value={s}>{pick(sourceLabels[s], bn)}</option>)}
+      </select>
+      <select aria-label={say("জেলা ফিল্টার", "Filter by district")} value={filters.district} onChange={(e) => update({ district: e.target.value })} className={field}>
+        <option value="">{say("সব জেলা", "All districts")}</option>
+        {districtOptions.map((d) => <option key={d.id} value={d.bn_name}>{bn ? d.bn_name : d.name}</option>)}
       </select>
       {!board && <select aria-label={say("সাজানো", "Sort")} value={filters.sort} onChange={(e) => update({ sort: e.target.value as LeadSort })} className={field}>
         <option value="newest">{say("নতুন আগে", "Newest first")}</option>

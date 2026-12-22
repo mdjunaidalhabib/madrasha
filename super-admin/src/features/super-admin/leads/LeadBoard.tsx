@@ -1,21 +1,22 @@
 import { useState, type DragEvent } from "react";
-import { CalendarClock, Phone, GripVertical } from "lucide-react";
-import { type Lead, type LeadBoardData, type LeadStatus, formatNumber, isFollowUpOverdue, leadStatuses, pick, relativeTime, statusAccent, statusLabels } from "./lead.types";
+import { CalendarClock, GripVertical } from "lucide-react";
+import { type Lead, type LeadBoardData, type LeadStatus, activeLeadStatuses, formatNumber, isFollowUpOverdue, leadStatuses, pick, relativeTime, stageOptions, statusAccent, statusLabels } from "./lead.types";
+import { ContactButtons } from "./LeadTable";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
 
 const DRAG_TYPE = "application/x-lead-id";
 
 export function BoardSkeleton() {
   return <div role="status" aria-label="Loading" className="flex gap-4 overflow-x-auto p-5">
-    {leadStatuses.map((s) => <div key={s} className="w-72 shrink-0 animate-pulse space-y-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/50">
+    {activeLeadStatuses.map((s) => <div key={s} className="w-72 shrink-0 animate-pulse space-y-3 rounded-2xl bg-slate-50 p-3 dark:bg-slate-800/50">
       <div className="h-4 w-28 rounded bg-slate-200 dark:bg-slate-700" />
       {[0, 1, 2].map((i) => <div key={i} className="h-24 rounded-xl bg-white dark:bg-slate-800" />)}
     </div>)}
   </div>;
 }
 
-function LeadCard({ lead, bn, now, onOpen, onMove, dragging, setDragging }: {
-  lead: Lead; bn: boolean; now: number; onOpen: () => void; onMove: (to: LeadStatus) => void; dragging: boolean; setDragging: (id: number | null) => void;
+function LeadCard({ lead, bn, now, onOpen, onMove, onContact, dragging, setDragging }: {
+  lead: Lead; bn: boolean; now: number; onOpen: () => void; onMove: (to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; dragging: boolean; setDragging: (id: number | null) => void;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const overdue = isFollowUpOverdue(lead, now);
@@ -32,7 +33,8 @@ function LeadCard({ lead, bn, now, onOpen, onMove, dragging, setDragging }: {
       {lead.assignedTo && <span title={lead.assignedTo.name}><Avatar name={lead.assignedTo.name} /></span>}
     </div>
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-      <a href={`tel:${lead.phone}`} className="inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600 dark:text-indigo-300"><Phone size={11} />{lead.phone}</a>
+      <span className="text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300">{lead.phone}</span>
+      <ContactButtons lead={lead} bn={bn} onContact={onContact} size="sm" />
       <AgeChip date={lead.createdAt} bn={bn} now={now} />
     </div>
     <div className="mt-2"><LeadFlags lead={lead} bn={bn} now={now} /></div>
@@ -41,14 +43,14 @@ function LeadCard({ lead, bn, now, onOpen, onMove, dragging, setDragging }: {
     <label className="mt-2 block">
       <span className="sr-only">{say("ধাপ পরিবর্তন", "Change stage")}</span>
       <select value={lead.status} onChange={(e) => onMove(e.target.value as LeadStatus)} className="w-full rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] text-slate-600 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
-        {leadStatuses.map((s) => <option key={s} value={s}>{say("ধাপ: ", "Stage: ")}{pick(statusLabels[s], bn)}</option>)}
+        {stageOptions(lead.status).map((s) => <option key={s} value={s}>{say("ধাপ: ", "Stage: ")}{pick(statusLabels[s], bn)}</option>)}
       </select>
     </label>
   </li>;
 }
 
-export default function LeadBoard({ board, bn, onOpen, onMove }: {
-  board: LeadBoardData; bn: boolean; onOpen: (lead: Lead) => void; onMove: (lead: Lead, to: LeadStatus) => void;
+export default function LeadBoard({ board, bn, onOpen, onMove, onContact }: {
+  board: LeadBoardData; bn: boolean; onOpen: (lead: Lead) => void; onMove: (lead: Lead, to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const now = useNow();
@@ -66,21 +68,23 @@ export default function LeadBoard({ board, bn, onOpen, onMove }: {
     if (lead && lead.status !== to) onMove(lead, to);
   };
 
-  return <div className="flex snap-x gap-4 overflow-x-auto p-5 pb-6">
-    {leadStatuses.map((status) => {
+  // Retired stages (DEMO_SCHEDULED) only get a column while old leads still sit there.
+  const columns = leadStatuses.filter((s) => (activeLeadStatuses as readonly LeadStatus[]).includes(s) || (board.counts[s] ?? board.data[s].length) > 0);
+  return <div className="flex snap-x snap-mandatory gap-3 overflow-x-auto p-4 pb-6 sm:gap-4 sm:p-5">
+    {columns.map((status) => {
       const cards = board.data[status];
       const count = board.counts[status] ?? cards.length;
       return <section key={status} aria-label={pick(statusLabels[status], bn)}
         onDragOver={(e) => { if (dragging !== null) { e.preventDefault(); e.dataTransfer.dropEffect = "move"; if (over !== status) setOver(status); } }}
         onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setOver(null); }}
         onDrop={(e) => drop(e, status)}
-        className={`flex w-72 shrink-0 snap-start flex-col rounded-2xl border bg-slate-50 transition dark:bg-slate-800/40 ${over === status ? "border-indigo-400 ring-2 ring-indigo-400/30" : "border-slate-200 dark:border-slate-700"}`}>
+        className={`flex w-[85vw] max-w-72 shrink-0 snap-start flex-col sm:w-72 rounded-2xl border bg-slate-50 transition dark:bg-slate-800/40 ${over === status ? "border-indigo-400 ring-2 ring-indigo-400/30" : "border-slate-200 dark:border-slate-700"}`}>
         <header className="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-slate-700">
           <h3 className="flex items-center gap-2 text-sm font-bold text-slate-800 dark:text-white"><span aria-hidden="true" className={`h-2.5 w-2.5 rounded-full ${statusAccent[status]}`} />{pick(statusLabels[status], bn)}</h3>
           <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">{formatNumber(count, bn)}</span>
         </header>
         <ul className="flex min-h-[8rem] flex-1 flex-col gap-2.5 overflow-y-auto p-3 lg:max-h-[65vh]">
-          {cards.map((lead) => <LeadCard key={lead.id} lead={lead} bn={bn} now={now} dragging={dragging === lead.id} setDragging={setDragging} onOpen={() => onOpen(lead)} onMove={(to) => onMove(lead, to)} />)}
+          {cards.map((lead) => <LeadCard key={lead.id} lead={lead} bn={bn} now={now} dragging={dragging === lead.id} setDragging={setDragging} onOpen={() => onOpen(lead)} onMove={(to) => onMove(lead, to)} onContact={onContact} />)}
           {!cards.length && <li className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 dark:border-slate-700">{say("এখানে টেনে আনুন", "Drop leads here")}</li>}
         </ul>
         {count > cards.length && <p className="border-t border-slate-200 px-3 py-2 text-center text-[11px] text-slate-500 dark:border-slate-700">{say(`আরও ${formatNumber(count - cards.length, bn)}টি — টেবিল ভিউতে দেখুন`, `${formatNumber(count - cards.length, bn)} more — see table view`)}</p>}

@@ -68,7 +68,6 @@ import {
   MAX_BRAND_FOOTER_TEXT_LENGTH,
   MARKSHEET_FIELD_KEYS,
   ADMIT_CARD_FIELD_KEYS,
-  MAX_ID_CARD_BACK_TITLE_LENGTH,
   MAX_ID_CARD_BACK_LOST_TEXT_LENGTH,
 } from "./settings.constants";
 import { linkName } from "../../shared/utils/tenant-name.util";
@@ -691,8 +690,7 @@ const ISO_DATE_RE =/^d{4}-d{2}-d{2}$/;
 const EMPTY_ID_CARD_BACK: IdCardBackData = {
   issue_date: null,
   expiry_date: null,
-  principal_title: null,
-  principal_signature: null,
+  show_signature: true,
   lost_return_text: null,
   default_design_id: null,
 };
@@ -1029,14 +1027,19 @@ export class SettingsService {
     const madrasa = await this.repository.findIdCardBack(madrasaId);
     if (!madrasa) throw new NotFoundError(t({ bn: "প্রতিষ্ঠান পাওয়া যায়নি", en: "Institution not found" }));
 
+    // শুধু জানা key - পুরোনো principal_title/principal_signature (এখন ব্র্যান্ডিং থেকে আসে) বাদ।
+    const stored = (madrasa.idCardBackSettings as Partial<IdCardBackData> | null) || {};
     return {
-      ...EMPTY_ID_CARD_BACK,
-      ...((madrasa.idCardBackSettings as Partial<IdCardBackData> | null) || {}),
+      issue_date: stored.issue_date ?? null,
+      expiry_date: stored.expiry_date ?? null,
+      show_signature: stored.show_signature !== false,
+      lost_return_text: stored.lost_return_text ?? null,
+      default_design_id: stored.default_design_id ?? null,
     };
   }
 
   async updateIdCardBack(madrasaId: number, body: UpdateIdCardBackRequestDto) {
-    const { issue_date, expiry_date, principal_title, principal_signature, lost_return_text, default_design_id } = body;
+    const { issue_date, expiry_date, show_signature, lost_return_text, default_design_id } = body;
 
     for (const [label, value] of [
       ["issue_date", issue_date],
@@ -1046,14 +1049,11 @@ export class SettingsService {
         throw new BadRequestError(t({ bn: `${label} সঠিক নয় (প্রত্যাশিত YYYY-MM-DD)`, en: `Invalid ${label} (expected YYYY-MM-DD)` }));
       }
     }
-    if (principal_title !== undefined && !isValidTextValue(principal_title, MAX_ID_CARD_BACK_TITLE_LENGTH)) {
-      throw new BadRequestError(t({ bn: "প্রধানের পদবি সঠিক নয়", en: "Invalid principal_title" }));
+    if (show_signature !== undefined && typeof show_signature !== "boolean") {
+      throw new BadRequestError(t({ bn: "স্বাক্ষর চালু/বন্ধের মান সঠিক নয়", en: "Invalid show_signature" }));
     }
     if (lost_return_text !== undefined && !isValidTextValue(lost_return_text, MAX_ID_CARD_BACK_LOST_TEXT_LENGTH)) {
       throw new BadRequestError(t({ bn: "হারানো কার্ড ফেরতের লেখা সঠিক নয়", en: "Invalid lost_return_text" }));
-    }
-    if (principal_signature !== undefined && !storageProvider.isValidImage(principal_signature)) {
-      throw new BadRequestError(t({ bn: "প্রধানের স্বাক্ষরের ছবি সঠিক নয়", en: "Invalid image for principal_signature" }));
     }
     if (default_design_id !== undefined && default_design_id !== null && !Number.isInteger(default_design_id)) {
       throw new BadRequestError(t({ bn: "ডিফল্ট ডিজাইন সঠিক নয়", en: "Invalid default_design_id" }));
@@ -1064,15 +1064,9 @@ export class SettingsService {
       ...current,
       ...(issue_date !== undefined ? { issue_date } : {}),
       ...(expiry_date !== undefined ? { expiry_date } : {}),
-      ...(principal_title !== undefined ? { principal_title } : {}),
+      ...(show_signature !== undefined ? { show_signature } : {}),
       ...(lost_return_text !== undefined ? { lost_return_text } : {}),
       ...(default_design_id !== undefined ? { default_design_id } : {}),
-      ...(principal_signature !== undefined
-        ? {
-            principal_signature:
-              principal_signature === null ? null : storageProvider.persistImage(principal_signature),
-          }
-        : {}),
     };
 
     if (next.issue_date && next.expiry_date && next.expiry_date < next.issue_date) {

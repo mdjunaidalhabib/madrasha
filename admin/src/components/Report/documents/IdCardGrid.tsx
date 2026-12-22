@@ -1,7 +1,11 @@
 import { useDocumentLayout, useBrandedRows, useBackLayout } from "./engine/useDocumentLayout";
 import { useIdCardBackRows } from "./engine/useIdCardBackRows";
+import { useIdCardPersonRows } from "./engine/useIdCardPersonRows";
 import { useSelectedTemplateOverrideStore } from "../../../store/selectedTemplateOverrideStore";
 import { DEFAULT_ID_CARD_BACK_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
+import { ID_CARD_SIGNATURE_TAG } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/idCardDesigns";
+import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
+import { useIdCardBackStore } from "../../../store/idCardBackStore";
 import { CardSheet } from "./engine/CardSheet";
 import { useBrandingStore } from "../../../store/brandingStore";
 
@@ -47,10 +51,14 @@ const IdCardGrid = ({ rows, templateId, cardsPerSheet, backOnly }: IdCardGridPro
   //  - আইডি কার্ড ব্যাক রিপোর্ট: "দুই পাশ" বাছলে সামনের ডিজাইনের নিচে chosenBack
   const pairLayout = useBackLayout(!backOnly && singleMode ? pairBackId : null);
   const backWithFrontActive = !!backOnly && singleMode && backWithFront;
-  const brandedRows = useIdCardBackRows(useBrandedRows(rows), !!(chosenBack || pairLayout));
+  const brandedRows = useIdCardBackRows(useBrandedRows(useIdCardPersonRows(rows)), !!(chosenBack || pairLayout));
+  // "কার্ড সেটিং"-এ স্বাক্ষর বন্ধ: স্বাক্ষরের ছবি, রেখা ও পদবি - পুরো দলটাই কার্ড থেকে বাদ।
+  const showSignature = useIdCardBackStore((s) => s.settings?.show_signature) !== false;
+  const withSignature = (l: DocumentLayout | null) =>
+    !l || showSignature ? l : { ...l, layers: l.layers.filter((layer) => layer.tag !== ID_CARD_SIGNATURE_TAG) };
   // backOnly: শুধু পিছন হলে পিছনের ডিজাইনই কার্ড; দুই পাশ হলে সামনে + পিছন।
-  const layout = backOnly && !backWithFrontActive ? chosenBack : frontLayout;
-  const secondLayout = backWithFrontActive ? chosenBack : pairLayout;
+  const layout = withSignature(backOnly && !backWithFrontActive ? chosenBack : frontLayout);
+  const secondLayout = withSignature(backWithFrontActive ? chosenBack : pairLayout);
 
   const branding = useBrandingStore((s) => s.branding);
   // "লেটারহেড" মোডে কাগজ আগেই ছাপানো - কোনো ওয়াটারমার্ক নয় (প্রবেশপত্রের মতোই)।

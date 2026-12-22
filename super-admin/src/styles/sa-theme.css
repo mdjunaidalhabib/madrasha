@@ -15,8 +15,10 @@
     radial-gradient(50rem 20rem at -10% 0%, rgb(99 102 241 / 0.06), transparent 70%);
 }
 
-/* Route content fades in instead of popping. */
-.sa-main > div > * { animation: sa-page-in 260ms cubic-bezier(.2,.7,.2,1) both; }
+/* Route content fades in instead of popping. Fill "backwards", not "both":
+   a transform kept after the animation makes the page a containing block, so
+   position:fixed drawers/modals inside it get trapped in the page (mobile). */
+.sa-main > div > * { animation: sa-page-in 260ms cubic-bezier(.2,.7,.2,1) backwards; }
 @keyframes sa-page-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }

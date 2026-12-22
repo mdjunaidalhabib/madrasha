@@ -5,6 +5,7 @@ import { env } from "../../shared/config/env";
 import { logger } from "../../shared/logger/logger";
 import { attendanceDeviceIngestService } from "../attendance-device/attendance-device-ingest.service";
 import { attendanceDevicePeopleRepository, PersonRef } from "../attendance-device/attendance-device-people.repository";
+import { attendanceDevicePeopleService } from "../attendance-device/attendance-device-people.service";
 import { attendanceDeviceRepository } from "../attendance-device/attendance-device.repository";
 import { generateDeviceKey, hashDeviceKey } from "../attendance-device/device-secret.util";
 import { dateOnly, localDateString, parseIsoWithOffset } from "../attendance-device/time.util";
@@ -92,7 +93,12 @@ class AttendanceQrService {
     };
     if (!person.eligible) return { result: "inactive" as ScanResult, person: card };
 
-    const map = await attendanceDevicePeopleRepository.findMapByPerson(madrasaId, ref);
+    // A signed ID-card QR is proof enough: give an unmapped (but active) person a system PIN
+    // on first scan instead of rejecting them, so freshly printed cards work immediately.
+    const map = await attendanceDevicePeopleService.ensureMap(madrasaId, ref).catch((err) => {
+      logger.warn("QR scan: PIN auto-assign failed", { madrasaId, type: ref.type, id: ref.id, err: String(err) });
+      return null;
+    });
     if (!map) return { result: "not_enrolled" as ScanResult, person: card };
 
     const punchedAt = dto.scanned_at ? parseIsoWithOffset(dto.scanned_at) : new Date();

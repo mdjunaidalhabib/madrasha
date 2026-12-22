@@ -1,5 +1,17 @@
+import { districts } from "@madrasha/shared-ui/src/data/bdGeo";
+
 export const leadStatuses = ["NEW", "CONTACTED", "DEMO_SCHEDULED", "CONVERTED", "LOST"] as const;
 export type LeadStatus = typeof leadStatuses[number];
+/**
+ * Stages offered in pickers/board. DEMO_SCHEDULED is retired (the demo login is
+ * emailed automatically) but stays in the enum so older leads still display.
+ */
+export const activeLeadStatuses = ["NEW", "CONTACTED", "CONVERTED", "LOST"] as const satisfies readonly LeadStatus[];
+/** Picker options for a lead: the active stages, plus its current one if retired. */
+export const stageOptions = (current: LeadStatus): readonly LeadStatus[] =>
+  (activeLeadStatuses as readonly LeadStatus[]).includes(current) ? activeLeadStatuses : [current, ...activeLeadStatuses];
+/** One-click "next stage" target; none for closed leads. */
+export const nextStage: Partial<Record<LeadStatus, LeadStatus>> = { NEW: "CONTACTED", CONTACTED: "CONVERTED", DEMO_SCHEDULED: "CONVERTED" };
 
 export const leadLostReasons = ["PRICE", "COMPETITOR", "UNREACHABLE", "NOT_NOW", "NO_NEED", "OTHER"] as const;
 export type LeadLostReason = typeof leadLostReasons[number];
@@ -23,7 +35,10 @@ export type Lead = {
   /** Where the demo details go (public form). Null for older / hand-added leads. */
   email: string | null;
   institution: string; institutionType: string;
-  studentCount: string | null; message: string | null; status: LeadStatus;
+  studentCount: string | null;
+  /** Bangla district name from the demo form ("ঢাকা"); null when not given. */
+  district: string | null;
+  message: string | null; status: LeadStatus;
   /** Legacy free-text notes, read-only now (shown once in the timeline). */
   notes: string | null; followUpAt: string | null;
   utmSource: string | null; utmMedium: string | null; utmCampaign: string | null;
@@ -111,6 +126,11 @@ export const institutionTypeLabel = (type: string, bn: boolean) =>
   (institutionTypeLabels as Record<string, Pair>)[type]?.[bn ? 0 : 1] ?? type;
 
 export const pick = (pair: Pair, bn: boolean) => pair[bn ? 0 : 1];
+
+/** 64 districts, Bangla A→Z. Leads store the Bangla name. */
+export const districtOptions = [...districts].sort((a, b) => a.bn_name.localeCompare(b.bn_name, "bn"));
+export const districtLabel = (value: string | null | undefined, bn: boolean) =>
+  !value ? "" : bn ? value : districts.find((d) => d.bn_name === value)?.name ?? value;
 
 export const leadDate = (date: string, bn: boolean) => new Intl.DateTimeFormat(bn ? "bn-BD" : "en-GB", { timeZone: "Asia/Dhaka", dateStyle: "medium", timeStyle: "short" }).format(new Date(date));
 

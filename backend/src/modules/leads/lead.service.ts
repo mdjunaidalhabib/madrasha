@@ -69,6 +69,7 @@ export function toLeadJson(lead: LeadRecord) {
     institution: lead.institution,
     institutionType: lead.institutionType,
     studentCount: lead.studentCount,
+    district: lead.district,
     message: lead.message,
     status: lead.status,
     notes: lead.notes,
@@ -127,11 +128,12 @@ export async function buildLeadWhere(filters: Partial<LeadFilters>, currentAdmin
   if (filters.status) and.push({ status: filters.status });
   if (filters.due) and.push({ followUpAt: { lte: new Date() }, status: { notIn: [...closedLeadStatuses] } });
   if (filters.source) and.push({ source: filters.source });
+  if (filters.district) and.push({ district: filters.district });
   if (filters.assigned === "me") and.push({ assignedToId: currentAdminId });
   else if (filters.assigned === "none") and.push({ assignedToId: null });
   else if (filters.assigned) and.push({ assignedToId: Number(filters.assigned) });
   if (filters.search) {
-    const fields = ["name", "phone", "email", "institution", "utmCampaign", "utmSource"] as const;
+    const fields = ["name", "phone", "email", "institution", "district", "utmCampaign", "utmSource"] as const;
     const or: Prisma.PlatformLeadWhereInput[] = fields.map((field) => ({ [field]: { contains: filters.search, mode: "insensitive" } }));
     const phone = normalizeLeadPhone(filters.search);
     if (phone && phone !== filters.search && /^\d+$/.test(phone)) or.push({ phone: { contains: phone } });
@@ -205,6 +207,7 @@ export async function submitPublicLead(data: PublicLeadInput, now = new Date()):
         lastEnquiryAt: now,
         // Keep the newest address the visitor gave for sending the demo.
         email: data.email,
+        ...(data.district ? { district: data.district } : {}),
         ...(reopened ? { status: "NEW", lostReason: null, lostNote: null } : {}),
       },
     });

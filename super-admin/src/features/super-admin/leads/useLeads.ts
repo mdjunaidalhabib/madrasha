@@ -13,7 +13,7 @@ export type LeadView = "table" | "board";
 
 export type LeadFilters = {
   search: string; status: string; due: boolean; page: number; assigned: string;
-  source: string; hot: boolean; sort: LeadSort; view: LeadView;
+  source: string; district: string; hot: boolean; sort: LeadSort; view: LeadView;
 };
 
 /** All filters live in the URL so links/back button/refresh keep the view. */
@@ -28,6 +28,7 @@ export function useLeadFilters() {
       page: Math.max(1, Number(params.get("page")) || 1),
       assigned: params.get("assigned") || "",
       source: params.get("source") || "",
+      district: params.get("district") || "",
       hot: params.get("hot") === "true",
       sort: sort === "followup" || sort === "lastEnquiry" ? sort : "newest",
       view: params.get("view") === "board" ? "board" : "table",
@@ -64,6 +65,7 @@ export function filterParams(f: LeadFilters, mode: "list" | "board" | "export") 
   if (f.search) p.search = f.search;
   if (f.assigned) p.assigned = f.assigned;
   if (f.source) p.source = f.source;
+  if (f.district) p.district = f.district;
   if (f.hot) p.hot = true;
   if (mode !== "board") {
     if (f.status) p.status = f.status;
@@ -92,7 +94,10 @@ export function useLeadList(filters: LeadFilters, refresh: number, enabled: bool
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [key, refresh, retry, enabled]);
-  return { ...state, loading, error, reload: () => setRetry((v) => v + 1) };
+  /** Optimistic in-place row edit (stage change from the table). */
+  const patchRow = useCallback((id: number, change: Partial<Lead>) =>
+    setState((s) => ({ ...s, rows: s.rows.map((r) => r.id === id ? { ...r, ...change } : r) })), []);
+  return { ...state, loading, error, patchRow, reload: () => setRetry((v) => v + 1) };
 }
 
 const emptyBoard = (): LeadBoardData => ({

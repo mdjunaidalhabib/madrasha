@@ -90,8 +90,8 @@ export interface UpdateBookLabelDesignRequestDto {
 export interface UpdateIdCardBackRequestDto {
   issue_date?: string | null;
   expiry_date?: string | null;
-  principal_title?: string | null;
-  principal_signature?: string | null;
+  /** পিছনের পাতায় প্রতিষ্ঠান প্রধানের স্বাক্ষর (ছবি ও পদবি - ব্র্যান্ডিং সেটিং থেকে) দেখাবে কি না। */
+  show_signature?: boolean;
   lost_return_text?: string | null;
   default_design_id?: number | null;
 }

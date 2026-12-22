@@ -271,6 +271,8 @@ export const invoiceApi = {
       payment_method_setting_id?: number;
       note?: string;
       paid_at?: string;
+      /** এক আদায়ের সব পেমেন্টে একই রশিদ নং (প্রথম পেমেন্টের FR- নম্বর)। */
+      receipt_no?: string;
     },
   ) => api.post(`/invoices/${invoiceId}/pay`, payload),
 

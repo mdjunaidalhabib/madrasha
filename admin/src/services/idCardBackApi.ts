@@ -4,8 +4,8 @@ import api, { cachedGet } from "./api";
 export type IdCardBackSettings = {
   issue_date: string | null;
   expiry_date: string | null;
-  principal_title: string | null;
-  principal_signature: string | null;
+  /** পিছনের পাতায় প্রতিষ্ঠান প্রধানের স্বাক্ষর দেখাবে কি না - ছবি ও পদবি ব্র্যান্ডিং সেটিং থেকে আসে। */
+  show_signature: boolean;
   lost_return_text: string | null;
   /** ডিফল্ট পিছনের ডিজাইনের id (বিল্ট-ইন, ঋণাত্মক); null = "সাধারণ পিছন"। */
   default_design_id: number | null;
@@ -14,8 +14,7 @@ export type IdCardBackSettings = {
 export const EMPTY_ID_CARD_BACK: IdCardBackSettings = {
   issue_date: null,
   expiry_date: null,
-  principal_title: null,
-  principal_signature: null,
+  show_signature: true,
   lost_return_text: null,
   default_design_id: null,
 };

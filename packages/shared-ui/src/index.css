@@ -1680,6 +1680,45 @@ html[data-print-size][data-print-orientation] .print-page-preview.report-own-mar
     position: static !important;
   }
 
+  /* রশিদ/ভাউচার/ইনভয়েস (ReceiptLayout): মডালের ভেতরে থাকে - মডাল প্যানেলের transform
+     (অ্যানিমেশন) ও max-height/overflow স্ক্রল-বক্স না সরালে রশিদ পাতার মাঝখানে বসে আর
+     নিচে কেটে যায়। তাই রিপোর্ট পাতার মতোই আশপাশের সব UI সরিয়ে পূর্বপুরুষদের সাধারণ
+     flow-তে আনা হয়; @page margin 0 (ব্রাউজারের হেডার/ফুটার আসে না), মার্জিন রশিদের প্যাডিং। */
+  body:has(.print-receipt) *:not(.print-receipt):not(.print-receipt *):not(:has(.print-receipt)) {
+    display: none !important;
+  }
+
+  body:has(.print-receipt),
+  body:has(.print-receipt) *:has(.print-receipt) {
+    display: block !important;
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    overflow: visible !important;
+    transform: none !important;
+    animation: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    background: white !important;
+  }
+
+  .print-area.print-receipt {
+    position: relative !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    padding: 9mm 10mm !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    break-inside: auto;
+  }
+
   .print-preview-wrap {
     display: block !important;
     margin: 0 !important;

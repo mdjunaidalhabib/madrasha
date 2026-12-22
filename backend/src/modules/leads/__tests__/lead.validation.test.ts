@@ -9,6 +9,14 @@ describe("lead input validation", () => {
   it.each(["0", "-1", "1.5", "10000000", "oops"])("rejects invalid exact student counts: %s", (studentCount) => {
     expect(createLeadSchema.safeParse({ ...valid, studentCount }).success).toBe(false);
   });
+  it("keeps an optional district; an empty pick means none", () => {
+    expect(createLeadSchema.parse({ ...valid, district: " ঢাকা " }).district).toBe("ঢাকা");
+    expect(createLeadSchema.parse({ ...valid, district: "" }).district).toBeUndefined();
+    expect(createLeadSchema.parse(valid).district).toBeUndefined();
+    expect(createLeadSchema.safeParse({ ...valid, district: "x".repeat(61) }).success).toBe(false);
+    expect(leadListQuerySchema.parse({ district: "সিলেট" }).district).toBe("সিলেট");
+    expect(leadListQuerySchema.parse({ district: "" }).district).toBeUndefined();
+  });
   it.each(["01712345678", "+880 1712-345678", "008801712345678", "০১৭১২৩৪৫৬৭৮"])("normalizes Bangladesh mobile format %s", (phone) => {
     expect(createLeadSchema.parse({ ...valid, phone }).phone).toBe("01712345678");
   });

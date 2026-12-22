@@ -130,7 +130,10 @@ export const getReport = asyncHandler(async (req: Request, res: Response) => {
   const type = String(req.query.type || "monthly");
   const groupBy = String(req.query.groupBy || "period");
 
-  const rows = await accountService.getReport(madrasa_id, type, groupBy);
+  const rows = await accountService.getReport(madrasa_id, type, groupBy, {
+    from: req.query.from ? String(req.query.from) : undefined,
+    to: req.query.to ? String(req.query.to) : undefined,
+  });
   res.json(rows);
 });
 

@@ -82,6 +82,10 @@ export interface RecordPaymentRequestDto {
   /// Backdate the payment (e.g. cash collected yesterday, entered today).
   /// Defaults to now when omitted.
   paid_at?: string;
+  /// Receipt number shared by every payment of one collection (the first
+  /// payment's "FR-000123"), so all their ledger entries carry the same
+  /// number as the printed receipt. Omitted = FR-<this payment's own id>.
+  receipt_no?: string;
 }
 
 /// পরীক্ষার ফি একসাথে গ্রহণ - pays the full remaining due of every listed

@@ -40,4 +40,6 @@ export const fillTemplate = (body: string, lead: Pick<Lead, "name" | "institutio
 /** wa.me expects the full international number without "+". */
 export const whatsappUrl = (phone: string, text: string) =>
   `https://wa.me/88${phone.replace(/^\+?88/, "")}?text=${encodeURIComponent(text)}`;
+/** Opens a plain WhatsApp chat with the lead (no prefilled text). */
+export const whatsappChatUrl = (phone: string) => `https://wa.me/88${phone.replace(/^\+?88/, "")}`;
 export const smsUrl = (phone: string, text: string) => `sms:${phone}?body=${encodeURIComponent(text)}`;

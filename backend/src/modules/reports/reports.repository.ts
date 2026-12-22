@@ -205,6 +205,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY ${classOrderSql("d.id", "c.id")}, s.roll ASC NULLS LAST, s.name_bn ASC
@@ -358,6 +359,7 @@ export class ReportsRepository {
         AND m.book_id = b.id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         AND rm.status = 'PUBLISHED'
         ${conditions.join("\n        ")}
@@ -456,6 +458,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         AND rm.status = 'PUBLISHED'
         ${conditions.join("\n        ")}
@@ -597,6 +600,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY ${classOrderSql("d.id", "c.id")}, s.roll ASC NULLS LAST, s.name_bn ASC
@@ -626,6 +630,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY ${classOrderSql("d.id", "c.id")}, s.roll ASC NULLS LAST, s.name_bn ASC
@@ -691,6 +696,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         AND rm.status = 'PUBLISHED'
         AND rm.exam_id = e.id
@@ -779,6 +785,7 @@ export class ReportsRepository {
         AND b.class_id = s.class_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions.join("\n        ")}
       GROUP BY
@@ -886,6 +893,7 @@ export class ReportsRepository {
         AND m.book_id = b.id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions.join("\n        ")}
       GROUP BY
@@ -1250,6 +1258,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = ec.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND ec.status != 'CANCELLED'
         ${conditions.join("\n        ")}
       ORDER BY ${classOrderSql("d.id", "c.id")}, COALESCE(s.roll, 0) ASC, s.name_bn ASC
@@ -1331,6 +1340,7 @@ export class ReportsRepository {
       WHERE m.madrasa_id = $1
         AND m.is_absent = true
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND ($2::int IS NULL OR m.exam_id = $2::int)
         ${conditions.join("\n        ")}
       ORDER BY ${classOrderSql("d.id", "c.id")}, s.roll ASC NULLS LAST, ${bookSerialSql("b.id")} ASC NULLS LAST, b.id ASC
@@ -1427,6 +1437,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE a.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
       ORDER BY a.attendance_date DESC, d.id ASC, c.id ASC, s.roll ASC NULLS LAST
       `,
@@ -1460,6 +1471,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE a.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
       ORDER BY a.attendance_date DESC, a.check_in ASC NULLS LAST, s.roll ASC NULLS LAST
       `,
@@ -1570,6 +1582,7 @@ export class ReportsRepository {
         AND m.book_id = b.id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         AND rm.status = 'PUBLISHED'
         ${conditions}
@@ -1642,6 +1655,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY s.roll ASC NULLS LAST, s.id DESC
@@ -1741,6 +1755,7 @@ export class ReportsRepository {
       LEFT JOIN exam_rooms room ON room.id = cs.room_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         AND ${examCandidateParticipationSql()}
         ${conditions.join("\n        ")}
@@ -1847,6 +1862,7 @@ export class ReportsRepository {
       )
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY s.roll ASC NULLS LAST, s.id DESC
@@ -1880,6 +1896,7 @@ export class ReportsRepository {
       LEFT JOIN divisions d ON d.id = s.division_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY s.roll ASC NULLS LAST, s.id DESC
@@ -1946,6 +1963,7 @@ export class ReportsRepository {
       LEFT JOIN classes pc ON pc.id = s.previous_class_id
       WHERE s.madrasa_id = $1
         AND s.deleted_at IS NULL
+        AND s.admission_status = 'APPROVED'
         AND s.is_active = 1
         ${conditions}
       ORDER BY s.roll ASC NULLS LAST, s.id DESC
@@ -1989,6 +2007,64 @@ export class ReportsRepository {
       ORDER BY t.id DESC
       `,
       params,
+    );
+  }
+
+  /** শিক্ষকের আইডি কার্ড - সক্রিয় শিক্ষক, রেজি. নং ক্রমে। */
+  findTeacherIdCards(madrasaId: number, divisionId?: number) {
+    const params: any[] = [madrasaId];
+    let divisionCondition = "";
+    if (divisionId !== undefined) {
+      params.push(divisionId);
+      divisionCondition = `AND t.division_id = $${params.length}`;
+    }
+    return this.runQuery(
+      `
+      SELECT
+        t.id,
+        t.registration_no,
+        t.division_id,
+        t.name_bn AS name,
+        t.father_name,
+        t.phone,
+        t.designation,
+        t.department,
+        t.image,
+        t.joining_date,
+        ${divisionNameSql("d")} AS division_name
+      FROM teachers t
+      LEFT JOIN divisions d ON d.id = t.division_id
+      WHERE t.madrasa_id = $1
+        AND t.deleted_at IS NULL
+        AND COALESCE(t.is_active, 1) = 1
+        ${divisionCondition}
+      ORDER BY t.registration_no ASC, t.id ASC
+      `,
+      params,
+    );
+  }
+
+  /** স্টাফের আইডি কার্ড - সক্রিয় স্টাফ (বিভাগ নেই), রেজি. নং ক্রমে। */
+  findStaffIdCards(madrasaId: number) {
+    return this.runQuery(
+      `
+      SELECT
+        s.id,
+        s.registration_no,
+        s.name_bn AS name,
+        s.father_name,
+        s.phone,
+        s.designation,
+        s.department,
+        s.image,
+        s.joining_date
+      FROM staff s
+      WHERE s.madrasa_id = $1
+        AND s.deleted_at IS NULL
+        AND COALESCE(s.is_active, 1) = 1
+      ORDER BY s.registration_no ASC, s.id ASC
+      `,
+      [madrasaId],
     );
   }
 

@@ -65,7 +65,12 @@ const inv = (id: number, over: Partial<Inv> = {}): Inv => ({
 function build(invoices: Inv[]) {
   const store = new Map(invoices.map((i) => [i.id, { ...i }]));
   let nextPayment = 900;
-  const tx = { account: { create: vi.fn(async () => ({ id: 77 })) } };
+  const tx = {
+    account: { create: vi.fn(async () => ({ id: 77 })), update: vi.fn(async () => ({})) },
+    student: {
+      findFirst: vi.fn(async ({ where }: any) => ({ nameBn: `ছাত্র ${where.id}`, guardianPhone: "01700000000" })),
+    },
+  };
   const repository = {
     findExamForTenant: vi.fn(async (_m: number, id: number) =>
       id === EXAM ? { id: EXAM, name: "বার্ষিক পরীক্ষা", year: "2026" } : null,
@@ -85,7 +90,7 @@ function build(invoices: Inv[]) {
     findFeeStructureExamLink: vi.fn(async () => ({ examId: EXAM })),
   };
   const service = new FeeService(repository as any);
-  return { service, repository, store };
+  return { service, repository, store, tx };
 }
 
 beforeEach(() => {
@@ -115,6 +120,29 @@ describe("FeeService.recordPayment - notifyGuardian option", () => {
     expect(notificationService.triggerEvent).not.toHaveBeenCalled();
     expect(logActivity).toHaveBeenCalledTimes(1);
     expect(autoRegisterOnInvoicePaid).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("FeeService.recordPayment - ledger entry", () => {
+  it("records the student as donor and stamps the FR- receipt no", async () => {
+    const { service, tx } = build([inv(1)]);
+    const result = await service.recordPayment(1, M, 5, { amount: 300, method: "CASH" });
+    expect(result.receiptNo).toBe("FR-000900");
+    expect(tx.account.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ donorName: "ছাত্র 1001", mobile: "01700000000" }),
+      }),
+    );
+    expect(tx.account.update).toHaveBeenCalledWith({ where: { id: 77 }, data: { receiptNo: "FR-000900" } });
+  });
+
+  it("reuses a shared receipt no for the rest of one collection, ignoring malformed ones", async () => {
+    const { service, tx } = build([inv(1), inv(2)]);
+    const shared = await service.recordPayment(1, M, 5, { amount: 300, method: "CASH", receipt_no: "FR-000123" });
+    expect(shared.receiptNo).toBe("FR-000123");
+    const bogus = await service.recordPayment(2, M, 5, { amount: 300, method: "CASH", receipt_no: "'; drop" });
+    expect(bogus.receiptNo).toBe("FR-000901");
+    expect(tx.account.update).toHaveBeenLastCalledWith({ where: { id: 77 }, data: { receiptNo: "FR-000901" } });
   });
 });
 

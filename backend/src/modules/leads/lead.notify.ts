@@ -102,7 +102,7 @@ export async function deleteRecipient(id: number) {
 /* ======================= sending ======================= */
 export type AlertLead = {
   institution: string; name: string; phone: string; email?: string | null;
-  institutionType?: string | null; studentCount?: string | null; message?: string | null;
+  institutionType?: string | null; studentCount?: string | null; district?: string | null; message?: string | null;
   utmSource?: string | null; utmCampaign?: string | null; fbclid?: string | null;
   /** > 1 = an existing lead submitted the demo form again. */
   enquiryCount?: number | null;
@@ -120,7 +120,7 @@ export function leadAlertEmail(lead: AlertLead, test = false) {
   const source = lead.utmSource || (lead.fbclid ? "Facebook" : "Website");
   const rows: [string, string | null | undefined][] = [
     ["প্রতিষ্ঠান", lead.institution], ["নাম", lead.name], ["মোবাইল / WhatsApp", lead.phone], ["ইমেইল", lead.email],
-    ["ধরন", lead.institutionType], ["ছাত্রসংখ্যা", lead.studentCount],
+    ["ধরন", lead.institutionType], ["ছাত্রসংখ্যা", lead.studentCount], ["জেলা", lead.district],
     ["উৎস", source], ["ক্যাম্পেইন", lead.utmCampaign], ["বার্তা", lead.message],
   ];
   const body = rows.filter(([, v]) => v).map(([k, v]) =>

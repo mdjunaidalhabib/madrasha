@@ -1,0 +1,178 @@
+/* হিসাব বিভাগের রেজিস্টার/বিবরণী প্রিন্ট (AccountRegisterPrint)।
+   ফন্ট সাইজ .print-page-preview-এর --report-* ভেরিয়েবল থেকে আসে (কাগজ/ওরিয়েন্টেশন অনুযায়ী)। */
+
+.account-print-heading {
+  margin-bottom: 10px;
+  text-align: center;
+}
+
+.account-print-title {
+  margin: 0;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.account-print-subtitle {
+  margin: 4px 0 0;
+  font-size: var(--report-meta-font-size, 14px);
+  font-weight: 700;
+}
+
+.account-print-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 18px;
+  margin-top: 8px;
+  padding: 5px 8px;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  font-size: var(--report-meta-font-size, 14px);
+}
+
+.account-print-meta b {
+  font-weight: 700;
+}
+
+.account-print-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid #000;
+}
+
+.account-print-table th,
+.account-print-table td {
+  border: 1px solid #000;
+  padding: 5px 6px;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.account-print-table thead th {
+  background: #e8edf3;
+  font-weight: 700;
+  text-align: center;
+}
+
+.account-print-table tbody tr:nth-child(even) td {
+  background: #f8fafc;
+}
+
+.account-print-table .is-serial {
+  width: 2.6em;
+  text-align: center;
+}
+
+.account-print-table .is-center {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.account-print-table .is-text {
+  text-align: start;
+}
+
+.account-print-table .is-money {
+  text-align: end;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-print-table .is-negative {
+  color: #b91c1c;
+}
+
+.account-print-table tr.is-subtotal td {
+  background: #eef2f7 !important;
+  font-weight: 700;
+}
+
+.account-print-table tfoot td {
+  background: #dfe6ee;
+  font-weight: 800;
+  border-top: 2px solid #000;
+}
+
+.account-print-table tfoot .is-total-label {
+  text-align: end;
+}
+
+.account-print-sub {
+  display: block;
+  font-size: 0.82em;
+  color: #334155;
+}
+
+.account-print-footer {
+  padding-top: 12px;
+}
+
+.account-print-summary {
+  display: flex;
+  border: 1px solid #000;
+}
+
+.account-print-summary > div {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 6px 4px;
+  border-inline-start: 1px solid #000;
+  text-align: center;
+}
+
+.account-print-summary > div:first-child {
+  border-inline-start: 0;
+}
+
+.account-print-summary span {
+  font-size: var(--report-meta-font-size, 14px);
+}
+
+.account-print-summary strong {
+  font-size: calc(var(--report-table-font-size, 15px) * 1.15);
+  font-weight: 800;
+}
+
+.account-print-summary .is-income strong {
+  color: #047857;
+}
+
+.account-print-summary .is-expense strong {
+  color: #b91c1c;
+}
+
+.account-print-summary .is-net strong {
+  color: #1d4ed8;
+}
+
+.account-print-words {
+  margin: 8px 0 0;
+  font-size: var(--report-meta-font-size, 14px);
+}
+
+.account-print-signatures {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 44px;
+  align-items: end;
+}
+
+.account-print-signatures > div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.account-print-sign-line {
+  display: block;
+  min-width: 70%;
+  padding-top: 4px;
+  border-top: 1px solid #000;
+  text-align: center;
+  font-size: var(--report-meta-font-size, 14px);
+  font-weight: 600;
+}

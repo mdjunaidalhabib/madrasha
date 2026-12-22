@@ -9,6 +9,7 @@ import {
   CreateExpenseRequestDto,
   CreateFundRequestDto,
   CreateIncomeRequestDto,
+  GetReportQueryDto,
   ListAccountsQueryDto,
   UpdateAccountRequestDto,
   UpdateCategoryRequestDto,
@@ -338,24 +339,27 @@ export class AccountService {
     return { message: EXPENSE_SUCCESS_MESSAGE(), id: created.id };
   }
 
-  async getReport(madrasaId: number, type: string, groupBy: string): Promise<ReportRow[]> {
+  async getReport(madrasaId: number, type: string, groupBy: string, query: GetReportQueryDto = {}): Promise<ReportRow[]> {
     const dateColumn = "COALESCE(entry_date, CAST(created_at AS DATE))";
+    // Only well-formed YYYY-MM-DD bounds reach SQL; anything else = no bound.
+    const isoDate = (value?: string) => (value && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : undefined);
+    const range = { from: isoDate(query.from), to: isoDate(query.to) };
 
     if (groupBy === "fund") {
-      return this.repository.findReportByFund(madrasaId);
+      return this.repository.findReportByFund(madrasaId, range);
     }
 
     if (groupBy === "category") {
-      return this.repository.findReportByCategory(madrasaId);
+      return this.repository.findReportByCategory(madrasaId, range);
     }
 
     if (groupBy === "fund_category") {
-      return this.repository.findReportByFundCategory(madrasaId) as unknown as Promise<ReportRow[]>;
+      return this.repository.findReportByFundCategory(madrasaId, range) as unknown as Promise<ReportRow[]>;
     }
 
     const periodExpr = buildPeriodExpr(type, dateColumn);
 
-    return this.repository.findReportByPeriod(madrasaId, periodExpr);
+    return this.repository.findReportByPeriod(madrasaId, periodExpr, range);
   }
 
   /** Human-readable running number (e.g. RC-000123) shown on receipts/vouchers;

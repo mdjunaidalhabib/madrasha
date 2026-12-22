@@ -16,12 +16,12 @@ export default function LeadModal({ title, subtitle, onClose, busy, children, fo
   useDialog(ref, onClose, busy);
   return <div className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-950/50 p-0 backdrop-blur-sm sm:items-center sm:p-4" onClick={(e) => { e.stopPropagation(); if (!busy) onClose(); }}>
     <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => e.stopPropagation()} className={`flex max-h-[92vh] w-full flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl dark:bg-slate-900 sm:rounded-2xl ${size === "lg" ? "sm:max-w-2xl" : "sm:max-w-md"}`}>
-      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5 dark:border-slate-800">
+      <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-4 py-4 sm:px-6 sm:py-5 dark:border-slate-800">
         <div><h2 id={titleId} className="text-lg font-bold text-slate-900 dark:text-white">{title}</h2>{subtitle && <p className="mt-1 text-sm text-slate-500">{subtitle}</p>}</div>
         <button type="button" disabled={busy} aria-label={closeLabel} onClick={onClose} className="rounded-full bg-slate-100 p-2 text-slate-500 hover:text-slate-700 disabled:opacity-50 dark:bg-slate-800 dark:text-slate-400"><X size={18} /></button>
       </div>
-      <div className="overflow-y-auto px-6 py-5">{children}</div>
-      {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4 dark:border-slate-800">{footer}</div>}
+      <div className="overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">{children}</div>
+      {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4 dark:border-slate-800">{footer}</div>}
     </div>
   </div>;
 }

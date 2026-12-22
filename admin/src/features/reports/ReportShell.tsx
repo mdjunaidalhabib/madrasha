@@ -884,7 +884,7 @@ const ReportShell = ({
                 {studentFilter && (
                   <div className="flex w-fit items-center gap-1.5 rounded-md border border-blue-200 bg-blue-50 py-1 ps-2.5 pe-1 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300 sm:text-[13px]">
                     <span>
-                      {ui.onlyLabel} <b className="font-bold">{filteredRows[0]?.student_name || ui.selectedStudent}</b>
+                      {ui.onlyLabel} <b className="font-bold">{filteredRows[0]?.student_name || filteredRows[0]?.name || ui.selectedStudent}</b>
                     </span>
                     <button
                       type="button"

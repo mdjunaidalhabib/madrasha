@@ -230,6 +230,7 @@ export class CarryForwardService {
     const allocations: Array<{ invoice_id: number; amount: number; payment_id: number }> = [];
     let left = amountCents;
     let failure: { invoice_id: number; reason: string } | null = null;
+    let receiptNo: string | null = null;
     for (const inv of invoices) {
       if (left <= 0) break;
       const part = Math.min(remainingCents(inv), left);
@@ -241,12 +242,15 @@ export class CarryForwardService {
           receivedById,
           {
             ...dto,
+            // সব অংশ এক আদায় - প্রথমটার রশিদ নং বাকিগুলোতেও।
+            receipt_no: receiptNo ?? undefined,
             amount: fromCents(part),
             note: dto.note?.trim() || t({ bn: "আগের সেশনের বকেয়া", en: "Previous session due" }),
           },
           { notifyGuardian: false, skipActivityLog: true },
         );
         allocations.push({ invoice_id: inv.id, amount: fromCents(part), payment_id: result.paymentId });
+        receiptNo ??= result.receiptNo;
         left -= part;
       } catch (err) {
         // Nothing paid yet -> surface the real error; otherwise keep what

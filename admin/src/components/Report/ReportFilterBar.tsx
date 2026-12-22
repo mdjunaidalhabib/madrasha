@@ -294,27 +294,30 @@ const ReportFilterBar = ({
           </FilterSelect>
         )}
 
-        <FilterSelect
-          value={selectedDivision}
-          onChange={onDivisionChange}
-          wrapperClassName="min-w-[100px] flex-1 sm:w-auto sm:flex-none"
-          selectClassName={selectFieldClass}
-          iconClassName={selectIconClass}
-        >
-          <option value="">{divisionRequired ? ui.selectDivision : ui.allDivisions}</option>
-          {divisions.map((division) => (
-            <option key={division.division_id} value={division.division_id}>
-              {division.division_name_bn}
-            </option>
-          ))}
-          {divisionRequired && <option value="all">{ui.allDivisions}</option>}
-        </FilterSelect>
+        {/* স্টাফ কোনো বিভাগের নয় - বিভাগ বাছলে সব row বাদ পড়ত, তাই স্টাফের আইডি কার্ডে লুকানো। */}
+        {activeReport.idCardPerson !== "STAFF" && (
+          <FilterSelect
+            value={selectedDivision}
+            onChange={onDivisionChange}
+            wrapperClassName="min-w-[100px] flex-1 sm:w-auto sm:flex-none"
+            selectClassName={selectFieldClass}
+            iconClassName={selectIconClass}
+          >
+            <option value="">{divisionRequired ? ui.selectDivision : ui.allDivisions}</option>
+            {divisions.map((division) => (
+              <option key={division.division_id} value={division.division_id}>
+                {division.division_name_bn}
+              </option>
+            ))}
+            {divisionRequired && <option value="all">{ui.allDivisions}</option>}
+          </FilterSelect>
+        )}
 
         {/* Teacher rows carry no class_id (teachers belong to a division, not
             a single class) - selecting a class would silently filter every
             row out, so this control just never shows for those two report
             types. */}
-        {activeReport.printable !== "teacher-list" && activeReport.printable !== "teacher-phone-list" && (
+        {activeReport.printable !== "teacher-list" && activeReport.printable !== "teacher-phone-list" && !activeReport.idCardPerson && (
           <FilterSelect
             value={selectedClass}
             onChange={onClassChange}
