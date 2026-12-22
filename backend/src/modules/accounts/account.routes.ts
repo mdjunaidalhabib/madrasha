@@ -20,6 +20,7 @@ import {
   updateCategory,
   deleteCategory,
 } from "./account.controller";
+import { getAccountsLogs } from "../activity/activity.controller";
 
 const router = Router();
 
@@ -46,6 +47,15 @@ router.post(
   subscriptionCheck,
   rbacMiddleware("accounts.create"),
   createExpense,
+);
+// হিসাব বিভাগের নিজস্ব অ্যাক্টিভিটি লগ (শুধু হিসাব + পেরোল)।
+router.get(
+  "/activity",
+  tenantMiddleware,
+  authMiddleware,
+  subscriptionCheck,
+  rbacMiddleware("accounts.read"),
+  getAccountsLogs,
 );
 router.get(
   "/report",

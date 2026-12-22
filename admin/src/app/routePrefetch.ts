@@ -54,6 +54,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "accounts/expense": () => import("../features/accounts/ExpensePage"),
   "accounts/transactions": () => import("../features/accounts/AccountListPage"),
   "accounts/funds": () => import("../features/accounts/AccountFundSettingsPage"),
+  "accounts/activity": () => import("../features/activity/ActivityPage"),
   settings: () => import("../features/admin/settings/SettingsLayout"),
   "settings/profile": () => import("../features/admin/settings/ProfileSettingsPage"),
   "settings/branding": () => import("../features/admin/settings/BrandingSettingsPage"),

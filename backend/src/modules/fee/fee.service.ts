@@ -1660,6 +1660,7 @@ export class FeeService {
       dueAmount: number;
       invoiceTitle: string;
       feeStructureId: number | null;
+      dueBefore: number;
     };
     try {
       result = await this.repository.runTransaction(async (tx) => {
@@ -1738,6 +1739,7 @@ export class FeeService {
           dueAmount: Math.max(invoiceAmount - newPaidAmount - alreadyWaived, 0),
           invoiceTitle: invoice.title,
           feeStructureId: invoice.feeStructureId,
+          dueBefore: remaining,
         };
       });
     } catch (err) {
@@ -1770,7 +1772,14 @@ export class FeeService {
           action: "CREATE",
           entity: "invoices/pay",
           entity_id: invoiceId,
-          details: `নাম: ${student.nameBn}, শ্রেণি: ${student.classRef?.nameBn || "অজানা"} — ইনভয়েস #${invoiceId} (${result.invoiceTitle}) এর জন্য ${paymentAmount} টাকা পরিশোধ করা হয়েছে, পদ্ধতি: ${methodLabel || dto.method}`,
+          // টাকার পরিমাণ এডিট করে প্রাপ্যের চেয়ে কম নেওয়া হলে "পরিমাণ: পুরাতন → নতুন"
+          // লাইন যোগ হয় - activity page আগের মান কেটে দেখায়।
+          details: [
+            `নাম: ${student.nameBn}, শ্রেণি: ${student.classRef?.nameBn || "অজানা"} — ইনভয়েস #${invoiceId} (${result.invoiceTitle}) এর জন্য ${paymentAmount} টাকা পরিশোধ করা হয়েছে, পদ্ধতি: ${methodLabel || dto.method}`,
+            ...(Math.abs(result.dueBefore - paymentAmount) > 0.01
+              ? [`পরিমাণ: ${result.dueBefore} টাকা → ${paymentAmount} টাকা`, `বাকি রইল: ${result.dueAmount} টাকা`]
+              : []),
+          ].join("\n"),
         });
       }
 
@@ -1904,6 +1913,8 @@ export class FeeService {
 
     const succeeded: Array<{ invoice_id: number; student_id: number; amount: number; payment_id: number }> = [];
     const failed: Array<{ invoice_id: number; student_id: number | null; name_bn: string | null; reason: string }> = [];
+    // student → original due, only where the collector took less (log strikes it).
+    const editedDue = new Map<number, number>();
 
     for (const invoiceId of invoiceIds) {
       const inv = byId.get(invoiceId);
@@ -1921,6 +1932,13 @@ export class FeeService {
         failed.push({ ...who, reason: t({ bn: "ইতিমধ্যে পরিশোধিত", en: "Already paid" }) });
         continue;
       }
+      // সংগ্রাহক টাকা এডিট করলে সেটাই (০-এর বেশি, বাকির বেশি নয়), না হলে পুরো বাকি।
+      const rawAmount = dto.amounts?.[String(invoiceId)];
+      const amount = rawAmount === undefined || rawAmount === "" ? due : Math.round(Number(rawAmount) * 100) / 100;
+      if (!Number.isFinite(amount) || amount <= 0 || amount > due + 0.01) {
+        failed.push({ ...who, reason: t({ bn: `টাকার পরিমাণ সঠিক নয় (বাকি ৳${due})`, en: `Invalid amount (due ৳${due})` }) });
+        continue;
+      }
 
       try {
         const result = await this.recordPayment(
@@ -1928,7 +1946,7 @@ export class FeeService {
           madrasaId,
           receivedById,
           {
-            amount: due,
+            amount,
             method: dto.method,
             payment_method_setting_id: dto.payment_method_setting_id,
             transaction_ref: dto.transaction_ref,
@@ -1937,7 +1955,8 @@ export class FeeService {
           },
           { notifyGuardian: dto.notify_guardian === true, skipActivityLog: true },
         );
-        succeeded.push({ invoice_id: invoiceId, student_id: inv.studentId, amount: due, payment_id: result.paymentId });
+        succeeded.push({ invoice_id: invoiceId, student_id: inv.studentId, amount, payment_id: result.paymentId });
+        if (Math.abs(due - amount) > 0.01) editedDue.set(inv.studentId, due);
       } catch (err) {
         logger.error(`bulkPayExamFee: invoice #${invoiceId} failed:`, err);
         failed.push({
@@ -1968,6 +1987,15 @@ export class FeeService {
             `পরীক্ষার ফি একসাথে গ্রহণ: ${exam.name} — ${cls.nameBn || "অজানা"}, ${succeeded.length} জন, মোট ${totalCollected} টাকা` +
               (failed.length ? ` (ব্যর্থ: ${failed.length} জন)` : ""),
             new Map(succeeded.map((s) => [s.student_id, `${s.amount} টাকা`])),
+            // এডিট করা টাকা: "পরিমাণ: পুরাতন → নতুন" - activity page আগেরটা কেটে দেখায়।
+            new Map<number, string[]>(
+              succeeded
+                .filter((s) => editedDue.has(s.student_id))
+                .map((s) => {
+                  const due = editedDue.get(s.student_id)!;
+                  return [s.student_id, [`পরিমাণ: ${due} টাকা → ${s.amount} টাকা`, `বাকি রইল: ${Math.round((due - s.amount) * 100) / 100} টাকা`]] as [number, string[]];
+                }),
+            ),
           ).then((text) =>
             [
               text,

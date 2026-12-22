@@ -630,6 +630,10 @@ const madrasaAdminChildren = [
     path: "accounts/funds",
     element: <ModuleGuard module="accounts">{withSuspense(<AccountFundSettingsPage />)}</ModuleGuard>,
   },
+  {
+    path: "accounts/activity",
+    element: <ModuleGuard module="accounts">{withSuspense(<ActivityPage scope="accounts" />)}</ModuleGuard>,
+  },
 
   {
     path: "donations",

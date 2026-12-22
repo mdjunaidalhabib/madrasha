@@ -86,7 +86,7 @@ export class UserService {
     // panel) may change it.
     if (existingIsMuhtamim && (dto.role_id !== undefined || dto.is_active !== undefined)) {
       throw new ForbiddenError(
-        t({ bn: "ডিফল্ট প্রতিষ্ঠান প্রধানের অ্যাকাউন্টের রোল বা স্ট্যাটাস এখান থেকে পরিবর্তন করা যাবে না — এটি শুধুমাত্র সুপার অ্যাডমিন করতে পারবেন।", en: "The default institution head account's role or status cannot be changed here — only the Super Admin can do that." }),
+        t({ bn: "ডিফল্ট প্রতিষ্ঠান প্রধানের অ্যাকাউন্টের রোল বা স্ট্যাটাস এখান থেকে পরিবর্তন করা যাবে না — এটি শুধুমাত্র সিস্টেম থেকে করা যায়।", en: "The default institution head account's role or status cannot be changed here — it can only be done by the system." }),
       );
     }
 

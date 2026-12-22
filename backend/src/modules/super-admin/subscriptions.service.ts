@@ -77,8 +77,8 @@ export class SubscriptionsService {
     if (!plan || (fitting === "CUSTOM" && plan.studentLimit < students))
       throw new BadRequestError(
         t({
-          bn: "উপযুক্ত প্ল্যান ও কাস্টম মূল্যের জন্য সুপার অ্যাডমিনের সাথে যোগাযোগ করুন।",
-          en: "Select a fitting plan; Custom pricing must be entered manually by the super admin.",
+          bn: "উপযুক্ত প্ল্যান ও কাস্টম মূল্যের জন্য সাপোর্ট টিমের সাথে যোগাযোগ করুন।",
+          en: "Select a fitting plan; contact the support team for custom pricing.",
         }),
       );
     let amount = priceForCycle(plan, cycle);

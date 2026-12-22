@@ -62,6 +62,7 @@ export const accountsText = defineText({
     // Edit modal / forms
     enterName: "নাম দিন",
     enterAmount: "পরিমাণ দিন",
+    inWords: "কথায়",
     entryUpdated: "এন্ট্রি আপডেট হয়েছে",
     updateFailed: "আপডেট করতে সমস্যা হয়েছে",
     editIncomeTitle: "আয় এন্ট্রি এডিট করুন",
@@ -222,6 +223,7 @@ export const accountsText = defineText({
     fund: "Fund",
     enterName: "Enter a name",
     enterAmount: "Enter an amount",
+    inWords: "In words",
     entryUpdated: "Entry updated",
     updateFailed: "Could not update",
     editIncomeTitle: "Edit Income Entry",

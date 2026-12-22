@@ -4,6 +4,7 @@ import Input from "@madrasha/shared-ui/src/components/ui/Input";
 import AccountEntryLayout, {
   AccountEntrySection,
   AccountEntrySelect,
+  AmountInWordsHint,
   FieldLabel,
 } from "./AccountEntryLayout";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -189,6 +190,7 @@ export default function IncomePage() {
               value={form.amount}
               onChange={(e) => setField("amount", normalizeBanglaDigits(e.target.value))}
             />
+            <AmountInWordsHint amount={form.amount} />
           </label>
           <label>
             <FieldLabel>{t.paymentMethod}</FieldLabel>

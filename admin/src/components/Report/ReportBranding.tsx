@@ -67,8 +67,8 @@ export function ReportWatermark({ brandingOverride }: { brandingOverride?: Brand
     fetchBranding();
   }, [fetchBranding]);
 
-  // আলাদা ওয়াটারমার্ক-ছবি না থাকলে প্রতিষ্ঠানের রিপোর্ট লোগোই ডিফল্ট ওয়াটারমার্ক (সব রিপোর্টে)।
-  const watermarkSrc = branding?.report_watermark || branding?.report_logo;
+  // ওয়াটারমার্ক সবসময় প্রতিষ্ঠানের রিপোর্ট লোগো (সেটিংসে আলাদা ছবির ঘর নেই)।
+  const watermarkSrc = branding?.report_logo;
   if (!branding || !watermarkSrc) return null;
 
   const opacity =

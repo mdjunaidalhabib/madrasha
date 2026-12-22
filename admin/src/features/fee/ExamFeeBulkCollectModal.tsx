@@ -5,9 +5,12 @@ import {
   CheckCircle2,
   ClipboardList,
   Info,
+  Check,
   Loader2,
+  Pencil,
   Users,
   Wallet,
+  X,
 } from "lucide-react";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -85,6 +88,10 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
   const sheetRequestRef = useRef(0);
 
   const [selected, setSelected] = useState<Set<number>>(new Set());
+  // invoice id → edited (smaller) amount; absent = the full due.
+  const [amounts, setAmounts] = useState<Record<number, number>>({});
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [amountDraft, setAmountDraft] = useState("");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [notifyGuardian, setNotifyGuardian] = useState(false);
@@ -156,6 +163,8 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
     setClassId("");
     setSheet(null);
     setSelected(new Set());
+    setAmounts({});
+    setEditingId(null);
     setSearch("");
     setForm(emptyForm());
     setNotifyGuardian(false);
@@ -190,6 +199,8 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
       if (requestId !== sheetRequestRef.current) return;
       const data = res.data?.data ?? null;
       setSheet(data);
+      setAmounts({});
+      setEditingId(null);
       // Everyone with a due starts ticked — the common case is "collect the class".
       setSelected(new Set((data?.rows ?? []).map((r) => r.invoice_id)));
     } catch (err) {
@@ -220,7 +231,35 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
   }, [rows, search]);
 
   const selectedRows = useMemo(() => rows.filter((r) => selected.has(r.invoice_id)), [rows, selected]);
-  const selectedTotal = useMemo(() => selectedRows.reduce((s, r) => s + Number(r.due || 0), 0), [selectedRows]);
+  const amountOf = useCallback(
+    (r: { invoice_id: number; due: number | string }) => amounts[r.invoice_id] ?? Number(r.due || 0),
+    [amounts],
+  );
+  const selectedTotal = useMemo(
+    () => Math.round(selectedRows.reduce((s, r) => s + amountOf(r), 0) * 100) / 100,
+    [selectedRows, amountOf],
+  );
+
+  const startEdit = (r: { invoice_id: number; due: number | string }) => {
+    setEditingId(r.invoice_id);
+    setAmountDraft(String(amountOf(r)));
+  };
+  const saveEdit = (r: { invoice_id: number; due: number | string }) => {
+    const due = Number(r.due || 0);
+    const value = Math.round(Number(amountDraft) * 100) / 100;
+    if (!Number.isFinite(value) || value <= 0 || value > due) {
+      useToastStore.getState().show(t.invalidAmount(taka(due)), "error");
+      return;
+    }
+    setAmounts((prev) => {
+      const next = { ...prev };
+      if (value === due) delete next[r.invoice_id];
+      else next[r.invoice_id] = value;
+      return next;
+    });
+    setSelected((prev) => new Set(prev).add(r.invoice_id));
+    setEditingId(null);
+  };
 
   const visibleSelectedCount = filteredRows.filter((r) => selected.has(r.invoice_id)).length;
   const allVisibleSelected = filteredRows.length > 0 && visibleSelectedCount === filteredRows.length;
@@ -290,6 +329,9 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
             note: form.note.trim() || undefined,
             paid_at: form.paid_at || undefined,
             notify_guardian: notifyGuardian,
+            amounts: Object.fromEntries(
+              selectedRows.filter((r) => amounts[r.invoice_id] !== undefined).map((r) => [r.invoice_id, amounts[r.invoice_id]]),
+            ),
           }),
       );
       const data = res.data?.data;
@@ -328,6 +370,8 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
     setResult(null);
     setStep("select");
     setForm((f) => ({ ...f, transaction_ref: "", note: "" }));
+    setAmounts({});
+    setEditingId(null);
     loadSheet();
   };
 
@@ -521,7 +565,63 @@ const ExamFeeBulkCollectModal = ({ open, onClose, onCompleted, configuredMethods
                           checked ? "text-gray-900 dark:text-slate-100" : "text-gray-400 dark:text-slate-500"
                         }`}
                       >
-                        {taka(Number(r.due))}
+                        {editingId === r.invoice_id ? (
+                          <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
+                            <input
+                              type="number"
+                              min={0}
+                              max={Number(r.due)}
+                              step="any"
+                              autoFocus
+                              value={amountDraft}
+                              onChange={(e) => setAmountDraft(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") saveEdit(r);
+                                if (e.key === "Escape") setEditingId(null);
+                              }}
+                              className="h-8 w-24 rounded-md border border-blue-400 bg-white px-2 text-end text-sm outline-none dark:bg-slate-800 dark:text-slate-100"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => saveEdit(r)}
+                              title={t.saveAmount}
+                              aria-label={t.saveAmount}
+                              className="rounded p-1 text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                            >
+                              <Check size={15} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              title={t.cancelAmount}
+                              aria-label={t.cancelAmount}
+                              className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800"
+                            >
+                              <X size={15} />
+                            </button>
+                          </div>
+                        ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            {amounts[r.invoice_id] !== undefined && (
+                              <span className="text-xs font-normal text-rose-500 line-through">{taka(Number(r.due))}</span>
+                            )}
+                            <span>{taka(amountOf(r))}</span>
+                            {step === "select" && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  startEdit(r);
+                                }}
+                                title={t.editAmount}
+                                aria-label={t.editAmount}
+                                className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-blue-600 dark:hover:bg-slate-800"
+                              >
+                                <Pencil size={13} />
+                              </button>
+                            )}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   );

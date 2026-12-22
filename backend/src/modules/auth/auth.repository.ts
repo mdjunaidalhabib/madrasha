@@ -1,6 +1,24 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { invalidateSessionCache } from "../../shared/auth/sessionStatus";
+import { env } from "../../shared/config/env";
+
+/** A session still in use: not revoked, not expired, and used (refreshed)
+ * within the idle window. An active tab refreshes every few minutes, so only
+ * abandoned logins fall outside it. Rows from before lastActiveAt existed
+ * fall back to their login time. */
+function liveSessionWhere(): Prisma.RefreshTokenWhereInput {
+  const now = new Date();
+  const idleCutoff = new Date(now.getTime() - env.sessionIdleDays * 24 * 60 * 60 * 1000);
+  return {
+    revokedAt: null,
+    expiresAt: { gt: now },
+    OR: [
+      { lastActiveAt: { gt: idleCutoff } },
+      { lastActiveAt: null, createdAt: { gt: idleCutoff } },
+    ],
+  };
+}
 
 export class AuthRepository {
   findActiveUserByEmail(email: string, madrasaId: number) {
@@ -175,7 +193,7 @@ export class AuthRepository {
 
   findValidRefreshToken(tokenHash: string) {
     return prisma.refreshToken.findFirst({
-      where: { tokenHash, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { tokenHash, ...liveSessionWhere() },
     });
   }
 
@@ -185,7 +203,7 @@ export class AuthRepository {
    * it never leaves the service layer. */
   findActiveRefreshTokensForUser(userId: number) {
     return prisma.refreshToken.findMany({
-      where: { userId, revokedAt: null, expiresAt: { gt: new Date() } },
+      where: { userId, ...liveSessionWhere() },
       select: {
         id: true,
         tokenHash: true,
@@ -197,7 +215,7 @@ export class AuthRepository {
         lastActiveAt: true,
         expiresAt: true,
       },
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ lastActiveAt: { sort: "desc", nulls: "last" } }, { createdAt: "desc" }],
     });
   }
 

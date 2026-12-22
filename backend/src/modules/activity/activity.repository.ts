@@ -7,6 +7,8 @@ import { ActivityLogRow } from "./activity.types";
 const ACTIVITY_MODULE_ALIASES: Record<string, string[]> = {
   users: ["users", "user"],
   accounts: ["accounts", "account", "income", "expense", "fund_settings", "category_settings"],
+  // হিসাব বিভাগের আলাদা লগ পেজ (/accounts/activity) - accounts + পেরোল.
+  accounts_section: ["accounts", "account", "income", "expense", "fund_settings", "category_settings", "payroll"],
   "document-templates": ["document-templates", "documenttemplate"],
   invoices: ["invoices", "fee-carry-forward"],
   "fee-structures": ["fee-structures", "fee-billing-rules"],

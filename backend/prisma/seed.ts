@@ -742,6 +742,7 @@ async function main() {
       { keyName: "payroll", name: "Payroll", nameBn: "শিক্ষক বেতন (পেরোল)", sortOrder: 4 },
       { keyName: "transactions", name: "Transactions", nameBn: "সকল লেনদেন", sortOrder: 5 },
       { keyName: "funds", name: "Funds & Categories", nameBn: "ফান্ড ও খাত সেটিংস", sortOrder: 6 },
+      { keyName: "activity", name: "Accounts Activity Log", nameBn: "হিসাবের অ্যাক্টিভিটি লগ", sortOrder: 7 },
     ],
     students: [
       { keyName: "new_admission", name: "New Admission", nameBn: "নতুন ভর্তি", sortOrder: 1 },

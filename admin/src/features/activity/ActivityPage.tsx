@@ -218,7 +218,9 @@ function ActorAvatar({ photoUrl, kind }: { photoUrl?: string | null; kind: Actor
   );
 }
 
-export default function ActivityPage() {
+/** `scope="accounts"` = হিসাব বিভাগের নিজস্ব লগ: শুধু হিসাব ও পেরোল, accounts.read
+ * দিয়ে চলে (/accounts/activity), মডিউল বাছাই লুকানো। */
+export default function ActivityPage({ scope }: { scope?: "accounts" } = {}) {
   const lang = useLang();
   const t = useText(activityText);
 
@@ -271,7 +273,7 @@ export default function ActivityPage() {
         const common = {
           page,
           limit,
-          entity: module || undefined,
+          entity: scope ? undefined : module || undefined,
           action: action || undefined,
           search: search || undefined,
         };
@@ -279,7 +281,7 @@ export default function ActivityPage() {
           mode === "custom"
             ? { ...common, from: appliedFrom || undefined, to: appliedTo || undefined }
             : { ...common, days };
-        const res = await cachedGet("/activity", {
+        const res = await cachedGet(scope === "accounts" ? "/accounts/activity" : "/activity", {
           params,
           signal: controller.signal,
           silent: true,
@@ -299,7 +301,7 @@ export default function ActivityPage() {
     };
     load();
     return () => controller.abort();
-  }, [mode, days, appliedFrom, appliedTo, page, module, action, search, refreshKey]);
+  }, [scope, mode, days, appliedFrom, appliedTo, page, module, action, search, refreshKey]);
 
   const applyCustomRange = (from: string, to: string) => {
     setMode("custom");
@@ -326,7 +328,7 @@ export default function ActivityPage() {
   return (
     <div>
       <PageHeader
-        title={t.title}
+        title={scope === "accounts" ? t.accountsTitle : t.title}
         actions={
           <Button
             type="button"
@@ -359,6 +361,7 @@ export default function ActivityPage() {
           className="min-w-[220px] flex-[1_1_260px]"
         />
 
+        {!scope && (
         <select
           aria-label={t.moduleLabel}
           value={module}
@@ -381,6 +384,7 @@ export default function ActivityPage() {
             ))}
           </optgroup>
         </select>
+        )}
 
         <select
           aria-label={t.actionLabel}

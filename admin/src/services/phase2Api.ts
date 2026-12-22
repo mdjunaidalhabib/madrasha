@@ -154,6 +154,8 @@ export interface ExamFeeBulkPayPayload {
   note?: string;
   paid_at?: string;
   notify_guardian: boolean;
+  /** invoice id → edited amount (only rows where less than the due is taken). */
+  amounts?: Record<number, number>;
 }
 
 export interface ExamFeeBulkPayResult {

@@ -64,7 +64,7 @@ export const billingText = defineText({
     buy: "কিনুন",
     // Purchase request modal
     enterPaymentMethod: "পেমেন্ট মেথড লিখুন",
-    requestSent: (ch: string) => `ক্রয়ের অনুরোধ পাঠানো হয়েছে — Super Admin অনুমোদন করলে ${ch} যোগ হবে`,
+    requestSent: (ch: string) => `ক্রয়ের অনুরোধ পাঠানো হয়েছে — সিস্টেম থেকে অনুমোদন হলে ${ch} যোগ হবে`,
     requestFailed: "অনুরোধ পাঠাতে সমস্যা হয়েছে",
     requestTitle: "প্যাকেজ কেনার অনুরোধ",
     paymentMethod: "পেমেন্ট মেথড",
@@ -147,7 +147,7 @@ export const billingText = defineText({
     validity: (n) => `${n} days validity`,
     buy: "Buy",
     enterPaymentMethod: "Enter the payment method",
-    requestSent: (ch) => `Purchase request sent — ${ch} credit will be added once Super Admin approves`,
+    requestSent: (ch) => `Purchase request sent — ${ch} credit will be added once the system approves`,
     requestFailed: "Could not send the request",
     requestTitle: "Package Purchase Request",
     paymentMethod: "Payment method",

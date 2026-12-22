@@ -102,6 +102,9 @@ export interface BulkExamFeePaymentRequestDto {
   /// Guardian FEE_PAYMENT SMS per student - off unless explicitly asked for,
   /// since a whole class at once can mean a lot of SMS credit.
   notify_guardian?: boolean;
+  /// Per-invoice amount when the collector edited it (less than the due);
+  /// keyed by invoice id. Missing = the full due.
+  amounts?: Record<string, number | string>;
 }
 
 /* ================= ফি ধরণ ব্যবস্থাপনা (settings CRUD) ================= */

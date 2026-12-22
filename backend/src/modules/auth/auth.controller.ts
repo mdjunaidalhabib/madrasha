@@ -5,7 +5,7 @@ import { HttpStatus } from "../../shared/constants";
 import { env } from "../../shared/config/env";
 import { authService } from "./auth.service";
 import { t } from "../../shared/i18n";
-import { normalizeIp } from "../../shared/utils/geoip.util";
+import { clientIp } from "../../shared/utils/geoip.util";
 
 /* =========================================================
    REFRESH TOKEN COOKIE (httpOnly - invisible to frontend JS,
@@ -54,7 +54,7 @@ const getOrCreateDeviceId = (req: Request, res: Response): string => {
 const requestClient = (req: Request) => ({
   deviceInfo: req.get("user-agent") || null,
   deviceId: typeof req.cookies?.[DEVICE_ID_COOKIE_NAME] === "string" ? req.cookies[DEVICE_ID_COOKIE_NAME] : null,
-  ipAddress: normalizeIp(req.ip),
+  ipAddress: clientIp(req),
 });
 
 const clearRefreshTokenCookie = (res: Response) => {
@@ -82,7 +82,7 @@ export const login = async (req: Request, res: Response) => {
       madrasaId: madrasa_id,
       deviceInfo,
       deviceId,
-      ipAddress: normalizeIp(req.ip),
+      ipAddress: clientIp(req),
     });
 
     setRefreshTokenCookie(res, result.refreshToken);
@@ -112,7 +112,7 @@ export const refreshAccessToken = async (req: Request, res: Response) => {
       rawRefreshToken,
       madrasa_id,
       deviceInfo,
-      normalizeIp(req.ip),
+      clientIp(req),
     );
 
     setRefreshTokenCookie(res, result.refreshToken);

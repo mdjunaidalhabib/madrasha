@@ -9,6 +9,7 @@ import { normalizeBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils
 import { AccountRow, partyName, toDateInput, toTimeInput } from "./accountHelpers";
 import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
 import { accountsText } from "./accounts.text";
+import { AmountInWordsHint } from "./AccountEntryLayout";
 
 const FieldLabel = ({ children, required = false }: { children: string; required?: boolean }) => (
   <label className="mb-1 block text-sm font-semibold text-slate-700 dark:text-slate-300">
@@ -242,6 +243,7 @@ export default function AccountEditModal({ row, onClose, onSaved }: Props) {
               value={editForm.amount}
               onChange={(e) => setField("amount", normalizeBanglaDigits(e.target.value))}
             />
+            <AmountInWordsHint amount={editForm.amount} />
           </div>
           <div>
             <FieldLabel>{t.paymentMethod}</FieldLabel>

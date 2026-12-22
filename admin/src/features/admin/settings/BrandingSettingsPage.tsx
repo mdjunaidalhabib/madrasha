@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import {
   ArrowDown,
   ArrowLeft,
@@ -783,13 +784,39 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           </button>
         }
       >
-        <InlineImageField
-          label={t.watermarkImage}
-          hint={t.watermarkImageHint}
-          value={watermark}
-          folder="branding"
-          onSave={(v) => saveImageField("report_watermark", v)}
-        />
+        {/* ওয়াটারমার্ক = রিপোর্ট লোগো (আলাদা ছবির ঘর নেই) — স্পষ্টভাবে জানানো হয়। */}
+        {logo ? (
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-3 dark:border-emerald-900/50 dark:bg-emerald-950/20">
+            <img
+              src={logo}
+              alt=""
+              className="h-12 w-12 shrink-0 rounded-lg border border-emerald-100 bg-white object-contain p-1 dark:border-emerald-900/50"
+              style={{ opacity: Math.max(opacity * 4, 0.35) }}
+            />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-emerald-800 dark:text-emerald-300">{t.watermarkUsesLogo}</p>
+              <p className="mt-0.5 text-xs text-emerald-700/80 dark:text-emerald-400/80">{t.watermarkUsesLogoHint}</p>
+              <Link
+                to="/settings/branding"
+                className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-300"
+              >
+                {t.watermarkChangeLogo}
+                <ArrowRight size={12} />
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/20 dark:text-amber-300">
+            {t.watermarkNoLogo}
+            <Link
+              to="/settings/branding"
+              className="ml-1 inline-flex items-center gap-1 font-semibold underline-offset-2 hover:underline"
+            >
+              {t.watermarkAddLogo}
+              <ArrowRight size={13} />
+            </Link>
+          </div>
+        )}
 
         <div className="mt-3">
           <LayoutStepperRow

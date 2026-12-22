@@ -10,6 +10,14 @@ function required(name: string, fallback?: string) {
   return value;
 }
 
+function positiveNumber(name: string) {
+  const value = Number(required(name));
+  if (!Number.isFinite(value) || value <= 0) {
+    throw new Error(`Environment variable ${name} must be a positive number`);
+  }
+  return value;
+}
+
 /**
  * Flat, backward-compatible env object - kept so nothing else in the
  * codebase breaks. New code should prefer the grouped `config` export
@@ -38,6 +46,11 @@ export const env = {
   // the DB-backed refresh token instead, which can be revoked server-side.
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || "15m",
   refreshTokenExpiresInDays: Number(process.env.REFRESH_TOKEN_EXPIRES_IN_DAYS || 30),
+  // A session unused this many days is over (refresh refused, hidden from the
+  // device list) - abandoned logins (cleared cookies, incognito, old browser)
+  // no longer pile up in "লগইন করা ডিভাইস" for the full refresh lifetime.
+  // Set only via SESSION_IDLE_DAYS (no code default) - missing/invalid stops startup.
+  sessionIdleDays: positiveNumber("SESSION_IDLE_DAYS"),
   rootDomain: process.env.ROOT_DOMAIN || "localhost",
   // PUBLIC URL of the ADMIN panel (e.g. "https://admin.example.com") - used
   // for links that end up in front of a real user's browser (password reset

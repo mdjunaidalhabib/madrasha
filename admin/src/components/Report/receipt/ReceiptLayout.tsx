@@ -22,12 +22,14 @@ const TONES: Record<ReceiptTone, { border: string; bg: string; soft: string; tex
 };
 
 const A5_PRINT_STYLE_ID = "receipt-a5-print-style";
+// নাম ("A5") না দিয়ে mm মাপ - কিছু ব্রাউজার/প্রিন্টার ড্রাইভারে নামের সাইজ মেলে না, তখন কাগজ বাছাই খোলা থাকে।
+const A5_PAGE_CSS = "@media print { @page { size: 148mm 210mm; margin: 0; } }";
 
 const printReceiptA5 = () => {
   document.getElementById(A5_PRINT_STYLE_ID)?.remove();
   const style = document.createElement("style");
   style.id = A5_PRINT_STYLE_ID;
-  style.textContent = "@media print { @page { size: A5 portrait; margin: 0; } }";
+  style.textContent = A5_PAGE_CSS;
   document.head.appendChild(style);
 
   const cleanup = () => {
@@ -60,6 +62,9 @@ export function ReceiptModalShell({
   if (!open) return null;
   return (
     <Modal open={open} title={modalTitle} onClose={onClose} maxWidthClassName="max-w-xl">
+      {/* মডাল খোলা থাকলেই A5 @page বসে থাকে - বাটন ছাড়া Ctrl+P / ব্রাউজার মেনু দিয়ে ছাপলেও
+          কাগজ A5 লক থাকে; পরে লোড হওয়া কোনো CSS চাঙ্কের @page যেন না জেতে তাই বাটনেও আবার বসানো হয়। */}
+      <style>{A5_PAGE_CSS}</style>
       <div
         lang={lang}
         dir={dir}

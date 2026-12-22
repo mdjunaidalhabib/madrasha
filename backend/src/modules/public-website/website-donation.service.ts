@@ -73,7 +73,7 @@ export const websiteDonationService = {
   },
   async demo(id: number) {
     const access = await prisma.websiteDonationSettings.findUnique({ where: { madrasaId: id }, select: { allowed: true } });
-    if (!access?.allowed) throw new ForbiddenError("Donation access requires super admin approval");
+    if (!access?.allowed) throw new ForbiddenError("Donation access requires system approval");
     return donationDemoForInstitution(id);
   },
   async setAccess(id: number, input: unknown) {
@@ -95,7 +95,7 @@ export const websiteDonationService = {
       where: { madrasaId: id, allowed: true, madrasa: { deletedAt: null } },
       data: { config: result.data },
     });
-    if (!saved.count) throw new ForbiddenError("অনুদান সুবিধার জন্য সুপার অ্যাডমিনের অনুমতি প্রয়োজন / Donation access requires super admin approval");
+    if (!saved.count) throw new ForbiddenError("অনুদান সুবিধার জন্য সিস্টেমের অনুমতি প্রয়োজন / Donation access requires system approval");
     return result.data;
   },
 };

@@ -9,6 +9,10 @@ export const trashText = defineText({
     progBulkDeleteTitle: "স্থায়ীভাবে মুছে ফেলা হচ্ছে",
     progItemRestore: (name: string, i: string, total: string) => `${i}/${total} — ${name} পুনরুদ্ধার`,
     progItemDelete: (name: string, i: string, total: string) => `${i}/${total} — ${name} মুছে ফেলা`,
+    allTab: "সব",
+    type: "ধরন",
+    details: "বিবরণ",
+    selectAll: "সব নির্বাচন করুন",
     tabs: {
       students: "{{student}}",
       teachers: "{{teacher}}",
@@ -69,6 +73,10 @@ export const trashText = defineText({
     progBulkDeleteTitle: "Deleting permanently",
     progItemRestore: (name, i, total) => `${i}/${total} — restoring ${name}`,
     progItemDelete: (name, i, total) => `${i}/${total} — deleting ${name}`,
+    allTab: "All",
+    type: "Type",
+    details: "Details",
+    selectAll: "Select all",
     tabs: {
       students: "{{student}}s",
       teachers: "{{teacher}}s",

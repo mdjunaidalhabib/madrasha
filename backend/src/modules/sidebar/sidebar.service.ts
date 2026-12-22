@@ -681,6 +681,17 @@ export class SidebarService {
         });
       }
 
+      // হিসাব বিভাগের নিজস্ব অ্যাক্টিভিটি লগ (/accounts/activity) - শুধু হিসাব ও পেরোলের লগ।
+      if (mod.keyName === "accounts" && !children.some((child) => child.key === "activity")) {
+        children.push({
+          id: -5008,
+          key: "activity",
+          label: "হিসাবের অ্যাক্টিভিটি লগ",
+          sort_order: 7,
+          disabled,
+        });
+      }
+
       // Same reasoning as the module-level fallback above - a tenant whose
       // "communication" module row was only just synthesized (id -9001)
       // obviously has no real feature rows for it yet either.

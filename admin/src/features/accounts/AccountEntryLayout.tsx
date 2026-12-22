@@ -1,9 +1,35 @@
 import { Children, ReactNode, SelectHTMLAttributes, useRef, useState } from "react";
 import { ChevronDown, LoaderCircle, ReceiptText, Save, UserRound, Wallet } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
-import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
+import { commonText, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import "./account-entry.css";
 import { handleAccountEntryKeyDown } from "./accountEntryKeyboard";
+import { accountsText } from "./accounts.text";
+import { amountInWords } from "./amountInWords";
+
+/** টাকার ঘরের নিচে ছোট করে "কথায়: ... টাকা মাত্র"। এক লাইনের জায়গা সবসময় আগে থেকেই
+ * রাখা থাকে (খালি থাকলেও), তাই সংখ্যা লেখার পর ফর্ম নিচে সরে না; লম্বা লেখা "…" হয়ে
+ * কাটে, পুরোটা মাউস রাখলে দেখা যায়। */
+export function AmountInWordsHint({ amount }: { amount: string }) {
+  const lang = useLang();
+  const t = useText(accountsText);
+  const value = Number(amount);
+  const words =
+    amount.trim() && Number.isFinite(value) && value > 0 ? amountInWords(value, lang) : "";
+  return (
+    <p
+      aria-live="polite"
+      title={words || undefined}
+      className="mt-1 h-5 truncate text-sm leading-5 text-slate-900 dark:text-slate-100"
+    >
+      {words && (
+        <>
+          <span className="font-medium">{t.inWords}:</span> {words}
+        </>
+      )}
+    </p>
+  );
+}
 
 export function AccountEntrySelect({
   value,
@@ -127,6 +153,34 @@ export default function AccountEntryLayout({
       }}
       aria-busy={saving}
       onKeyDown={(event) => {
+        // ইনপুটে Enter → পরের আবশ্যক ঘরে (যেমন নাম → টাকা); আর কোনো আবশ্যক ঘর না থাকলে সাবমিট
+        if (
+          event.target instanceof HTMLInputElement &&
+          event.key === "Enter" &&
+          !event.shiftKey &&
+          !event.ctrlKey &&
+          !event.altKey &&
+          !event.metaKey &&
+          !event.nativeEvent.isComposing &&
+          event.keyCode !== 229
+        ) {
+          const required = Array.from(
+            event.currentTarget.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+              "input[required], textarea[required]",
+            ),
+          ).filter((field) => !field.disabled && field.getClientRects().length > 0);
+          const current = event.target;
+          const next = required.find(
+            (field) =>
+              current.compareDocumentPosition(field) & Node.DOCUMENT_POSITION_FOLLOWING,
+          );
+          if (next) {
+            event.preventDefault();
+            next.focus();
+            next.select?.();
+            return;
+          }
+        }
         if (
           event.target instanceof HTMLTextAreaElement &&
           event.key === "Enter" &&

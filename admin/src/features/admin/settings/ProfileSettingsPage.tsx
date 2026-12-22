@@ -23,7 +23,7 @@ import {
 } from "../../../services/profileApi";
 import { useAuthStore } from "../../../store/authStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
-import { commonText, formatDateTime, getText, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
+import { commonText, formatDateTime, getText, localizeDigits, useLang, useText, type Lang } from "@madrasha/shared-ui/src/i18n";
 import { profileText } from "./settingsPages.text";
 import { servicesText } from "../../../services/services.text";
 
@@ -97,6 +97,45 @@ function describeLocation(session: ActiveSession, lang: Lang): string {
   return [place, session.ip_address].filter(Boolean).join(" · ");
 }
 
+/** One row of the device list. Every browser profile / incognito window /
+ * domain keeps its own cookies, so one physical device often holds several
+ * sessions that would all read "Windows computer · Chrome" - shown once,
+ * with a count, and logging the row out ends all of them. Place is part of
+ * the key so two different phones of the same model elsewhere stay apart. */
+type SessionGroup = {
+  key: string;
+  lead: ActiveSession;
+  sessions: ActiveSession[];
+  isCurrent: boolean;
+};
+
+function groupSessions(sessions: ActiveSession[]): SessionGroup[] {
+  const groups = new Map<string, SessionGroup>();
+  for (const session of sessions) {
+    const place = session.ip_address && PRIVATE_IP.test(session.ip_address)
+      ? "local"
+      : [session.city, session.country].filter(Boolean).join(",") || session.ip_address || "";
+    const key = [
+      describeDevice(session.device_info).label,
+      describeBrowser(session.device_info) || "",
+      place,
+    ].join("|");
+    const group = groups.get(key);
+    if (!group) {
+      groups.set(key, { key, lead: session, sessions: [session], isCurrent: session.is_current });
+      continue;
+    }
+    group.sessions.push(session);
+    // The row shows this device's own session when it's in the group, else
+    // the most recently used one (the server sends newest activity first).
+    if (session.is_current) {
+      group.lead = session;
+      group.isCurrent = true;
+    }
+  }
+  return [...groups.values()];
+}
+
 function formatSessionDate(value: string, lang: Lang): string {
   try {
     return formatDateTime(value, lang, { dateStyle: "medium", timeStyle: "short" }) || value;
@@ -124,7 +163,7 @@ export default function ProfileSettingsPage() {
   // user's password, step 2 is a plain "are you sure?" before it actually
   // happens - two separate confirmations since this can sign the user out
   // of devices they're not looking at right now.
-  type LogoutTarget = { kind: "session"; session: ActiveSession } | { kind: "others" } | { kind: "all" };
+  type LogoutTarget = { kind: "session"; group: SessionGroup } | { kind: "others" } | { kind: "all" };
   const [logoutTarget, setLogoutTarget] = useState<LogoutTarget | null>(null);
   const [logoutStep, setLogoutStep] = useState<1 | 2>(1);
   const [logoutPassword, setLogoutPassword] = useState("");
@@ -245,9 +284,12 @@ export default function ProfileSettingsPage() {
     setLoggingOut(true);
     try {
       if (logoutTarget.kind === "session") {
-        const session = logoutTarget.session;
-        await revokeSession(session.id);
-        if (session.is_current) {
+        const { group } = logoutTarget;
+        // Others first, this device's own session last - ending our own
+        // session first would cut off the remaining revoke calls.
+        const ordered = [...group.sessions].sort((a, b) => Number(a.is_current) - Number(b.is_current));
+        for (const s of ordered) await revokeSession(s.id);
+        if (group.isCurrent) {
           // Ended our own session - the access token still works for a few
           // minutes, but there's no refresh token left to renew it with, so
           // just sign out locally right away instead of waiting for a 401.
@@ -258,7 +300,8 @@ export default function ProfileSettingsPage() {
           return;
         }
         useToastStore.getState().show(t.sessionLoggedOut, "success");
-        setSessions((prev) => prev.filter((s) => s.id !== session.id));
+        const ended = new Set(group.sessions.map((s) => s.id));
+        setSessions((prev) => prev.filter((s) => !ended.has(s.id)));
         closeLogoutModal();
         return;
       }
@@ -431,13 +474,14 @@ export default function ProfileSettingsPage() {
             <p className="text-sm text-gray-500 dark:text-slate-400">{t.noSessions}</p>
           ) : (
             <ul className="space-y-2">
-              {sessions.map((session) => {
+              {groupSessions(sessions).map((group) => {
+                const session = group.lead;
                 const device = describeDevice(session.device_info);
                 const browser = describeBrowser(session.device_info);
                 const DeviceIcon = DEVICE_ICONS[device.kind];
                 return (
                 <li
-                  key={session.id}
+                  key={group.key}
                   className={`flex items-center gap-3 rounded-xl border px-3 py-2.5 ${
                     session.is_current
                       ? "border-emerald-200 bg-emerald-50/40 dark:border-emerald-900/60 dark:bg-emerald-950/20"
@@ -466,6 +510,11 @@ export default function ProfileSettingsPage() {
                           {t.thisDevice}
                         </span>
                       )}
+                      {group.sessions.length > 1 && (
+                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-normal text-gray-600 dark:bg-slate-800 dark:text-slate-300">
+                          {t.sessionCount(localizeDigits(group.sessions.length, lang))}
+                        </span>
+                      )}
                     </p>
                     {describeLocation(session, lang) && (
                       <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-600 dark:text-slate-300">
@@ -484,7 +533,7 @@ export default function ProfileSettingsPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => setLogoutTarget({ kind: "session", session })}
+                    onClick={() => setLogoutTarget({ kind: "session", group })}
                     className="flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-rose-600 hover:bg-rose-50 disabled:opacity-60 dark:text-rose-400 dark:hover:bg-rose-950/40"
                   >
                     <LogOut size={13} />
@@ -537,7 +586,7 @@ export default function ProfileSettingsPage() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600 dark:text-slate-400">
               {logoutTarget?.kind === "session"
-                ? logoutTarget.session.is_current
+                ? logoutTarget.group.isCurrent
                   ? t.confirmSelf
                   : t.confirmDevice
                 : logoutTarget?.kind === "others"

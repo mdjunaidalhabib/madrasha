@@ -356,7 +356,7 @@ export class AuthService {
 
     const rows = await this.repository.findActiveRefreshTokensForUser(userId);
 
-    return rows.map((row) => ({
+    const sessions = rows.map((row) => ({
       id: row.id,
       device_info: row.deviceInfo,
       ip_address: row.ipAddress,
@@ -367,6 +367,8 @@ export class AuthService {
       expires_at: row.expiresAt,
       is_current: currentTokenHash !== null && row.tokenHash === currentTokenHash,
     }));
+    // This device on top, the rest most-recently-used first (stable sort).
+    return sessions.sort((a, b) => Number(b.is_current) - Number(a.is_current));
   }
 
   async unlockScreen({ userId, madrasaId, password }: UnlockCredentials): Promise<void> {

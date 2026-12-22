@@ -429,15 +429,41 @@ export class AccountService {
 
     const updated = await this.repository.update(id, data);
 
-    const updatedName = existing.type === "income" ? updated.donorName : updated.receiverName;
+    const isIncome = existing.type === "income";
+    const existingName = isIncome ? existing.donorName : existing.receiverName;
+    // One "label: old → new" line per changed field - the activity page
+    // strikes through the old value and highlights the new one.
+    const show = (value: unknown) => (value === null || value === undefined || value === "" ? "—" : String(value));
+    const money = (value: unknown) => (value === null || value === undefined ? "—" : `${Number(value)} টাকা`);
+    const day = (value: unknown) => (value instanceof Date ? value.toISOString().slice(0, 10) : show(value));
+    const time = (value: unknown) => (value instanceof Date ? value.toISOString().slice(11, 16) : show(value));
+    const fields: Array<{ key: keyof typeof existing; label: string; format: (v: unknown) => string }> = [
+      { key: isIncome ? "donorName" : "receiverName", label: isIncome ? "দাতা" : "গ্রহীতা", format: show },
+      { key: "amount", label: "পরিমাণ", format: money },
+      { key: "fund", label: "ফান্ড", format: show },
+      { key: "category", label: "খাত", format: show },
+      { key: "paymentMethod", label: "পদ্ধতি", format: show },
+      { key: isIncome ? "receiptNo" : "voucherNo", label: isIncome ? "রসিদ নং" : "ভাউচার নং", format: show },
+      { key: "entryDate", label: "তারিখ", format: day },
+      { key: "entryTime", label: "সময়", format: time },
+      { key: "mobile", label: "মোবাইল", format: show },
+      { key: "address", label: "ঠিকানা", format: show },
+      { key: "note", label: "নোট", format: show },
+    ];
+    const changes = fields
+      .map(({ key, label, format }) => ({ label, old: format(existing[key]), next: format(updated[key as keyof typeof updated]) }))
+      .filter((c) => c.old !== c.next)
+      .map((c) => `${c.label}: ${c.old} → ${c.next}`);
     await logActivity({
       madrasa_id: madrasaId,
       user_id: userId,
       action: "UPDATE",
-      entity:
-        existing.type === "income" ? ACCOUNT_ACTIVITY_ENTITY.INCOME : ACCOUNT_ACTIVITY_ENTITY.EXPENSE,
+      entity: isIncome ? ACCOUNT_ACTIVITY_ENTITY.INCOME : ACCOUNT_ACTIVITY_ENTITY.EXPENSE,
       entity_id: updated.id,
-      details: `${existing.type === "income" ? "আয়" : "ব্যয়"} আপডেট করা হয়েছে — ${existing.type === "income" ? "দাতা" : "গ্রহীতা"}: ${updatedName || "অজানা"}, পরিমাণ: ${updated.amount} টাকা, ফান্ড: ${updated.fund || "অজানা"}, খাত: ${updated.category || "অজানা"}, পদ্ধতি: ${updated.paymentMethod || "অজানা"}`,
+      details: [
+        `${isIncome ? "আয়" : "ব্যয়"} আপডেট করা হয়েছে — ${isIncome ? "দাতা" : "গ্রহীতা"}: ${existingName || "অজানা"}, পরিমাণ: ${Number(existing.amount)} টাকা`,
+        ...(changes.length ? changes : ["কোনো তথ্য পরিবর্তন হয়নি"]),
+      ].join("\n"),
     });
 
     return { message: ACCOUNT_UPDATE_SUCCESS_MESSAGE(), id: updated.id };

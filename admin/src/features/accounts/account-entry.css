@@ -103,6 +103,19 @@
   color: #f1f5f9;
 }
 
+/* আবশ্যক ঘর (নাম/বিষয়, টাকা) — শান্ত ইন্ডিগো বর্ডার + খুব হালকা আভা (error-এর মতো না লাগে)।
+   focus (teal) আর ভুল (লাল) নিচের নিয়মে এর ওপর জেতে, তাই এগুলো আগে রাখা। */
+.account-entry-card :is(input, textarea)[required] {
+  border-color: #818cf8;
+  border-width: 1.5px;
+  background-color: #f8f9ff;
+}
+
+.dark .account-entry-card :is(input, textarea)[required] {
+  border-color: #6366f1;
+  background-color: rgb(99 102 241 / 0.08);
+}
+
 .account-entry-card :is(input, select, textarea):focus {
   border-color: #0d9488;
   --tw-ring-color: rgb(20 184 166 / 0.15);
@@ -111,6 +124,14 @@
 .account-entry-card input[aria-invalid="true"] {
   border-color: #ef4444;
   --tw-ring-color: rgb(239 68 68 / 0.25);
+}
+
+/* ডার্ক মোডে আবশ্যক নিয়মের specificity বেশি — focus/ভুল যেন তবুও দেখা যায় */
+.dark .account-entry-card :is(input, textarea)[required]:focus {
+  border-color: #0d9488;
+}
+.dark .account-entry-card input[required][aria-invalid="true"] {
+  border-color: #ef4444;
 }
 
 .account-entry-card .account-entry-save {

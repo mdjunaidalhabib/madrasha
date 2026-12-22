@@ -88,6 +88,18 @@ type TrashRow =
 
 const TABS: TabKey[] = ["students", "teachers", "staff", "exams", "divisions", "classes", "books", "results"];
 
+// "all" is a virtual view: every tab's rows in one list, newest deletion first.
+type ViewKey = "all" | TabKey;
+const VIEWS: ViewKey[] = ["all", ...TABS];
+
+interface TrashItem {
+  tab: TabKey;
+  row: TrashRow;
+}
+
+// Ids are only unique within one tab, so selection/busy state keys on both.
+const itemKey = (tab: TabKey, id: string | number) => `${tab}:${id}`;
+
 // Different tabs key their display name under different fields (results
 // don't have a single "name" at all — they're identified by exam + class).
 const getRowName = (tab: TabKey, row: TrashRow): string => {
@@ -128,7 +140,7 @@ const daysBadge = (days: number, t: TrashText, lang: Lang) => {
         ? "bg-amber-100 text-amber-700 border-amber-300"
         : "bg-gray-100 text-gray-600 border-gray-300";
   return (
-    <span className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-semibold ${classes}`}>
+    <span className={`inline-block whitespace-nowrap rounded-full border px-2 py-0.5 text-[11px] font-semibold ${classes}`}>
       ⏳ {label}
     </span>
   );
@@ -140,7 +152,7 @@ export default function TrashPage() {
   const lang = useLang();
   const n = (value: number) => localizeDigits(value, lang);
   const progressTask = useProgressTask();
-  const [activeTab, setActiveTab] = useState<TabKey>("students");
+  const [activeTab, setActiveTab] = useState<ViewKey>("all");
   const [rowsByTab, setRowsByTab] = useState<Record<TabKey, TrashRow[]>>({
     students: [],
     teachers: [],
@@ -152,22 +164,12 @@ export default function TrashPage() {
     results: [],
   });
   const [loading, setLoading] = useState(true);
-  const [busyId, setBusyId] = useState<string | number | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const [bulkBusy, setBulkBusy] = useState(false);
-  const [selectedByTab, setSelectedByTab] = useState<Record<TabKey, Set<string | number>>>({
-    students: new Set(),
-    teachers: new Set(),
-    staff: new Set(),
-    exams: new Set(),
-    divisions: new Set(),
-    classes: new Set(),
-    books: new Set(),
-    results: new Set(),
-  });
+  const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Load all three tabs up front (not just the active one) so the tab
-  // counts are visible immediately instead of only appearing once a tab
-  // has actually been clicked into.
+  // Load every tab up front (not just the active one) so the tab counts and
+  // the combined "all" view are available immediately.
   const loadAll = useCallback(async () => {
     try {
       setLoading(true);
@@ -203,35 +205,40 @@ export default function TrashPage() {
     loadAll();
   }, [loadAll]);
 
-  const removeRows = (tab: TabKey, ids: (string | number)[]) => {
-    const idSet = new Set(ids);
-    setRowsByTab((prev) => ({
-      ...prev,
-      [tab]: prev[tab].filter((row) => !idSet.has(row.id)),
-    }));
-    setSelectedByTab((prev) => {
-      const next = new Set(prev[tab]);
-      ids.forEach((id) => next.delete(id));
-      return { ...prev, [tab]: next };
+  const removeItems = (targets: TrashItem[]) => {
+    const keys = new Set(targets.map((it) => itemKey(it.tab, it.row.id)));
+    const tabs = new Set(targets.map((it) => it.tab));
+    setRowsByTab((prev) => {
+      const next = { ...prev };
+      tabs.forEach((tab) => {
+        next[tab] = prev[tab].filter((row) => !keys.has(itemKey(tab, row.id)));
+      });
+      return next;
+    });
+    setSelected((prev) => {
+      const next = new Set(prev);
+      keys.forEach((k) => next.delete(k));
+      return next;
     });
   };
 
-  const removeRow = (tab: TabKey, id: string | number) => removeRows(tab, [id]);
+  const removeRow = (tab: TabKey, row: TrashRow) => removeItems([{ tab, row }]);
 
-  const toggleSelect = (tab: TabKey, id: string | number) => {
-    setSelectedByTab((prev) => {
-      const next = new Set(prev[tab]);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return { ...prev, [tab]: next };
+  const toggleSelect = (key: string) => {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
     });
   };
 
-  const toggleSelectAll = (tab: TabKey, ids: (string | number)[]) => {
-    setSelectedByTab((prev) => {
-      const current = prev[tab];
-      const allSelected = ids.length > 0 && ids.every((id) => current.has(id));
-      return { ...prev, [tab]: allSelected ? new Set() : new Set(ids) };
+  const toggleSelectAll = (keys: string[]) => {
+    setSelected((prev) => {
+      const allSelected = keys.length > 0 && keys.every((k) => prev.has(k));
+      const next = new Set(prev);
+      keys.forEach((k) => (allSelected ? next.delete(k) : next.add(k)));
+      return next;
     });
   };
 
@@ -270,7 +277,7 @@ export default function TrashPage() {
       confirmText: t.restore,
       onConfirm: async () => {
         try {
-          setBusyId(row.id);
+          setBusyId(itemKey(tab, row.id));
           const res = await progressTask.run(
             {
               title: t.progRestoreTitle,
@@ -292,7 +299,7 @@ export default function TrashPage() {
                 : t.restored,
               "success",
             );
-          removeRow(tab, row.id);
+          removeRow(tab, row);
         } catch (err: any) {
           useToastStore
             .getState()
@@ -313,10 +320,10 @@ export default function TrashPage() {
       danger: true,
       onConfirm: async () => {
         try {
-          setBusyId(row.id);
+          setBusyId(itemKey(tab, row.id));
           await api.delete(`/trash/${tab}/${row.id}`);
           useToastStore.getState().show(t.deletedForever, "success");
-          removeRow(tab, row.id);
+          removeRow(tab, row);
         } catch (err: any) {
           useToastStore
             .getState()
@@ -328,12 +335,13 @@ export default function TrashPage() {
     });
   };
 
-  const handleBulkRestore = async (tab: TabKey, targetRows: TrashRow[]) => {
+  const handleBulkRestore = async (targetRows: TrashItem[]) => {
     if (targetRows.length === 0) return;
     let message = t.bulkRestoreMessage(n(targetRows.length));
-    if (tab === "students") {
+    const studentRows = targetRows.filter((it) => it.tab === "students");
+    if (studentRows.length) {
       // Same class => same results; list each affected result only once.
-      const impacts = (await Promise.all(targetRows.map((r) => fetchStudentRestoreImpact(r.id)))).flat();
+      const impacts = (await Promise.all(studentRows.map((it) => fetchStudentRestoreImpact(it.row.id)))).flat();
       const seen = new Set<number>();
       const unique = impacts.filter((r) => (seen.has(r.result_master_id) ? false : (seen.add(r.result_master_id), true)));
       const reopen = unique.map(examLabel);
@@ -346,19 +354,19 @@ export default function TrashPage() {
       onConfirm: async () => {
         setBulkBusy(true);
         try {
-          const succeededIds = await progressTask.run(
+          const succeeded = await progressTask.run(
             {
               title: t.progBulkRestoreTitle,
-              steps: targetRows.map((row, i) =>
+              steps: targetRows.map(({ tab, row }, i) =>
                 t.progItemRestore(getRowName(tab, row) || String(row.id), n(i + 1), n(targetRows.length)),
               ),
             },
             async ({ advance }) => {
-              const ok: Array<TrashRow["id"]> = [];
-              for (const row of targetRows) {
+              const ok: TrashItem[] = [];
+              for (const item of targetRows) {
                 try {
-                  await api.post(`/trash/${tab}/${row.id}/restore`);
-                  ok.push(row.id);
+                  await api.post(`/trash/${item.tab}/${item.row.id}/restore`);
+                  ok.push(item);
                 } catch {
                   // counted as failed below
                 }
@@ -367,19 +375,16 @@ export default function TrashPage() {
               return ok;
             },
           );
-          const failedCount = targetRows.length - succeededIds.length;
-          if (succeededIds.length > 0) removeRows(tab, succeededIds);
+          const failedCount = targetRows.length - succeeded.length;
+          if (succeeded.length > 0) removeItems(succeeded);
           if (failedCount === 0) {
             useToastStore.getState().show(t.restored, "success");
-          } else if (succeededIds.length === 0) {
+          } else if (succeeded.length === 0) {
             useToastStore.getState().show(t.restoreFailed, "error");
           } else {
             useToastStore
               .getState()
-              .show(
-                t.bulkRestorePartial(n(succeededIds.length), n(failedCount)),
-                "error",
-              );
+              .show(t.bulkRestorePartial(n(succeeded.length), n(failedCount)), "error");
           }
         } finally {
           setBulkBusy(false);
@@ -388,7 +393,7 @@ export default function TrashPage() {
     });
   };
 
-  const handleBulkDelete = (tab: TabKey, targetRows: TrashRow[]) => {
+  const handleBulkDelete = (targetRows: TrashItem[]) => {
     if (targetRows.length === 0) return;
     useConfirmStore.getState().show({
       title: t.deleteTitle,
@@ -398,19 +403,19 @@ export default function TrashPage() {
       onConfirm: async () => {
         setBulkBusy(true);
         try {
-          const succeededIds = await progressTask.run(
+          const succeeded = await progressTask.run(
             {
               title: t.progBulkDeleteTitle,
-              steps: targetRows.map((row, i) =>
+              steps: targetRows.map(({ tab, row }, i) =>
                 t.progItemDelete(getRowName(tab, row) || String(row.id), n(i + 1), n(targetRows.length)),
               ),
             },
             async ({ advance }) => {
-              const ok: Array<TrashRow["id"]> = [];
-              for (const row of targetRows) {
+              const ok: TrashItem[] = [];
+              for (const item of targetRows) {
                 try {
-                  await api.delete(`/trash/${tab}/${row.id}`);
-                  ok.push(row.id);
+                  await api.delete(`/trash/${item.tab}/${item.row.id}`);
+                  ok.push(item);
                 } catch {
                   // counted as failed below
                 }
@@ -419,19 +424,16 @@ export default function TrashPage() {
               return ok;
             },
           );
-          const failedCount = targetRows.length - succeededIds.length;
-          if (succeededIds.length > 0) removeRows(tab, succeededIds);
+          const failedCount = targetRows.length - succeeded.length;
+          if (succeeded.length > 0) removeItems(succeeded);
           if (failedCount === 0) {
             useToastStore.getState().show(t.deletedForever, "success");
-          } else if (succeededIds.length === 0) {
+          } else if (succeeded.length === 0) {
             useToastStore.getState().show(t.deleteFailed, "error");
           } else {
             useToastStore
               .getState()
-              .show(
-                t.bulkDeletePartial(n(succeededIds.length), n(failedCount)),
-                "error",
-              );
+              .show(t.bulkDeletePartial(n(succeeded.length), n(failedCount)), "error");
           }
         } finally {
           setBulkBusy(false);
@@ -440,10 +442,48 @@ export default function TrashPage() {
     });
   };
 
-  const rows = rowsByTab[activeTab];
-  const selected = selectedByTab[activeTab];
-  const selectedRows = rows.filter((row) => selected.has(row.id));
-  const allVisibleSelected = rows.length > 0 && rows.every((row) => selected.has(row.id));
+  const isAll = activeTab === "all";
+  const items: TrashItem[] =
+    activeTab === "all"
+      ? TABS.flatMap((tab) => rowsByTab[tab].map((row) => ({ tab, row }))).sort(
+          (a, b) => new Date(b.row.deleted_at || 0).getTime() - new Date(a.row.deleted_at || 0).getTime(),
+        )
+      : rowsByTab[activeTab].map((row) => ({ tab: activeTab, row }));
+  const itemKeys = items.map((it) => itemKey(it.tab, it.row.id));
+  const selectedItems = items.filter((it) => selected.has(itemKey(it.tab, it.row.id)));
+  const allVisibleSelected = itemKeys.length > 0 && itemKeys.every((k) => selected.has(k));
+  const totalCount = TABS.reduce((sum, tab) => sum + rowsByTab[tab].length, 0);
+
+  // One-line summary of a row's extra fields (mobile cards + the "all" view).
+  const detailText = (tab: TabKey, row: TrashRow): string => {
+    switch (tab) {
+      case "students": {
+        const r = row as TrashStudentRow;
+        return `${t.roll}: ${r.roll ?? t.none} | ${t.class}: ${r.current_class || t.none}`;
+      }
+      case "teachers":
+      case "staff": {
+        const r = row as TrashTeacherRow;
+        return `${t.regNo}: ${r.registration_no ?? t.none} | ${t.phone}: ${r.phone || t.none}`;
+      }
+      case "exams":
+        return `${t.year}: ${(row as TrashExamRow).year || t.none}`;
+      case "classes":
+        return `${t.division}: ${(row as TrashClassRow).division_name_bn || t.none}`;
+      case "results": {
+        const r = row as TrashResultRow;
+        return `${t.year}: ${r.exam_year || t.none} | ${t.state}: ${r.status || t.none}`;
+      }
+      default:
+        return "";
+    }
+  };
+
+  const typeBadge = (tab: TabKey) => (
+    <span className="inline-block whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300">
+      {t.tabs[tab]}
+    </span>
+  );
 
   return (
     <div className="min-h-screen bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
@@ -456,42 +496,47 @@ export default function TrashPage() {
           </p>
         </div>
 
-        <div className="mb-4 flex gap-2 border-b border-gray-200 dark:border-slate-800">
-          {TABS.map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 text-sm font-medium border-b-2 transition ${
-                activeTab === tab
-                  ? "border-blue-600 text-blue-700 dark:border-blue-400 dark:text-blue-400"
-                  : "border-transparent text-gray-500 hover:text-gray-700 dark:text-slate-400 dark:hover:text-slate-200"
-              }`}
-            >
-              {t.tabs[tab]}
-              <span
-                className={`ms-1.5 rounded-full px-1.5 py-0.5 text-[11px] ${
-                  rowsByTab[tab].length > 0
-                    ? "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400"
-                    : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400"
+        <div className="mb-4 flex flex-wrap gap-2">
+          {VIEWS.map((tab) => {
+            const count = tab === "all" ? totalCount : rowsByTab[tab].length;
+            return (
+              <button
+                key={tab}
+                type="button"
+                onClick={() => setActiveTab(tab)}
+                className={`inline-flex items-center whitespace-nowrap rounded-full border px-3.5 py-1.5 text-sm font-medium transition ${
+                  activeTab === tab
+                    ? "border-blue-600 bg-blue-600 text-white shadow-sm dark:border-blue-500 dark:bg-blue-500"
+                    : "border-gray-200 bg-white text-gray-600 hover:border-blue-300 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:border-blue-700 dark:hover:text-blue-400"
                 }`}
               >
-                {n(rowsByTab[tab].length)}
-              </span>
-            </button>
-          ))}
+                {tab === "all" ? t.allTab : t.tabs[tab]}
+                <span
+                  className={`ms-1.5 rounded-full px-1.5 py-0.5 text-[11px] ${
+                    activeTab === tab
+                      ? "bg-white/25 text-white"
+                      : count > 0
+                        ? "bg-blue-100 text-blue-700 dark:bg-blue-950/40 dark:text-blue-400"
+                        : "bg-gray-100 text-gray-500 dark:bg-slate-800 dark:text-slate-400"
+                  }`}
+                >
+                  {n(count)}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
-        {selected.size > 0 && (
+        {selectedItems.length > 0 && (
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
             <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-              {t.selectedCount(n(selected.size))}
+              {t.selectedCount(n(selectedItems.length))}
             </span>
             <div className="flex gap-2">
               <button
                 type="button"
                 disabled={bulkBusy}
-                onClick={() => handleBulkRestore(activeTab, selectedRows)}
+                onClick={() => handleBulkRestore(selectedItems)}
                 className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
               >
                 {t.restoreSelected}
@@ -499,7 +544,7 @@ export default function TrashPage() {
               <button
                 type="button"
                 disabled={bulkBusy}
-                onClick={() => handleBulkDelete(activeTab, selectedRows)}
+                onClick={() => handleBulkDelete(selectedItems)}
                 className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
               >
                 {t.deleteSelected}
@@ -511,73 +556,64 @@ export default function TrashPage() {
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {loading ? (
             <SkeletonTable rows={5} columns={4} />
-          ) : rows.length === 0 ? (
+          ) : items.length === 0 ? (
             <div className="py-10 text-center text-sm text-gray-500 dark:text-slate-400">{t.empty}</div>
           ) : (
             <>
               {/* Mobile cards */}
               <div className="flex flex-col gap-3 sm:hidden">
-                {rows.map((row) => (
-                  <div key={row.id} className="rounded-lg border border-gray-200 p-3 shadow-sm dark:border-slate-700">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="flex items-center gap-2">
-                        <input
-                          type="checkbox"
-                          checked={selected.has(row.id)}
-                          onChange={() => toggleSelect(activeTab, row.id)}
-                          className="h-4 w-4 rounded border-gray-300"
-                        />
-                        <span className="font-semibold text-gray-800 dark:text-slate-100">{getRowName(activeTab, row)}</span>
-                      </label>
-                      {daysBadge(row.days_remaining, t, lang)}
+                <label className="flex items-center gap-2 px-1 text-sm text-gray-600 dark:text-slate-300">
+                  <input
+                    type="checkbox"
+                    checked={allVisibleSelected}
+                    onChange={() => toggleSelectAll(itemKeys)}
+                    className="h-4 w-4 rounded border-gray-300"
+                  />
+                  {t.selectAll}
+                </label>
+                {items.map(({ tab, row }) => {
+                  const key = itemKey(tab, row.id);
+                  const detail = detailText(tab, row);
+                  return (
+                    <div key={key} className="rounded-lg border border-gray-200 p-3 shadow-sm dark:border-slate-700">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={selected.has(key)}
+                            onChange={() => toggleSelect(key)}
+                            className="h-4 w-4 rounded border-gray-300"
+                          />
+                          <span className="font-semibold text-gray-800 dark:text-slate-100">{getRowName(tab, row)}</span>
+                        </label>
+                        {daysBadge(row.days_remaining, t, lang)}
+                      </div>
+                      {isAll && <div className="mt-1.5">{typeBadge(tab)}</div>}
+                      {detail && <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">{detail}</div>}
+                      <div className="mt-1 text-xs text-gray-400 dark:text-slate-500">
+                        {t.deletedAt}: {formatDate(row.deleted_at, lang)}
+                      </div>
+                      <div className="mt-3 flex gap-2">
+                        <button
+                          type="button"
+                          disabled={busyId === key || bulkBusy}
+                          onClick={() => handleRestore(tab, row)}
+                          className="h-9 flex-1 rounded-md bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+                        >
+                          {t.restore}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyId === key || bulkBusy}
+                          onClick={() => handlePermanentDelete(tab, row)}
+                          className="h-9 flex-1 rounded-md bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+                        >
+                          {t.permanentDelete}
+                        </button>
+                      </div>
                     </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {activeTab === "students" && (
-                        <>
-                          {t.roll}: {(row as TrashStudentRow).roll ?? t.none} | {t.class}:{" "}
-                          {(row as TrashStudentRow).current_class || t.none}
-                        </>
-                      )}
-                      {(activeTab === "teachers" || activeTab === "staff") && (
-                        <>
-                          {t.regNo}: {(row as TrashTeacherRow).registration_no ?? t.none} | {t.phone}:{" "}
-                          {(row as TrashTeacherRow).phone || t.none}
-                        </>
-                      )}
-                      {activeTab === "exams" && <>{t.year}: {(row as TrashExamRow).year || t.none}</>}
-                      {activeTab === "classes" && (
-                        <>{t.division}: {(row as TrashClassRow).division_name_bn || t.none}</>
-                      )}
-                      {activeTab === "results" && (
-                        <>
-                          {t.year}: {(row as TrashResultRow).exam_year || t.none} | {t.state}:{" "}
-                          {(row as TrashResultRow).status || t.none}
-                        </>
-                      )}
-                    </div>
-                    <div className="mt-1 text-xs text-gray-400 dark:text-slate-500">
-                      {t.deletedAt}: {formatDate(row.deleted_at, lang)}
-                    </div>
-                    <div className="mt-3 flex gap-2">
-                      <button
-                        type="button"
-                        disabled={busyId === row.id || bulkBusy}
-                        onClick={() => handleRestore(activeTab, row)}
-                        className="h-9 flex-1 rounded-md bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
-                      >
-                        {t.restore}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === row.id || bulkBusy}
-                        onClick={() => handlePermanentDelete(activeTab, row)}
-                        className="h-9 flex-1 rounded-md bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-                      >
-                        {t.permanentDelete}
-                      </button>
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               {/* Desktop table */}
@@ -589,11 +625,17 @@ export default function TrashPage() {
                         <input
                           type="checkbox"
                           checked={allVisibleSelected}
-                          onChange={() => toggleSelectAll(activeTab, rows.map((row) => row.id))}
+                          onChange={() => toggleSelectAll(itemKeys)}
                           className="h-4 w-4 rounded border-gray-300"
                         />
                       </th>
                       <th className="px-3 py-2">{c.name}</th>
+                      {isAll && (
+                        <>
+                          <th className="px-3 py-2">{t.type}</th>
+                          <th className="px-3 py-2">{t.details}</th>
+                        </>
+                      )}
                       {activeTab === "students" && (
                         <>
                           <th className="px-3 py-2">{t.roll}</th>
@@ -620,71 +662,82 @@ export default function TrashPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((row) => (
-                      <tr key={row.id} className="border-b border-gray-100 dark:border-slate-800">
-                        <td className="px-3 py-2">
-                          <input
-                            type="checkbox"
-                            checked={selected.has(row.id)}
-                            onChange={() => toggleSelect(activeTab, row.id)}
-                            className="h-4 w-4 rounded border-gray-300"
-                          />
-                        </td>
-                        <td className="px-3 py-2 font-medium text-gray-800 dark:text-slate-100">
-                          {getRowName(activeTab, row)}
-                        </td>
-                        {activeTab === "students" && (
-                          <>
-                            <td className="px-3 py-2">{(row as TrashStudentRow).roll ?? t.none}</td>
-                            <td className="px-3 py-2">
-                              {(row as TrashStudentRow).current_class || t.none}
-                            </td>
-                          </>
-                        )}
-                        {(activeTab === "teachers" || activeTab === "staff") && (
-                          <>
-                            <td className="px-3 py-2">
-                              {(row as TrashTeacherRow).registration_no ?? t.none}
-                            </td>
-                            <td className="px-3 py-2">{(row as TrashTeacherRow).phone || t.none}</td>
-                          </>
-                        )}
-                        {activeTab === "exams" && (
-                          <td className="px-3 py-2">{(row as TrashExamRow).year || t.none}</td>
-                        )}
-                        {activeTab === "classes" && (
-                          <td className="px-3 py-2">{(row as TrashClassRow).division_name_bn || t.none}</td>
-                        )}
-                        {activeTab === "results" && (
-                          <>
-                            <td className="px-3 py-2">{(row as TrashResultRow).exam_year || t.none}</td>
-                            <td className="px-3 py-2">{(row as TrashResultRow).status || t.none}</td>
-                          </>
-                        )}
-                        <td className="px-3 py-2 text-gray-500 dark:text-slate-400">{formatDate(row.deleted_at, lang)}</td>
-                        <td className="px-3 py-2">{daysBadge(row.days_remaining, t, lang)}</td>
-                        <td className="px-3 py-2">
-                          <div className="flex justify-end gap-2">
-                            <button
-                              type="button"
-                              disabled={busyId === row.id || bulkBusy}
-                              onClick={() => handleRestore(activeTab, row)}
-                              className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
-                            >
-                              {t.restore}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === row.id || bulkBusy}
-                              onClick={() => handlePermanentDelete(activeTab, row)}
-                              className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-                            >
-                              {t.permanentDelete}
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    {items.map(({ tab, row }) => {
+                      const key = itemKey(tab, row.id);
+                      return (
+                        <tr key={key} className="border-b border-gray-100 dark:border-slate-800">
+                          <td className="px-3 py-2">
+                            <input
+                              type="checkbox"
+                              checked={selected.has(key)}
+                              onChange={() => toggleSelect(key)}
+                              className="h-4 w-4 rounded border-gray-300"
+                            />
+                          </td>
+                          <td className="px-3 py-2 font-medium text-gray-800 dark:text-slate-100">
+                            {getRowName(tab, row)}
+                          </td>
+                          {isAll && (
+                            <>
+                              <td className="px-3 py-2">{typeBadge(tab)}</td>
+                              <td className="px-3 py-2 text-xs text-gray-500 dark:text-slate-400">
+                                {detailText(tab, row) || t.none}
+                              </td>
+                            </>
+                          )}
+                          {activeTab === "students" && (
+                            <>
+                              <td className="px-3 py-2">{(row as TrashStudentRow).roll ?? t.none}</td>
+                              <td className="px-3 py-2">
+                                {(row as TrashStudentRow).current_class || t.none}
+                              </td>
+                            </>
+                          )}
+                          {(activeTab === "teachers" || activeTab === "staff") && (
+                            <>
+                              <td className="px-3 py-2">
+                                {(row as TrashTeacherRow).registration_no ?? t.none}
+                              </td>
+                              <td className="px-3 py-2">{(row as TrashTeacherRow).phone || t.none}</td>
+                            </>
+                          )}
+                          {activeTab === "exams" && (
+                            <td className="px-3 py-2">{(row as TrashExamRow).year || t.none}</td>
+                          )}
+                          {activeTab === "classes" && (
+                            <td className="px-3 py-2">{(row as TrashClassRow).division_name_bn || t.none}</td>
+                          )}
+                          {activeTab === "results" && (
+                            <>
+                              <td className="px-3 py-2">{(row as TrashResultRow).exam_year || t.none}</td>
+                              <td className="px-3 py-2">{(row as TrashResultRow).status || t.none}</td>
+                            </>
+                          )}
+                          <td className="px-3 py-2 text-gray-500 dark:text-slate-400">{formatDate(row.deleted_at, lang)}</td>
+                          <td className="px-3 py-2">{daysBadge(row.days_remaining, t, lang)}</td>
+                          <td className="px-3 py-2">
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={busyId === key || bulkBusy}
+                                onClick={() => handleRestore(tab, row)}
+                                className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+                              >
+                                {t.restore}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busyId === key || bulkBusy}
+                                onClick={() => handlePermanentDelete(tab, row)}
+                                className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+                              >
+                                {t.permanentDelete}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

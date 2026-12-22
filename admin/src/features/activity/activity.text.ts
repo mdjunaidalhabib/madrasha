@@ -720,6 +720,7 @@ type Verbs = Record<string, (noun: string) => string>;
 export const activityText = defineText({
   bn: {
     title: "অ্যাক্টিভিটি লগ",
+    accountsTitle: "হিসাবের অ্যাক্টিভিটি লগ",
     subtitle: "অ্যাডমিন প্যানেলের কার্যক্রম, পরিবর্তন ও ব্যবহারকারীর বিস্তারিত ইতিহাস",
     moduleLabel: "মডিউল",
     allModules: "সব মডিউল",
@@ -788,6 +789,7 @@ export const activityText = defineText({
   },
   en: {
     title: "Activity Log",
+    accountsTitle: "Accounts Activity Log",
     subtitle: "Detailed history of admin actions, changes and users",
     moduleLabel: "Module",
     allModules: "All modules",

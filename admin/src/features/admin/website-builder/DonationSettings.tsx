@@ -80,7 +80,7 @@ export default function DonationSettings() {
 
   if (loading) return <WebsiteSettingsContentSkeleton tab="donations" />;
   if (!allowed) return <SectionCard title={tx("অনুদান গ্রহণের ব্যবস্থা", "Donation settings")}>
-    <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-600" : "text-gray-500 dark:text-slate-400"}`}>{error || tx("এই প্রতিষ্ঠানের অনুদান সুবিধা চালু নেই। সুপার অ্যাডমিন অনুমতি দিলে এখানে অনুদান পরিচালনা করতে পারবেন।", "Donation access is not enabled for this institution. The super admin must grant access before you can manage donations.")}</p>
+    <p role={error ? "alert" : "status"} className={`text-sm ${error ? "text-red-600" : "text-gray-500 dark:text-slate-400"}`}>{error || tx("এই প্রতিষ্ঠানের অনুদান সুবিধা চালু নেই। সিস্টেম থেকে অনুমতি দেওয়া হলে এখানে অনুদান পরিচালনা করতে পারবেন।", "Donation access is not enabled for this institution. Access must be granted by the system before you can manage donations.")}</p>
     <Button type="button" variant="secondary" className="mt-4" onClick={load}>{tx("আবার যাচাই করুন", "Check again")}</Button>
   </SectionCard>;
 
