@@ -86,6 +86,21 @@ export class VendorPromoService {
     await this.repository.upsertConfig(data);
   }
 
+  /** EMS marketing site (home/pricing/demo footer, call/WhatsApp buttons):
+   * the same যোগাযোগ details edited in Super Admin → প্রচার সেটিংস. Sent even
+   * when the tenant promo card is switched off. Unset fields are null so the
+   * site falls back to its own (bn/en) defaults. */
+  async getPublicContact() {
+    const row = await this.repository.findConfig();
+    const clean = (value: string | null | undefined) => value?.trim() || null;
+    return {
+      phone_display: clean(row?.phoneDisplay),
+      phone_intl: clean(row?.phoneIntl)?.replace(/\D/g, "") || null,
+      email: clean(row?.email),
+      address: clean(row?.address),
+    };
+  }
+
   /** Tenant-facing: what the Dashboard promo card + HikmahItPage render.
    * `enabled: false` is the only field sent when a Super Admin has turned
    * the card off - callers must check that before reading anything else. */

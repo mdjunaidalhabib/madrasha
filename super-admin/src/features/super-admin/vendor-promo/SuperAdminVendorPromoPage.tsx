@@ -205,7 +205,11 @@ function ConfigForm() {
       </div>
 
       <div className="rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <h3 className="mb-3 text-sm font-semibold text-gray-700 dark:text-slate-300">যোগাযোগ</h3>
+        <h3 className="text-sm font-semibold text-gray-700 dark:text-slate-300">যোগাযোগ</h3>
+        <p className="mb-3 mt-1 text-xs text-gray-500 dark:text-slate-400">
+          এই ফোন, WhatsApp, ইমেইল ও ঠিকানা EMS ল্যান্ডিং পেজেও দেখায় — ফুটার, কল/WhatsApp বাটন, ডেমো ও প্রাইসিং পেজ।
+          প্রোমো কার্ড বন্ধ থাকলেও ল্যান্ডিং পেজে এগুলো দেখাবে।
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="ফোন (দেখানোর জন্য)" value={form.phone_display} onChange={(v) => set("phone_display", v)} placeholder="01624114405" />
           <Field

@@ -6,7 +6,7 @@ import { localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import PlatformSiteLayout from "./PlatformSiteLayout";
 import { useDocumentTitle } from "./useDocumentTitle";
 import { demoPageText } from "./demo-page.text";
-import { CONTACT_PHONE_DISPLAY, whatsappLink } from "./landingContact";
+import { usePlatformContact, whatsappLink } from "./landingContact";
 import { trackDemoLead } from "./leadTracking";
 
 type ThanksState = { submitted?: boolean; tracked?: boolean } | null;
@@ -15,6 +15,7 @@ type ThanksState = { submitted?: boolean; tracked?: boolean } | null;
  * a conversion on this URL. Opened directly it sends visitors to the form. */
 export default function DemoThankYouPage() {
   const t = useText(demoPageText);
+  const contact = usePlatformContact();
   const lang = useLang();
   const location = useLocation();
   const navigate = useNavigate();
@@ -67,14 +68,14 @@ export default function DemoThankYouPage() {
             <p className="text-base font-semibold text-slate-900">{t.urgent}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <a
-                href={`tel:${CONTACT_PHONE_DISPLAY}`}
+                href={`tel:${contact.phoneDisplay}`}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 text-base font-bold text-white transition hover:bg-emerald-700"
               >
                 <Phone size={17} aria-hidden="true" />
-                <span dir="ltr">{CONTACT_PHONE_DISPLAY}</span>
+                <span dir="ltr">{contact.phoneDisplay}</span>
               </a>
               <a
-                href={whatsappLink(t.whatsappMessage)}
+                href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 text-base font-bold text-white transition hover:brightness-95"

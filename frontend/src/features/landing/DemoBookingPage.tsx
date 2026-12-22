@@ -25,7 +25,7 @@ import PlatformSiteLayout, { PRICING_PATH } from "./PlatformSiteLayout";
 import { useDocumentTitle } from "./useDocumentTitle";
 import { demoPageText } from "./demo-page.text";
 import { useDemoPlanStore } from "./demo-plan.store";
-import { CONTACT_PHONE_DISPLAY, whatsappLink } from "./landingContact";
+import { usePlatformContact, whatsappLink } from "./landingContact";
 import { trackDemoView } from "./leadTracking";
 
 const MODULE_ICONS: LucideIcon[] = [UserPlus, CalendarCheck, ClipboardList, Wallet, MessageSquareText, Globe];
@@ -73,6 +73,7 @@ function SectionHeading({ eyebrow, title, body }: { eyebrow: string; title: stri
 
 export default function DemoBookingPage() {
   const t = useText(demoPageText);
+  const contact = usePlatformContact();
   const lang = useLang();
   const navigate = useNavigate();
   const formCard = useRef<HTMLDivElement>(null);
@@ -287,14 +288,14 @@ export default function DemoBookingPage() {
               <ArrowRight size={16} aria-hidden="true" className="rtl:rotate-180" />
             </button>
             <a
-              href={`tel:${CONTACT_PHONE_DISPLAY}`}
+              href={`tel:${contact.phoneDisplay}`}
               className="inline-flex items-center gap-2 rounded-xl border border-white/30 px-6 py-3 text-base font-bold text-white transition hover:bg-white/10"
             >
               <Phone size={16} aria-hidden="true" />
-              <span dir="ltr">{CONTACT_PHONE_DISPLAY}</span>
+              <span dir="ltr">{contact.phoneDisplay}</span>
             </a>
             <a
-              href={whatsappLink(t.whatsappMessage)}
+              href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 text-base font-bold text-white transition hover:brightness-95"
@@ -324,7 +325,7 @@ export default function DemoBookingPage() {
             <ArrowRight size={16} aria-hidden="true" className="rtl:rotate-180" />
           </button>
           <a
-            href={`tel:${CONTACT_PHONE_DISPLAY}`}
+            href={`tel:${contact.phoneDisplay}`}
             tabIndex={showStickyCta ? 0 : -1}
             aria-label={t.call}
             className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 text-emerald-700"
@@ -332,7 +333,7 @@ export default function DemoBookingPage() {
             <Phone size={20} aria-hidden="true" />
           </a>
           <a
-            href={whatsappLink(t.whatsappMessage)}
+            href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
             target="_blank"
             rel="noopener noreferrer"
             tabIndex={showStickyCta ? 0 : -1}

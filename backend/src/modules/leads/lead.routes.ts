@@ -22,6 +22,7 @@ import {
   sendTestConfirmation,
 } from "./lead.confirm";
 import { confirmLogQuerySchema, listConfirmLog } from "./lead.confirm-log";
+import { vendorPromoService } from "../super-admin/vendor-promo.service";
 import { getMetaPixelSettings, getPublicMetaPixelId, metaPixelSettingsSchema, saveMetaPixelSettings } from "./meta-pixel";
 
 const router = Router();
@@ -87,6 +88,13 @@ router.get("/public/meta-pixel", handle(async (_req, res) => {
   // Always fresh, so a save in Super Admin works on the next page load.
   res.set("Cache-Control", "no-store");
   res.json({ data: { pixelId: await getPublicMetaPixelId() } });
+}));
+
+/* ---------- EMS site contact (footer, call/WhatsApp) — public read ---------- */
+router.get("/public/platform-contact", handle(async (_req, res) => {
+  // Edited in Super Admin → প্রচার সেটিংস → যোগাযোগ; fresh on every load.
+  res.set("Cache-Control", "no-store");
+  res.json({ data: await vendorPromoService.getPublicContact() });
 }));
 
 /* ---------- super admin (static paths before /:id) ---------- */

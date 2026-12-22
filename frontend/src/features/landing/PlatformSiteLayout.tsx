@@ -7,7 +7,7 @@ import ContactFab from "./ContactFab";
 import LandingMobileMenu from "./LandingMobileMenu";
 import { BRAND_NAME, landingText } from "./landing.text";
 import { DEMO_PATH } from "./demo-link";
-import { CONTACT_EMAIL, CONTACT_PHONE_DISPLAY, CONTACT_PHONE_INTL, whatsappLink } from "./landingContact";
+import { usePlatformContact, whatsappLink } from "./landingContact";
 import { useLightLandingTheme } from "./useLightLandingTheme";
 import { getAdminAppLoginUrl } from "../../utils/adminAppUrl";
 import { rememberCampaign } from "./campaignAttribution";
@@ -79,6 +79,7 @@ export default function PlatformSiteLayout({
 }) {
   useLightLandingTheme();
   const t = useText(landingText);
+  const contact = usePlatformContact();
   const lang = useLang();
   const navigate = useNavigate();
   const { pathname } = useLocation();
@@ -220,9 +221,9 @@ export default function PlatformSiteLayout({
             <p className="mt-5 max-w-sm text-base leading-7 text-slate-400">{t.footerAbout}</p>
             <div className="mt-6 flex items-center gap-2.5">
               {[
-                { href: `tel:${CONTACT_PHONE_DISPLAY}`, label: t.phone, icon: <Phone size={17} /> },
-                { href: whatsappLink(), label: "WhatsApp", icon: <FaWhatsapp size={18} />, external: true },
-                { href: `mailto:${CONTACT_EMAIL}`, label: t.email, icon: <Mail size={17} /> },
+                { href: `tel:${contact.phoneDisplay}`, label: t.phone, icon: <Phone size={17} /> },
+                { href: whatsappLink(contact.phoneIntl), label: "WhatsApp", icon: <FaWhatsapp size={18} />, external: true },
+                { href: `mailto:${contact.email}`, label: t.email, icon: <Mail size={17} /> },
               ].map((item) => (
                 <a
                   key={item.label}
@@ -258,16 +259,16 @@ export default function PlatformSiteLayout({
           <div id="contact" className="col-span-2 lg:col-span-1">
             <FooterHeading>{t.nav.contact}</FooterHeading>
             <ul className="mt-5 space-y-3.5 text-base">
-              <ContactItem href={`tel:${CONTACT_PHONE_DISPLAY}`} icon={<Phone size={16} />}>
-                <span dir="ltr">{CONTACT_PHONE_DISPLAY}</span>
+              <ContactItem href={`tel:${contact.phoneDisplay}`} icon={<Phone size={16} />}>
+                <span dir="ltr">{contact.phoneDisplay}</span>
               </ContactItem>
-              <ContactItem href={whatsappLink()} external icon={<FaWhatsapp size={17} />} iconClass="text-[#25D366]">
-                <span dir="ltr">{CONTACT_PHONE_DISPLAY}</span>
+              <ContactItem href={whatsappLink(contact.phoneIntl)} external icon={<FaWhatsapp size={17} />} iconClass="text-[#25D366]">
+                <span dir="ltr">{contact.phoneDisplay}</span>
               </ContactItem>
-              <ContactItem href={`mailto:${CONTACT_EMAIL}`} icon={<Mail size={16} />}>
-                <span dir="ltr" className="break-all">{CONTACT_EMAIL}</span>
+              <ContactItem href={`mailto:${contact.email}`} icon={<Mail size={16} />}>
+                <span dir="ltr" className="break-all">{contact.email}</span>
               </ContactItem>
-              <ContactItem icon={<MapPin size={16} />}>{t.addressValue}</ContactItem>
+              <ContactItem icon={<MapPin size={16} />}>{contact.address ?? t.addressValue}</ContactItem>
             </ul>
           </div>
         </div>
@@ -292,7 +293,7 @@ export default function PlatformSiteLayout({
         </div>
       </footer>
 
-      {showContactFab && <ContactFab phoneDisplay={CONTACT_PHONE_DISPLAY} phoneIntl={CONTACT_PHONE_INTL} />}
+      {showContactFab && <ContactFab phoneDisplay={contact.phoneDisplay} phoneIntl={contact.phoneIntl} />}
     </div>
   );
 }

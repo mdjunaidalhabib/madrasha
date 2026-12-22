@@ -2,12 +2,13 @@ import { ArrowRight, Phone, Sparkles } from "lucide-react";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { landingText } from "./landing.text";
 import { DEMO_PATH } from "./demo-link";
-import { CONTACT_PHONE_DISPLAY } from "./landingContact";
+import { usePlatformContact } from "./landingContact";
 
 /** Dark "book a free demo" band, shown on the home and pricing pages
  * (the form itself lives on /demo). */
 export default function DemoCtaBand() {
   const t = useText(landingText);
+  const contact = usePlatformContact();
   return (
     <section id="demo" className="scroll-mt-24 px-4 py-16 sm:px-6">
       <div className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-[#0b1220] px-6 py-12 shadow-xl shadow-slate-900/15 sm:px-12 sm:py-14">
@@ -38,11 +39,11 @@ export default function DemoCtaBand() {
               <ArrowRight size={18} className="rtl:rotate-180" />
             </a>
             <a
-              href={`tel:${CONTACT_PHONE_DISPLAY}`}
+              href={`tel:${contact.phoneDisplay}`}
               className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-7 py-4 text-base font-bold text-white transition hover:bg-white/5"
             >
               <Phone size={16} />
-              <span dir="ltr">{CONTACT_PHONE_DISPLAY}</span>
+              <span dir="ltr">{contact.phoneDisplay}</span>
             </a>
           </div>
         </div>
