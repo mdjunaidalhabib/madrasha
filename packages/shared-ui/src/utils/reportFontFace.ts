@@ -61,8 +61,13 @@ export const installReportFontFace = ({
     document
       .querySelector<HTMLLinkElement>('link[rel="preload"][as="font"]')
       ?.getAttribute("href") || "/fonts/Kalpurush.ttf";
+  // The public site preloads a .woff2 copy (same glyphs, ~1/3 the size);
+  // admin / super-admin keep the .ttf, so their CSS is unchanged.
+  const format = /\.woff2(?:[?#]|$)/i.test(fontUrl) ? 'format("woff2")' : 'format("truetype")';
   style.textContent = REPORT_FONT_FACE_CSS.split("/fonts/Kalpurush.ttf")
     .join(fontUrl)
+    .split('format("truetype")')
+    .join(format)
     .replace(/font-display: block;(?=\s*}\s*$)/, `font-display: ${uiDisplay};`);
   document.head.appendChild(style);
 };

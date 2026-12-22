@@ -25,3 +25,8 @@ export const trackDemoView = () => send("ViewContent", "view_demo_page");
 
 /** A demo request was saved (shown once, on the thank-you page). */
 export const trackDemoLead = () => send("Lead", "generate_lead");
+
+/** A WhatsApp button was tapped (Meta "Contact", never "Lead"). Fires on the
+ * click only; nothing the visitor typed is sent. Opening WhatsApp never
+ * waits for it, so a blocked Pixel changes nothing. */
+export const trackWhatsAppContact = () => send("Contact", "contact_whatsapp");

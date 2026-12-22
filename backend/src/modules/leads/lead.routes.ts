@@ -56,7 +56,7 @@ router.post("/public/leads", rateLimit({
 }), handle(async (req, res) => {
   const { consent: _consent, website: _website, ...data } = parse(createLeadSchema, req.body, "সঠিক তথ্য ও মোবাইল নম্বর দিন। / Please check your details.");
   // Field codes the demo form turns into its own messages.
-  const emailProblem = await checkLeadEmail(data.email);
+  const emailProblem = data.email ? await checkLeadEmail(data.email) : null;
   if (emailProblem) {
     throw new LeadHttpError(400, {
       message: emailProblem.kind === "typo"

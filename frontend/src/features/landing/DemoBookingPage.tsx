@@ -26,7 +26,7 @@ import { useDocumentTitle } from "./useDocumentTitle";
 import { demoPageText } from "./demo-page.text";
 import { useDemoPlanStore } from "./demo-plan.store";
 import { usePlatformContact, whatsappLink } from "./landingContact";
-import { trackDemoView } from "./leadTracking";
+import { trackDemoView, trackWhatsAppContact } from "./leadTracking";
 
 const MODULE_ICONS: LucideIcon[] = [UserPlus, CalendarCheck, ClipboardList, Wallet, MessageSquareText, Globe];
 const STEP_ICONS: LucideIcon[] = [ClipboardList, MailCheck, MonitorPlay];
@@ -78,6 +78,8 @@ export default function DemoBookingPage() {
   const navigate = useNavigate();
   const formCard = useRef<HTMLDivElement>(null);
   const [showStickyCta, setShowStickyCta] = useState(false);
+  // Number from Super Admin → প্রচার সেটিংস (same as the footer), never hardcoded.
+  const whatsappHref = whatsappLink(contact.phoneIntl, t.whatsappMessage);
 
   useDocumentTitle(t.pageTitle);
   usePlanFromQuery();
@@ -115,46 +117,68 @@ export default function DemoBookingPage() {
         <div aria-hidden="true" className="pointer-events-none absolute -start-32 bottom-0 h-80 w-80 rounded-full bg-teal-400/10 blur-3xl" />
 
         <div className="relative mx-auto grid max-w-6xl gap-8 px-4 pb-16 pt-8 sm:px-6 sm:pt-12 lg:grid-cols-[1fr_1.05fr] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:pb-24 lg:pt-16">
-          {/* Intro: first on every screen size */}
+          {/* Short heading: first on every screen size */}
           <div className="lg:col-start-1 lg:row-start-1">
             <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3.5 py-1.5 text-sm font-semibold text-emerald-300">
               <Sparkles size={14} aria-hidden="true" />
               {t.heroEyebrow}
             </span>
-            <h1 className="mt-5 text-3xl font-extrabold leading-[1.25] tracking-tight text-white sm:text-4xl lg:text-[2.75rem] lg:leading-[1.2]">
+            <h1 className="mt-4 text-[1.75rem] font-extrabold leading-[1.25] tracking-tight text-white sm:mt-5 sm:text-4xl lg:text-[2.75rem] lg:leading-[1.2]">
               {t.heroTitle1}
               <span className="block bg-gradient-to-r from-emerald-300 to-teal-200 bg-clip-text text-transparent">
                 {t.heroTitle2}
               </span>
             </h1>
-            <p className="mt-5 max-w-xl text-lg leading-8 text-slate-300">{t.heroBody}</p>
           </div>
 
-          {/* Form: second on mobile, right column on desktop */}
+          {/* WhatsApp + form: right after the heading on mobile, right column on desktop */}
           <div
             ref={formCard}
             id="demo-form-card"
-            className="scroll-mt-24 lg:col-start-2 lg:row-span-2 lg:row-start-1"
+            className="-mt-2 scroll-mt-24 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0"
           >
             <div className="rounded-3xl bg-white p-5 shadow-2xl shadow-black/30 ring-1 ring-white/10 sm:p-8">
-              <div className="mb-6 flex items-start justify-between gap-3">
+              <a
+                href={whatsappHref}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={trackWhatsAppContact}
+                className="flex min-h-14 w-full items-center justify-center gap-2.5 rounded-xl bg-[#25D366] px-3 py-3 text-center text-[17px] font-bold sm:gap-3 sm:px-4 sm:text-lg leading-6 text-white shadow-lg shadow-[#25D366]/25 transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#25D366]/40"
+              >
+                <FaWhatsapp size={24} aria-hidden="true" className="shrink-0" />
+                {t.whatsappCta}
+              </a>
+              <p className="mt-2 text-center text-sm leading-5 text-slate-500">{t.whatsappCtaHint}</p>
+
+              <div className="my-4 flex items-center gap-3 text-sm font-semibold text-slate-400 sm:my-5" aria-hidden="true">
+                <span className="h-px flex-1 bg-slate-200" />
+                {t.orFillForm}
+                <span className="h-px flex-1 bg-slate-200" />
+              </div>
+
+              <div className="mb-4 flex items-start justify-between gap-3 sm:mb-5">
                 <div>
                   <p className="text-sm font-bold uppercase tracking-[0.16em] text-emerald-600">{t.formEyebrow}</p>
-                  <h2 className="mt-2 text-3xl font-extrabold text-slate-900">{t.formTitle}</h2>
-                  <p className="mt-2 text-base leading-6 text-slate-500">{t.formBody}</p>
+                  <h2 className="sr-only lg:not-sr-only lg:mt-2 lg:block lg:text-3xl lg:font-extrabold lg:text-slate-900">
+                    {t.formTitle}
+                  </h2>
+                  <p className="mt-1.5 hidden text-base leading-6 text-slate-500 sm:block">{t.formBody}</p>
                 </div>
                 <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1 text-sm font-bold text-emerald-700 ring-1 ring-emerald-100">
                   {t.free}
                 </span>
               </div>
               <DemoBookingForm
-                onSuccess={() => navigate("/demo/thank-you", { state: { submitted: true } })}
+                onSuccess={(withEmail) =>
+                  navigate("/demo/thank-you", { state: { submitted: true, withEmail } })
+                }
               />
             </div>
           </div>
 
-          {/* Benefits + trust: below the form on mobile */}
+          {/* Description, benefits + trust: below the form on mobile */}
           <div className="lg:col-start-1 lg:row-start-2">
+            <p className="mb-6 max-w-xl text-lg leading-8 text-slate-300">{t.heroBody}</p>
             <ul className="space-y-3.5">
               {t.benefits.map((text) => (
                 <li key={text} className="flex items-start gap-3 text-[17px] leading-7 text-slate-200">
@@ -295,9 +319,10 @@ export default function DemoBookingPage() {
               <span dir="ltr">{contact.phoneDisplay}</span>
             </a>
             <a
-              href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
+              href={whatsappHref}
               target="_blank"
               rel="noopener noreferrer"
+              onClick={trackWhatsAppContact}
               className="inline-flex items-center gap-2 rounded-xl bg-[#25D366] px-6 py-3 text-base font-bold text-white transition hover:brightness-95"
             >
               <FaWhatsapp size={18} aria-hidden="true" />
@@ -307,43 +332,24 @@ export default function DemoBookingPage() {
         </div>
       </section>
 
-      {/* ---------------- Mobile sticky CTA ---------------- */}
-      <div
-        className={`fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-8px_24px_rgba(15,23,42,0.08)] backdrop-blur transition-transform duration-300 lg:hidden ${
-          showStickyCta ? "translate-y-0" : "pointer-events-none translate-y-full"
-        }`}
+      {/* ---------------- Mobile sticky WhatsApp ----------------
+          Small, bottom corner, and only while the form card is off-screen,
+          so it never sits on a form field or the submit button. */}
+      <a
+        href={whatsappHref}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={trackWhatsAppContact}
+        tabIndex={showStickyCta ? 0 : -1}
         aria-hidden={!showStickyCta}
+        aria-label={t.whatsappCta}
+        className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] end-4 z-40 flex h-12 items-center gap-2 rounded-full bg-[#25D366] pe-5 ps-4 text-base font-bold text-white shadow-lg shadow-black/20 transition duration-300 lg:hidden ${
+          showStickyCta ? "translate-y-0 opacity-100" : "pointer-events-none translate-y-4 opacity-0"
+        }`}
       >
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            tabIndex={showStickyCta ? 0 : -1}
-            onClick={scrollToForm}
-            className="flex min-h-12 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 text-base font-bold text-white shadow-lg shadow-emerald-600/20"
-          >
-            {t.bookNow}
-            <ArrowRight size={16} aria-hidden="true" className="rtl:rotate-180" />
-          </button>
-          <a
-            href={`tel:${contact.phoneDisplay}`}
-            tabIndex={showStickyCta ? 0 : -1}
-            aria-label={t.call}
-            className="flex h-12 w-12 items-center justify-center rounded-xl border border-slate-200 text-emerald-700"
-          >
-            <Phone size={20} aria-hidden="true" />
-          </a>
-          <a
-            href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
-            target="_blank"
-            rel="noopener noreferrer"
-            tabIndex={showStickyCta ? 0 : -1}
-            aria-label="WhatsApp"
-            className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#25D366] text-white"
-          >
-            <FaWhatsapp size={22} aria-hidden="true" />
-          </a>
-        </div>
-      </div>
+        <FaWhatsapp size={22} aria-hidden="true" />
+        WhatsApp
+      </a>
     </PlatformSiteLayout>
   );
 }

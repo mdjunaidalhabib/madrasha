@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { db, envMock, email } = vi.hoisted(() => ({
+const { db, envMock, email, sms } = vi.hoisted(() => ({
   db: {
     platformLeadConfirmEmail: { findUnique: vi.fn(), upsert: vi.fn() },
     platformLeadActivity: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
@@ -8,16 +8,18 @@ const { db, envMock, email } = vi.hoisted(() => ({
   },
   envMock: { nodeEnv: "production" },
   email: vi.fn(),
+  sms: vi.fn(),
 }));
 vi.mock("../../../shared/database/prisma", () => ({ prisma: db }));
 vi.mock("../../../shared/config/env", () => ({ env: envMock }));
 vi.mock("../../../shared/notifications/email.service", () => ({ emailService: { send: (...a: unknown[]) => email(...a) } }));
+vi.mock("../../../shared/notifications/sms.service", () => ({ smsService: { send: (...a: unknown[]) => sms(...a) } }));
 vi.mock("../../super-admin/platform-settings.service", () => ({
-  platformSettingsService: { resolveEmailConfig: vi.fn(async () => ({ smtp: true })) },
+  platformSettingsService: { resolveEmailConfig: vi.fn(async () => ({ smtp: true })), resolveSmsConfig: vi.fn(async () => ({ sms: true })) },
 }));
 
 import {
-  DEFAULT_CONFIRM_BODY, buildConfirmEmail, confirmSettingsSchema, resendLeadConfirmation, saveConfirmSettings, sendLeadConfirmation,
+  DEFAULT_CONFIRM_BODY, buildConfirmEmail, buildDemoSms, confirmSettingsSchema, resendLeadConfirmation, saveConfirmSettings, sendLeadConfirmation, sendLeadDemoSms,
   sendTestConfirmation,
 } from "../lead.confirm";
 import { errorOf, statusOf } from "../lead.confirm-log";
@@ -34,6 +36,7 @@ beforeEach(() => {
   db.platformLeadActivity.update.mockResolvedValue({});
   db.platformLeadActivity.deleteMany.mockResolvedValue({ count: 0 });
   email.mockResolvedValue({ success: true, provider: "smtp" });
+  sms.mockResolvedValue({ success: true, provider: "bulksms" });
 });
 
 describe("buildConfirmEmail", () => {
@@ -219,5 +222,51 @@ describe("confirm log rows", () => {
     expect(errorOf({ success: false, error: "timeout" }, null)).toBe("timeout");
     expect(errorOf({ success: false }, "স্বয়ংক্রিয় কনফার্মেশন ইমেইল পাঠানো যায়নি (a@x.com): Invalid login")).toBe("Invalid login");
     expect(errorOf({ success: true }, "পাঠানো হয়েছে: a@x.com")).toBeNull();
+  });
+});
+
+describe("demo link by SMS when no email was given", () => {
+  const noEmail = { id: 9, name: "রহিম", institution: "নূরানী মাদরাসা", email: null, phone: "01712345678" };
+
+  it("builds a short SMS with the demo link and login note", () => {
+    const text = buildDemoSms(saved as never, noEmail)!;
+    expect(text).toContain("https://demo.example.com");
+    expect(text).toContain("ইউজার: demo");
+    expect(buildDemoSms({ ...saved, demoUrl: null } as never, noEmail)).toBeNull();
+  });
+
+  it("texts the lead's phone and logs a timeline note", async () => {
+    expect(await sendLeadDemoSms(noEmail)).toBe(true);
+    expect(sms).toHaveBeenCalledWith(expect.objectContaining({ to: "01712345678" }), { sms: true });
+    expect(email).not.toHaveBeenCalled();
+    expect(db.platformLeadActivity.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ leadId: 9, meta: expect.objectContaining({ auto: "confirm_sms", success: true }) }),
+    }));
+  });
+
+  it("does nothing outside production, when switched off, or when the lead has an email", async () => {
+    envMock.nodeEnv = "development";
+    expect(await sendLeadDemoSms(noEmail)).toBe(false);
+    envMock.nodeEnv = "production";
+    db.platformLeadConfirmEmail.findUnique.mockResolvedValueOnce({ ...saved, enabled: false });
+    expect(await sendLeadDemoSms(noEmail)).toBe(false);
+    expect(await sendLeadDemoSms({ ...noEmail, email: "a@b.com" })).toBe(false);
+    expect(sms).not.toHaveBeenCalled();
+  });
+
+  it("a gateway failure or the console fallback is logged as not sent, never thrown", async () => {
+    sms.mockResolvedValueOnce({ success: true, provider: "console-dev-log" });
+    expect(await sendLeadDemoSms(noEmail)).toBe(false);
+    sms.mockRejectedValueOnce(new Error("timeout"));
+    expect(await sendLeadDemoSms(noEmail)).toBe(false);
+    expect(db.platformLeadActivity.create).toHaveBeenLastCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ meta: expect.objectContaining({ success: false, error: "timeout" }) }),
+    }));
+  });
+
+  it("a quick repeat request does not text the same number twice", async () => {
+    db.platformLeadActivity.findFirst.mockResolvedValueOnce({ id: 1 });
+    expect(await sendLeadDemoSms(noEmail, { again: true })).toBe(false);
+    expect(sms).not.toHaveBeenCalled();
   });
 });

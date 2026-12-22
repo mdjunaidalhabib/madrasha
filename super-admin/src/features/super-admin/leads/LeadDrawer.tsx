@@ -7,7 +7,7 @@ import {
 } from "./lead.types";
 import { EnquiryChip, HotBadge, StageBadge, UncontactedChip, useNow } from "./LeadBadges";
 import LeadTimeline, { TimelineSkeleton } from "./LeadTimeline";
-import LeadMessage from "./LeadMessage";
+import LeadMessage, { parseLeadMessage } from "./LeadMessage";
 import MessageComposerDialog, { type MessageChannel } from "./MessageComposerDialog";
 import { field, primaryBtn } from "./LeadModal";
 import { useDialog } from "./useDialog";
@@ -69,7 +69,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-indigo-500">LEAD #{formatNumber(leadId, bn)}</p>
             <h2 id="lead-title" className="mt-1.5 break-words text-lg font-bold sm:text-xl text-slate-900 dark:text-white">{lead?.institution ?? say("লোড হচ্ছে…", "Loading…")}</h2>
-            {lead && <p className="mt-1 text-sm text-slate-500">{lead.name} · {institutionTypeLabel(lead.institutionType, bn)}{lead.studentCount ? ` · ${say("শিক্ষার্থী", "Students")} ${lead.studentCount}` : ""}{lead.district ? <> · <span className="inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={13} aria-hidden="true" />{districtLabel(lead.district, bn)}</span></> : null}</p>}
+            {lead && <p className="mt-1 text-sm text-slate-500">{lead.name} · {say("ধরন", "Type")}: {institutionTypeLabel(lead.institutionType, bn)}{lead.studentCount ? ` · ${say("শিক্ষার্থী", "Students")} ${lead.studentCount}` : ""}{lead.district ? <> · <span className="inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={13} aria-hidden="true" />{districtLabel(lead.district, bn)}</span></> : null}</p>}
             {lead && <div className="mt-2.5 flex flex-wrap items-center gap-1.5"><StageBadge status={lead.status} bn={bn} />{lead.hot && <HotBadge bn={bn} />}<EnquiryChip count={lead.enquiryCount} bn={bn} /><UncontactedChip lead={lead} bn={bn} now={now} /></div>}
           </div>
           <button type="button" disabled={!!saving} aria-label={say("বন্ধ করুন", "Close")} onClick={onClose} className="shrink-0 rounded-full bg-slate-100 p-2 text-slate-500 disabled:opacity-50 dark:bg-slate-800"><X size={20} /></button>
@@ -79,7 +79,7 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
           <button type="button" onClick={() => setComposer("WHATSAPP")} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle size={16} />WhatsApp</button>
           <button type="button" onClick={() => setComposer("SMS")} className="flex items-center justify-center gap-2 rounded-xl bg-teal-50 p-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300"><MessageSquareText size={16} />SMS</button>
         </div>}
-        {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{lead.phone}</span>{lead.email && <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a>}</p>}
+        {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{lead.phone}</span>{lead.email ? <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a> : <span className="inline-flex items-center gap-1"><Mail size={12} />{say("ইমেইল", "Email")}: —</span>}{!(lead.message && parseLeadMessage(lead.message).hasPlan) && <span>{say("প্ল্যান", "Plan")}: —</span>}</p>}
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:space-y-7 sm:p-6">

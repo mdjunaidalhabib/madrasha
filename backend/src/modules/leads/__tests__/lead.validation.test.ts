@@ -23,11 +23,26 @@ describe("lead input validation", () => {
   it.each(["01212345678", "017123", "017123456789", "01712345678<script>"])("rejects invalid phone %s", (phone) => {
     expect(createLeadSchema.safeParse({ ...valid, phone }).success).toBe(false);
   });
-  it("requires a valid email on the public demo form and normalizes it", () => {
+  it("keeps email optional on the public demo form but validates and normalizes one that is given", () => {
     expect(createLeadSchema.parse({ ...valid, email: "  Demo@Example.COM " }).email).toBe("demo@example.com");
-    expect(createLeadSchema.safeParse({ ...valid, email: undefined }).success).toBe(false);
-    expect(createLeadSchema.safeParse({ ...valid, email: "" }).success).toBe(false);
+    expect(createLeadSchema.parse({ ...valid, email: undefined }).email).toBeUndefined();
+    expect(createLeadSchema.parse({ ...valid, email: "" }).email).toBeUndefined();
+    expect(createLeadSchema.parse({ ...valid, email: null }).email).toBeUndefined();
     expect(createLeadSchema.safeParse({ ...valid, email: "not-an-email" }).success).toBe(false);
+  });
+  it("accepts the short form: only name, phone, institution and consent", () => {
+    const short = { name: "আব্দুল্লাহ", phone: "+880 1712-345678", institution: "দারুল উলুম মাদরাসা", consent: true };
+    const result = createLeadSchema.parse(short);
+    expect(result).toMatchObject({ phone: "01712345678", institution: "দারুল উলুম মাদরাসা" });
+    expect(result.institutionType).toBeUndefined();
+    expect(result.studentCount).toBeUndefined();
+    // Older cached pages may still send the removed fields.
+    expect(createLeadSchema.parse({ ...short, institutionType: "", studentCount: "" }).institutionType).toBeUndefined();
+    expect(createLeadSchema.parse({ ...short, institutionType: "school" }).institutionType).toBe("school");
+    expect(createLeadSchema.safeParse({ ...short, institutionType: "bank" }).success).toBe(false);
+  });
+  it.each(["880 1712 345678", "8801712345678", "০১৭১২-৩৪৫৬৭৮", "+৮৮০১৭১২৩৪৫৬৭৮"])("normalizes more number styles: %s", (phone) => {
+    expect(createLeadSchema.parse({ ...valid, phone }).phone).toBe("01712345678");
   });
   it("keeps email optional for hand-added leads", () => {
     const base = { name: "Demo Contact", phone: "01712345678", institution: "Demo School", institutionType: "school", source: "PHONE" };

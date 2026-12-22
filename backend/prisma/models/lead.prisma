@@ -50,7 +50,8 @@ model PlatformLead {
   /// Where the demo details are sent (demo form). Null for older / hand-added leads.
   email              String?                @db.VarChar(200)
   institution        String                 @db.VarChar(180)
-  institutionType    String                 @map("institution_type") @db.VarChar(40)
+  /// Not asked by the short demo form (2026-12-22): null = not given.
+  institutionType    String?                @map("institution_type") @db.VarChar(40)
   studentCount       String?                @map("student_count") @db.VarChar(30)
   /// Bangla district name from the demo form ("ঢাকা"); optional.
   district           String?                @db.VarChar(60)

@@ -1,132 +1,106 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import axios from "axios";
 import { ArrowRight, Loader2, Lock } from "lucide-react";
 import { useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
-import DemoPlanFields from "./DemoPlanFields";
 import { useDemoPlanStore } from "./demo-plan.store";
 import { useToastStore, type ToastOptions, type ToastType } from "@madrasha/shared-ui/src/store/toastStore";
 import { demoPlanText } from "./demo-plan.text";
 import { suggestEmailFix } from "./emailTypos";
 import { FieldError, FieldHint, RequiredMark, invalidFieldClass } from "./DemoFormFeedback";
 import { campaignAttribution } from "./campaignAttribution";
-import { districts } from "@madrasha/shared-ui/src/data/bdGeo";
-
-/** 64 districts, Bangla A→Z; the Bangla name is what the lead stores. */
-const DISTRICTS = [...districts].sort((a, b) => a.bn_name.localeCompare(b.bn_name, "bn"));
+import { EMAIL_MAX, INSTITUTION_MAX, NAME_MAX, isValidBdPhone, isValidEmail, normalizeBdPhone } from "./demoFormRules";
 
 const inputClass =
   "mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-base text-slate-900 outline-none transition focus:border-emerald-500 focus:bg-white focus:ring-4 focus:ring-emerald-500/10";
 
-/** The demo-request form. The page around it decides what happens after a
- * successful submit (DemoBookingPage moves to the thank-you page). */
-export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }) {
+type FieldName = "name" | "phone" | "institution" | "email" | "consent";
+const FIELD_ORDER: FieldName[] = ["name", "phone", "institution", "email", "consent"];
+
+/** The short demo-request form: name, mobile/WhatsApp, institution (+ optional
+ * email, consent). The page around it decides what happens after the server
+ * accepts it (DemoBookingPage moves to the thank-you page, which counts the
+ * Lead). Nothing here talks to the Pixel. */
+export default function DemoBookingForm({ onSuccess }: { onSuccess: (withEmail: boolean) => void }) {
   const t = useText(demoPlanText);
   const bn = useLang() === "bn";
   const say = (bnText: string, enText: string) => (bn ? bnText : enText);
   const [attribution] = useState(campaignAttribution);
   const [busy, setBusy] = useState(false);
+  // A ref, not state: two taps in the same frame must not both get through.
+  const submitting = useRef(false);
   const [error, setError] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({});
   const [attempted, setAttempted] = useState(false);
   const notice = useRef<string | null>(null);
+  const emailInput = useRef<HTMLInputElement>(null);
+  // Chosen on the pricing page (?plan=…&students=…): sent along, never asked.
+  const intent = useDemoPlanStore((s) => s.intent);
+
   function showNotice(message: string, type: ToastType, options?: ToastOptions) {
     const store = useToastStore.getState();
     if (notice.current) store.remove(notice.current);
     notice.current = store.show(message, type, options);
     return notice.current;
   }
-  const emailInput = useRef<HTMLInputElement>(null);
-  const fieldClass = (name: string) => inputClass + (errors[name] ? invalidFieldClass : "");
-  const requiredPlanMessage = t.requiredField(t.fields.interestedPlan);
-  const planValidityChanged = useCallback(
-    (valid: boolean) => {
-      setErrors((current) => {
-        if (valid && current.interestedPlan) {
-          const next = { ...current };
-          delete next.interestedPlan;
-          return next;
-        }
-        if (!valid && attempted && current.interestedPlan !== requiredPlanMessage)
-          return { ...current, interestedPlan: requiredPlanMessage };
-        return current;
-      });
-    },
-    [attempted, requiredPlanMessage],
-  );
-  function fieldError(field: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement) {
-    const name = field.name as keyof typeof t.fields;
-    if (!(name in t.fields)) return "";
-    if (name === "consent") return (field as HTMLInputElement).checked ? "" : t.consentRequired;
+  const fieldClass = (name: FieldName) => inputClass + (errors[name] ? invalidFieldClass : "");
+
+  function fieldError(form: HTMLFormElement, name: FieldName): string {
+    const field = form.elements.namedItem(name) as HTMLInputElement | null;
+    if (!field) return "";
+    if (name === "consent") return field.checked ? "" : t.consentRequired;
     const value = field.value.trim();
-    if (field.required && !value) return t.requiredField(t.fields[name]);
-    if ((name === "name" || name === "institution") && value.length < 2) return t.shortName;
-    if (name === "phone") {
-      const digits = value
-        .replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit)))
-        .replace(/[\s()+-]/g, "")
-        .replace(/^(?:0088|88)(01)/, "$1");
-      if (!/^01[3-9]\d{8}$/.test(digits)) return t.phoneInvalid;
-    }
     if (name === "email") {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)) return t.emailInvalid;
+      if (!value) return "";
+      if (!isValidEmail(value)) return t.emailInvalid;
       const fix = suggestEmailFix(value);
-      if (fix) return t.emailTypo(fix);
+      return fix ? t.emailTypo(fix) : "";
     }
-    return field.validity.valid ? "" : t.invalidField(t.fields[name]);
+    if (!value) return t.requiredField(t.fields[name]);
+    if (name === "phone") return isValidBdPhone(value) ? "" : t.phoneInvalid;
+    return value.length < 2 ? t.shortName : "";
   }
-  function updateField(field: EventTarget) {
-    if (!(
-      field instanceof HTMLInputElement ||
-      field instanceof HTMLSelectElement ||
-      field instanceof HTMLTextAreaElement
-    ))
-      return;
+
+  function recheck(form: HTMLFormElement, target: EventTarget) {
+    if (!(target instanceof HTMLInputElement)) return;
+    const name = target.name as FieldName;
+    if (!FIELD_ORDER.includes(name)) return;
     setError("");
-    if (!attempted && !errors[field.name]) return;
-    const message = fieldError(field);
+    if (!attempted && !errors[name]) return;
+    const message = fieldError(form, name);
     setErrors((current) => {
       const next = { ...current };
-      if (message) next[field.name] = message;
-      else delete next[field.name];
+      if (message) next[name] = message;
+      else delete next[name];
       return next;
     });
   }
-  const intent = useDemoPlanStore((s) => s.intent);
-  useEffect(() => {
-    if (intent) {
-      setError("");
-      setErrors({});
-      setAttempted(false);
-    }
-  }, [intent]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy) return;
+    if (submitting.current) return;
     const form = event.currentTarget;
-    const invalid: Record<string, string> = {};
-    for (const field of Array.from(form.elements)) {
-      if (
-        field instanceof HTMLInputElement ||
-        field instanceof HTMLSelectElement ||
-        field instanceof HTMLTextAreaElement
-      ) {
-        const message = fieldError(field);
-        if (message) invalid[field.name] = message;
-      }
+    const invalid: Partial<Record<FieldName, string>> = {};
+    for (const name of FIELD_ORDER) {
+      const message = fieldError(form, name);
+      if (message) invalid[name] = message;
     }
     setAttempted(true);
     setErrors(invalid);
-    if (Object.keys(invalid).length) {
+    const firstInvalid = FIELD_ORDER.find((name) => invalid[name]);
+    if (firstInvalid) {
       showNotice(t.checkFields, "error", { duration: 4500 });
-      (form.elements.namedItem(Object.keys(invalid)[0]) as HTMLElement | null)?.focus();
+      (form.elements.namedItem(firstInvalid) as HTMLElement | null)?.focus();
       return;
     }
-    const {
-      planDetails,
-      interestedPlan: _interestedPlan,
-      ...values
-    } = Object.fromEntries(new FormData(form));
+    const values = Object.fromEntries(new FormData(form)) as Record<string, string>;
+    const email = (values.email || "").trim();
+    const planNote = intent?.custom
+      ? "Demo plan: Custom (price to be discussed)"
+      : intent?.planId != null
+        ? `Demo plan: #${intent.planId}`
+        : "";
+    submitting.current = true;
     setBusy(true);
     setError("");
     const toast = showNotice(t.sending, "info", { loading: true, duration: 0 });
@@ -134,11 +108,14 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
       await axios.post(
         `${API_BASE_URL}/public/leads`,
         {
-          ...values,
-          message: [planDetails, values.message].filter(Boolean).join("\n\n"),
-          studentCount: values.studentCount ? String(Number(values.studentCount)) : undefined,
-          district: values.district || undefined,
+          name: values.name.trim(),
+          phone: normalizeBdPhone(values.phone),
+          institution: values.institution.trim(),
+          ...(email ? { email } : {}),
+          ...(intent?.studentCount ? { studentCount: String(intent.studentCount) } : {}),
+          ...(planNote ? { message: planNote } : {}),
           consent: values.consent === "on",
+          website: values.website ?? "",
           ...attribution,
         },
         { timeout: 20000 },
@@ -146,7 +123,9 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
       useToastStore
         .getState()
         .update(toast, { message: t.submitted, type: "success", loading: false, duration: 5000 });
-      onSuccess();
+      // Stays locked: the page moves on to the thank-you page.
+      onSuccess(Boolean(email));
+      return;
     } catch (err) {
       let message = t.requestFailed;
       if (axios.isAxiosError(err)) {
@@ -156,10 +135,10 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
         else if (status === 429) message = t.requestLimited;
         else if (status === 400 || status === 422) {
           message = t.requestInvalid;
-          // The server re-checks phone and email (incl. whether the email's
-          // domain can receive mail): show its verdict on the field itself.
+          // The server re-checks every field (and whether the email's domain
+          // can receive mail): show its verdict on the field itself.
           const codes = (err.response?.data as { errors?: Record<string, string[]> } | undefined)?.errors;
-          const fieldMessages: Record<string, string> = {};
+          const fieldMessages: Partial<Record<FieldName, string>> = {};
           const emailCode = codes?.email?.[0];
           if (emailCode)
             fieldMessages.email = emailCode.startsWith("typo:")
@@ -168,83 +147,110 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
                 ? t.emailNoMail
                 : t.emailInvalid;
           if (codes?.phone) fieldMessages.phone = t.phoneInvalid;
-          if (Object.keys(fieldMessages).length) {
+          if (codes?.name) fieldMessages.name = t.shortName;
+          if (codes?.institution) fieldMessages.institution = t.shortName;
+          const first = FIELD_ORDER.find((name) => fieldMessages[name]);
+          if (first) {
             message = t.checkFields;
             setErrors(fieldMessages);
-            (form.elements.namedItem(Object.keys(fieldMessages)[0]) as HTMLElement | null)?.focus();
+            (form.elements.namedItem(first) as HTMLElement | null)?.focus();
           }
-        }
-        else if (status && status >= 500) message = t.requestUnavailable;
+        } else if (status && status >= 500) message = t.requestUnavailable;
       }
       setError(message);
       useToastStore
         .getState()
         .update(toast, { message, type: "error", loading: false, duration: 6000 });
-    } finally {
-      setBusy(false);
     }
+    submitting.current = false;
+    setBusy(false);
   }
+
   // Shown with a one-tap fix when the email's domain is a known typo.
   const emailSuggestion =
     errors.email && emailInput.current ? suggestEmailFix(emailInput.current.value.trim()) : null;
+
   return (
     <form
       id="demo-form"
       noValidate
       onSubmit={submit}
-      onChangeCapture={(event) => updateField(event.target)}
+      onChangeCapture={(event) => recheck(event.currentTarget, event.target)}
       className="space-y-4"
     >
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <label className="text-base font-medium text-slate-700">
-          {say("আপনার নাম", "Your name")}
-          <RequiredMark />
-          <input
-            autoComplete="name"
-            name="name"
-            required
-            minLength={2}
-            maxLength={100}
-            placeholder={say("সম্পূর্ণ নাম", "Full name")}
-            className={fieldClass("name")}
-            aria-invalid={!!errors.name}
-            aria-describedby={errors.name ? "demo-name-error" : undefined}
-          />
-          <FieldError name="name" message={errors.name} />
-        </label>
-        <label className="text-base font-medium text-slate-700">
-          {t.fields.phone}
-          <RequiredMark />
-          <input
-            autoComplete="tel"
-            inputMode="tel"
-            name="phone"
-            required
-            maxLength={40}
-            placeholder="01XXXXXXXXX"
-            className={fieldClass("phone")}
-            aria-invalid={!!errors.phone}
-            aria-describedby={errors.phone ? "demo-phone-error" : undefined}
-          />
-          <FieldError name="phone" message={errors.phone} />
-        </label>
-      </div>
+      <label className="block text-base font-medium text-slate-700">
+        {t.fields.name}
+        <RequiredMark />
+        <input
+          autoComplete="name"
+          name="name"
+          required
+          minLength={2}
+          maxLength={NAME_MAX}
+          enterKeyHint="next"
+          placeholder={say("সম্পূর্ণ নাম", "Full name")}
+          className={fieldClass("name")}
+          aria-invalid={!!errors.name}
+          aria-describedby={errors.name ? "demo-name-error" : undefined}
+        />
+        <FieldError name="name" message={errors.name} />
+      </label>
+      <label className="block text-base font-medium text-slate-700">
+        {t.fields.phone}
+        <RequiredMark />
+        <input
+          type="tel"
+          autoComplete="tel"
+          inputMode="tel"
+          name="phone"
+          required
+          maxLength={40}
+          enterKeyHint="next"
+          dir="ltr"
+          placeholder="01XXXXXXXXX"
+          onBlur={(event) => {
+            // Show the number the way it will be saved.
+            const input = event.currentTarget;
+            if (isValidBdPhone(input.value)) input.value = normalizeBdPhone(input.value);
+          }}
+          className={fieldClass("phone") + " text-start"}
+          aria-invalid={!!errors.phone}
+          aria-describedby={errors.phone ? "demo-phone-error" : undefined}
+        />
+        <FieldError name="phone" message={errors.phone} />
+      </label>
+      <label className="block text-base font-medium text-slate-700">
+        {t.fields.institution}
+        <RequiredMark />
+        <input
+          autoComplete="organization"
+          name="institution"
+          required
+          minLength={2}
+          maxLength={INSTITUTION_MAX}
+          enterKeyHint="next"
+          placeholder={say("আপনার প্রতিষ্ঠানের নাম লিখুন", "Enter your institution name")}
+          className={fieldClass("institution")}
+          aria-invalid={!!errors.institution}
+          aria-describedby={errors.institution ? "demo-institution-error" : undefined}
+        />
+        <FieldError name="institution" message={errors.institution} />
+      </label>
       <label className="block text-base font-medium text-slate-700">
         {t.fields.email}
-        <RequiredMark />
         <input
           type="email"
           autoComplete="email"
           inputMode="email"
           ref={emailInput}
           name="email"
-          required
           onBlur={(event) => {
             // Point out a misspelt domain as soon as the visitor leaves the field.
             const fix = suggestEmailFix(event.currentTarget.value.trim());
             if (fix) setErrors((current) => ({ ...current, email: t.emailTypo(fix) }));
           }}
-          maxLength={200}
+          maxLength={EMAIL_MAX}
+          enterKeyHint="done"
           dir="ltr"
           placeholder={t.emailPlaceholder}
           className={fieldClass("email") + " text-start"}
@@ -273,87 +279,7 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
           <FieldHint id="demo-email-hint" icon="mail" text={t.emailHint} />
         )}
       </label>
-      <label className="block text-base font-medium text-slate-700">
-        {say("প্রতিষ্ঠানের নাম", "Institution name")}
-        <RequiredMark />
-        <input
-          autoComplete="organization"
-          name="institution"
-          required
-          minLength={2}
-          maxLength={180}
-          placeholder={say("আপনার প্রতিষ্ঠানের নাম লিখুন", "Enter your institution name")}
-          className={fieldClass("institution")}
-          aria-invalid={!!errors.institution}
-          aria-describedby={errors.institution ? "demo-institution-error" : undefined}
-        />
-        <FieldError name="institution" message={errors.institution} />
-      </label>
-      <div className="grid items-start gap-4 sm:grid-cols-2">
-        <label className="block text-base font-medium text-slate-700">
-          {say("প্রতিষ্ঠানের ধরন", "Institution type")}
-          <RequiredMark />
-          <select
-            name="institutionType"
-            required
-            defaultValue=""
-            className={fieldClass("institutionType")}
-            aria-invalid={!!errors.institutionType}
-            aria-describedby={
-              errors.institutionType ? "demo-institutionType-error" : undefined
-            }
-          >
-            <option value="" disabled>
-              {say("বেছে নিন", "Select type")}
-            </option>
-            {[
-              ["madrasa", "মাদরাসা", "Madrasa"],
-              ["school", "স্কুল", "School"],
-              ["college", "কলেজ", "College"],
-              ["kindergarten", "কিন্ডারগার্টেন", "Kindergarten"],
-              ["other", "অন্যান্য", "Other"],
-            ].map(([v, b, e]) => (
-              <option key={v} value={v}>
-                {say(b, e)}
-              </option>
-            ))}
-          </select>
-          <FieldError name="institutionType" message={errors.institutionType} />
-        </label>
-        <label className="block text-base font-medium text-slate-700">
-          {say("জেলা", "District")}{" "}
-          <span className="text-sm font-normal text-slate-400">{say("(ঐচ্ছিক)", "(optional)")}</span>
-          <select name="district" defaultValue="" autoComplete="address-level2" className={fieldClass("district")}>
-            <option value="">{say("জেলা বেছে নিন", "Select district")}</option>
-            {DISTRICTS.map((d) => (
-              <option key={d.id} value={d.bn_name}>
-                {say(d.bn_name, d.name)}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <DemoPlanFields
-        inputClass={inputClass}
-        errors={errors}
-        onPlanValidityChange={planValidityChanged}
-      />
-      <label className="block text-base font-medium text-slate-700">
-        {say("কী জানতে চান? (ঐচ্ছিক)", "Anything you'd like us to know? (optional)")}
-        <textarea
-          name="message"
-          maxLength={1500}
-          rows={2}
-          className={fieldClass("message")}
-          aria-invalid={!!errors.message}
-          aria-describedby={errors.message ? "demo-message-error" : undefined}
-          placeholder={say(
-            "আপনার প্রয়োজন সংক্ষেপে লিখুন",
-            "Tell us what your team needs",
-          )}
-        />
-        <FieldError name="message" message={errors.message} />
-      </label>
+      {/* Spam trap: people never see or fill it; the server rejects any value. */}
       <div className="hidden" aria-hidden="true">
         <label>
           Website
@@ -369,13 +295,10 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
           required
           aria-invalid={!!errors.consent}
           aria-describedby={errors.consent ? "demo-consent-error" : undefined}
-          className="mt-1 accent-emerald-600"
+          className="mt-0.5 h-5 w-5 shrink-0 accent-emerald-600"
         />
         <span>
-          {say(
-            "ডেমো ও EMS সেবা সম্পর্কে আমার দেওয়া নম্বর ও ইমেইলে যোগাযোগ করতে সম্মতি দিচ্ছি।",
-            "I agree to be contacted at my number and email about this demo and EMS services.",
-          )}
+          {t.consentLabel}
           <RequiredMark />
           <FieldError name="consent" message={errors.consent} />
         </span>
@@ -386,11 +309,16 @@ export default function DemoBookingForm({ onSuccess }: { onSuccess: () => void }
         </p>
       )}
       <button
+        type="submit"
         disabled={busy}
-        className="flex w-full items-center justify-center gap-3 rounded-xl bg-emerald-600 px-5 py-4 font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
+        aria-busy={busy}
+        className="flex min-h-14 w-full items-center justify-center gap-3 rounded-xl bg-emerald-600 px-5 py-4 font-bold text-white shadow-lg shadow-emerald-600/20 transition hover:bg-emerald-700 disabled:opacity-60"
       >
         {busy ? (
-          <Loader2 className="animate-spin" size={20} />
+          <>
+            <Loader2 className="animate-spin" size={20} aria-hidden="true" />
+            <span className="sr-only">{t.sending}</span>
+          </>
         ) : (
           <>
             {say("আমার ফ্রি ডেমো বুক করুন", "Book my free demo")}

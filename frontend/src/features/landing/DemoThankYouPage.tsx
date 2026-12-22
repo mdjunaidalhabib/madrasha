@@ -7,9 +7,11 @@ import PlatformSiteLayout from "./PlatformSiteLayout";
 import { useDocumentTitle } from "./useDocumentTitle";
 import { demoPageText } from "./demo-page.text";
 import { usePlatformContact, whatsappLink } from "./landingContact";
-import { trackDemoLead } from "./leadTracking";
+import { trackDemoLead, trackWhatsAppContact } from "./leadTracking";
 
-type ThanksState = { submitted?: boolean; tracked?: boolean } | null;
+/** withEmail: the visitor gave an email (demo link is emailed); otherwise it
+ * goes to their number. Older history entries have no flag = email. */
+type ThanksState = { submitted?: boolean; tracked?: boolean; withEmail?: boolean } | null;
 
 /** Reached only from a successful demo form submit, so ad platforms can count
  * a conversion on this URL. Opened directly it sends visitors to the form. */
@@ -30,10 +32,12 @@ export default function DemoThankYouPage() {
     fired.current = true;
     trackDemoLead();
     // A refresh keeps the page but must not count a second lead.
-    navigate(".", { replace: true, state: { submitted: true, tracked: true } });
+    navigate(".", { replace: true, state: { ...state, submitted: true, tracked: true } });
   }, [state, navigate]);
 
   if (!state?.submitted) return <Navigate to="/demo" replace />;
+  const withEmail = state.withEmail !== false;
+  const whatsappHref = whatsappLink(contact.phoneIntl, t.whatsappMessage);
 
   return (
     <PlatformSiteLayout>
@@ -46,7 +50,19 @@ export default function DemoThankYouPage() {
           <h1 role="status" className="mt-6 text-3xl font-extrabold leading-tight text-white sm:text-4xl">
             {t.thanksTitle}
           </h1>
-          <p className="mt-4 text-lg leading-8 text-slate-300">{t.thanksBody}</p>
+          <p className="mt-4 text-lg leading-8 text-slate-300">
+            {withEmail ? t.thanksBody : t.thanksBodyNoEmail}
+          </p>
+          <a
+            href={whatsappHref}
+            target="_blank"
+            rel="noopener noreferrer"
+            onClick={trackWhatsAppContact}
+            className="mx-auto mt-7 flex min-h-14 w-full max-w-sm items-center justify-center gap-3 rounded-xl bg-[#25D366] px-5 text-lg font-bold text-white shadow-lg shadow-[#25D366]/25 transition hover:brightness-95"
+          >
+            <FaWhatsapp size={24} aria-hidden="true" />
+            {t.thanksWhatsapp}
+          </a>
         </div>
       </section>
 
@@ -54,7 +70,7 @@ export default function DemoThankYouPage() {
         <div className="mx-auto max-w-2xl rounded-3xl bg-white p-6 shadow-xl shadow-slate-900/10 ring-1 ring-slate-200 sm:p-8">
           <h2 className="text-xl font-bold text-slate-900">{t.nextTitle}</h2>
           <ol className="mt-5 space-y-4">
-            {t.next.map((step, i) => (
+            {(withEmail ? t.next : t.nextNoEmail).map((step, i) => (
               <li key={step} className="flex items-center gap-4">
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-base font-bold text-white">
                   {localizeDigits(i + 1, lang)}
@@ -75,9 +91,10 @@ export default function DemoThankYouPage() {
                 <span dir="ltr">{contact.phoneDisplay}</span>
               </a>
               <a
-                href={whatsappLink(contact.phoneIntl, t.whatsappMessage)}
+                href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
+                onClick={trackWhatsAppContact}
                 className="flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[#25D366] px-5 text-base font-bold text-white transition hover:brightness-95"
               >
                 <FaWhatsapp size={19} aria-hidden="true" />

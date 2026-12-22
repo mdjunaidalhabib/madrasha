@@ -205,8 +205,9 @@ export async function submitPublicLead(data: PublicLeadInput, now = new Date()):
       data: {
         enquiryCount: { increment: 1 },
         lastEnquiryAt: now,
-        // Keep the newest address the visitor gave for sending the demo.
-        email: data.email,
+        // Keep the newest address the visitor gave for sending the demo
+        // (a request without email keeps the one we already have).
+        ...(data.email ? { email: data.email } : {}),
         ...(data.district ? { district: data.district } : {}),
         ...(reopened ? { status: "NEW", lostReason: null, lostNote: null } : {}),
       },

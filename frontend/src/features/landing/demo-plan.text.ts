@@ -2,13 +2,14 @@ import { defineText } from "@madrasha/shared-ui/src/i18n";
 
 export const demoPlanText = defineText({
   bn: {
-    fields: { name: "আপনার নাম", phone: "মোবাইল / WhatsApp নম্বর", email: "ইমেইল", institution: "প্রতিষ্ঠানের নাম", institutionType: "প্রতিষ্ঠানের ধরন", interestedPlan: "আগ্রহের প্ল্যান", studentCount: "শিক্ষার্থী সংখ্যা", message: "আপনার বার্তা", consent: "যোগাযোগের সম্মতি" },
+    fields: { name: "আপনার নাম", phone: "মোবাইল / WhatsApp নম্বর", email: "ইমেইল (ঐচ্ছিক)", institution: "প্রতিষ্ঠানের নাম", institutionType: "প্রতিষ্ঠানের ধরন", interestedPlan: "আগ্রহের প্ল্যান", studentCount: "শিক্ষার্থী সংখ্যা", message: "আপনার বার্তা", consent: "যোগাযোগের সম্মতি" },
     requiredField: (label: string) => `${label} পূরণ করুন।`,
     invalidField: (label: string) => `${label} সঠিকভাবে পূরণ করুন।`,
     shortName: "অন্তত ২ অক্ষরের নাম লিখুন।",
     phoneInvalid: "সঠিক বাংলাদেশি মোবাইল নম্বর লিখুন (যেমন 01712345678)।",
     emailInvalid: "সঠিক ইমেইল ঠিকানা লিখুন (যেমন name@gmail.com)।",
-    emailHint: "ডেমোর লিংক ও বিস্তারিত এই ইমেইলে পাঠানো হবে।",
+    emailHint: "দিলে ডেমো লিংক ও লগইন তথ্য ইমেইলেও পাঠানো হবে। না দিলেও চলবে।",
+    consentLabel: "ডেমো ও EMS সেবা সম্পর্কে আমার দেওয়া নম্বরে (ইমেইল দিলে ইমেইলেও) যোগাযোগ করতে সম্মতি দিচ্ছি।",
     emailTypo: (fix: string) => `ইমেইলের বানান ভুল মনে হচ্ছে — আপনি কি ${fix} লিখতে চেয়েছেন?`,
     emailFix: "হ্যাঁ, ঠিক করুন",
     emailNoMail: "এই ইমেইল ঠিকানায় মেইল পাঠানো যাবে না। সঠিক ইমেইল দিন।",
@@ -33,13 +34,14 @@ export const demoPlanText = defineText({
     overLimit: "আপনার ছাত্রসংখ্যা এই প্ল্যানের সীমার বেশি। উপযুক্ত প্ল্যানের বিষয়ে টিম পরামর্শ দেবে।",
   },
   en: {
-    fields: { name: "Your name", phone: "Mobile / WhatsApp number", email: "Email", institution: "Institution name", institutionType: "Institution type", interestedPlan: "Interested in a plan", studentCount: "Number of students", message: "Your message", consent: "Contact consent" },
+    fields: { name: "Your name", phone: "Mobile / WhatsApp number", email: "Email (optional)", institution: "Institution name", institutionType: "Institution type", interestedPlan: "Interested in a plan", studentCount: "Number of students", message: "Your message", consent: "Contact consent" },
     requiredField: (label: string) => `Please complete ${label.toLowerCase()}.`,
     invalidField: (label: string) => `Please enter a valid ${label.toLowerCase()}.`,
     shortName: "Enter a name with at least 2 characters.",
     phoneInvalid: "Enter a valid Bangladesh mobile number (for example 01712345678).",
     emailInvalid: "Enter a valid email address (for example name@gmail.com).",
-    emailHint: "We will send the demo link and details to this email.",
+    emailHint: "If you add it, we also email the demo link and login details. You can leave it blank.",
+    consentLabel: "I agree to be contacted at my number (and email, if given) about this demo and EMS services.",
     emailTypo: (fix: string) => `This email looks misspelled — did you mean ${fix}?`,
     emailFix: "Yes, fix it",
     emailNoMail: "Mail cannot be delivered to this address. Please enter a correct email.",

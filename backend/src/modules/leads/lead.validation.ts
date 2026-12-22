@@ -15,6 +15,8 @@ export const closedLeadStatuses = ["CONVERTED", "LOST"] as const;
 export type LeadStatusValue = typeof leadStatuses[number];
 export type LeadSourceValue = typeof leadSources[number];
 
+/** Bangla or English digits, +880 / 880 / 00880, spaces and hyphens → 01XXXXXXXXX.
+ * Keep in step with frontend/src/features/landing/demoFormRules.ts. */
 export function normalizeLeadPhone(value: string) {
   const digits = value.replace(/[০-৯]/g, (digit) => String("০১২৩৪৫৬৭৮৯".indexOf(digit))).replace(/[\s()+-]/g, "");
   return digits.replace(/^(?:0088|88)(01)/, "$1");
@@ -29,6 +31,12 @@ const leadEmail = z.string().trim().toLowerCase().email().max(200);
 const optionalLeadEmail = z.union([z.literal("").transform(() => null), z.null(), leadEmail]).optional();
 const leadInstitution = z.string().trim().min(2).max(180);
 const leadInstitutionType = z.enum(["madrasa", "school", "college", "kindergarten", "other"]);
+// The short demo form no longer asks for type / student count / district /
+// message; older cached pages may still send them, so they stay accepted.
+// "" or null = not given.
+const blankToUndefined = (value: unknown) => (value === "" || value === null ? undefined : value);
+const optionalPublicEmail = z.preprocess(blankToUndefined, leadEmail.optional());
+const optionalInstitutionType = z.preprocess(blankToUndefined, leadInstitutionType.optional());
 // Preserve historical reporting bands while accepting the demo form's exact count.
 const leadStudentCount = z.union([z.enum(["1-100", "101-300", "301-500", "501-1000", "1000+"]), z.string().regex(/^[1-9]\d{0,6}$/)]).optional();
 // Optional district (Bangla name from the shared 64-district list); "" = not given.
@@ -39,11 +47,11 @@ const adminId = z.number().int().positive().max(2147483647);
 export const createLeadSchema = z.object({
   name: leadName,
   phone: leadPhone,
-  // Required on the public form: the demo is sent to this address.
-  email: leadEmail,
+  // Optional: given → the demo link is emailed; not given → sent by SMS.
+  email: optionalPublicEmail,
   institution: leadInstitution,
-  institutionType: leadInstitutionType,
-  studentCount: leadStudentCount,
+  institutionType: optionalInstitutionType,
+  studentCount: z.preprocess(blankToUndefined, leadStudentCount),
   district: leadDistrict,
   message: optionalText(2000),
   consent: z.literal(true),

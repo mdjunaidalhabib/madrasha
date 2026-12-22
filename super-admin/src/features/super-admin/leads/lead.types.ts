@@ -34,7 +34,8 @@ export type Lead = {
   id: number; name: string; phone: string;
   /** Where the demo details go (public form). Null for older / hand-added leads. */
   email: string | null;
-  institution: string; institutionType: string;
+  /** Null for short demo-form leads (the form no longer asks for the type). */
+  institution: string; institutionType: string | null;
   studentCount: string | null;
   /** Bangla district name from the demo form ("ঢাকা"); null when not given. */
   district: string | null;
@@ -122,8 +123,9 @@ export const institutionTypeLabels: Record<InstitutionType, Pair> = {
   madrasa: ["মাদ্রাসা", "Madrasa"], school: ["স্কুল", "School"], college: ["কলেজ", "College"],
   kindergarten: ["কিন্ডারগার্টেন", "Kindergarten"], other: ["অন্যান্য", "Other"],
 };
-export const institutionTypeLabel = (type: string, bn: boolean) =>
-  (institutionTypeLabels as Record<string, Pair>)[type]?.[bn ? 0 : 1] ?? type;
+/** "—" when the lead has no type (short demo form). */
+export const institutionTypeLabel = (type: string | null | undefined, bn: boolean) =>
+  !type ? "—" : (institutionTypeLabels as Record<string, Pair>)[type]?.[bn ? 0 : 1] ?? type;
 
 export const pick = (pair: Pair, bn: boolean) => pair[bn ? 0 : 1];
 

@@ -15,6 +15,7 @@ import { prisma } from "../../shared/database/prisma";
 import { env } from "../../shared/config/env";
 import { logger } from "../../shared/logger/logger";
 import { emailService } from "../../shared/notifications/email.service";
+import { smsService } from "../../shared/notifications/sms.service";
 import { platformSettingsService } from "../super-admin/platform-settings.service";
 import { LeadHttpError } from "./lead.service";
 
@@ -125,7 +126,7 @@ export async function saveConfirmSettings(input: z.output<typeof confirmSettings
 }
 
 /* ======================= email ======================= */
-export type ConfirmLead = { id?: number; name: string; institution: string; email?: string | null; institutionType?: string | null };
+export type ConfirmLead = { id?: number; name: string; institution: string; email?: string | null; phone?: string | null; institutionType?: string | null };
 
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]!));
@@ -295,6 +296,67 @@ export async function sendTestConfirmation(to: string, institutionType?: string 
   return deliver(settings, { name: "টেস্ট ব্যক্তি", institution: "টেস্ট প্রতিষ্ঠান", institutionType }, to);
 }
 
+/* ======================= SMS (no email given) ======================= */
+/** meta.auto of the timeline row written for a demo-link SMS. */
+export const CONFIRM_SMS_LOG_KEY = "confirm_sms";
+
+/** The demo link (+ login note) as a plain SMS, for leads who left email blank. */
+export function buildDemoSms(settings: ConfirmSettings, lead: ConfirmLead): string | null {
+  const demo = demoFor(settings, lead.institutionType);
+  if (!demo.url) return null;
+  return [`আসসালামু আলাইকুম, ${lead.name}। EMS ফ্রি ডেমো দেখুন: ${demo.url}`, demo.note ?? "", "— Hikmah IT"]
+    .filter(Boolean).join("\n");
+}
+
+/** Same switch and demo link as the confirmation email, sent through the
+ * platform SMS gateway (Settings → SMS) that the team alerts already use.
+ * PRODUCTION ONLY, never throws. Returns true when delivered. */
+export async function sendLeadDemoSms(lead: ConfirmLead, opts: { again?: boolean } = {}): Promise<boolean> {
+  if (env.nodeEnv !== "production" || !lead.phone || lead.email) return false;
+  const settings = await readConfirm();
+  if (!settings.enabled) return false;
+  const text = buildDemoSms(settings, lead);
+  if (!text) return false;
+  if (opts.again && lead.id) {
+    // Anti-spam: a quick repeat request doesn't text the same number twice.
+    const recent = await prisma.platformLeadActivity.findFirst({
+      where: {
+        AND: [
+          { leadId: lead.id, createdAt: { gte: new Date(Date.now() - CONFIRM_RESEND_GUARD_MS) } },
+          { meta: { path: ["auto"], equals: CONFIRM_SMS_LOG_KEY } },
+          { meta: { path: ["success"], equals: true } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (recent) return false;
+  }
+  let success = false;
+  let error: string | null = null;
+  try {
+    const config = await platformSettingsService.resolveSmsConfig().catch(() => null);
+    const res = await smsService.send({ to: lead.phone, message: text }, config);
+    // No gateway -> the service only prints to the console; not a delivery.
+    success = res.success && res.provider !== "console-dev-log";
+    if (!success) error = res.success ? "SMS গেটওয়ে কনফিগার করা নেই" : res.errorMessage || "পাঠানো যায়নি";
+  } catch (e) {
+    error = String((e as Error)?.message || e);
+  }
+  if (!success) logger.warn("Lead demo SMS failed", { leadId: lead.id, error });
+  if (lead.id) {
+    await prisma.platformLeadActivity.create({
+      data: {
+        leadId: lead.id, type: "NOTE",
+        body: success ? `ডেমো লিংক SMS-এ পাঠানো হয়েছে (ইমেইল দেওয়া হয়নি): ${lead.phone}` : `ডেমো লিংকের SMS পাঠানো যায়নি (${lead.phone}): ${error ?? ""}`.trim(),
+        meta: { auto: CONFIRM_SMS_LOG_KEY, success, to: lead.phone, error, again: opts.again === true },
+      },
+    }).catch((e) => logger.error("Lead demo SMS activity failed", e));
+  }
+  return success;
+}
+
+/** Email when the lead gave one, otherwise the demo link by SMS. */
 export function notifyLeadConfirmation(lead: ConfirmLead, opts: { again?: boolean } = {}): void {
-  sendLeadConfirmation(lead, opts).catch((error) => logger.error("Lead confirmation email failed", error));
+  if (lead.email) sendLeadConfirmation(lead, opts).catch((error) => logger.error("Lead confirmation email failed", error));
+  else sendLeadDemoSms(lead, opts).catch((error) => logger.error("Lead demo SMS failed", error));
 }
