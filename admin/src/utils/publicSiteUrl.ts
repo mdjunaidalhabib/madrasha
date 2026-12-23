@@ -23,3 +23,13 @@ export function getPublicSiteUrl(slug: string, customDomain?: string | null) {
   // redirects to the EMS landing page instead of displaying that tenant.
   return `${PUBLIC_SITE_URL.replace(/\/+$/, "")}/m/${encodeURIComponent(tenantSlug)}`;
 }
+
+// Portal logins live at "/<slug>/teacher/login" (or "/teacher/login" on the
+// institution's own domain) - not under the "/m/<slug>" website namespace.
+export function getTeacherPortalUrl(slug: string, customDomain?: string | null) {
+  const domain = customDomain?.trim();
+  if (domain) return `https://${domain}/teacher/login`;
+  const tenantSlug = slug.trim();
+  if (!tenantSlug) return undefined;
+  return `${PUBLIC_SITE_URL.replace(/\/+$/, "")}/${encodeURIComponent(tenantSlug)}/teacher/login`;
+}

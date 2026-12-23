@@ -15,6 +15,8 @@ export interface GuardianLoginResult {
 }
 
 export interface GuardianChildSummary {
+  /** Unread অভিভাবককে বার্তা rows of this child. */
+  unreadMessages?: number;
   isActive: number;
   admissionStatus: "PENDING" | "APPROVED" | "REJECTED";
   id: number;

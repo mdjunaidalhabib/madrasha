@@ -21,6 +21,7 @@ export const DEFAULT_POLICY: Policy = {
   consecutiveAbsentDays: 0,
   lastConsecutiveCheck: null,
   payrollDeductAbsent: true,
+  classTeacherMarking: true,
 };
 
 export const withDefaultPolicy = (row: Partial<AttendancePolicy> | null | undefined): Policy => {
@@ -40,6 +41,7 @@ export const toPolicyDto = (p: Policy) => ({
   low_attendance_percent: p.lowAttendancePercent,
   consecutive_absent_days: p.consecutiveAbsentDays,
   payroll_deduct_absent: p.payrollDeductAbsent,
+  class_teacher_marking: p.classTeacherMarking,
 });
 
 export class AttendancePolicyRepository {

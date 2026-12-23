@@ -12,6 +12,10 @@ model Teacher {
   /// internal `id` — see teacher.mapper.ts for why the two are kept distinct.
   registrationNo Int @map("registration_no")
 
+  /// Display order (ক্রম) for lists + public website, separate from the
+  /// permanent registration number. New teachers get max+1; admins reorder.
+  sortOrder Int? @map("sort_order")
+
   nameBn String  @map("name_bn") @db.VarChar(200)
   nameAr String? @map("name_ar") @db.VarChar(200)
   nameEn String? @map("name_en") @db.VarChar(200)
@@ -74,6 +78,10 @@ model Teacher {
   libraryBorrowRecords LibraryBorrowRecord[]
   attendanceDeviceMaps AttendanceDeviceUserMap[]
   onlineClasses        OnlineClass[]
+  portalAccount        TeacherPortalAccount?
+  classTeacherOf       MadrasaClass[]        @relation("MadrasaClassTeacher")
+  questionPaperSubmissions QuestionPaperSubmission[]
+  guardianMessages     TeacherMessage[]
 
   @@unique([madrasaId, email], map: "uniq_teacher_email")
   @@unique([madrasaId, registrationNo], map: "uniq_teacher_registration_no")
@@ -83,6 +91,7 @@ model Teacher {
   @@index([experienceTotalMonths], map: "idx_experience_total")
   @@index([joiningDate], map: "idx_joining_date")
   @@index([madrasaId, isActive], map: "idx_teachers_madrasa_active")
+  @@index([madrasaId, sortOrder], map: "idx_teachers_madrasa_sort")
   @@map("teachers")
 }
 
@@ -108,4 +117,118 @@ model TeacherAssignment {
   @@index([classId], map: "idx_teacher_assignments_class")
   @@index([bookId], map: "idx_teacher_assignments_book")
   @@map("teacher_assignments")
+}
+
+// ============================================================
+// TEACHER PORTAL
+// One login per teacher (mobile + password). Provisioned lazily on the first
+// login with the default password (last 4 digits of teachers.phone) or by an
+// admin password reset - same "first time" flow as the guardian portal:
+// mustChangePassword stays true until the teacher sets their own password.
+// ============================================================
+model TeacherPortalAccount {
+  id        Int @id @default(autoincrement())
+  madrasaId Int @map("madrasa_id")
+  teacherId Int @unique(map: "uq_teacher_portal_accounts_teacher") @map("teacher_id")
+
+  /// Normalised login mobile, kept in step with teachers.phone.
+  phone              String  @db.VarChar(20)
+  passwordHash       String  @map("password_hash") @db.VarChar(255)
+  /// True until the teacher replaces the default / reset password.
+  mustChangePassword Boolean @default(true) @map("must_change_password")
+  /// Admin switch: false = portal login blocked for this teacher.
+  isActive           Boolean @default(true) @map("is_active")
+
+  lastLoginAt         DateTime? @map("last_login_at")
+  failedLoginAttempts Int       @default(0) @map("failed_login_attempts")
+  lockedUntil         DateTime? @map("locked_until")
+  passwordResetAt     DateTime? @map("password_reset_at")
+  passwordResetById   Int?      @map("password_reset_by")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([madrasaId, phone], map: "uq_teacher_portal_accounts_phone")
+  @@map("teacher_portal_accounts")
+}
+
+/// Per-madrasa switches for the teacher portal (one row; defaults apply when absent).
+model TeacherPortalSetting {
+  id        Int @id @default(autoincrement())
+  madrasaId Int @unique(map: "uq_teacher_portal_settings_madrasa") @map("madrasa_id")
+
+  /// Teachers may message guardians of their own classes (portal inbox).
+  guardianMessaging Boolean @default(true) @map("guardian_messaging")
+  /// Teachers may also send those messages as SMS (charged to the madrasa's SMS credit).
+  teacherSms        Boolean @default(false) @map("teacher_sms")
+  /// Max SMS one teacher may send per day (0 = no limit).
+  smsDailyLimit     Int     @default(100) @map("sms_daily_limit")
+  /// Teachers may schedule online classes for their assigned class/book.
+  onlineClassCreate Boolean @default(true) @map("online_class_create")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@map("teacher_portal_settings")
+}
+
+/// অভিভাবককে বার্তা: one message from a teacher to the guardians of a class
+/// (or selected students of it). Delivered to the guardian portal inbox,
+/// optionally also by SMS.
+model TeacherMessage {
+  id        Int  @id @default(autoincrement())
+  madrasaId Int  @map("madrasa_id")
+  teacherId Int  @map("teacher_id")
+  classId   Int? @map("class_id")
+
+  /// CLASS = every active student of the class; STUDENTS = selected ones.
+  audience String  @default("CLASS") @db.VarChar(20)
+  title    String? @db.VarChar(200)
+  body     String  @db.Text
+
+  sendSms        Boolean @default(false) @map("send_sms")
+  recipientCount Int     @default(0) @map("recipient_count")
+  smsSent        Int     @default(0) @map("sms_sent")
+  smsFailed      Int     @default(0) @map("sms_failed")
+
+  /// Hidden by an admin (moderation); guardians no longer see it.
+  deletedAt   DateTime? @map("deleted_at")
+  deletedById Int?      @map("deleted_by")
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @default(now()) @updatedAt @map("updated_at")
+
+  madrasa    Madrasa                   @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  teacher    Teacher                   @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  recipients TeacherMessageRecipient[]
+
+  @@index([madrasaId, createdAt], map: "idx_teacher_messages_madrasa_created")
+  @@index([teacherId, createdAt], map: "idx_teacher_messages_teacher_created")
+  @@map("teacher_messages")
+}
+
+model TeacherMessageRecipient {
+  id         Int  @id @default(autoincrement())
+  madrasaId  Int  @map("madrasa_id")
+  messageId  Int  @map("message_id")
+  studentId  Int  @map("student_id")
+  guardianId Int? @map("guardian_id")
+
+  readAt    DateTime? @map("read_at")
+  /// null = no SMS; SENT | FAILED | SKIPPED
+  smsStatus String?   @map("sms_status") @db.VarChar(20)
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  madrasa Madrasa        @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  message TeacherMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  student Student        @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, studentId], map: "uq_teacher_message_recipient")
+  @@index([madrasaId, studentId], map: "idx_teacher_msg_recipient_student")
+  @@index([guardianId, readAt], map: "idx_teacher_msg_recipient_guardian")
+  @@map("teacher_message_recipients")
 }

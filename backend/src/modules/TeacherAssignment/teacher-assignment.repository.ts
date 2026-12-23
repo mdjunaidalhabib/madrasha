@@ -1,4 +1,7 @@
+import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
+import { logActivity } from "../../shared/utils/activity.util";
+import { tenantDivisionNameSelect } from "../../shared/utils/tenant-name.util";
 
 export class TeacherAssignmentRepository {
   findTeacher(madrasaId: number, teacherId: number) {
@@ -132,6 +135,84 @@ export class TeacherAssignmentRepository {
   deleteMany(madrasaId: number, teacherId: number, classId: number) {
     return prisma.teacherAssignment.deleteMany({ where: { madrasaId, teacherId, classId } });
   }
+
+  /* ================= ক্লাস শিক্ষক ================= */
+
+  /** This madrasa's active class links with their class teacher (unsorted - see sortClassLinks). */
+  findClassTeacherLinks(madrasaId: number, classId?: number) {
+    return prisma.madrasaClass.findMany({
+      where: { madrasaId, isActive: 1, deletedAt: null, ...(classId ? { classId } : {}) },
+      select: classTeacherLinkSelect(madrasaId),
+    });
+  }
+
+  /** madrasa_divisions.sort_order by division id (the বিভাগ serial). */
+  async divisionSerials(madrasaId: number): Promise<Map<number, number>> {
+    const rows = await prisma.madrasaDivision.findMany({
+      where: { madrasaId, deletedAt: null },
+      select: { divisionId: true, sortOrder: true },
+    });
+    return new Map(rows.map((r) => [r.divisionId, r.sortOrder]));
+  }
+
+  findTeacherForClassTeacher(madrasaId: number, teacherId: number) {
+    return prisma.teacher.findFirst({
+      where: { id: teacherId, madrasaId, deletedAt: null },
+      select: { id: true, nameBn: true, isActive: true },
+    });
+  }
+
+  setClassTeacher(linkId: number, teacherId: number | null) {
+    return prisma.madrasaClass.update({ where: { id: linkId }, data: { classTeacherId: teacherId } });
+  }
+
+  logClassTeacherChange(madrasaId: number, userId: number | null, classId: number, details: Record<string, unknown>) {
+    return logActivity({
+      madrasa_id: madrasaId,
+      user_id: userId,
+      action: "UPDATE",
+      entity: "teacher-assignments/class-teacher",
+      entity_id: classId,
+      details: JSON.stringify(details),
+    });
+  }
 }
+
+export const classTeacherLinkSelect = (madrasaId: number) =>
+  ({
+    id: true,
+    classId: true,
+    sortOrder: true,
+    nameBn: true,
+    class: {
+      select: {
+        id: true,
+        name: true,
+        nameBn: true,
+        divisionId: true,
+        division: { select: tenantDivisionNameSelect(madrasaId) },
+      },
+    },
+    classTeacher: { select: { id: true, nameBn: true, image: true, phone: true, isActive: true, deletedAt: true } },
+  }) as const;
+
+export type ClassTeacherLink = Prisma.MadrasaClassGetPayload<{ select: ReturnType<typeof classTeacherLinkSelect> }>;
+
+/** Class order of this madrasa: বিভাগ serial, then শ্রেণি serial (ids break ties) -
+ * the same order as classOrderSql in the reports. */
+export const sortClassLinks = <T extends { classId: number; sortOrder: number; class: { divisionId: number | null } }>(
+  rows: T[],
+  divisionSerials: Map<number, number>,
+): T[] => {
+  const serial = (divisionId: number | null) =>
+    divisionId !== null && divisionSerials.has(divisionId) ? divisionSerials.get(divisionId)! : Number.MAX_SAFE_INTEGER;
+  return [...rows].sort(
+    (a, b) =>
+      serial(a.class.divisionId) - serial(b.class.divisionId) ||
+      (a.class.divisionId ?? 0) - (b.class.divisionId ?? 0) ||
+      a.sortOrder - b.sortOrder ||
+      a.classId - b.classId,
+  );
+};
 
 export const teacherAssignmentRepository = new TeacherAssignmentRepository();

@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import { Prisma } from "@prisma/client";
-import { BadRequestError, NotFoundError } from "../../shared/errors";
+import { ApiError, BadRequestError, NotFoundError } from "../../shared/errors";
+import { HttpStatus } from "../../shared/constants";
 import { t } from "../../shared/i18n";
 import { logActivity } from "../../shared/utils/activity.util";
 import { tenantClassName } from "../../shared/utils/tenant-name.util";
@@ -56,6 +57,7 @@ import {
 } from "./online-class.time";
 import type {
   ActorScope,
+  TeacherActor,
   AttendanceRow,
   AttendanceSummary,
   MaterialDTO,
@@ -167,8 +169,38 @@ export class OnlineClassService {
 
   private async getOwned(madrasaId: number, id: number, scope: ActorScope): Promise<OnlineClassRow> {
     const row = await this.repository.findById(madrasaId, id);
-    if (!row || (scope.teacherId != null && row.teacherId !== scope.teacherId)) throw notFound();
+    if (!row) throw notFound();
+    if (scope.teacherActor) {
+      // শিক্ষক পোর্টাল: a class I teach or one I scheduled myself.
+      const me = scope.teacherActor.teacherId;
+      if (row.teacherId !== me && row.createdByTeacherId !== me) throw notFound();
+      return row;
+    }
+    if (scope.teacherId != null && row.teacherId !== scope.teacherId) throw notFound();
     return row;
+  }
+
+  /**
+   * Teacher-portal activity row: userId null, JSON details with
+   * teacherId/teacherName (+ the same summary lines the admin rows carry).
+   */
+  private async logTeacherAction(
+    madrasaId: number,
+    teacher: TeacherActor,
+    action: string,
+    entity: string,
+    entityId: number | null,
+    lines: string[],
+    extra: Record<string, unknown> = {},
+  ) {
+    await logActivity({
+      madrasa_id: madrasaId,
+      user_id: null,
+      action,
+      entity,
+      entity_id: entityId,
+      details: JSON.stringify({ teacherId: teacher.teacherId, teacherName: teacher.name ?? null, summary: lines.join("\n"), ...extra }),
+    });
   }
 
   /* ================= DTO building (batched) ================= */
@@ -192,8 +224,10 @@ export class OnlineClassService {
     return totals;
   }
 
-  private toDTO(row: OnlineClassRow, now: Date, totals: AttendanceTotals): OnlineClassDTO {
+  private toDTO(row: OnlineClassRow, now: Date, totals: AttendanceTotals, creators: Map<number, string> = new Map()): OnlineClassDTO {
     const att = totals.get(row.id);
+    const creatorId = row.createdByTeacherId ?? null;
+    const creatorName = creatorId != null ? creators.get(creatorId) ?? null : null;
     return {
       id: row.id,
       series_id: row.seriesId,
@@ -221,13 +255,22 @@ export class OnlineClassService {
       purdah_notice: row.purdahNotice,
       attendance: { joined: att?.joined ?? 0, total: att?.total ?? 0 },
       material_count: row._count.materials,
+      created_by_teacher_id: creatorId,
+      created_by_teacher_name: creatorName,
+      createdByTeacherId: creatorId,
+      createdByTeacherName: creatorName,
     };
   }
 
   private async toDTOs(madrasaId: number, rows: OnlineClassRow[]): Promise<OnlineClassDTO[]> {
     const now = this.now();
-    const totals = await this.attendanceTotals(madrasaId, rows);
-    return rows.map((r) => this.toDTO(r, now, totals));
+    const creatorIds = [...new Set(rows.map((r) => r.createdByTeacherId).filter((v): v is number => v != null))];
+    const [totals, creators] = await Promise.all([
+      this.attendanceTotals(madrasaId, rows),
+      // Only portal-created rows need a lookup - admin-only lists add no query.
+      creatorIds.length ? this.repository.findTeacherNames(madrasaId, creatorIds) : Promise.resolve(new Map<number, string>()),
+    ]);
+    return rows.map((r) => this.toDTO(r, now, totals, creators));
   }
 
   private async withMaterials(madrasaId: number, dtos: OnlineClassDTO[]) {
@@ -408,11 +451,32 @@ export class OnlineClassService {
     return { count: occurrences.length, dates: occurrences.map((o) => o.startsAt.toISOString()), conflicts };
   }
 
-  async create(madrasaId: number, userId: number | null, body: CreateBody) {
+  /**
+   * `teacherActor` = শিক্ষক পোর্টাল create: the class is the teacher's own
+   * (teacherId forced to them), createdByTeacherId set / createdById null,
+   * overlapping classes (same class or same teacher) are refused (409) since
+   * the portal has no preview step, and the activity row is a portal row.
+   */
+  async create(madrasaId: number, userId: number | null, body: CreateBody, teacherActor?: TeacherActor) {
     this.assertMeetingUrl(body.platform, body.meeting_url);
-    const refs = { classId: body.class_id, sectionId: body.section_id ?? null, bookId: body.book_id ?? null, teacherId: body.teacher_id ?? null };
+    const refs = {
+      classId: body.class_id,
+      sectionId: body.section_id ?? null,
+      bookId: body.book_id ?? null,
+      teacherId: teacherActor ? teacherActor.teacherId : body.teacher_id ?? null,
+    };
     const { divisionId } = await this.assertReferences(madrasaId, refs);
     const occurrences = this.buildOccurrences(body);
+    if (teacherActor) {
+      const conflicts = await this.conflictsFor(madrasaId, refs, occurrences);
+      if (conflicts.length) {
+        throw new ApiError(
+          t({ bn: "এই সময়ে এই শ্রেণির বা আপনার আরেকটি অনলাইন ক্লাস আছে", en: "Another online class of this class or of yours overlaps this time" }),
+          HttpStatus.CONFLICT,
+          { code: "ONLINE_CLASS_CONFLICT", conflicts },
+        );
+      }
+    }
     const sessionId = await this.repository.findCurrentSessionId(madrasaId, divisionId);
     const seriesId = body.mode === "WEEKLY" ? randomUUID() : null;
 
@@ -436,28 +500,37 @@ export class OnlineClassService {
         pushReminder: body.push_reminder,
         autoAttendance: body.auto_attendance,
         purdahNotice: body.purdah_notice,
-        createdById: userId,
+        ...(teacherActor ? { createdById: null, createdByTeacherId: teacherActor.teacherId } : { createdById: userId }),
       })),
     );
     const ids = created.map((c) => c.id);
 
     const first = ids.length ? await this.repository.findById(madrasaId, ids[0]) : null;
     if (first) {
-      await logActivity({
-        madrasa_id: madrasaId,
-        user_id: userId,
-        action: "CREATE",
-        entity: "online-classes",
-        entity_id: ids[0],
-        details: [
-          describeForLog(first),
-          body.mode === "WEEKLY"
-            ? `সাপ্তাহিক: ${ids.length}টি ক্লাস (${displayLocalDate(occurrences[0].startsAt)} – ${displayLocalDate(occurrences[occurrences.length - 1].startsAt)})`
-            : "একবারের ক্লাস",
-          `প্ল্যাটফর্ম: ${body.platform}`,
-          `সময়: ${body.duration_minutes} মিনিট`,
-        ].join("\n"),
-      });
+      const lines = [
+        describeForLog(first),
+        body.mode === "WEEKLY"
+          ? `সাপ্তাহিক: ${ids.length}টি ক্লাস (${displayLocalDate(occurrences[0].startsAt)} – ${displayLocalDate(occurrences[occurrences.length - 1].startsAt)})`
+          : "একবারের ক্লাস",
+        `প্ল্যাটফর্ম: ${body.platform}`,
+        `সময়: ${body.duration_minutes} মিনিট`,
+      ];
+      if (teacherActor) {
+        await this.logTeacherAction(madrasaId, teacherActor, "CREATE", "teacher-portal/online-class/create", ids[0], lines, {
+          ids,
+          classId: refs.classId,
+          bookId: refs.bookId,
+        });
+      } else {
+        await logActivity({
+          madrasa_id: madrasaId,
+          user_id: userId,
+          action: "CREATE",
+          entity: "online-classes",
+          entity_id: ids[0],
+          details: lines.join("\n"),
+        });
+      }
     }
     return { created: ids.length, series_id: seriesId, ids };
   }
@@ -536,13 +609,25 @@ export class OnlineClassService {
 
     const fresh = await this.repository.findById(madrasaId, id);
     if (!fresh) throw notFound();
+    // Admin edits are recorded by the auto activity logger; portal calls have no user.
+    if (scope.teacherActor) {
+      await this.logTeacherAction(
+        madrasaId,
+        scope.teacherActor,
+        "UPDATE",
+        "teacher-portal/online-class/update",
+        row.id,
+        [describeForLog(fresh), ...(updates.length > 1 ? [`সিরিজের মোট ${updates.length}টি ক্লাস আপডেট`] : [])],
+        { fields: Object.keys(body).filter((k) => (body as Record<string, unknown>)[k] !== undefined && k !== "apply_to_series") },
+      );
+    }
     const [dto] = await this.toDTOs(madrasaId, [fresh]);
     return dto;
   }
 
   /* ================= cancel / restore / delete ================= */
 
-  async cancel(madrasaId: number, scope: ActorScope, id: number, opts: { apply_to_series: boolean; notify: boolean }) {
+  async cancel(madrasaId: number, scope: ActorScope, id: number, opts: { apply_to_series: boolean; notify: boolean; reason?: string | null }) {
     const row = await this.getOwned(madrasaId, id, scope);
     const now = this.now();
     const primaryCancellable = row.status === "SCHEDULED" && row.endsAt.getTime() > now.getTime();
@@ -565,19 +650,32 @@ export class OnlineClassService {
     let sms: { sent: number; skipped: number } | null = null;
     if (opts.notify && result.count) sms = await this.notifyCancelled(madrasaId, [...ids], now);
 
-    await logActivity({
-      madrasa_id: madrasaId,
-      user_id: scope.userId,
-      action: "UPDATE",
-      entity: "online-classes/cancel",
-      entity_id: row.id,
-      details: [
-        describeForLog(row),
-        "কাজ: ক্লাস বাতিল করা হয়েছে",
-        ...(result.count > 1 ? [`সিরিজের মোট ${result.count}টি আসন্ন ক্লাস বাতিল`] : []),
-        ...(sms ? [`অভিভাবকদের SMS: ${sms.sent}টি পাঠানোর জন্য সারিতে`] : []),
-      ].join("\n"),
-    });
+    const lines = [
+      describeForLog(row),
+      "কাজ: ক্লাস বাতিল করা হয়েছে",
+      ...(result.count > 1 ? [`সিরিজের মোট ${result.count}টি আসন্ন ক্লাস বাতিল`] : []),
+      ...(sms ? [`অভিভাবকদের SMS: ${sms.sent}টি পাঠানোর জন্য সারিতে`] : []),
+    ];
+    if (scope.teacherActor) {
+      await this.logTeacherAction(
+        madrasaId,
+        scope.teacherActor,
+        "UPDATE",
+        "teacher-portal/online-class/cancel",
+        row.id,
+        opts.reason ? [...lines, `কারণ: ${opts.reason}`] : lines,
+        { reason: opts.reason ?? null, cancelled: result.count },
+      );
+    } else {
+      await logActivity({
+        madrasa_id: madrasaId,
+        user_id: scope.userId,
+        action: "UPDATE",
+        entity: "online-classes/cancel",
+        entity_id: row.id,
+        details: lines.join("\n"),
+      });
+    }
     return { cancelled: result.count };
   }
 
@@ -712,18 +810,24 @@ export class OnlineClassService {
 
     const counts = { PRESENT: 0, LATE: 0, ABSENT: 0 };
     for (const s of byStudent.values()) counts[s]++;
-    await logActivity({
-      madrasa_id: madrasaId,
-      user_id: scope.userId,
-      action: "UPDATE",
-      entity: "online-classes/attendance",
-      entity_id: row.id,
-      details: [
-        describeForLog(row),
-        `হাজিরা সংরক্ষণ: ${ids.length} জন`,
-        `উপস্থিত: ${counts.PRESENT}, দেরিতে: ${counts.LATE}, অনুপস্থিত: ${counts.ABSENT}`,
-      ].join("\n"),
-    });
+    const lines = [
+      describeForLog(row),
+      `হাজিরা সংরক্ষণ: ${ids.length} জন`,
+      `উপস্থিত: ${counts.PRESENT}, দেরিতে: ${counts.LATE}, অনুপস্থিত: ${counts.ABSENT}`,
+    ];
+    if (scope.teacherActor) {
+      // markedById stays null (no users row); the teacher is recorded here.
+      await this.logTeacherAction(madrasaId, scope.teacherActor, "UPDATE", "teacher-portal/online-class/attendance", row.id, lines, { counts });
+    } else {
+      await logActivity({
+        madrasa_id: madrasaId,
+        user_id: scope.userId,
+        action: "UPDATE",
+        entity: "online-classes/attendance",
+        entity_id: row.id,
+        details: lines.join("\n"),
+      });
+    }
     return this.buildAttendance(madrasaId, row);
   }
 
@@ -767,6 +871,17 @@ export class OnlineClassService {
       throw new BadRequestError(t({ bn: "রেকর্ডিং লিংকটি সঠিক নয় - http(s) দিয়ে শুরু হওয়া পূর্ণ লিংক দিন", en: "Recording link must be a full http(s) URL" }));
     }
     await this.repository.update(row.id, { recordingUrl });
+    if (scope.teacherActor) {
+      await this.logTeacherAction(
+        madrasaId,
+        scope.teacherActor,
+        row.recordingUrl ? "UPDATE" : "CREATE",
+        "teacher-portal/online-class/recording",
+        row.id,
+        [describeForLog(row), recordingUrl ? `রেকর্ডিং লিংক: ${recordingUrl}` : "রেকর্ডিং লিংক সরানো হয়েছে"],
+        { recordingUrl },
+      );
+    }
     const fresh = await this.repository.findById(madrasaId, id);
     const [dto] = await this.toDTOs(madrasaId, [fresh!]);
     return dto;

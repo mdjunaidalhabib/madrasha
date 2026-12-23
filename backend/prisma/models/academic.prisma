@@ -115,6 +115,7 @@ model Class {
   defaultFeeStructures DefaultFeeStructure[]
   examCandidates       ExamCandidate[]
   onlineClasses        OnlineClass[]
+  questionPaperSubmissions QuestionPaperSubmission[]
 
   @@unique([divisionId, name], map: "uniq_division_class")
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_class_owner_template")
@@ -145,6 +146,7 @@ model Book {
   markSubmissions      MarkSubmission[]
   markComponentConfigs MarkComponentConfig[]
   onlineClasses        OnlineClass[]
+  questionPaperSubmissions QuestionPaperSubmission[]
 
   @@unique([classId, name], map: "uniq_class_book")
   @@unique([ownerMadrasaId, sourceTemplateId], map: "uniq_book_owner_template")
@@ -187,6 +189,13 @@ model MadrasaClass {
   /// অতিরিক্ত ব্লক: extra registration-number ranges used once the main
   /// block (regNoStart..regNoEnd) is full, in regNoStart order.
   regExtraBlocks MadrasaClassRegExtraBlock[]
+
+  /// ক্লাস শিক্ষক: the one teacher responsible for this class in this madrasa
+  /// (marks daily student attendance from the teacher portal).
+  classTeacherId Int?     @map("class_teacher_id")
+  classTeacher   Teacher? @relation("MadrasaClassTeacher", fields: [classTeacherId], references: [id], onDelete: SetNull)
+
+  @@index([madrasaId, classTeacherId], map: "idx_madrasa_classes_class_teacher")
 
   @@unique([madrasaId, classId], map: "uniq_madrasa_class")
   @@unique([madrasaId, localScopeId, localNo], map: "uniq_madrasa_class_local_no")

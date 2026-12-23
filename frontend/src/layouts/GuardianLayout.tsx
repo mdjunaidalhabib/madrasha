@@ -10,6 +10,7 @@ import {
   LogOut,
   Menu,
   Megaphone,
+  MessageSquareText,
   ShieldCheck,
   UserRound,
   Video,
@@ -36,11 +37,16 @@ import {
   fetchGuardianClasses,
   useOnlineClassAvailable,
 } from "../features/guardian/onlineClass/onlineClassApi";
+import {
+  refreshGuardianUnread,
+  useGuardianUnread,
+} from "../features/guardian/messages/guardianMessages";
 import "../features/guardian/guardian.css";
 
 const NAV_ITEMS = [
   { to: "dashboard", icon: LayoutDashboard },
   { to: "online-classes", icon: Video },
+  { to: "messages", icon: MessageSquareText },
   { to: "profile", icon: UserRound },
   { to: "attendance", icon: CalendarCheck },
   { to: "leave", icon: ClipboardList },
@@ -72,6 +78,7 @@ export default function GuardianLayout() {
   // Online classes are plan-gated: probe once per child and hide the menu
   // entries only after the backend said 403/404 (shared with the dashboard).
   const onlineClassAvailable = useOnlineClassAvailable();
+  const unreadMessages = useGuardianUnread((s) => s.unread);
   useEffect(() => {
     if (selectedStudentId) void fetchGuardianClasses(selectedStudentId).catch(() => {});
   }, [selectedStudentId]);
@@ -81,6 +88,7 @@ export default function GuardianLayout() {
   const loadChildren = useCallback(async () => {
     const res = await guardianApi.get("/guardian/me/children");
     setChildren(res.data?.data || []);
+    void refreshGuardianUnread();
   }, [setChildren]);
   useEffect(() => {
     void loadChildren().catch(() => {});
@@ -184,6 +192,11 @@ export default function GuardianLayout() {
             >
               <Icon size={20} strokeWidth={1.7} />
               <span>{t.nav[to]}</span>
+              {to === "messages" && !!unreadMessages && (
+                <span className="guardian-nav-badge" aria-label={localizeDigits(unreadMessages, lang)}>
+                  {localizeDigits(unreadMessages > 99 ? "99+" : unreadMessages, lang)}
+                </span>
+              )}
             </NavLink>
           ))}
         </nav>
@@ -256,6 +269,19 @@ export default function GuardianLayout() {
               </div>
             )}
             <LanguageSwitcher />
+            <Link
+              to={`${base}/messages`}
+              className="guardian-notice-button guardian-has-badge"
+              title={t.nav.messages}
+              aria-label={t.nav.messages}
+            >
+              <MessageSquareText size={20} />
+              {!!unreadMessages && (
+                <span className="guardian-top-badge">
+                  {localizeDigits(unreadMessages > 99 ? "99+" : unreadMessages, lang)}
+                </span>
+              )}
+            </Link>
             <Link
               to={`${base}/notices`}
               className="guardian-notice-button"

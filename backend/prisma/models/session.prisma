@@ -17,11 +17,11 @@
 // ============================================================
 
 model Session {
-  id         Int      @id @default(autoincrement())
-  madrasaId  Int      @map("madrasa_id")
-  name       String   @db.VarChar(50)
-  startDate  DateTime @map("start_date") @db.Date
-  endDate    DateTime @map("end_date") @db.Date
+  id        Int      @id @default(autoincrement())
+  madrasaId Int      @map("madrasa_id")
+  name      String   @db.VarChar(50)
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
 
   /// The current/default session for the বিভাগ it covers (see the rule
   /// above - enforced in SessionService.setCurrent inside one transaction,

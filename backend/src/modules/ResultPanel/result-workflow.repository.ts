@@ -48,6 +48,40 @@ export class ResultWorkflowRepository {
     });
   }
 
+  /** id -> নাম of the teachers who submitted from the শিক্ষক পোর্টাল. */
+  async findTeacherNames(madrasaId: number, teacherIds: number[]): Promise<Map<number, string>> {
+    if (!teacherIds.length) return new Map();
+    const rows = await prisma.teacher.findMany({
+      where: { madrasaId, id: { in: teacherIds } },
+      select: { id: true, nameBn: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.nameBn]));
+  }
+
+  /** শিক্ষক পোর্টাল submit: the teacher is not a users row, so submittedBy
+   * stays null and the teacher id goes in submittedByTeacherId. */
+  upsertMarkSubmissionSubmittedByTeacher(
+    madrasaId: number,
+    resultMasterId: number,
+    bookId: number,
+    teacherId: number,
+  ) {
+    const now = new Date();
+    return prisma.markSubmission.upsert({
+      where: { resultMasterId_bookId: { resultMasterId, bookId } },
+      update: { status: "SUBMITTED", submittedBy: null, submittedByTeacherId: teacherId, submittedAt: now },
+      create: {
+        madrasaId,
+        resultMasterId,
+        bookId,
+        status: "SUBMITTED",
+        submittedBy: null,
+        submittedByTeacherId: teacherId,
+        submittedAt: now,
+      },
+    });
+  }
+
   markSubmissionVerified(
     resultMasterId: number,
     bookId: number,

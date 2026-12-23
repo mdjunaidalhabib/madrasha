@@ -4,6 +4,8 @@ import { ApiResponse } from "../../shared/responses";
 import { HttpStatus } from "../../shared/constants";
 import { teacherService } from "./teacher.service";
 import { t } from "../../shared/i18n";
+import { BadRequestError } from "../../shared/errors";
+import { teacherPortalAdminService } from "./teacher-portal-admin.service";
 
 export const createTeacher = asyncHandler(async (req: Request, res: Response) => {
   const madrasaId = req.tenant?.madrasa_id;
@@ -82,4 +84,49 @@ export const updateTeacherNamesBulk = asyncHandler(async (req: Request, res: Res
   const madrasaId = req.tenant?.madrasa_id;
   const data = await teacherService.updateNamesBulk(madrasaId, req.body.items || []);
   return ApiResponse.success(res, { message: t({ bn: "শিক্ষকদের নাম আপডেট হয়েছে", en: "Teacher names updated" }), data });
+});
+
+/* ক্রম সাজান (display order, not registration no) */
+export const reorderTeachers = asyncHandler(async (req: Request, res: Response) => {
+  const madrasaId = req.tenant?.madrasa_id;
+  const data = await teacherService.reorderTeachers(madrasaId, req.body.ids || []);
+  return ApiResponse.success(res, { message: t({ bn: "শিক্ষকদের ক্রম আপডেট হয়েছে", en: "Teacher order updated" }), data });
+});
+
+/* শিক্ষক পোর্টাল login controls (teachers.update) */
+const portalTeacherId = (req: Request) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0) throw new BadRequestError(t({ bn: "id সঠিক নয়", en: "id is invalid" }));
+  return id;
+};
+
+export const getTeacherPortal = asyncHandler(async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  const data = await teacherPortalAdminService.getStatus(req.tenant!.madrasa_id, portalTeacherId(req));
+  return ApiResponse.success(res, { data });
+});
+
+export const resetTeacherPortalPassword = asyncHandler(async (req: Request, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  if (req.body?.reset_confirmed !== true) {
+    throw new BadRequestError(t({ bn: "রিসেট নিশ্চিত করুন", en: "Please confirm the reset" }));
+  }
+  const data = await teacherPortalAdminService.resetPassword(req.tenant!.madrasa_id, portalTeacherId(req), req.user!.id);
+  return ApiResponse.success(res, {
+    message: t({ bn: "পাসওয়ার্ড রিসেট হয়েছে", en: "Password reset" }),
+    data,
+  });
+});
+
+export const setTeacherPortalStatus = asyncHandler(async (req: Request, res: Response) => {
+  if (typeof req.body?.is_active !== "boolean") {
+    throw new BadRequestError(t({ bn: "is_active (true/false) আবশ্যক", en: "is_active (true/false) is required" }));
+  }
+  const data = await teacherPortalAdminService.setStatus(req.tenant!.madrasa_id, portalTeacherId(req), req.body.is_active, req.user!.id);
+  return ApiResponse.success(res, {
+    message: req.body.is_active
+      ? t({ bn: "শিক্ষক পোর্টাল চালু করা হয়েছে", en: "Teacher portal enabled" })
+      : t({ bn: "শিক্ষক পোর্টাল বন্ধ করা হয়েছে", en: "Teacher portal disabled" }),
+    data,
+  });
 });

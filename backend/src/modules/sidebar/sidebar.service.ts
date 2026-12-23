@@ -426,6 +426,8 @@ export class SidebarService {
           { key: "all_teacher", label: "শিক্ষকসমূহ", sortOrder: 2 },
           { key: "staff_admission", label: "নতুন স্টাফ", sortOrder: 3 },
           { key: "all_staff", label: "স্টাফসমূহ", sortOrder: 4 },
+          // শিক্ষক পোর্টাল switches (অনলাইন ক্লাস / অভিভাবককে বার্তা / SMS limit).
+          { key: "portal_settings", label: "শিক্ষক পোর্টাল সেটিংস", sortOrder: 5 },
         ];
         for (const fallback of fallbackTeacherStaffChildren) {
           if (!children.some((child) => child.key === fallback.key)) {
@@ -461,6 +463,8 @@ export class SidebarService {
 
         const fallbackTalimatChildren: { key: string; label: string; sortOrder: number }[] = [
           { key: "question-papers", label: "প্রশ্নপত্র তৈরি", sortOrder: 9 },
+          // শিক্ষক পোর্টাল থেকে জমা হওয়া প্রশ্নপত্র যাচাই (QuestionPaperSubmissionsPage).
+          { key: "question-paper-submissions", label: "প্রশ্নপত্র জমা", sortOrder: 11 },
           // Module-specific dashboard (pass/fail, average, grade
           // distribution, class entry status) - pinned first, same pattern
           // as the শিক্ষার্থী/হিসাব/ফি dashboard fallbacks elsewhere in this file.
@@ -745,6 +749,8 @@ export class SidebarService {
             { key: "bulk_send", label: "বাল্ক পাঠান", sortOrder: 2 },
             { key: "history", label: "পাঠানোর ইতিহাস", sortOrder: 3 },
             { key: "auto_settings", label: "অটো নোটিফিকেশন", sortOrder: 4 },
+            // শিক্ষক পোর্টাল থেকে অভিভাবকদের পাঠানো বার্তা (moderation).
+            { key: "teacher_messages", label: "শিক্ষকের বার্তা", sortOrder: 5 },
           ];
         for (const fallback of fallbackCommunicationChildren) {
           if (!children.some((child) => child.key === fallback.key)) {

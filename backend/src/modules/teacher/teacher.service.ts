@@ -18,6 +18,7 @@ import {
 import { TeacherPayloadDto, TeacherBulkUpdateRowDto } from "./teacher.dto";
 import { toTeacherApiDto } from "./teacher.mapper";
 import { t } from "../../shared/i18n";
+import { teacherPortalAdminService } from "./teacher-portal-admin.service";
 
 const toSnakeCase = (obj: Record<string, unknown> = {}) => {
   const newObj: Record<string, unknown> = {};
@@ -157,7 +158,9 @@ export class TeacherService {
     const row = await this.repository.findFirstForTenant(id, madrasaId);
     if (!row) throw new TeacherNotFoundError();
 
-    return toTeacherApiDto(row as Record<string, any>);
+    // ক্লাস শিক্ষক of these classes (non-breaking addition to the profile).
+    const classTeacherOf = await this.repository.findClassTeacherOf(id, madrasaId);
+    return { ...toTeacherApiDto(row as Record<string, any>), classTeacherOf };
   }
 
   async createTeacher(rawBody: TeacherPayloadDto, madrasaId: number | undefined) {
@@ -174,9 +177,13 @@ export class TeacherService {
       const nextRegistrationNo = createPermanentNumberPool(await this.repository.getRegistrationNumbersOnTx(tx, madrasaId)).next();
       if (nextRegistrationNo == null) throw new BadRequestError("No available registration number");
 
+      // ক্রম: নতুন শিক্ষক সবসময় তালিকার শেষে (registration lock above serialises this too).
+      const nextSortOrder = (await this.repository.getMaxSortOrderOnTx(tx, madrasaId)) + 1;
+
       return this.repository.createOnTx(tx, {
         ...data,
         registrationNo: nextRegistrationNo,
+        sortOrder: nextSortOrder,
       } as Prisma.TeacherUncheckedCreateInput);
     });
 
@@ -200,6 +207,7 @@ export class TeacherService {
 
       await this.repository.lockRegistrationScopeOnTx(tx, madrasaId);
       const registrationNumbers = createPermanentNumberPool(await this.repository.getRegistrationNumbersOnTx(tx, madrasaId));
+      let nextSortOrder = (await this.repository.getMaxSortOrderOnTx(tx, madrasaId)) + 1;
 
       for (let i = 0; i < teachers.length; i++) {
         const body = toSnakeCase(teachers[i] as Record<string, unknown>) as Record<string, any>;
@@ -232,6 +240,7 @@ export class TeacherService {
           const created = await this.repository.createOnTx(tx, {
             ...data,
             registrationNo: nextRegistrationNo,
+            sortOrder: nextSortOrder++,
           } as Prisma.TeacherUncheckedCreateInput);
           inserted++;
           preview.push({ row: i + 2, action: "create", id: created.id, nid, changes: [] });
@@ -282,6 +291,8 @@ export class TeacherService {
     }
 
     const result = await this.repository.updateManyForTenant(id, madrasaId, data);
+    // শিক্ষক পোর্টাল login phone follows teachers.phone (never fails this update).
+    if (result.count && data.phone) await teacherPortalAdminService.syncPhone(madrasaId, id, data.phone);
     return result.count;
   }
 
@@ -515,7 +526,41 @@ export class TeacherService {
       return { updated, unchanged, skipped, preview };
     });
 
+    // শিক্ষক পোর্টাল login phone follows teachers.phone (never fails the bulk update).
+    for (const row of result.preview) {
+      const phoneChange = row.status === "updated" ? row.changes.find((change) => change.field === "phone") : undefined;
+      if (phoneChange?.new) await teacherPortalAdminService.syncPhone(madrasaId, row.id, String(phoneChange.new));
+    }
+
     return result;
+  }
+
+  /**
+   * ক্রম সাজান: `ids` = teachers in the wanted order (usually the whole
+   * list). Every live teacher is renumbered 1..n - the given ids first, any
+   * teacher left out keeps its relative place after them - so the sequence
+   * never has gaps or duplicates. Registration numbers are never touched.
+   */
+  async reorderTeachers(madrasaId: number | undefined, ids: number[]) {
+    if (!madrasaId) throw new TenantNotResolvedError();
+    if (!ids.length) throw new BadRequestError(t({ bn: "ক্রমের তালিকা খালি", en: "Order list is empty" }));
+
+    return this.repository.runTransaction(async (tx) => {
+      // Same scope lock as create, so a teacher added mid-reorder can't share a ক্রম.
+      await this.repository.lockRegistrationScopeOnTx(tx, madrasaId);
+      const current = (await this.repository.findIdsInDisplayOrderOnTx(tx, madrasaId)).map((r) => r.id);
+      const live = new Set(current);
+      const missing = ids.filter((id) => !live.has(id));
+      if (missing.length) {
+        throw new BadRequestError(t({ bn: `শিক্ষক পাওয়া যায়নি: ${missing.join(", ")}`, en: `Teacher(s) not found: ${missing.join(", ")}` }));
+      }
+      const given = new Set(ids);
+      const finalOrder = [...ids, ...current.filter((id) => !given.has(id))];
+      for (let i = 0; i < finalOrder.length; i++) {
+        await this.repository.setSortOrderOnTx(tx, finalOrder[i], madrasaId, i + 1);
+      }
+      return { updated: finalOrder.length };
+    });
   }
 
   async deleteTeacher(id: number, madrasaId: number | undefined) {

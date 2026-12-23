@@ -13,6 +13,8 @@ import userRoutes from "../modules/users/user.routes";
 import settingsRoutes from "../modules/settings/settings.routes";
 import noticeRoutes from "../modules/notices/notice.routes";
 import questionPaperRoutes from "../modules/question-paper/question-paper.routes";
+import questionPaperSubmissionRoutes from "../modules/question-paper/submissions/qp-submission.routes";
+import teacherPortalAdminExtrasRoutes from "../modules/teacher-portal/teacher-portal-admin-extras.routes";
 import onlineClassRoutes from "../modules/online-class/online-class.routes";
 import donorMemberRoutes from "../modules/donor-member/donor-member.routes";
 import donorMemberClaimsRoutes from "../modules/donor-member/donor-member-claims.routes";
@@ -92,6 +94,9 @@ import { CONNECTOR_INSTALLER_KEY, publicUrlFor } from "../shared/storage/r2.serv
 
 // 👨‍👩‍👧 Phase 5: Guardian Portal
 import guardianRoutes from "../modules/guardian/guardian.routes";
+// 🧑‍🏫 শিক্ষক পোর্টাল (teacher bearer token)
+import teacherPortalRoutes from "../modules/teacher-portal/teacher-portal.routes";
+import { teacherMessagesRouter, teacherPortalSettingsRouter } from "../modules/teacher-messages/teacher-message.routes";
 
 // 🗑️ Trash (soft-delete) for Students, Teachers, Exams
 import trashRoutes from "../modules/trash/trash.routes";
@@ -146,6 +151,8 @@ router.use("/sidebar", sidebarRoutes);
 router.use("/guardian", guardianRoutes);
 // দাতা সদস্য পোর্টাল (donor bearer token) - same reasoning as /guardian above.
 router.use("/donor-portal", donorPortalRoutes);
+// শিক্ষক পোর্টাল (teacher bearer token, FULL package only) - same reasoning as /guardian above.
+router.use("/teacher-portal", teacherPortalRoutes);
 
 /* =========================================================
    💳 SMS/EMAIL BILLING
@@ -200,9 +207,16 @@ router.use("/users", userRoutes);
 router.use("/settings", settingsRoutes);
 router.use("/notices", noticeRoutes);
 router.use("/question-papers", questionPaperRoutes);
+// প্রশ্নপত্র জমা review (exam office) - prefixed mount before the "/"-root routers.
+router.use("/question-paper-submissions", questionPaperSubmissionRoutes);
+// শিক্ষক পোর্টাল admin helpers: teacher-list portal column + নম্বর জমার রিমাইন্ডার (staff token).
+router.use("/teacher-portal-admin", teacherPortalAdminExtrasRoutes);
 // অনলাইন ক্লাস - prefixed mount before the "/"-root routers below, so their
 // blanket tenant/auth middleware never runs twice for these requests.
 router.use("/online-classes", onlineClassRoutes);
+// শিক্ষক পোর্টাল সেটিংস + শিক্ষকের বার্তা (admin) - same reasoning as /online-classes.
+router.use("/teacher-portal-settings", teacherPortalSettingsRouter);
+router.use("/teacher-messages", teacherMessagesRouter);
 // দাতা সদস্য - same reasoning as /online-classes above.
 // পুরনো দাতা আমদানি: static prefix first so "/import" never reaches "/:memberNo".
 router.use("/donor-members/import", donorMemberImportRoutes);

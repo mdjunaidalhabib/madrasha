@@ -10,8 +10,8 @@ const read = (key: string): Cooldown => {
   return { key, until: 0, duration: 0 };
 };
 
-export function useLoginCooldown(slug: string) {
-  const key = `ems:guardian-login-cooldown:${slug}`;
+export function useLoginCooldown(slug: string, portal: "guardian" | "teacher" = "guardian") {
+  const key = `ems:${portal}-login-cooldown:${slug}`;
   const [cooldown, setCooldown] = useState(() => read(key));
   const [now, setNow] = useState(Date.now);
   useEffect(() => {

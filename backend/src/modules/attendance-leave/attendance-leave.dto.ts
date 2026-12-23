@@ -71,6 +71,20 @@ export const guardianCreateLeaveSchema = z.object({
 });
 export type GuardianCreateLeaveDto = z.infer<typeof guardianCreateLeaveSchema>;
 
+/* ================= teacher (শিক্ষক পোর্টাল) ================= */
+
+/** Own leave - no attendee id in the body. `type` is accepted as an alias of `leave_type`. */
+export const teacherCreateLeaveSchema = z
+  .object({
+    from_date: dateStr,
+    to_date: dateStr,
+    leave_type: z.enum(LEAVE_TYPES).optional(),
+    type: z.enum(LEAVE_TYPES).optional(),
+    reason,
+  })
+  .transform(({ type, leave_type, ...rest }) => ({ ...rest, leave_type: leave_type ?? type ?? "other" }));
+export type TeacherCreateLeaveDto = z.infer<typeof teacherCreateLeaveSchema>;
+
 /** Validates a body/query with a schema; 422 with localized field errors on failure. */
 export const parseDto = <S extends ZodTypeAny>(schema: S, data: unknown): z.infer<S> => {
   const result = schema.safeParse(data ?? {});

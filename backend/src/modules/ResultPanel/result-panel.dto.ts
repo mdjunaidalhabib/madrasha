@@ -47,3 +47,9 @@ export interface ProcessResultRequestDto {
 export interface PublishResultRequestDto {
   result_master_id: number | string;
 }
+
+/** Who is entering/submitting marks. Admin callers pass nothing (a users.id
+ * `userId` drives RBAC as before); the শিক্ষক পোর্টাল passes a teacher actor,
+ * which never gets the full-marks-authority lock bypass and is recorded as
+ * MarkSubmission.submittedByTeacherId instead of submittedBy. */
+export type MarksActor = { kind: "teacher"; teacherId: number };

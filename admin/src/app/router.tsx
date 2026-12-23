@@ -134,6 +134,8 @@ const TeacherStaffDashboardPage = lazy(() => import("../features/teachers/Teache
 const TeacherAdmissionPage = lazy(() => import("../features/teachers/TeacherPage"));
 const TeacherListPage = lazy(() => import("../features/teachers/TeacherListPage"));
 const TeacherProfilePage = lazy(() => import("../features/teachers/TeacherProfilePage"));
+const TeacherPortalSettingsPage = lazy(() => import("../features/teachers/TeacherPortalSettingsPage"));
+const TeacherMessagesPage = lazy(() => import("../features/notifications/TeacherMessagesPage"));
 const StaffAdmissionPage = lazy(() => import("../features/staff/StaffPage"));
 const StaffListPage = lazy(() => import("../features/staff/StaffListPage"));
 const StaffProfilePage = lazy(() => import("../features/staff/StaffProfilePage"));
@@ -154,6 +156,7 @@ const AccountFundSettingsPage = lazy(() => import("../features/accounts/AccountF
 
 const TalimatDashboardPage = lazy(() => import("../features/talimat/TalimatDashboardPage"));
 const QuestionPaperPage = lazy(() => import("../features/question-paper/QuestionPaperPage"));
+const QuestionPaperSubmissionsPage = lazy(() => import("../features/question-paper/QuestionPaperSubmissionsPage"));
 const TeacherAssignmentPanel = lazy(() => import("../features/talimat/TeacherAssignmentPanel"));
 const ResultPreviewPage = lazy(() => import("../features/talimat/ResultPreviewPage"));
 const ResultEntryPage = lazy(() => import("../features/talimat/ResultEntryPage"));
@@ -224,6 +227,11 @@ const madrasaAdminChildren = [
     path: "talimat/question-papers",
     element: <ModuleGuard module="talimat"><PermissionGuard permission="talimat.manage">{withSuspense(<QuestionPaperPage />)}</PermissionGuard></ModuleGuard>,
   },
+  // প্রশ্নপত্র জমা: office review of teacher-portal question paper uploads.
+  {
+    path: "talimat/question-paper-submissions",
+    element: <ModuleGuard module="talimat"><PermissionGuard permission="exam.read">{withSuspense(<QuestionPaperSubmissionsPage />)}</PermissionGuard></ModuleGuard>,
+  },
   { index: true, element: <Navigate to="dashboard" replace /> },
   { path: "unauthorized", element: withSuspense(<UnauthorizedPage />) },
 
@@ -260,6 +268,15 @@ const madrasaAdminChildren = [
   {
     path: "teacher_staff/all_teacher",
     element: <ModuleGuard module="teacher_staff">{withSuspense(<TeacherListPage />)}</ModuleGuard>,
+  },
+  // শিক্ষক পোর্টাল সেটিংস: what teachers may do from the teacher portal (edit needs teachers.update).
+  {
+    path: "teacher_staff/portal_settings",
+    element: (
+      <ModuleGuard module="teacher_staff">
+        <PermissionGuard permission={["teachers.read", "teachers.update"]}>{withSuspense(<TeacherPortalSettingsPage />)}</PermissionGuard>
+      </ModuleGuard>
+    ),
   },
   {
     path: "teacher_staff/teacher/:id",
@@ -761,6 +778,15 @@ const madrasaAdminChildren = [
     path: "communication/auto-settings",
     element: (
       <ModuleGuard module="communication">{withSuspense(<AutoNotificationSettingsPage />)}</ModuleGuard>
+    ),
+  },
+  // শিক্ষকের বার্তা: office view of teacher-portal messages to guardians (remove needs notifications.send).
+  {
+    path: "communication/teacher-messages",
+    element: (
+      <ModuleGuard module="communication">
+        <PermissionGuard permission={["notifications.read", "notifications.send"]}>{withSuspense(<TeacherMessagesPage />)}</PermissionGuard>
+      </ModuleGuard>
     ),
   },
   {

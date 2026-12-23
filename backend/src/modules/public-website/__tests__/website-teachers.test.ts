@@ -25,7 +25,8 @@ describe("public website teachers", () => {
     expect(findMany).toHaveBeenCalledWith({
       where: { madrasaId: 16, deletedAt: null },
       select: { id: true, nameBn: true, designation: true, image: true },
-      orderBy: [{ registrationNo: "asc" }, { id: "asc" }],
+      // ক্রম first (admin-set display order), then permanent reg no.
+      orderBy: [{ sortOrder: { sort: "asc", nulls: "last" } }, { registrationNo: "asc" }, { id: "asc" }],
       take: PUBLIC_TEACHERS_LIMIT,
     });
   });

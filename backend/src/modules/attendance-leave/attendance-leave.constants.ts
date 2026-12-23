@@ -11,6 +11,8 @@ export const LEAVE_ATTENDANCE_SOURCE = "leave";
 /** LeaveRequest.requestedVia */
 export const REQUESTED_VIA_ADMIN = "admin";
 export const REQUESTED_VIA_GUARDIAN = "guardian";
+/** শিক্ষক পোর্টাল: a teacher's own leave request (requestedById stays null). */
+export const REQUESTED_VIA_TEACHER = "teacher";
 
 /** Longest leave an admin can enter in one request (inclusive calendar days). */
 export const MAX_ADMIN_LEAVE_DAYS = 366;

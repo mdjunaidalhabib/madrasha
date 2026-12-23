@@ -41,7 +41,7 @@ import {
   percent,
 } from "./onlineClassFormat";
 import type { AttendanceRow, AttendanceStatus, AttendanceSummary, MarkableStatus, MaterialDTO, OnlineClassDetail } from "./onlineClass.types";
-import { EmptyPanel, MetricTile, PageHeading, PlatformBadge, RowMenu, StateChip } from "./components/OnlineClassBits";
+import { EmptyPanel, MetricTile, PageHeading, PlatformBadge, PortalCreatorBadge, RowMenu, StateChip } from "./components/OnlineClassBits";
 import { useNow, useOnlineClassPerms } from "./components/onlineClassHooks";
 import ClassActionModals, { type ClassAction } from "./components/ClassActionModals";
 import MaterialModal from "./components/MaterialModal";
@@ -302,6 +302,7 @@ export default function OnlineClassDetailPage() {
             <StateChip cls={cls} now={now} />
             <PlatformBadge platform={cls.platform} />
             <span>{cls.teacher_name || t.common.noTeacher}</span>
+            <PortalCreatorBadge cls={cls} />
             <span className="text-slate-300 dark:text-slate-600">·</span>
             <span>{formatDayDate(cls.starts_at, lang, t)}</span>
             <span className="inline-flex items-center gap-1 tabular-nums">

@@ -41,6 +41,8 @@ const IGNORED_PATHS = new Set([
   // দাতা সদস্য: reminder preview only renders the SMS list.
   "donor-members/reminders/preview",
   "guardian/students/online-classes/join",
+  // Reading a teacher message is not an institution action worth a log row.
+  "guardian/messages/read",
 ]);
 
 function deriveEntity(originalUrl: string): { entity: string; entityId: number | null } {

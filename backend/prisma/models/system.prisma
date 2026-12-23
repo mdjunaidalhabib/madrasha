@@ -14,14 +14,14 @@ model PlatformWebsiteTemplate {
 }
 
 model SuperAdmin {
-  id           Int       @id @default(autoincrement())
-  name         String    @db.VarChar(150)
-  email        String    @unique @db.VarChar(200)
-  passwordHash String    @map("password_hash") @db.VarChar(255)
-  isActive     Int?      @default(1) @map("is_active")
-  deletedAt    DateTime? @map("deleted_at")
-  createdAt    DateTime  @default(now()) @map("created_at")
-  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at")
+  id             Int                    @id @default(autoincrement())
+  name           String                 @db.VarChar(150)
+  email          String                 @unique @db.VarChar(200)
+  passwordHash   String                 @map("password_hash") @db.VarChar(255)
+  isActive       Int?                   @default(1) @map("is_active")
+  deletedAt      DateTime?              @map("deleted_at")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @default(now()) @updatedAt @map("updated_at")
   assignedLeads  PlatformLead[]         @relation("LeadAssignee")
   leadActivities PlatformLeadActivity[] @relation("LeadActivityActor")
 

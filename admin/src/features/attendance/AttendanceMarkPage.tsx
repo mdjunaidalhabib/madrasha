@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { AlertTriangle, CalendarOff, CheckCheck, Clock, History, Info, Lock, MessageSquare, Save, WifiOff } from "lucide-react";
+import { AlertTriangle, CalendarOff, CheckCheck, Clock, History, Info, Lock, MessageSquare, Save, UserCheck, WifiOff } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import {
   attendanceApi,
@@ -770,6 +770,12 @@ const AttendanceMarkPage = () => {
                               <span className="inline-flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-400">
                                 <Clock size={11} />
                                 {tx.common.checkIn(formatTime(row.checkInAt, lang))}
+                              </span>
+                            )}
+                            {row?.marked_by_teacher_name && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-teal-700 dark:bg-teal-950/40 dark:text-teal-300">
+                                <UserCheck size={10} />
+                                {tx.common.teacherPortal(row.marked_by_teacher_name)}
                               </span>
                             )}
                           </div>

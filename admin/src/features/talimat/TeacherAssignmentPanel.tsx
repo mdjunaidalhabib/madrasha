@@ -22,6 +22,7 @@ import api, { cachedGet } from "../../services/api";
 import { teacherAssignmentText } from "./teacherAssignment.text";
 import TeacherAssignmentCard, { type Assignment } from "./TeacherAssignmentCard";
 import SearchInput from "../../components/common/SearchInput";
+import ClassTeacherSection from "./ClassTeacherSection";
 
 type Teacher = { id: number; name_bn: string };
 type Division = { division_id: number; division_name_bn: string };
@@ -42,6 +43,7 @@ export default function TeacherAssignmentPanel() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
   const [query, setQuery] = useState("");
+  const [tab, setTab] = useState<"books" | "classTeacher">("books");
   const [divisionId, setDivisionId] = useState("");
   const [classId, setClassId] = useState("");
   const [modalOpen, setModalOpen] = useState(false);
@@ -241,17 +243,53 @@ export default function TeacherAssignmentPanel() {
         title={t.title}
         subtitle={t.subtitle}
         actions={
-          <Button
-            onClick={() => openCreate()}
-            disabled={loading || loadError || !catalog.books.length}
-            className="gap-2"
-          >
-            <Plus size={17} />
-            {t.newAssignment}
-          </Button>
+          tab === "books" && (
+            <Button
+              onClick={() => openCreate()}
+              disabled={loading || loadError || !catalog.books.length}
+              className="gap-2"
+            >
+              <Plus size={17} />
+              {t.newAssignment}
+            </Button>
+          )
         }
       />
-      {loadError ? (
+      <div
+        role="tablist"
+        aria-label={t.title}
+        className="inline-flex rounded-xl border border-slate-200 bg-white p-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+      >
+        {(
+          [
+            ["books", t.tabBooks],
+            ["classTeacher", t.tabClassTeacher],
+          ] as const
+        ).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={`rounded-lg px-4 py-2 font-medium transition ${tab === key ? "bg-indigo-600 text-white shadow-sm" : "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"}`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === "classTeacher" ? (
+        loading ? (
+          <div
+            role="status"
+            className="rounded-2xl border border-dashed border-slate-300 p-12 text-center text-slate-500 dark:border-slate-700"
+          >
+            {t.loading}
+          </div>
+        ) : (
+          <ClassTeacherSection teachers={teachers} />
+        )
+      ) : loadError ? (
         <Card>
           <div role="alert" className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <p>{t.loadError}</p>

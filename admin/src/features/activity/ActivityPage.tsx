@@ -59,10 +59,14 @@ const MODULES = [
   "teacher-assignments",
   "talimat",
   "notifications",
+  "teacher-portal",
+  "teacher-messages",
+  "teacher-portal-settings",
   "billing",
   "notices",
   "document-templates",
   "question-papers",
+  "question-paper-submissions",
   "reports",
   "settings",
   "uploads",
@@ -105,6 +109,25 @@ const COLLAPSED_LINES = 4;
 // actor instead of showing the generic "System".
 const isSuperAdminAction = (action: string) =>
   action.startsWith("SUPER_ADMIN_") || action === "MADRASA_CREATED";
+
+// Teacher-portal rows carry no tenant user either (user_id null); the backend
+// puts the teacher's id + name in JSON details. Returns that name ("" when
+// it's missing), or null when the row isn't a teacher-portal action.
+function teacherActorName(row: { user_id: number | null; entity: string; details: string | null }): string | null {
+  if (row.user_id) return null;
+  let name = "";
+  const raw = row.details?.trim();
+  if (raw?.startsWith("{")) {
+    try {
+      const data = JSON.parse(raw) as Record<string, unknown>;
+      const value = data.teacherName ?? data.teacher_name;
+      if (typeof value === "string") name = value.trim();
+    } catch {
+      /* plain-text details */
+    }
+  }
+  return name || row.entity.startsWith("teacher-portal/") ? name : null;
+}
 
 /**
  * Backend details are multi-line: a headline (whose record it was), then one
@@ -185,13 +208,14 @@ function ActivityDetails({ text, t }: { text: string; t: ActivityLogText }) {
   );
 }
 
-type ActorKind = "user" | "support" | "guardian" | "donor" | "system";
+type ActorKind = "user" | "support" | "guardian" | "donor" | "teacher" | "system";
 
 const ACTOR_ICON: Record<ActorKind, typeof UserRound> = {
   user: UserRound,
   support: Headset,
   guardian: Users,
   donor: Users,
+  teacher: UserRound,
   system: Cpu,
 };
 
@@ -483,9 +507,12 @@ export default function ActivityPage({ scope }: { scope?: "accounts" } = {}) {
               </thead>
               <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                 {rows.map((r) => {
+                  const teacherName = r.name ? null : teacherActorName(r);
                   const actorKind: ActorKind = r.name
                     ? "user"
-                    : isSuperAdminAction(r.action)
+                    : teacherName !== null
+                      ? "teacher"
+                      : isSuperAdminAction(r.action)
                       ? "support"
                       : r.entity.startsWith("guardian/")
                         ? "guardian"
@@ -502,6 +529,8 @@ export default function ActivityPage({ scope }: { scope?: "accounts" } = {}) {
                         ? t.guardianUser
                         : actorKind === "donor"
                           ? t.donorUser
+                          : actorKind === "teacher"
+                            ? t.teacherUser(teacherName ?? "")
                           : r.user_id
                         ? `${t.formerUser} #${r.user_id}`
                         : t.systemUser);

@@ -16,7 +16,7 @@ import {
   GraduationCap,
   Info,
   Loader2,
-  LogIn,
+  BookUser,
   Mail,
   MapPin,
   Menu,
@@ -32,7 +32,7 @@ import WebsiteMaintenancePage, { type WebsiteUnavailableInstitution } from "./We
 import TeacherCard from "./TeacherCard";
 import ServiceUnavailableNotice from "./ServiceUnavailableNotice";
 import { getResolvedDomainSlugSync } from "../../services/domainResolve";
-import { getTenantGuardianBase } from "../../utils/tenantSlug";
+import { getTenantGuardianBase, getTenantTeacherBase } from "../../utils/tenantSlug";
 import { useCustomDomainRedirect } from "../../utils/useCustomDomainRedirect";
 import { accentStrong, accentText, initials, mixHex, pickTextOn, withAlpha } from "./colorUtils";
 import HeroSlider from "./HeroSlider";
@@ -71,6 +71,8 @@ import "./PublicWebsiteThemes.css";
 const CUSTOM_PAGE_PREFIX = "page-";
 /** Pages the site already shows in their own places (about section, admission, contact). */
 const BUILTIN_PAGE_KEYS = new Set(["about", "admission", "contact"]);
+/** Sections left out of the top menubar, mobile menu and footer links (still on the homepage). */
+const MENUBAR_HIDDEN_KEYS = new Set(["about", "teachers", "notices"]);
 
 /** Desktop header: admin-added content sections collected under one "আরও"
  * button so the fixed menu never overflows however many there are. */
@@ -111,7 +113,7 @@ function MorePagesMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition hover:bg-slate-100 xl:px-2.5"
+        className="inline-flex items-center gap-1 whitespace-nowrap rounded-md px-2.5 py-2 text-base font-semibold transition hover:bg-slate-100 xl:px-3 xl:text-[17px]"
         style={active ? { color: accentLabel, backgroundColor: withAlpha(accentSolid, 0.08) } : { color: "#475569" }}
       >
         {label}
@@ -428,6 +430,8 @@ export default function PublicWebsitePage({
   // Theme color lifted for use as an icon tint on the near-black footer.
   const accentLabelOnDark = useMemo(() => mixHex(accentSolid, "#ffffff", 0.4), [accentSolid]);
   const guardianLoginUrl = `${getTenantGuardianBase(slug)}/login`;
+  // Teacher portal ships with the same (FULL) package as the guardian portal.
+  const teacherLoginUrl = `${getTenantTeacherBase(slug)}/login`;
   // Site root for this tenant ("/slug", "/m/slug" or "/" on a custom domain);
   // every internal link is built from it so it resolves the same on any view.
   const homePath =
@@ -478,7 +482,8 @@ export default function PublicWebsitePage({
   const footerLinks = (settings.footer_links && typeof settings.footer_links === "object" ? settings.footer_links : null) as
     | { title?: string | null; show_sections?: boolean; links?: Array<{ label: string; url: string }> }
     | null;
-  const footerSectionKeys = footerLinks?.show_sections === false ? [] : navKeys;
+  const footerSectionKeys = footerLinks?.show_sections === false ? [] : navKeys.filter((key) => !MENUBAR_HIDDEN_KEYS.has(key));
+  const mobileNavKeys = navKeys.filter((key) => !MENUBAR_HIDDEN_KEYS.has(key));
   const footerExtraLinks = Array.isArray(footerLinks?.links) ? footerLinks!.links.filter((link) => link?.label && link?.url) : [];
   const footerLabel = (key: string) =>
     customTitle(key) || (["about", "admission", "contact"].includes(key) && pageMap[key]?.title?.trim()) || navLabel(key);
@@ -494,7 +499,9 @@ export default function PublicWebsitePage({
       ? customPages.find((page) => CUSTOM_PAGE_PREFIX + page.page_key === key)?.title || ""
       : t.nav[key]);
   const primaryNavKeys = useMemo(
-    () => ["home", "about", "admission", "teachers", "notices", "results", "donation", "contact"]
+    // পরিচিতি, শিক্ষকবৃন্দ + নোটিশ stay as homepage sections but are
+    // left out of the top menubar and the mobile menu.
+    () => ["home", "admission", "results", "donation", "contact"]
       .filter((key) => key === "home" || (key === "results" ? canResults : visibleSections.includes(key))),
     [visibleSections, canResults],
   );
@@ -1053,7 +1060,7 @@ export default function PublicWebsitePage({
             <NavItem
               key={key}
               sectionKey={key} {...navProps}
-              className="whitespace-nowrap rounded-md px-2 py-2 text-[13px] font-medium transition hover:bg-slate-100 xl:px-2.5"
+              className="whitespace-nowrap rounded-md px-2.5 py-2 text-base font-semibold transition hover:bg-slate-100 xl:px-3 xl:text-[17px]"
               style={activeId === key ? { color: accentLabel, backgroundColor: withAlpha(accentSolid, 0.08) } : { color: "#475569" }}
             >
               {navLabel(key)}
@@ -1073,18 +1080,6 @@ export default function PublicWebsitePage({
 
           <div className="hidden shrink-0 items-center gap-1.5 lg:flex">
             <LanguageSwitcher />
-            {canGuardian && (
-              <Link
-                to={guardianLoginUrl}
-                aria-label={t.guardianLogin}
-                title={t.guardianLogin}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap ${theme.button} border px-2.5 py-2 text-sm font-medium transition hover:bg-slate-50`}
-                style={{ borderColor: withAlpha(accentSolid, 0.35), color: accentLabel }}
-              >
-                <LogIn size={15} />
-                <span className="hidden 2xl:inline">{t.guardianLogin}</span>
-              </Link>
-            )}
             {canAdmit ? (
               <Link
                 to={admissionUrl}
@@ -1135,11 +1130,10 @@ export default function PublicWebsitePage({
         phones={phones}
         homeUrl={homePath}
         admissionUrl={canAdmit ? admissionUrl : undefined}
-        guardianLoginUrl={canGuardian ? guardianLoginUrl : undefined}
         accent={accentSolid}
         onAccent={onAccent}
       >
-        {navKeys.map((key) => {
+        {mobileNavKeys.map((key) => {
           const Icon = ({ home: Home, about: Info, admission: BookOpen, teachers: GraduationCap, notices: Bell, contact: Phone, gallery: Images, video: PlayCircle, committee: Users, muhtamim: Quote, sovapoti: Quote, results: Award } as Record<string, typeof Home>)[key] || (key.startsWith(CUSTOM_PAGE_PREFIX) ? FileText : Info);
           const active = activeId === key;
           return (
@@ -1473,6 +1467,15 @@ export default function PublicWebsitePage({
                       className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
                     >
                       {t.guardianLogin}
+                    </Link>
+                  )}
+                  {canGuardian && (
+                    <Link
+                      to={teacherLoginUrl}
+                      className={`inline-flex items-center justify-center gap-1.5 ${theme.button} border border-white/15 px-4 py-2.5 text-sm font-bold text-slate-200 transition hover:bg-white/5`}
+                    >
+                      <BookUser size={16} aria-hidden="true" />
+                      {t.teacherLogin}
                     </Link>
                   )}
                   {canResults && (

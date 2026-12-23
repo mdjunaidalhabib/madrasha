@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, GraduationCap, LogIn, Phone, X } from "lucide-react";
+import { ArrowRight, BookUser, GraduationCap, LogIn, Phone, X } from "lucide-react";
 import { LanguageSwitcher, useText } from "@madrasha/shared-ui/src/i18n";
 import { websiteText } from "./website.text";
 
 export default function PublicMobileMenu({
-  open, onClose, name, logo, phones = [], homeUrl, admissionUrl, guardianLoginUrl,
+  open, onClose, name, logo, phones = [], homeUrl, admissionUrl, guardianLoginUrl, teacherLoginUrl,
   accent, onAccent, children,
 }: {
   open: boolean;
@@ -17,6 +17,7 @@ export default function PublicMobileMenu({
   homeUrl: string;
   admissionUrl?: string;
   guardianLoginUrl?: string;
+  teacherLoginUrl?: string;
   accent: string;
   onAccent: string;
   children: ReactNode;
@@ -123,6 +124,11 @@ export default function PublicMobileMenu({
           {guardianLoginUrl && (
             <Link to={guardianLoginUrl} onClick={onClose} className="public-mobile-menu__login">
               <LogIn size={18} aria-hidden="true" />{t.guardianLogin}
+            </Link>
+          )}
+          {teacherLoginUrl && (
+            <Link to={teacherLoginUrl} onClick={onClose} className="public-mobile-menu__login">
+              <BookUser size={18} aria-hidden="true" />{t.teacherLogin}
             </Link>
           )}
           <div className={`flex flex-wrap items-center justify-between gap-3 ${admissionUrl || guardianLoginUrl ? "pt-3" : ""}`}>

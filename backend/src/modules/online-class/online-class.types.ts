@@ -31,6 +31,12 @@ export interface OnlineClassDTO {
   purdah_notice: boolean;
   attendance: { joined: number; total: number };
   material_count: number;
+  /** Set when a teacher scheduled the class from the শিক্ষক পোর্টাল (created_by stays null then). */
+  created_by_teacher_id: number | null;
+  created_by_teacher_name: string | null;
+  /** camelCase aliases of the two fields above (teacher-portal contract). */
+  createdByTeacherId: number | null;
+  createdByTeacherName: string | null;
 }
 
 export interface AttendanceRow {
@@ -86,4 +92,16 @@ export interface GuardianClassDTO {
 export interface ActorScope {
   userId: number | null;
   teacherId: number | null;
+  /**
+   * Set only for শিক্ষক পোর্টাল calls (userId null): the teacher may act on
+   * classes they teach OR created, and activity rows are written as
+   * "teacher-portal/online-class/..." with teacherId/teacherName JSON details.
+   * Absent = admin behaviour, unchanged.
+   */
+  teacherActor?: TeacherActor;
+}
+
+export interface TeacherActor {
+  teacherId: number;
+  name: string | null;
 }

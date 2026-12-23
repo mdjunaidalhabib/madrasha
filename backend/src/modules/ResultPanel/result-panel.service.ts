@@ -18,7 +18,7 @@ import {
 import { GradeRow } from "./result-panel.types";
 import { nextMeritPlace, type MeritPlaceCursor } from "./merit-place";
 import { ClassGradingConfig, MadrasaGradingConfig } from "./result-grading-config";
-import { MarkRowDto, ProcessResultRequestDto, SaveMarksRequestDto } from "./result-panel.dto";
+import { MarkRowDto, MarksActor, ProcessResultRequestDto, SaveMarksRequestDto } from "./result-panel.dto";
 import { linkName, tenantClassName } from "../../shared/utils/tenant-name.util";
 import { currentLanguage, t } from "../../shared/i18n";
 
@@ -749,7 +749,14 @@ export class ResultPanelService {
     return { message: t({ bn: "সেশন তৈরি হয়েছে", en: "Session created successfully" }), result_master_id: created.id };
   }
 
-  async saveMarks(madrasaId: number, userId: number, body: SaveMarksRequestDto) {
+  /**
+   * `actor` is omitted by every admin caller (unchanged behaviour). The
+   * শিক্ষক পোর্টাল passes `{ kind: "teacher", teacherId }`: a teacher id is
+   * NOT a users.id, so it must never reach hasFullMarksAuthority - a teacher
+   * actor never gets the SUBMITTED/VERIFIED lock bypass (`userId` is unused
+   * for it).
+   */
+  async saveMarks(madrasaId: number, userId: number, body: SaveMarksRequestDto, actor?: MarksActor) {
     const { data } = body;
     const result_master_id = body.result_master_id;
 
@@ -851,7 +858,7 @@ export class ResultPanelService {
         .map((s) => s.bookId);
 
       if (lockedBookIds.length) {
-        const canBypass = await hasFullMarksAuthority(userId);
+        const canBypass = actor?.kind === "teacher" ? false : await hasFullMarksAuthority(userId);
         if (!canBypass) {
           const names = lockedBookIds
             .map((id) => nameByBookId.get(id) || `বিষয় ${id}`)

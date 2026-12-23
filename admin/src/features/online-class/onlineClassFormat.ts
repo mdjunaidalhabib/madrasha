@@ -223,3 +223,11 @@ export async function copyText(text: string): Promise<boolean> {
     }
   }
 }
+
+/** Name of the teacher who created the class from the teacher portal, or null (admin-created). */
+export function portalCreatorName(cls: OnlineClassDTO): string | null {
+  const id = cls.created_by_teacher_id ?? cls.createdByTeacherId ?? null;
+  const name = (cls.created_by_teacher_name ?? cls.createdByTeacherName ?? "").trim();
+  if (!id && !name) return null;
+  return name || cls.teacher_name || null;
+}

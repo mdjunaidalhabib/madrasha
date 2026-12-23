@@ -10,6 +10,7 @@ import {
   Clock3,
   GraduationCap,
   Megaphone,
+  MessageSquareText,
   RefreshCw,
   UserRound,
   Wallet,
@@ -28,6 +29,7 @@ import {
 } from "@madrasha/shared-ui/src/i18n";
 import { guardianText } from "./guardian.text";
 import OnlineClassDashboardCard from "./onlineClass/OnlineClassDashboardCard";
+import { guardianMessagesText, useGuardianUnread } from "./messages/guardianMessages";
 
 type Attendance = {
   summary?: {
@@ -68,6 +70,8 @@ export default function GuardianDashboardPage() {
   const [retry, setRetry] = useState(0);
   const child = children.find((c) => c.id === selectedStudentId);
   const n = (value: number | string) => localizeDigits(value, lang);
+  const unreadMessages = useGuardianUnread((s) => s.unread);
+  const m = useText(guardianMessagesText);
 
   useEffect(() => {
     if (!selectedStudentId) return;
@@ -154,6 +158,12 @@ export default function GuardianDashboardPage() {
     },
   ];
   const shortcuts = [
+    {
+      to: "messages",
+      icon: MessageSquareText,
+      title: m.tile,
+      description: unreadMessages ? m.unreadCount(n(unreadMessages)) : m.subtitle,
+    },
     { to: "leave", icon: ClipboardList, title: t.leave, description: t.applyLeave },
     { to: "results", icon: GraduationCap, title: t.results, description: t.viewMarksheet },
     { to: "exam-routine", icon: CalendarDays, title: t.examRoutine, description: t.upcomingExams },

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { CalendarDays, Lock, Save } from "lucide-react";
+import { CalendarDays, Lock, Save, UserCheck } from "lucide-react";
 
 import PageHeader from "@madrasha/shared-ui/src/components/ui/PageHeader";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
@@ -25,6 +25,7 @@ const DEFAULTS: AttendancePolicy = {
   low_attendance_percent: 75,
   consecutive_absent_days: 0,
   payroll_deduct_absent: false,
+  class_teacher_marking: true,
 };
 
 const RANGES: Record<NumKey, [number, number]> = {
@@ -41,6 +42,8 @@ const normalize = (p: Partial<AttendancePolicy> | null | undefined): AttendanceP
   ...(p || {}),
   leave_mode: LEAVE_MODES.includes(p?.leave_mode as LeaveMode) ? (p!.leave_mode as LeaveMode) : DEFAULTS.leave_mode,
   payroll_deduct_absent: !!p?.payroll_deduct_absent,
+  // Missing from an older backend = default on (matches the DB default).
+  class_teacher_marking: p?.class_teacher_marking === undefined ? true : !!p.class_teacher_marking,
 });
 
 function Field({ label, error, hint, children }: { label: string; error?: string; hint?: string; children: ReactNode }) {
@@ -272,6 +275,24 @@ export default function AttendancePolicyPage() {
             }}
           >
             <span />
+          </SectionCard>
+
+          <SectionCard
+            title={t.classTeacher.title}
+            hint={t.classTeacher.hint}
+            toggle={{
+              checked: form.class_teacher_marking,
+              onChange: (v) => set("class_teacher_marking", v),
+              disabled: !canPolicy,
+            }}
+          >
+            <Link
+              to="/talimat/teacher_assignment"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-indigo-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-slate-700"
+            >
+              <UserCheck size={15} />
+              {t.classTeacher.link}
+            </Link>
           </SectionCard>
 
           <SectionCard title={t.calendar.title} hint={t.calendar.hint}>

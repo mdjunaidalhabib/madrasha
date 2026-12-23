@@ -28,6 +28,11 @@ export interface SubmissionInfo {
   status: SubmissionStatus;
   submitted_by?: string | null;
   submitted_at?: string | null;
+  /** Set when the book was submitted from the teacher portal (backend may send either casing). */
+  submitted_by_teacher_id?: number | null;
+  submitted_by_teacher_name?: string | null;
+  submittedByTeacherId?: number | null;
+  submittedByTeacherName?: string | null;
   verified_by?: string | null;
   verified_at?: string | null;
   comment?: string | null;
@@ -384,7 +389,14 @@ export default function MarksTable({
                             className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${badgeInfo.className}`}
                             title={
                               submission?.submitted_at
-                                ? t.submittedBy(submission.submitted_by ?? "", submission.submitted_at ?? "")
+                                ? t.submittedBy(
+                                    submission.submitted_by_teacher_name || submission.submittedByTeacherName
+                                      ? t.submittedByTeacher(
+                                          (submission.submitted_by_teacher_name || submission.submittedByTeacherName) as string,
+                                        )
+                                      : (submission.submitted_by ?? ""),
+                                    submission.submitted_at ?? "",
+                                  )
                                 : undefined
                             }
                           >

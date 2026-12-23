@@ -37,7 +37,7 @@ app.use(
     // JS — it's not in the default CORS-safelisted response headers — so
     // the frontend's 429 handler could never read a wait time even though
     // the server was sending one correctly.
-    exposedHeaders: ["Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy"],
+    exposedHeaders: ["Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy", "Content-Disposition"],
   }),
 );
 app.use(express.json({ limit: config.upload.jsonBodyLimit })); // raised to allow branding logo/banner/watermark base64 uploads

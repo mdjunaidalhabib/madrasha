@@ -2,16 +2,38 @@ import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { TransactionClient } from "../../shared/database/transaction";
 import { getReservedPersonnelNumbers } from "../../shared/utils/personnel-number.util";
-import { tenantDivisionNameSelect, withTenantDivisionName } from "../../shared/utils/tenant-name.util";
+import { linkName, tenantDivisionNameSelect, withTenantDivisionName } from "../../shared/utils/tenant-name.util";
+
+/** Teacher display order everywhere (admin list, website): ক্রম, then reg no. */
+export const TEACHER_DISPLAY_ORDER: Prisma.TeacherOrderByWithRelationInput[] = [
+  { sortOrder: { sort: "asc", nulls: "last" } },
+  { registrationNo: "asc" },
+  { id: "asc" },
+];
 
 export class TeacherRepository {
   async findMany(madrasaId: number) {
     const rows = await prisma.teacher.findMany({
       where: { madrasaId, deletedAt: null },
       include: { divisionRef: { select: tenantDivisionNameSelect(madrasaId) } },
-      orderBy: [{ registrationNo: "asc" }, { id: "asc" }],
+      orderBy: TEACHER_DISPLAY_ORDER,
     });
     return rows.map((r) => ({ ...r, divisionRef: withTenantDivisionName(r.divisionRef) }));
+  }
+
+  /** Highest ক্রম in a madrasa (trash included, so a restore never collides). */
+  async getMaxSortOrderOnTx(tx: TransactionClient, madrasaId: number): Promise<number> {
+    const result = await tx.teacher.aggregate({ where: { madrasaId }, _max: { sortOrder: true } });
+    return result._max.sortOrder ?? 0;
+  }
+
+  /** Live teacher ids of a madrasa in current display order. */
+  findIdsInDisplayOrderOnTx(tx: TransactionClient, madrasaId: number) {
+    return tx.teacher.findMany({ where: { madrasaId, deletedAt: null }, select: { id: true }, orderBy: TEACHER_DISPLAY_ORDER });
+  }
+
+  setSortOrderOnTx(tx: TransactionClient, id: number, madrasaId: number, sortOrder: number) {
+    return tx.teacher.updateMany({ where: { id, madrasaId }, data: { sortOrder } });
   }
 
   async findFirstForTenant(id: number, madrasaId: number) {
@@ -20,6 +42,16 @@ export class TeacherRepository {
       include: { divisionRef: { select: tenantDivisionNameSelect(madrasaId) } },
     });
     return row && { ...row, divisionRef: withTenantDivisionName(row.divisionRef) };
+  }
+
+  /** Active classes this teacher is ক্লাস শিক্ষক of, in শ্রেণি serial order. */
+  async findClassTeacherOf(teacherId: number, madrasaId: number): Promise<Array<{ classId: number; className: string }>> {
+    const rows = await prisma.madrasaClass.findMany({
+      where: { madrasaId, classTeacherId: teacherId, isActive: 1, deletedAt: null },
+      select: { classId: true, nameBn: true, class: { select: { nameBn: true, name: true } } },
+      orderBy: [{ sortOrder: "asc" }, { classId: "asc" }],
+    });
+    return rows.map((r) => ({ classId: r.classId, className: linkName(r, r.class) || `#${r.classId}` }));
   }
 
   create(data: Prisma.TeacherUncheckedCreateInput) {

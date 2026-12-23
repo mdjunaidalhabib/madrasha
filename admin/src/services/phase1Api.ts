@@ -63,6 +63,8 @@ export interface AttendanceRow {
   checkOutAt?: string | null;
   remarks?: string | null;
   markedById?: number | null;
+  /** Set when a class teacher marked this row from the teacher portal. */
+  marked_by_teacher_name?: string | null;
 }
 
 export interface AttendanceBulkPayload {
@@ -122,6 +124,9 @@ export interface AttendanceChangeItem {
   via: string;
   changed_by: number | null;
   changed_by_name: string | null;
+  /** Set when the change came from the teacher portal (class teacher). */
+  changed_by_teacher_id?: number | null;
+  changed_by_teacher_name?: string | null;
   changed_at: string;
 }
 
@@ -151,6 +156,8 @@ export interface AttendancePolicy {
   low_attendance_percent: number;
   consecutive_absent_days: number;
   payroll_deduct_absent: boolean;
+  /** Class teachers may mark student attendance from the teacher portal. */
+  class_teacher_marking: boolean;
 }
 
 /** `{ success, data }` -> data (falls back to the body itself). */

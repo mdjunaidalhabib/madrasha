@@ -70,6 +70,35 @@ export const getAssignmentCatalog = async (req: Request, res: Response) => {
   }
 };
 
+/* ================= ক্লাস শিক্ষক ================= */
+export const getClassTeachers = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = getMadrasaId(req);
+    if (!madrasaId) throw new MadrasaNotFoundError();
+    return res.json({ success: true, data: await teacherAssignmentService.listClassTeachers(madrasaId) });
+  } catch (err) {
+    if (err instanceof ApiError) return res.status(err.statusCode).json({ success: false, message: err.message });
+    return respond500(res, err);
+  }
+};
+
+const classTeacherSchema = z.object({ teacher_id: z.number().int().positive().nullable() });
+
+export const setClassTeacher = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = getMadrasaId(req);
+    if (!madrasaId) throw new MadrasaNotFoundError();
+    const classId = z.coerce.number().int().positive().safeParse(req.params.classId);
+    const body = classTeacherSchema.safeParse(req.body ?? {});
+    if (!classId.success || !body.success) throw new InvalidAssignmentRequestError();
+    const data = await teacherAssignmentService.setClassTeacher(madrasaId, req.user?.id ?? null, classId.data, body.data.teacher_id);
+    return res.json({ success: true, data });
+  } catch (err) {
+    if (err instanceof ApiError) return res.status(err.statusCode).json({ success: false, message: err.message });
+    return respond500(res, err);
+  }
+};
+
 /* ================= GET SINGLE ================= */
 export const getAssignments = async (req: Request, res: Response) => {
   try {

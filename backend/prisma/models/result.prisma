@@ -49,10 +49,12 @@ model MarkSubmission {
 
   status MarkEntryStatus @default(DRAFT)
 
-  submittedBy Int?      @map("submitted_by")
-  submittedAt DateTime? @map("submitted_at")
-  verifiedBy  Int?      @map("verified_by")
-  verifiedAt  DateTime? @map("verified_at")
+  submittedBy          Int?      @map("submitted_by")
+  /// Set instead of submittedBy when a teacher submits from the teacher portal.
+  submittedByTeacherId Int?      @map("submitted_by_teacher_id")
+  submittedAt          DateTime? @map("submitted_at")
+  verifiedBy           Int?      @map("verified_by")
+  verifiedAt           DateTime? @map("verified_at")
 
   comment String? @db.Text
 

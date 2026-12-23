@@ -14,6 +14,7 @@ const RESERVED_ROOT_PATHS = new Set([
   "m",
   "super-admin",
   "guardian",
+  "teacher",
   "donor",
   "admission",
   "results",
@@ -42,4 +43,11 @@ export function getTenantGuardianBase(slug = getTenantSlugFromPath()) {
 export function getTenantDonorBase(slug = getTenantSlugFromPath()) {
   if (!isPlatformRootHost()) return "/donor";
   return slug ? `/${slug}/donor` : "/demo-madrasa/donor";
+}
+
+/** Teacher portal (শিক্ষক পোর্টাল) base: "/teacher" on a custom domain,
+ * "/<slug>/teacher" on the platform host. */
+export function getTenantTeacherBase(slug = getTenantSlugFromPath()) {
+  if (!isPlatformRootHost()) return "/teacher";
+  return slug ? `/${slug}/teacher` : "/demo-madrasa/teacher";
 }

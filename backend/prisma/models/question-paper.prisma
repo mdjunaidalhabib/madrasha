@@ -35,3 +35,48 @@ model QuestionPaperClosingTemplate {
   @@unique([madrasaId, kind, builtinKey])
   @@map("question_paper_closing_templates")
 }
+
+/// প্রশ্নপত্র জমা: a teacher's question paper for one exam + class + book
+/// (the book they are assigned via TeacherAssignment), uploaded from the
+/// teacher portal and reviewed by the exam office. Files are PRIVATE:
+/// `files` holds storage keys only and is served through authenticated
+/// download endpoints - never a public URL.
+enum QuestionPaperSubmissionStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  RETURNED
+}
+
+model QuestionPaperSubmission {
+  id        Int @id @default(autoincrement())
+  madrasaId Int @map("madrasa_id")
+  examId    Int @map("exam_id")
+  classId   Int @map("class_id")
+  bookId    Int @map("book_id")
+  teacherId Int @map("teacher_id")
+
+  status QuestionPaperSubmissionStatus @default(DRAFT)
+  /// [{ id, key, name, size, mime, uploadedAt }]
+  files  Json    @default("[]")
+  note   String? @db.Text
+
+  submittedAt   DateTime? @map("submitted_at")
+  reviewedById  Int?      @map("reviewed_by")
+  reviewedAt    DateTime? @map("reviewed_at")
+  reviewComment String?   @map("review_comment") @db.Text
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  class   Class   @relation(fields: [classId], references: [id], onDelete: Cascade)
+  book    Book    @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  teacher Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, classId, bookId, teacherId], map: "uq_qp_submission_exam_class_book_teacher")
+  @@index([madrasaId, examId, status], map: "idx_qp_submissions_madrasa_exam_status")
+  @@index([teacherId], map: "idx_qp_submissions_teacher")
+  @@map("question_paper_submissions")
+}

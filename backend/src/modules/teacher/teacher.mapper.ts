@@ -18,6 +18,7 @@ export const toTeacherApiDto = (row: Record<string, any>) => {
   return {
     id: t.id,
     registration_no: t.registrationNo ?? null,
+    sort_order: t.sortOrder ?? null,
     name_bn: t.nameBn,
     name_ar: t.nameAr ?? null,
     name_en: t.nameEn ?? null,

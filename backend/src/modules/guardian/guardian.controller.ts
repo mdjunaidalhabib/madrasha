@@ -57,8 +57,12 @@ export const getMyChildren = async (req: Request, res: Response) => {
   try {
     const madrasa_id = req.tenant!.madrasa_id;
     const guardianId = req.guardian!.guardianId;
-    const data = await guardianService.listMyChildren(guardianId, madrasa_id);
-    res.json({ success: true, data });
+    const [data, unreadMessages] = await Promise.all([
+      guardianService.listMyChildren(guardianId, madrasa_id),
+      // Non-breaking extra: unread teacher messages (distinct) across all children.
+      guardianService.unreadMessageCount(guardianId, madrasa_id).catch(() => 0),
+    ]);
+    res.json({ success: true, data, unreadMessages });
   } catch (err) {
     respondWithError(res, err, "GUARDIAN CHILDREN ERROR:");
   }
@@ -272,5 +276,34 @@ export const getChildOnlineRecordings = async (req: Request, res: Response) => {
     res.json({ success: true, data });
   } catch (err) {
     respondWithError(res, err, "GUARDIAN ONLINE RECORDINGS ERROR:");
+  }
+};
+
+/* ================= অভিভাবককে বার্তা ================= */
+
+const optionalPositive = (value: unknown): number | undefined => {
+  if (value === undefined || value === null || value === "") return undefined;
+  return positiveParam(value);
+};
+
+export const getMessages = async (req: Request, res: Response) => {
+  try {
+    const data = await guardianService.listMessages(req.guardian!.guardianId, req.tenant!.madrasa_id, {
+      studentId: optionalPositive(req.query.student_id),
+      page: optionalPositive(req.query.page),
+      limit: optionalPositive(req.query.limit),
+    });
+    res.json({ success: true, data });
+  } catch (err) {
+    respondWithError(res, err, "GUARDIAN MESSAGES ERROR:");
+  }
+};
+
+export const markMessageRead = async (req: Request, res: Response) => {
+  try {
+    const data = await guardianService.markMessageRead(req.guardian!.guardianId, req.tenant!.madrasa_id, positiveParam(req.params.id));
+    res.json({ success: true, data });
+  } catch (err) {
+    respondWithError(res, err, "GUARDIAN MESSAGE READ ERROR:");
   }
 };

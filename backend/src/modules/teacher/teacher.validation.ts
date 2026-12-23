@@ -27,3 +27,16 @@ export const teacherNamesBulkSchema = z.object({
       .refine((items) => new Set(items.map((i) => i.id)).size === items.length, vmsg({ bn: "একই id একাধিকবার আছে", en: "Duplicate id" })),
   }),
 });
+
+/** ক্রম সাজান: teacher ids in the wanted display order. */
+export const teacherReorderSchema = z.object({
+  body: z
+    .object({
+      ids: z
+        .array(z.coerce.number().int().positive())
+        .min(1)
+        .max(2000)
+        .refine((ids) => new Set(ids).size === ids.length, vmsg({ bn: "একই id একাধিকবার আছে", en: "Duplicate id" })),
+    })
+    .strict(),
+});

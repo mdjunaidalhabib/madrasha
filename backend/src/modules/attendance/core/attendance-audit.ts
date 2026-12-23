@@ -26,6 +26,8 @@ export interface AttendanceChangeInput {
   reason: string | null;
   via: AuditVia;
   changedById: number | null;
+  /** ক্লাস শিক্ষক who made the change from the teacher portal (changedById then null). */
+  changedByTeacherId?: number | null;
 }
 
 type Db = Prisma.TransactionClient | typeof prisma;
@@ -61,6 +63,11 @@ export const listAttendanceChanges = async (
     ? await prisma.user.findMany({ where: { id: { in: userIds } }, select: { id: true, name: true } })
     : [];
   const nameById = new Map(users.map((u) => [u.id, u.name]));
+  const teacherIds = [...new Set(rows.map((r) => r.changedByTeacherId).filter((id): id is number => id !== null))];
+  const teachers = teacherIds.length
+    ? await prisma.teacher.findMany({ where: { id: { in: teacherIds }, madrasaId }, select: { id: true, nameBn: true } })
+    : [];
+  const teacherNameById = new Map(teachers.map((t) => [t.id, t.nameBn]));
   return rows.map((r) => ({
     id: r.id,
     attendance_id: r.attendanceId,
@@ -75,6 +82,8 @@ export const listAttendanceChanges = async (
     via: r.via,
     changed_by: r.changedById,
     changed_by_name: r.changedById ? nameById.get(r.changedById) ?? null : null,
+    changed_by_teacher_id: r.changedByTeacherId,
+    changed_by_teacher_name: r.changedByTeacherId ? teacherNameById.get(r.changedByTeacherId) ?? null : null,
     changed_at: r.createdAt.toISOString(),
   }));
 };

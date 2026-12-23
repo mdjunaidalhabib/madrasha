@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { ArrowLeft, ChevronDown, Clock3, Link2, MoreVertical, Video, type LucideIcon } from "lucide-react";
 import { localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { onlineClassText } from "../onlineClass.text";
-import { effectiveState, minutesUntil, percent } from "../onlineClassFormat";
+import { effectiveState, minutesUntil, percent, portalCreatorName } from "../onlineClassFormat";
 import type { ClassState, OnlineClassDTO, Platform } from "../onlineClass.types";
 import { field } from "./ui";
 
@@ -77,6 +77,21 @@ export function PlatformBadge({ platform, compact = false }: { platform: Platfor
     <span className={`${CHIP} ${style.tone} ${compact ? "px-2 text-xs" : ""}`}>
       <Icon size={13} aria-hidden="true" />
       {t.platform[platform] ?? platform}
+    </span>
+  );
+}
+
+/** "শিক্ষক পোর্টাল: <name>" - shown only for classes a teacher created from the portal. */
+export function PortalCreatorBadge({ cls, compact = false }: { cls: OnlineClassDTO; compact?: boolean }) {
+  const t = useText(onlineClassText).common;
+  const name = portalCreatorName(cls);
+  if (!name) return null;
+  return (
+    <span
+      title={t.createdByPortalHint}
+      className={`${CHIP} border-violet-200 bg-violet-50 text-violet-700 dark:border-violet-800/60 dark:bg-violet-950/40 dark:text-violet-300 ${compact ? "px-2 text-xs" : ""}`}
+    >
+      {t.createdByPortal(name)}
     </span>
   );
 }

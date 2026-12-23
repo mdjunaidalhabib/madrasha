@@ -54,6 +54,7 @@ export const ABSOLUTE_CHILD_PATHS: Record<string, string> = {
   bulk_send: "communication/bulk-send",
   history: "communication/history",
   auto_settings: "communication/auto-settings",
+  teacher_messages: "communication/teacher-messages",
 };
 
 // Per-module child routes that don't follow "module/childKey" - keyed by

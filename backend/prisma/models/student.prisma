@@ -156,6 +156,7 @@ model Student {
   attendanceDeviceMaps   AttendanceDeviceUserMap[]
   attendanceDeviceLogs   AttendanceDeviceLog[]
   onlineClassAttendances OnlineClassAttendance[]
+  teacherMessageRecipients TeacherMessageRecipient[]
 
   /// A student in Trash still holds its roll - restoring it later must never
   /// clash with someone who took "its" number in the meantime, so this stays

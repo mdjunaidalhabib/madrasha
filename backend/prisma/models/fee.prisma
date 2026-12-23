@@ -95,8 +95,8 @@ model FeeCategory {
 
   madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
 
-  @@index([madrasaId], map: "idx_fee_categories_madrasa")
   @@unique([madrasaId, systemKey], map: "uniq_fee_category_system_key")
+  @@index([madrasaId], map: "idx_fee_categories_madrasa")
   @@map("fee_categories")
 }
 

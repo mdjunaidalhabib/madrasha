@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Check } from "lucide-react";
 import { cachedGet } from "../../services/api";
 import {
   examInvigilatorApi,
@@ -108,7 +109,24 @@ const ExamInvigilatorPanel = ({ examRoutineId }: { examRoutineId: number }) => {
                     {personLabel(a.invigilatorType === "TEACHER" ? teachers : staff, a.invigilatorId)}{" "}
                     <span className="text-gray-500 dark:text-slate-400">
                       ({a.invigilatorType === "TEACHER" ? t.teacher : t.staff} · {a.role === "CHIEF" ? t.chief : t.assistant})
-                    </span>
+                    </span>{" "}
+                    {a.status === "CONFIRMED" ? (
+                      <span
+                        title={t.dutyConfirmedHint}
+                        className="ml-1 inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300"
+                      >
+                        <Check className="h-3 w-3" aria-hidden="true" />
+                        {t.dutyConfirmed}
+                      </span>
+                    ) : a.status === "CANCELLED" ? (
+                      <span className="ml-1 inline-flex rounded-full bg-red-100 px-1.5 py-0.5 text-[11px] font-medium text-red-700 dark:bg-red-900/40 dark:text-red-300">
+                        {t.dutyCancelled}
+                      </span>
+                    ) : (
+                      <span className="ml-1 inline-flex rounded-full bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
+                        {t.dutyAssigned}
+                      </span>
+                    )}
                   </span>
                   <button
                     type="button"

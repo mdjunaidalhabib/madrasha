@@ -20,6 +20,8 @@ import {
   getChildOnlineClasses,
   joinChildOnlineClass,
   getChildOnlineRecordings,
+  getMessages,
+  markMessageRead,
 } from "./guardian.controller";
 import { tenantMiddleware } from "../../shared/middleware/tenant.middleware";
 import { guardianAuthMiddleware } from "../../shared/middleware/guardianAuth.middleware";
@@ -99,5 +101,9 @@ router.post(
   guardianAuthMiddleware,
   joinChildOnlineClass,
 );
+
+// অভিভাবককে বার্তা - teacher messages to my own children (GuardianStudent ownership in the service).
+router.get("/messages", tenantMiddleware, guardianAuthMiddleware, getMessages);
+router.post("/messages/:id(\\d+)/read", tenantMiddleware, guardianAuthMiddleware, markMessageRead);
 
 export default router;

@@ -44,6 +44,29 @@ const DonorStatementPage = lazy(() => import("../features/donor-portal/DonorStat
 const DonorPayPage = lazy(() => import("../features/donor-portal/DonorPayPage"));
 const DonorClaimsPage = lazy(() => import("../features/donor-portal/DonorClaimsPage"));
 
+// শিক্ষক পোর্টাল (teacher portal) - "/:slug/teacher" and custom-domain "/teacher".
+const TeacherServiceGate = lazy(() => import("../features/teacher-portal/TeacherServiceGate"));
+const TeacherRoute = lazy(() => import("../layouts/TeacherRoute"));
+const TeacherLoginPage = lazy(() => import("../features/teacher-portal/TeacherLoginPage"));
+const TeacherChangePasswordPage = lazy(() => import("../features/teacher-portal/TeacherChangePasswordPage"));
+const TeacherDashboardPage = lazy(() => import("../features/teacher-portal/TeacherDashboardPage"));
+const TeacherMarksTasksPage = lazy(() => import("../features/teacher-portal/TeacherMarksTasksPage"));
+const TeacherMarksSheetPage = lazy(() => import("../features/teacher-portal/TeacherMarksSheetPage"));
+const TeacherDutiesPage = lazy(() => import("../features/teacher-portal/TeacherDutiesPage"));
+const TeacherDutyDetailPage = lazy(() => import("../features/teacher-portal/TeacherDutyDetailPage"));
+const TeacherQuestionPapersPage = lazy(() => import("../features/teacher-portal/TeacherQuestionPapersPage"));
+const TeacherQuestionPaperSheetPage = lazy(() => import("../features/teacher-portal/TeacherQuestionPaperSheetPage"));
+const TeacherRoutinePage = lazy(() => import("../features/teacher-portal/TeacherRoutinePage"));
+const TeacherAttendancePage = lazy(() => import("../features/teacher-portal/TeacherAttendancePage"));
+const TeacherClassAttendancePage = lazy(() => import("../features/teacher-portal/TeacherClassAttendancePage"));
+const TeacherLeavePage = lazy(() => import("../features/teacher-portal/TeacherLeavePage"));
+const TeacherPayslipsPage = lazy(() => import("../features/teacher-portal/TeacherPayslipsPage"));
+const TeacherNoticesPage = lazy(() => import("../features/teacher-portal/TeacherNoticesPage"));
+const TeacherOnlineClassesPage = lazy(() => import("../features/teacher-portal/TeacherOnlineClassesPage"));
+const TeacherMessagesPage = lazy(() => import("../features/teacher-portal/TeacherMessagesPage"));
+const GuardianMessagesPage = lazy(() => import("../features/guardian/GuardianMessagesPage"));
+const TeacherProfilePage = lazy(() => import("../features/teacher-portal/TeacherProfilePage"));
+
 const NotFoundPage = lazy(() => import("../features/common/NotFoundPage"));
 
 // Wraps a lazy-loaded page element in its own <Suspense> boundary so each
@@ -66,6 +89,7 @@ const guardianPortalChildren = () => [
   { path: "notices", element: withSuspense(<GuardianNoticesPage />) },
   { path: "leave", element: withSuspense(<GuardianLeavePage />) },
   { path: "online-classes", element: withSuspense(<GuardianOnlineClassesPage />) },
+  { path: "messages", element: withSuspense(<GuardianMessagesPage />) },
   { path: "*", element: withSuspense(<NotFoundPage />) },
 ];
 
@@ -83,6 +107,42 @@ const donorPortalRoutes = (base: string) => ({
         { path: "m/:memberNo", element: withSuspense(<DonorStatementPage />) },
         { path: "m/:memberNo/pay", element: withSuspense(<DonorPayPage />) },
         { path: "claims", element: withSuspense(<DonorClaimsPage />) },
+        { path: "*", element: withSuspense(<NotFoundPage />) },
+      ],
+    },
+  ],
+});
+
+// Teacher portal routes below a base path ("/:madrasaSlug/teacher" or "teacher").
+const teacherPortalRoutes = (base: string) => ({
+  element: withSuspense(<TeacherServiceGate />),
+  children: [
+    { path: `${base}/login`, element: withSuspense(<TeacherLoginPage />) },
+    { path: `${base}/change-password`, element: withSuspense(<TeacherChangePasswordPage />) },
+    {
+      path: base,
+      element: withSuspense(<TeacherRoute />),
+      children: [
+        { index: true, element: <Navigate to="dashboard" replace /> },
+        { path: "dashboard", element: withSuspense(<TeacherDashboardPage />) },
+        { path: "marks", element: withSuspense(<TeacherMarksTasksPage />) },
+        { path: "marks/:examId/:classId/:bookId", element: withSuspense(<TeacherMarksSheetPage />) },
+        { path: "duties", element: withSuspense(<TeacherDutiesPage />) },
+        { path: "duties/:id", element: withSuspense(<TeacherDutyDetailPage />) },
+        { path: "question-papers", element: withSuspense(<TeacherQuestionPapersPage />) },
+        {
+          path: "question-papers/:examId/:classId/:bookId",
+          element: withSuspense(<TeacherQuestionPaperSheetPage />),
+        },
+        { path: "routine", element: withSuspense(<TeacherRoutinePage />) },
+        { path: "attendance", element: withSuspense(<TeacherAttendancePage />) },
+        { path: "class-attendance", element: withSuspense(<TeacherClassAttendancePage />) },
+        { path: "leave", element: withSuspense(<TeacherLeavePage />) },
+        { path: "payslips", element: withSuspense(<TeacherPayslipsPage />) },
+        { path: "notices", element: withSuspense(<TeacherNoticesPage />) },
+        { path: "online-classes", element: withSuspense(<TeacherOnlineClassesPage />) },
+        { path: "messages", element: withSuspense(<TeacherMessagesPage />) },
+        { path: "profile", element: withSuspense(<TeacherProfilePage />) },
         { path: "*", element: withSuspense(<NotFoundPage />) },
       ],
     },
@@ -120,6 +180,7 @@ export const router = createBrowserRouter([
   },
 
   donorPortalRoutes("/:madrasaSlug/donor"),
+  teacherPortalRoutes("/:madrasaSlug/teacher"),
 
   { path: "/:madrasaSlug/admission", element: withSuspense(<PublicWebsitePage view="admission" />) },
   { path: "/:madrasaSlug/contact", element: withSuspense(<PublicWebsitePage view="contact" />) },
@@ -153,6 +214,7 @@ export const router = createBrowserRouter([
         ],
       },
       donorPortalRoutes("donor"),
+      teacherPortalRoutes("teacher"),
     ],
   },
 

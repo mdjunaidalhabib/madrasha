@@ -71,14 +71,14 @@ model DonorMember {
   createdAt     DateTime          @default(now()) @map("created_at")
   updatedAt     DateTime          @default(now()) @updatedAt @map("updated_at")
 
-  madrasa      Madrasa            @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  type         DonorMemberType?   @relation(fields: [typeId], references: [id], onDelete: SetNull)
-  areaRef      DonorArea?         @relation(fields: [areaId], references: [id], onDelete: SetNull)
-  collector    DonorCollector?    @relation(fields: [collectorId], references: [id], onDelete: SetNull)
-  pledges      DonorPledge[]
-  payments     DonorPayment[]
-  waivers      DonorWaiver[]
-  reminderLogs DonorReminderLog[]
+  madrasa       Madrasa             @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  type          DonorMemberType?    @relation(fields: [typeId], references: [id], onDelete: SetNull)
+  areaRef       DonorArea?          @relation(fields: [areaId], references: [id], onDelete: SetNull)
+  collector     DonorCollector?     @relation(fields: [collectorId], references: [id], onDelete: SetNull)
+  pledges       DonorPledge[]
+  payments      DonorPayment[]
+  waivers       DonorWaiver[]
+  reminderLogs  DonorReminderLog[]
   paymentClaims DonorPaymentClaim[]
 
   @@unique([madrasaId, memberNo], map: "uq_donor_members_madrasa_member_no")
@@ -141,12 +141,12 @@ model DonorPayment {
   deletedAt     DateTime? @map("deleted_at")
   createdAt     DateTime  @default(now()) @map("created_at")
 
-  madrasa   Madrasa           @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
-  member    DonorMember       @relation(fields: [memberId], references: [id], onDelete: Cascade)
-  account   Account?          @relation(fields: [accountId], references: [id], onDelete: SetNull)
-  collector DonorCollector?   @relation(fields: [collectorId], references: [id], onDelete: SetNull)
-  book      DonorReceiptBook? @relation(fields: [bookId], references: [id], onDelete: SetNull)
-  handover  DonorHandover?    @relation(fields: [handoverId], references: [id], onDelete: SetNull)
+  madrasa   Madrasa            @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+  member    DonorMember        @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  account   Account?           @relation(fields: [accountId], references: [id], onDelete: SetNull)
+  collector DonorCollector?    @relation(fields: [collectorId], references: [id], onDelete: SetNull)
+  book      DonorReceiptBook?  @relation(fields: [bookId], references: [id], onDelete: SetNull)
+  handover  DonorHandover?     @relation(fields: [handoverId], references: [id], onDelete: SetNull)
   claim     DonorPaymentClaim?
 
   @@unique([madrasaId, receiptNo], map: "uq_donor_payments_madrasa_receipt")
@@ -338,7 +338,6 @@ model DonorReminderLog {
   @@map("donor_reminder_logs")
 }
 
-
 // ============================================================
 // PHASE 3 - সদস্য পোর্টাল (phone + password login, like guardian), অনলাইন চাঁদা জমার আবেদন
 // ============================================================
@@ -394,25 +393,25 @@ model DonorPortalAccount {
 /// A member's "I sent money online" claim. Approving it creates a normal
 /// DonorPayment (source PORTAL, + Account income row) and links it here.
 model DonorPaymentClaim {
-  id           Int              @id @default(autoincrement())
-  madrasaId    Int              @map("madrasa_id")
-  memberId     Int              @map("member_id")
-  amount       Decimal          @db.Decimal(12, 2)
+  id             Int              @id @default(autoincrement())
+  madrasaId      Int              @map("madrasa_id")
+  memberId       Int              @map("member_id")
+  amount         Decimal          @db.Decimal(12, 2)
   /// bkash | nagad | rocket | bank | other
-  method       String           @db.VarChar(40)
-  senderNumber String?          @map("sender_number") @db.VarChar(40)
-  trxId        String?          @map("trx_id") @db.VarChar(80)
-  paidOn       DateTime         @map("paid_on") @db.Date
-  note         String?          @db.VarChar(500)
-  status       DonorClaimStatus @default(PENDING)
-  reviewedById Int?             @map("reviewed_by")
-  reviewedAt   DateTime?        @map("reviewed_at")
-  rejectReason String?          @map("reject_reason") @db.VarChar(255)
-  paymentId    Int?             @unique(map: "uq_donor_payment_claims_payment") @map("payment_id")
+  method         String           @db.VarChar(40)
+  senderNumber   String?          @map("sender_number") @db.VarChar(40)
+  trxId          String?          @map("trx_id") @db.VarChar(80)
+  paidOn         DateTime         @map("paid_on") @db.Date
+  note           String?          @db.VarChar(500)
+  status         DonorClaimStatus @default(PENDING)
+  reviewedById   Int?             @map("reviewed_by")
+  reviewedAt     DateTime?        @map("reviewed_at")
+  rejectReason   String?          @map("reject_reason") @db.VarChar(255)
+  paymentId      Int?             @unique(map: "uq_donor_payment_claims_payment") @map("payment_id")
   /// Phone of the portal account that submitted it.
-  submittedPhone String?        @map("submitted_phone") @db.VarChar(30)
-  createdAt    DateTime         @default(now()) @map("created_at")
-  updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at")
+  submittedPhone String?          @map("submitted_phone") @db.VarChar(30)
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at")
 
   madrasa Madrasa       @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
   member  DonorMember   @relation(fields: [memberId], references: [id], onDelete: Cascade)

@@ -36,6 +36,7 @@ import {
   getDivisionFailMarks,
   updateDivisionFailMark,
 } from "./exam.controller";
+import { updateQuestionPaperDeadline } from "../question-paper/submissions/qp-submission.controller";
 
 const router = Router();
 
@@ -49,6 +50,8 @@ router.get("/exams", rbacMiddleware("exam.read"), getExams);
 router.post("/exams", rbacMiddleware("exam.manage"), validate(createExamSchema), createExam);
 router.put("/exams/reorder", rbacMiddleware("exam.manage"), validate(reorderExamsSchema), reorderExams);
 router.put("/exams/:id", rbacMiddleware("exam.manage"), validate(updateExamSchema), updateExam);
+// প্রশ্নপত্র জমার শেষ সময় (teacher portal question-paper submissions).
+router.put("/exams/:id/question-paper-deadline", rbacMiddleware("exam.manage"), updateQuestionPaperDeadline);
 router.delete("/exams/:id", rbacMiddleware("exam.manage"), validate(deleteExamSchema), deleteExam);
 
 /* ================= GENERAL GRADES ================= */

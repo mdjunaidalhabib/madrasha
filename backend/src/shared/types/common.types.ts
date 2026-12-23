@@ -21,6 +21,17 @@ export interface AuthenticatedGuardian {
   madrasaId: number;
 }
 
+/** Decoded JWT payload attached to `req.teacher` by teacherAuth.middleware
+ * (শিক্ষক পোর্টাল). `name` is not in the token - the middleware fills it
+ * from the live teacher row for activity-log details. */
+export interface AuthenticatedTeacher {
+  type: "teacher";
+  teacherId: number;
+  madrasaId: number;
+  credentialVersion?: string;
+  name?: string;
+}
+
 /** Resolved tenant (madrasa) attached to `req.tenant` by tenant.middleware. */
 export interface TenantContext {
   madrasa_id: number;

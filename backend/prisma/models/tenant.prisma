@@ -299,6 +299,11 @@ model Madrasa {
   donorReminderLogs             DonorReminderLog[]
   donorPortalSetting            DonorPortalSetting?
   donorPortalAccounts           DonorPortalAccount[]
+  teacherPortalAccounts         TeacherPortalAccount[]
+  questionPaperSubmissions      QuestionPaperSubmission[]
+  teacherMessages               TeacherMessage[]
+  teacherMessageRecipients      TeacherMessageRecipient[]
+  teacherPortalSetting          TeacherPortalSetting?
   donorPaymentClaims            DonorPaymentClaim[]
   messageSubscriptions          MessageSubscription[]
   messageUsageLogs              MessageUsageLog[]

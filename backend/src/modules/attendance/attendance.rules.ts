@@ -119,6 +119,8 @@ export interface PolicyInput {
   low_attendance_percent?: unknown;
   consecutive_absent_days?: unknown;
   payroll_deduct_absent?: unknown;
+  /** ক্লাস শিক্ষক may mark their class from the teacher portal. */
+  class_teacher_marking?: unknown;
 }
 
 /** One validation failure of PUT /policy: field + bilingual message parts. */
@@ -154,6 +156,7 @@ export const parsePolicyInput = (
       lowAttendancePercent: number;
       consecutiveAbsentDays: number;
       payrollDeductAbsent: boolean;
+      classTeacherMarking: boolean;
     }> }
   | { ok: false; error: PolicyFieldError } => {
   const patch: Record<string, unknown> = {};
@@ -192,6 +195,11 @@ export const parsePolicyInput = (
     const b = toBool(body.payroll_deduct_absent);
     if (b === null) return fail("payroll_deduct_absent", "payroll_deduct_absent অবশ্যই true অথবা false হতে হবে", "payroll_deduct_absent must be true or false");
     patch.payrollDeductAbsent = b;
+  }
+  if (body.class_teacher_marking !== undefined) {
+    const b = toBool(body.class_teacher_marking);
+    if (b === null) return fail("class_teacher_marking", "class_teacher_marking অবশ্যই true অথবা false হতে হবে", "class_teacher_marking must be true or false");
+    patch.classTeacherMarking = b;
   }
   return { ok: true, patch };
 };

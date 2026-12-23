@@ -6,6 +6,7 @@ import { canCandidateParticipate } from "../exam-candidate/exam-candidate.policy
 import { resultWorkflowRepository, ResultWorkflowRepository } from "./result-workflow.repository";
 import { resultPanelRepository } from "./result-panel.repository";
 import { MadrasaGradingConfig } from "./result-grading-config";
+import type { MarksActor } from "./result-panel.dto";
 import { currentLanguage, t } from "../../shared/i18n";
 
 // Only used for user-facing messages: Bangla digits when the request is in
@@ -66,17 +67,29 @@ export class ResultWorkflowService {
     ]);
 
     const byBook = new Map(submissions.map((s) => [s.bookId, s]));
+    // শিক্ষক পোর্টাল submissions carry a teacher id instead of a users.id.
+    const teacherIds = [
+      ...new Set(submissions.map((s) => s.submittedByTeacherId).filter((id): id is number => typeof id === "number")),
+    ];
+    const teacherNames = await this.repository.findTeacherNames(madrasaId, teacherIds);
 
     return subjects
       .filter((s) => s.book)
       .map((s) => {
         const book = s.book!;
         const sub = byBook.get(book.id);
+        const teacherId = sub?.submittedByTeacherId ?? null;
+        const teacherName = teacherId ? teacherNames.get(teacherId) ?? null : null;
         return {
           book_id: book.id,
           book_name: book.nameBn || book.name || `বিষয় ${book.id}`,
           status: sub?.status || "DRAFT",
           submitted_by: sub?.submittedBy ?? null,
+          // Set (with submitted_by null) when a teacher submitted from the শিক্ষক পোর্টাল.
+          submitted_by_teacher_id: teacherId,
+          submitted_by_teacher_name: teacherName,
+          submittedByTeacherId: teacherId,
+          submittedByTeacherName: teacherName,
           submitted_at: sub?.submittedAt ?? null,
           verified_by: sub?.verifiedBy ?? null,
           verified_at: sub?.verifiedAt ?? null,
@@ -85,7 +98,11 @@ export class ResultWorkflowService {
       });
   }
 
-  async submitBook(madrasaId: number, userId: number, resultMasterId: number, bookId: number) {
+  /** `actor` omitted = admin submit (unchanged). A teacher actor (শিক্ষক
+   * পোর্টাল) records submittedByTeacherId with submittedBy left null and
+   * skips this module's admin activity row - the portal writes its own
+   * "teacher-portal/marks/submit" row. Same validations either way. */
+  async submitBook(madrasaId: number, userId: number, resultMasterId: number, bookId: number, actor?: MarksActor) {
     if (!bookId) throw new BadRequestError(t({ bn: "book_id আবশ্যক", en: "book_id is required" }));
     const master = await this.assertMaster(madrasaId, resultMasterId);
     await this.assertActiveBook(madrasaId, master.classId, bookId);
@@ -118,6 +135,11 @@ export class ResultWorkflowService {
           en: `${missing.length} student(s) still have no marks for this subject — ${examples}${more}. Enter marks (or an absent/exempt/withheld mark) for everyone before submitting.`,
         }),
       );
+    }
+
+    if (actor?.kind === "teacher") {
+      await this.repository.upsertMarkSubmissionSubmittedByTeacher(madrasaId, resultMasterId, bookId, actor.teacherId);
+      return { message: t({ bn: "নম্বর জমা দেওয়া হয়েছে", en: "Marks submitted" }), result_master_id: resultMasterId, book_id: bookId };
     }
 
     await this.repository.upsertMarkSubmissionSubmitted(madrasaId, resultMasterId, bookId, userId);

@@ -1,5 +1,5 @@
 import "express";
-import { AuthenticatedGuardian, AuthenticatedUser, TenantContext } from "./common.types";
+import { AuthenticatedGuardian, AuthenticatedTeacher, AuthenticatedUser, TenantContext } from "./common.types";
 
 declare global {
   namespace Express {
@@ -7,8 +7,12 @@ declare global {
       user?: AuthenticatedUser;
       tenant?: TenantContext;
       guardian?: AuthenticatedGuardian;
+      /** Set by teacherAuthMiddleware for /teacher-portal/* requests. */
+      teacher?: AuthenticatedTeacher;
       /** Set by attendanceDeviceConnectorAuth for /attendance-devices/connector/* requests. */
       attendanceDevice?: import("@prisma/client").AttendanceDevice;
+      /** File parts parsed by memoryMultipart (shared/middleware/multipart.middleware.ts). */
+      memoryFiles?: import("../middleware/multipart.middleware").MemoryFile[];
     }
   }
 }

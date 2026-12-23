@@ -8,6 +8,7 @@ import type { GuardianCreateLeaveDto } from "../attendance-leave/attendance-leav
 import { feeService } from "../fee/fee.service";
 import { libraryService } from "../library/library.service";
 import { onlineClassGuardianService } from "../online-class/online-class-guardian.service";
+import { teacherMessageService } from "../teacher-messages/teacher-message.service";
 import { promotionRepository } from "../promotion/promotion.repository";
 import { routineRepository } from "../routine/routine.repository";
 import { resultPanelRepository } from "../ResultPanel/result-panel.repository";
@@ -167,7 +168,15 @@ export class GuardianService {
 
   async listMyChildren(guardianId: number, madrasaId: number): Promise<GuardianChildSummary[]> {
     const rows = await this.repository.findChildrenForGuardian(guardianId, madrasaId);
+    // অভিভাবককে বার্তা: unread teacher messages per child (never fails the list).
+    const unread = await teacherMessageService
+      .unreadByStudent(madrasaId, rows.map(({ student }) => student.id))
+      .catch((err) => {
+        logger.error("Guardian unread message count failed", err);
+        return new Map<number, number>();
+      });
     return rows.map(({ student }) => ({
+      unreadMessages: unread.get(student.id) ?? 0,
       id: student.id,
       nameBn: student.nameBn,
       roll: student.roll,
@@ -365,6 +374,31 @@ export class GuardianService {
     // per-class notice targeting.
     void guardianId;
     return this.repository.findNotices(madrasaId);
+  }
+
+  /* ================= অভিভাবককে বার্তা (teacher messages inbox) ================= */
+
+  /** Own children only (GuardianStudent ownership); one child when studentId is given. */
+  private async messageStudentIds(guardianId: number, madrasaId: number, studentId?: number): Promise<number[]> {
+    if (studentId) {
+      await this.assertOwnsStudent(guardianId, studentId);
+      return [studentId];
+    }
+    return this.ownStudentIds(guardianId, madrasaId);
+  }
+
+  async listMessages(guardianId: number, madrasaId: number, opts: { studentId?: number; page?: number; limit?: number } = {}) {
+    const ids = await this.messageStudentIds(guardianId, madrasaId, opts.studentId);
+    return teacherMessageService.inbox(madrasaId, ids, { page: opts.page, limit: opts.limit });
+  }
+
+  /** Marks the message read for every one of my children it reached. */
+  async markMessageRead(guardianId: number, madrasaId: number, messageId: number) {
+    return teacherMessageService.markRead(madrasaId, await this.ownStudentIds(guardianId, madrasaId), messageId);
+  }
+
+  async unreadMessageCount(guardianId: number, madrasaId: number): Promise<number> {
+    return teacherMessageService.unreadMessageCount(madrasaId, await this.ownStudentIds(guardianId, madrasaId));
   }
 
   /* ================= LEAVE (attendance/ATTENDANCE_V3_API.md section 2) ================= */

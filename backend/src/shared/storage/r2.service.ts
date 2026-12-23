@@ -92,6 +92,16 @@ export const r2Service = {
     return publicUrlFor(c, key);
   },
 
+  /** Confidential file (e.g. a question paper): never cached by a CDN/browser.
+   * The key lives outside madrasas/ and platform/, so no cleanup sweep ever
+   * lists it, and it is only ever served through an authenticated endpoint. */
+  async putPrivateObject(c: R2Credentials, key: string, body: Buffer, contentType: string): Promise<void> {
+    await clientFor(c).send(
+      new PutObjectCommand({ Bucket: c.bucket, Key: key, Body: body, ContentType: contentType, CacheControl: "private, no-store" }),
+    );
+    logger.info("[STORAGE:r2] private upload", { bytes: body.length });
+  },
+
   /** Reads an object's bytes (null if it does not exist). */
   async getObject(c: R2Credentials, key: string): Promise<{ body: Buffer; contentType: string } | null> {
     try {

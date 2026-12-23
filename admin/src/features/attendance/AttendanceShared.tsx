@@ -143,7 +143,7 @@ export function AttendanceHistoryModal({
                 </p>
               )}
               <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                {h.by}: {item.changed_by_name || h.system} · {formatDateTime(item.changed_at, lang, { dateStyle: "medium", timeStyle: "short" })}
+                {h.by}: {item.changed_by_teacher_name ? tx.common.teacherPortal(item.changed_by_teacher_name) : item.changed_by_name || h.system} · {formatDateTime(item.changed_at, lang, { dateStyle: "medium", timeStyle: "short" })}
               </p>
             </li>
           ))}

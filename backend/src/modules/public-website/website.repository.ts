@@ -1,5 +1,6 @@
 import { Prisma, WebsiteAdmissionStatus, WebsiteStatus } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
+import { TEACHER_DISPLAY_ORDER } from "../teacher/teacher.repository";
 import {
   PUBLIC_NOTICES_LIMIT,
   PUBLIC_TEACHERS_LIMIT,
@@ -102,7 +103,8 @@ export class WebsiteRepository {
       const rows = await prisma.teacher.findMany({
         where: { madrasaId, deletedAt: null },
         select: { id: true, nameBn: true, designation: true, image: true },
-        orderBy: [{ registrationNo: "asc" }, { id: "asc" }],
+        // Same ক্রম the admin sets in শিক্ষক তালিকা → ক্রম সাজান.
+        orderBy: TEACHER_DISPLAY_ORDER,
         take: PUBLIC_TEACHERS_LIMIT,
       });
       return rows.map((row) => ({

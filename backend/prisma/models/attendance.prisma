@@ -34,6 +34,8 @@ model Attendance {
   /// leaving this null and using `source` below, so biometric-device pushes
   /// don't need a fake user id.
   markedById Int?   @map("marked_by")
+  /// Set (with markedById null) when a class teacher marked it from the teacher portal.
+  markedByTeacherId Int? @map("marked_by_teacher_id")
   source     String @default("manual") @map("source") @db.VarChar(20)
 
   /// First device check-in time (biometric devices, source "k40"). Null for
@@ -97,6 +99,9 @@ model AttendancePolicy {
   /// Payroll suggestion: deduct (salary / working days) per absent day.
   payrollDeductAbsent Boolean @default(true) @map("payroll_deduct_absent")
 
+  /// ক্লাস শিক্ষক may mark their class's daily student attendance from the teacher portal.
+  classTeacherMarking Boolean @default(true) @map("class_teacher_marking")
+
   createdAt DateTime @default(now()) @map("created_at")
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
 
@@ -123,6 +128,8 @@ model AttendanceChange {
   /// manual | correction | leave | leave_cancel
   via          String            @db.VarChar(20)
   changedById  Int?              @map("changed_by")
+  /// Teacher-portal change (class teacher); changedById is null then.
+  changedByTeacherId Int?        @map("changed_by_teacher_id")
   createdAt    DateTime          @default(now()) @map("created_at")
 
   madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)

@@ -16,6 +16,8 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { teacherStaffText } from "./teacherStaff.text";
+import TeacherPortalCard from "./TeacherPortalCard";
+import { useAuthStore } from "../../store/authStore";
 
 const deepCopy = (data: any) => JSON.parse(JSON.stringify(data));
 
@@ -26,6 +28,7 @@ const TeacherProfilePage = () => {
   const t = useText(teacherStaffText);
   const c = useText(commonText);
   const lang = useLang();
+  const servicePackage = useAuthStore((s) => s.servicePackage);
 
   const [teacher, setTeacher] = useState<any>(null);
 
@@ -281,6 +284,12 @@ const TeacherProfilePage = () => {
         setEditableField={setEditableField}
         isEditMode={isEditMode}
       />
+
+      {/* TEACHER PORTAL - uses the saved phone, not the unsaved edit */}
+
+      {id && servicePackage !== "WEBSITE_ONLY" && (
+        <TeacherPortalCard teacherId={id} teacherPhone={original?.phone} classTeacherOf={original?.classTeacherOf} />
+      )}
     </div>
   );
 };

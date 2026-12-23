@@ -9,6 +9,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "teacher_staff/all_teacher": () => import("../features/teachers/TeacherListPage"),
   "teacher_staff/staff_admission": () => import("../features/staff/StaffPage"),
   "teacher_staff/all_staff": () => import("../features/staff/StaffListPage"),
+  "teacher_staff/portal_settings": () => import("../features/teachers/TeacherPortalSettingsPage"),
   "reports/academic-report": () => import("../features/reports/AcademicReportPage"),
   "reports/student_report": () => import("../features/reports/StudentReportPage"),
   "reports/exam_report": () => import("../features/reports/ExamReportPage"),
@@ -17,6 +18,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "talimat/teacher_assignment": () => import("../features/talimat/TeacherAssignmentPanel"),
   "talimat/results": () => import("../features/talimat/ResultPreviewPage"),
   "talimat/question-papers": () => import("../features/question-paper/QuestionPaperPage"),
+  "talimat/question-paper-submissions": () => import("../features/question-paper/QuestionPaperSubmissionsPage"),
   "talimat/results/entry": () => import("../features/talimat/ResultEntryPage"),
   "talimat/settings": () => import("../features/talimat/settings/TalimatSettingsLayout"),
   "talimat/settings/class-book": () => import("../features/talimat/settings/ClassBookSettingsPage"),
@@ -34,6 +36,7 @@ const routeLoaders: Record<string, () => Promise<unknown>> = {
   "communication/single-send": () => import("../features/notifications/SingleSendPage"),
   "communication/bulk-send": () => import("../features/notifications/BulkSendPage"),
   "communication/history": () => import("../features/notifications/NotificationHistoryPage"),
+  "communication/teacher-messages": () => import("../features/notifications/TeacherMessagesPage"),
   "communication/auto-settings": () =>
     import("../features/notifications/AutoNotificationSettingsPage"),
   routine: () => import("../features/routine/ClassExamRoutinePage"),

@@ -21,7 +21,9 @@ function SiteInstallPrompt() {
   const { installEnabled, appId } = usePwaInstall();
   if (!installEnabled || !appId) return null;
   // Guardian pages provide their own persistent install card and instructions.
-  if (new URL(appId).pathname.endsWith("/guardian")) return null;
+  // Teacher pages too (TeacherLayout / TeacherLoginPage).
+  const appPath = new URL(appId).pathname;
+  if (appPath.endsWith("/guardian") || appPath.endsWith("/teacher")) return null;
   return (
     <InstallPrompt
       appName={t.appName}

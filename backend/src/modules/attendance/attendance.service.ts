@@ -46,6 +46,13 @@ const MAX_STATS_ATTENDEES = 5000;
 export interface AttendanceActor {
   userId: number | null;
   canEdit: () => Promise<boolean>;
+  /**
+   * ক্লাস শিক্ষক marking from the teacher portal (userId is then null). Rows
+   * are attributed via markedByTeacherId / changedByTeacherId - a teacher id
+   * is never written into the users.id columns - and override_protected is
+   * ignored for such an actor.
+   */
+  teacherId?: number | null;
 }
 
 const parseDateOnly = (value: string | undefined, label: string): Date => {
@@ -181,7 +188,12 @@ export class AttendanceService {
     });
 
     const reason = cleanReason(dto.reason);
-    const overrideProtected = dto.override_protected === true || dto.override_protected === "true";
+    const teacherId = actor.teacherId ?? null;
+    // A portal teacher never overrides device/leave rows, whatever is sent.
+    const overrideProtected = !teacherId && (dto.override_protected === true || dto.override_protected === "true");
+    // Teacher attribution keys - absent (not null) for admin marks, so the
+    // admin write path stays exactly as it was.
+    const markedByTeacher = teacherId ? { markedByTeacherId: teacherId } : {};
     const policy = await getPolicy(madrasaId);
     const today = todayLocal();
     const kind = classifyMarkDate(date, today, policy.editWindowDays);
@@ -212,7 +224,15 @@ export class AttendanceService {
         const plan = planBulkMark(entries, existing, { isPast: date < today, canEdit, overrideProtected, reason });
 
         const audit: AttendanceChangeInput[] = [];
-        const base = { madrasaId, attendeeType, date: day, reason, via: "manual" as const, changedById: actor.userId };
+        const base = {
+          madrasaId,
+          attendeeType,
+          date: day,
+          reason,
+          via: "manual" as const,
+          changedById: actor.userId,
+          ...(teacherId ? { changedByTeacherId: teacherId } : {}),
+        };
 
         for (const entry of plan.creates) {
           const row = await this.repository.create(tx, {
@@ -224,6 +244,7 @@ export class AttendanceService {
             status: entry.status,
             remarks: entry.remarks,
             markedById: actor.userId,
+            ...markedByTeacher,
             source: "manual",
           });
           audit.push({ ...base, attendanceId: row.id, attendeeId: entry.attendeeId, oldStatus: null, newStatus: entry.status, oldSource: null, newSource: "manual" });
@@ -234,6 +255,7 @@ export class AttendanceService {
             status: entry.status,
             remarks: entry.remarks,
             markedById: actor.userId,
+            ...markedByTeacher,
             source: "manual",
             ...(classId ? { classId } : {}),
           });
@@ -365,7 +387,19 @@ export class AttendanceService {
     }
 
     try {
-      return await this.repository.findMany(madrasaId, where as any);
+      const rows = await this.repository.findMany(madrasaId, where as any);
+      // Portal (ক্লাস শিক্ষক) marks: markedById null, markedByTeacherId set. A
+      // later admin re-mark sets markedById again, which then wins.
+      const teacherIds = [
+        ...new Set(rows.filter((r) => r.markedById === null && r.markedByTeacherId).map((r) => r.markedByTeacherId as number)),
+      ];
+      if (!teacherIds.length) return rows;
+      const names = await this.repository.teacherNames(madrasaId, teacherIds);
+      return rows.map((r) =>
+        r.markedById === null && r.markedByTeacherId && names.has(r.markedByTeacherId)
+          ? { ...r, markedByTeacherName: names.get(r.markedByTeacherId)!, marked_by_teacher_name: names.get(r.markedByTeacherId)! }
+          : r,
+      );
     } catch (err) {
       return friendlyFailure("listAttendance error:", err, t({ bn: "হাজিরা লোড করা যায়নি", en: "Failed to load attendance" }));
     }
@@ -482,6 +516,7 @@ export class AttendanceService {
       lowAttendancePercent: next.lowAttendancePercent,
       consecutiveAbsentDays: next.consecutiveAbsentDays,
       payrollDeductAbsent: next.payrollDeductAbsent,
+      classTeacherMarking: next.classTeacherMarking,
     });
     return toPolicyDto(next);
   }

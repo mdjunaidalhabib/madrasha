@@ -13,11 +13,12 @@ import { isPlatformRootHost } from "./platformHost";
 import { getText } from "@madrasha/shared-ui/src/i18n";
 import { appText } from "../app/app.text";
 import { guardianPwaText } from "../features/guardian/guardianPwa.text";
+import { teacherPwaText } from "../features/teacher-portal/teacherPwa.text";
 
 // First path segments that are never an institution slug. EMS marketing
 // pages (/demo, /pricing) belong here, or they would be treated as an
 // unknown institution and lose the platform favicon.
-const RESERVED = new Set(["", "m", "demo", "pricing", "admin", "api", "assets", "login", "super-admin", "guardian", "donor", "admission", "contact", "results"]);
+const RESERVED = new Set(["", "m", "demo", "pricing", "admin", "api", "assets", "login", "super-admin", "guardian", "teacher", "donor", "admission", "contact", "results"]);
 const platformTitle = document.title;
 
 /** Both public URL aliases identify the same installed institution app. */
@@ -25,8 +26,8 @@ export function getTenantStartUrl(pathname = window.location.pathname) {
   if (!isPlatformRootHost()) return "/";
   const [first = "", second = ""] = pathname.split("/").filter(Boolean);
   const slug = first === "m" ? second : first;
-  // /demo redirects to marketing, but /demo/guardian/* is a tenant portal.
-  if (first === "demo" && second === "guardian") return "/demo/";
+  // /demo redirects to marketing, but /demo/guardian/* (and /demo/teacher/*) is a tenant portal.
+  if (first === "demo" && (second === "guardian" || second === "teacher")) return "/demo/";
   return RESERVED.has(slug) ? "/" : `/${slug}/`;
 }
 
@@ -34,7 +35,8 @@ let activeSlug: string | null = null;
 let routeVersion = 0;
 let lastPathname = "";
 let brandRequest = 0;
-let guardianMode = false;
+/** Which portal app (own install identity) the current route belongs to. */
+let portalMode: "guardian" | "teacher" | null = null;
 let activeBrand: { name?: string | null; slug?: string | null; logo?: string | null } | null = null;
 // Last verified platform favicon: moving between EMS pages keeps it on screen
 // instead of blanking it until /platform-brand answers again.
@@ -44,7 +46,12 @@ let platformIcon: BrandIconSource | null | undefined;
 export function setTenantBrand({ name, slug, logo }: { name?: string | null; slug?: string | null; logo?: string | null }) {
   if (!slug || slug !== activeSlug) return;
   activeBrand = { name, slug, logo };
-  const appName = guardianMode && name ? `${name} — ${getText(guardianPwaText).title}` : name;
+  const appName =
+    portalMode === "guardian" && name
+      ? `${name} — ${getText(guardianPwaText).title}`
+      : portalMode === "teacher" && name
+        ? `${name} ${getText(teacherPwaText).title}`
+        : name;
   document.title = appName?.trim() || getText(appText).appName;
   const icons = logo ? { base: tenantIconBase(slug), version: logoVersion(logo) } : null;
   applyBrandFavicon(icons);
@@ -54,16 +61,21 @@ export function setTenantBrand({ name, slug, logo }: { name?: string | null; slu
   }
 
   const startUrl = isPlatformRootHost() ? `/${encodeURIComponent(slug)}/` : "/";
-  const guardianBase = `${startUrl}guardian/`;
+  const portalBase = portalMode ? `${startUrl}${portalMode}/` : startUrl;
   setPwaManifest({
     name: appName || name,
     shortName: appName || name,
-    // Guardian and public apps have separate, stable installation identities.
-    id: guardianMode ? `/${encodeURIComponent(slug)}/guardian` : `/${encodeURIComponent(slug)}`,
-    startUrl: guardianMode ? `${guardianBase}dashboard` : startUrl,
+    // Guardian, teacher and public apps have separate, stable installation identities.
+    id: portalMode ? `/${encodeURIComponent(slug)}/${portalMode}` : `/${encodeURIComponent(slug)}`,
+    startUrl: portalMode ? `${portalBase}dashboard` : startUrl,
     // The trailing slash keeps similarly named institutions outside this app.
-    scope: guardianMode ? guardianBase : startUrl,
-    description: guardianMode ? getText(guardianPwaText).description : getText(appText).pwaDescription(name),
+    scope: portalBase,
+    description:
+      portalMode === "guardian"
+        ? getText(guardianPwaText).description
+        : portalMode === "teacher"
+          ? getText(teacherPwaText).description
+          : getText(appText).pwaDescription(name),
     icons,
   });
 }
@@ -94,7 +106,8 @@ export async function setupTenantManifest(pathname = window.location.pathname) {
   const version = ++routeVersion;
   const platform = isPlatformRootHost();
   const segments = pathname.split("/").filter(Boolean);
-  guardianMode = platform ? segments[1] === "guardian" : segments[0] === "guardian";
+  const portalSegment = platform ? segments[1] : segments[0];
+  portalMode = portalSegment === "guardian" || portalSegment === "teacher" ? portalSegment : null;
   const startUrl = getTenantStartUrl(pathname);
 
   if (platform && startUrl === "/") {

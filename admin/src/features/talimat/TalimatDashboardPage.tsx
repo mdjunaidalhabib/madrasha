@@ -9,6 +9,7 @@ import ChartCard from "@madrasha/shared-ui/src/components/ui/ChartCard";
 import Badge, { BadgeTone } from "@madrasha/shared-ui/src/components/ui/Badge";
 import { useThemeStore } from "@madrasha/shared-ui/src/store/themeStore";
 import ExamFeeStatusCard from "./ExamFeeStatusCard";
+import MarksPendingCard from "./MarksPendingCard";
 import { commonText, formatDate as formatLocalDate, formatNumber, getLang, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { talimatDashboardText } from "./talimatDashboard.text";
 
@@ -296,6 +297,8 @@ export default function TalimatDashboardPage() {
       </Card>
 
       <ExamFeeStatusCard exams={examStatusRows.map(({ examId, name, year }) => ({ examId, name, year }))} />
+
+      <MarksPendingCard exams={examStatusRows.map(({ examId, name, year }) => ({ examId, name, year }))} />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <ChartCard

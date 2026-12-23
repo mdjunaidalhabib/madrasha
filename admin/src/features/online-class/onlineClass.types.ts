@@ -35,6 +35,11 @@ export interface OnlineClassDTO {
   purdah_notice: boolean;
   attendance: { joined: number; total: number };
   material_count: number;
+  /** Set when a teacher created the class from the teacher portal (createdById stays null then). */
+  created_by_teacher_id?: number | null;
+  created_by_teacher_name?: string | null;
+  createdByTeacherId?: number | null;
+  createdByTeacherName?: string | null;
 }
 
 export type AttendanceStatus = "PRESENT" | "LATE" | "ABSENT" | "PENDING";

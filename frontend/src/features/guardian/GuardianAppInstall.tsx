@@ -3,11 +3,23 @@ import { Download, Smartphone } from "lucide-react";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import { isIos, isStandalone, promptInstall, usePwaInstall } from "@madrasha/shared-ui/src/pwa/pwa";
 import { guardianPwaText } from "./guardianPwa.text";
+import { teacherPwaText } from "../teacher-portal/teacherPwa.text";
+
+export type PortalApp = "guardian" | "teacher";
 
 /** A permanent entry point, independent of the dismissible site banner. */
-export default function GuardianAppInstall({ slug, variant = "card" }: { slug: string | null; variant?: "card" | "sidebar" }) {
+/** Used by the guardian and the teacher portal (`portal`); each is its own installable app. */
+export default function GuardianAppInstall({
+  slug,
+  variant = "card",
+  portal = "guardian",
+}: {
+  slug: string | null;
+  variant?: "card" | "sidebar";
+  portal?: PortalApp;
+}) {
   const { appId, installEnabled, installed, deferredPrompt } = usePwaInstall();
-  const t = useText(guardianPwaText);
+  const t = useText(portal === "teacher" ? teacherPwaText : guardianPwaText);
   const instructionsId = useId();
   const [showSteps, setShowSteps] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -17,7 +29,7 @@ export default function GuardianAppInstall({ slug, variant = "card" }: { slug: s
   // Keep the entry point visible while branding loads or is unavailable, but
   // never invoke a prompt belonging to another tenant or the public website.
   const ready = installEnabled && !!appId
-    && new URL(appId).pathname === `/${encodeURIComponent(slug)}/guardian`;
+    && new URL(appId).pathname === `/${encodeURIComponent(slug)}/${portal}`;
   const alreadyInstalled = ready && installed;
 
   const install = async () => {

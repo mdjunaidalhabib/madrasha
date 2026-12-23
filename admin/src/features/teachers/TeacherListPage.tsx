@@ -12,10 +12,15 @@ import { searchPeople } from "../../utils/personSearch";
 import { useColumnVisibility, type ColumnOption } from "../../hooks/useColumnVisibility";
 import { commonText, getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { orNoneText, teacherStaffColumn, teacherStaffColumnLabel, teacherStaffText } from "./teacherStaff.text";
-import { UserRound } from "lucide-react";
+import { Settings2, UserRound } from "lucide-react";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import SearchInput from "../../components/common/SearchInput";
+import { teacherPortalAdminText } from "./teacherPortalAdmin.text";
+import TeacherSortOrderModal from "./TeacherSortOrderModal";
+
+/** তালিকা সাজানোর ধরন: ক্রম (admin-set display order) or permanent reg no. */
+type TeacherSortMode = "order" | "registration";
 
 type TeacherColumnKey =
   | "registration"
@@ -45,7 +50,16 @@ type TeacherColumnKey =
   | "addressDivision"
   | "district"
   | "thana"
-  | "village";
+  | "village"
+  | "portal";
+
+type PortalAccountStatus = {
+  hasAccount: boolean;
+  isActive: boolean;
+  mustChangePassword: boolean;
+  lastLoginAt: string | null;
+  locked: boolean;
+};
 
 // এই কয়টা কলাম ডিফল্টে দেখানো হয় (আগের আচরণ অপরিবর্তিত রাখতে) — বাকি সব
 // কলাম "কলাম" মেনু থেকে ব্যবহারকারী নিজের প্রয়োজন মতো চালু করে নিতে পারবে।
@@ -57,6 +71,7 @@ const DEFAULT_VISIBLE_TEACHER_COLUMNS: TeacherColumnKey[] = [
   "academicDivision",
   "addressDivision",
   "qualification",
+  "portal",
 ];
 
 const TEACHER_COLUMNS: ColumnOption<TeacherColumnKey>[] = [
@@ -88,6 +103,13 @@ const TEACHER_COLUMNS: ColumnOption<TeacherColumnKey>[] = [
   teacherStaffColumn("district"),
   teacherStaffColumn("thana"),
   teacherStaffColumn("village"),
+  // শিক্ষক পোর্টাল লগইনের অবস্থা (GET /teacher-portal-admin/accounts).
+  {
+    key: "portal",
+    get label() {
+      return getText(teacherPortalAdminText).list.column;
+    },
+  },
 ];
 const TEACHER_COLUMN_KEYS = TEACHER_COLUMNS.map((c) => c.key);
 
@@ -102,6 +124,7 @@ type Teacher = {
   id: number | string;
   image?: string | null;
   registration_no?: number | string;
+  sort_order?: number | string | null;
   name_bn?: string;
   name?: string;
   phone?: string;
@@ -137,6 +160,7 @@ type Teacher = {
 const TeacherListPage = () => {
   const navigate = useNavigate();
   const t = useText(teacherStaffText);
+  const portalText = useText(teacherPortalAdminText).settings;
   const c = useText(commonText);
   const lang = useLang();
   const madrasaSlug = useAuthStore((s) => s.madrasaSlug) || "";
@@ -153,6 +177,20 @@ const TeacherListPage = () => {
   const [search, setSearch] = useState("");
   const [selectedGender, setSelectedGender] = useState("");
   const [selectedAcademicDivision, setSelectedAcademicDivision] = useState("");
+  const [sortOrderOpen, setSortOrderOpen] = useState(false);
+  // { [teacherId]: status }; null = could not load (column shows "—").
+  const [portalStatuses, setPortalStatuses] = useState<Record<string, PortalAccountStatus> | null>(null);
+  const portalList = useText(teacherPortalAdminText).list;
+
+  // Remembered per madrasa on this device; server already returns ক্রম order.
+  const sortStorageKey = `teacher-list-sort:${madrasaSlug}`;
+  const [sortMode, setSortMode] = useState<TeacherSortMode>(() =>
+    localStorage.getItem(sortStorageKey) === "registration" ? "registration" : "order",
+  );
+  const changeSortMode = (mode: TeacherSortMode) => {
+    setSortMode(mode);
+    localStorage.setItem(sortStorageKey, mode);
+  };
 
   const {
     visible: visibleColumns,
@@ -164,7 +202,7 @@ const TeacherListPage = () => {
     `teacher-list-columns:${madrasaSlug}`,
     TEACHER_COLUMN_KEYS,
     DEFAULT_VISIBLE_TEACHER_COLUMNS,
-    { version: 1, hiddenKeys: [], shownKeys: ["addressDivision"] },
+    { version: 2, hiddenKeys: [], shownKeys: ["addressDivision", "portal"] },
   );
 
   const normalizeArray = (payload: any) => {
@@ -185,6 +223,12 @@ const TeacherListPage = () => {
 
       const res = await cachedGet("/teachers");
       setTeachers(normalizeArray(res));
+      // Portal column is optional: a failure (e.g. no teachers.read on this
+      // endpoint, older backend) just leaves the column showing "—".
+      api
+        .get("/teacher-portal-admin/accounts", { silent: true } as any)
+        .then((r) => setPortalStatuses(r.data?.data ?? r.data ?? {}))
+        .catch(() => setPortalStatuses(null));
     } catch (err) {
       logger.error("LOAD TEACHERS ERROR:", err);
       setTeachers([]);
@@ -227,6 +271,21 @@ const TeacherListPage = () => {
     [divisions, t],
   );
 
+  // শিক্ষক পোর্টাল কলাম: মোবাইল নেই / বন্ধ / লক / প্রথম লগইন বাকি / পাসওয়ার্ড পরিবর্তন বাকি / চালু.
+  const portalState = (teacher: Teacher): { label: string; tone: string; title?: string } | null => {
+    if (portalStatuses === null) return null;
+    if (!String(teacher.phone ?? "").trim()) return { label: portalList.noPhone, tone: "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400" };
+    const status = portalStatuses[String(teacher.id)];
+    if (!status) return { label: portalList.firstLogin, tone: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300", title: portalList.neverLoggedIn };
+    const title = status.lastLoginAt
+      ? portalList.lastLogin(new Date(status.lastLoginAt).toLocaleString(lang === "en" ? "en-GB" : "bn-BD", { dateStyle: "medium", timeStyle: "short" }))
+      : portalList.neverLoggedIn;
+    if (!status.isActive) return { label: portalList.disabled, tone: "bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300", title };
+    if (status.locked) return { label: portalList.locked, tone: "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300", title };
+    if (status.mustChangePassword) return { label: portalList.mustChange, tone: "bg-amber-50 text-amber-700 dark:bg-amber-900/30 dark:text-amber-300", title };
+    return { label: portalList.active, tone: "bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300", title };
+  };
+
   // প্রতিটা টগল-করা কলামের প্লেইন টেক্সট মান বের করার ফাংশন — টেবিলের সেলে
   // ব্যবহার হয়, রিঅর্ডার করা ক্রম অনুযায়ী।
   const columnValueGetters: Record<TeacherColumnKey, (t: Teacher) => string> = {
@@ -258,6 +317,7 @@ const TeacherListPage = () => {
     district: (t) => orNone(t.district),
     thana: (t) => orNone(t.thana),
     village: (t) => orNone(t.village),
+    portal: (t) => portalState(t)?.label ?? orNone(null),
   };
 
   // দৃশ্যমান কলামগুলো ব্যবহারকারীর ঠিক করা ক্রমে — টেবিলের হেডার/সেল এই ক্রমেই বসে।
@@ -266,6 +326,7 @@ const TeacherListPage = () => {
     if (key === "registration") return "w-24 min-w-24 whitespace-nowrap";
     if (key === "phone" || key === "parentPhone") return "w-44 min-w-40 whitespace-nowrap";
     if (key === "gender") return "w-20 min-w-20 whitespace-nowrap";
+    if (key === "portal") return "w-36 min-w-32 whitespace-nowrap";
     if (key === "designation") return "min-w-32";
     if (key === "academicDivision" || key === "addressDivision" || key === "qualification") return "min-w-36";
     return "";
@@ -273,15 +334,20 @@ const TeacherListPage = () => {
 
   const filteredTeachers = useMemo(() => {
     const searched = searchPeople(teachers, search);
+    // Server order = ক্রম; re-sort only for রেজি. নং mode.
+    const sorted =
+      sortMode === "registration"
+        ? [...searched].sort((a, b) => Number(a.registration_no || 0) - Number(b.registration_no || 0) || Number(a.id) - Number(b.id))
+        : searched;
 
-    return searched.filter((teacher) => {
+    return sorted.filter((teacher) => {
       const matchGender = !selectedGender || String(teacher.gender) === String(selectedGender);
       const matchAcademicDivision =
         !selectedAcademicDivision ||
         String(getAcademicDivisionId(teacher)) === String(selectedAcademicDivision);
       return matchGender && matchAcademicDivision;
     });
-  }, [teachers, search, selectedGender, selectedAcademicDivision]);
+  }, [teachers, search, selectedGender, selectedAcademicDivision, sortMode]);
   const allFilteredSelected = filteredTeachers.length > 0 && filteredTeachers.every((teacher) => selectedIds.has(String(teacher.id)));
   const toggleSelectOne = (id: number | string) => setSelectedIds((current) => {
     const next = new Set(current);
@@ -322,6 +388,7 @@ const TeacherListPage = () => {
 
   const exportTeachers = useMemo(() => {
     return filteredTeachers.map((teacher) => ({
+      sortOrder: teacher.sort_order ?? "",
       id: teacher.registration_no || "",
       name: teacher.name_bn || teacher.name || t.none,
       phone: teacher.phone || t.none,
@@ -334,6 +401,7 @@ const TeacherListPage = () => {
   }, [filteredTeachers, getDivisionName, t]);
 
   const exportColumns = [
+    { header: t.fields.sort_order, key: "sortOrder" },
     { header: t.fields.registration_no, key: "id" },
     { header: c.name, key: "name" },
     { header: t.fields.mobile, key: "phone" },
@@ -354,6 +422,14 @@ const TeacherListPage = () => {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
+            <button
+              type="button"
+              onClick={() => navigate("/teacher_staff/portal_settings")}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 text-sm font-medium text-slate-700 shadow-sm transition hover:bg-slate-50 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Settings2 size={16} aria-hidden="true" />
+              {portalText.title}
+            </button>
             <button
               type="button"
               onClick={() => navigate(`/teacher_staff/teacher_admission`)}
@@ -396,9 +472,28 @@ const TeacherListPage = () => {
                   </option>
                 ))}
               </select>
+
+              <select
+                value={sortMode}
+                onChange={(event) => changeSortMode(event.target.value as TeacherSortMode)}
+                aria-label={t.sortBy}
+                className="h-9 w-full rounded-md border border-gray-300 px-3 text-sm outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 sm:w-auto"
+              >
+                <option value="order">{t.sortByOrder}</option>
+                <option value="registration">{t.sortByRegistration}</option>
+              </select>
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center justify-start gap-2 lg:justify-end">
+              <button
+                type="button"
+                onClick={() => setSortOrderOpen(true)}
+                disabled={loading || teachers.length < 2}
+                className="h-9 rounded-md border border-gray-300 bg-white px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              >
+                {t.sortOrderButton}
+              </button>
+
               <button
                 type="button"
                 onClick={() => setBulkUpdateOpen(true)}
@@ -444,7 +539,7 @@ const TeacherListPage = () => {
 
         <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
           {loading ? (
-            <SkeletonTable rows={8} columns={4 + visibleColumns.size} />
+            <SkeletonTable rows={8} columns={5 + visibleColumns.size} />
           ) : (
             <>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:hidden">
@@ -458,7 +553,7 @@ const TeacherListPage = () => {
                         {teacher.image ? <img src={teacher.image} alt={teacher.name_bn || teacher.name || t.none} className="h-11 w-11 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700" loading="lazy" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><UserRound size={21} strokeWidth={1.6} aria-hidden="true" /></div>}
                         <div className="min-w-0">
                           <p className="truncate text-base font-semibold text-gray-800 dark:text-slate-100">{teacher.name_bn || teacher.name || t.none}</p>
-                          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{t.fields.registration_no}: {columnValueGetters.registration(teacher)}</p>
+                          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{t.fields.sort_order}: {teacher.sort_order == null || teacher.sort_order === "" ? t.none : localizeDigits(teacher.sort_order, lang)} · {t.fields.registration_no}: {columnValueGetters.registration(teacher)}</p>
                         </div>
                       </div>
                     </div>
@@ -479,6 +574,7 @@ const TeacherListPage = () => {
                     <th className="w-9 border px-2 py-1.5 dark:border-slate-700">
                       <input type="checkbox" checked={allFilteredSelected} onChange={toggleSelectAll} aria-label="সব শিক্ষক নির্বাচন" className="h-4 w-4 rounded border-gray-300" />
                     </th>
+                    <th className="w-14 min-w-14 whitespace-nowrap border px-2 py-1.5 dark:border-slate-700">{t.fields.sort_order}</th>
                     <th className="w-14 min-w-14 border px-2 py-1.5 dark:border-slate-700">{t.fields.image}</th>
                     <th className="border px-2 py-1.5 dark:border-slate-700">{c.name}</th>
                     {orderedVisibleColumns.map((key) => (
@@ -493,7 +589,7 @@ const TeacherListPage = () => {
                 <tbody className="text-sm">
                   {filteredTeachers.length === 0 ? (
                     <tr>
-                      <td colSpan={4 + visibleColumns.size} className="p-6 text-center text-gray-500 dark:text-slate-400">
+                      <td colSpan={5 + visibleColumns.size} className="p-6 text-center text-gray-500 dark:text-slate-400">
                         {t.noTeacherFound}
                       </td>
                     </tr>
@@ -503,6 +599,7 @@ const TeacherListPage = () => {
                         <td className="w-9 border px-2 py-1 dark:border-slate-700">
                           <input type="checkbox" checked={selectedIds.has(String(teacher.id))} onChange={() => toggleSelectOne(teacher.id)} aria-label={`${teacher.name_bn || teacher.name || t.none} নির্বাচন`} className="h-4 w-4 rounded border-gray-300" />
                         </td>
+                        <td className="w-14 min-w-14 border px-2 py-1 font-medium tabular-nums dark:border-slate-700">{teacher.sort_order == null || teacher.sort_order === "" ? t.none : localizeDigits(teacher.sort_order, lang)}</td>
                         <td className="w-14 min-w-14 border px-2 py-1 dark:border-slate-700">
                           {teacher.image ? (
                             <img src={teacher.image} alt={teacher.name_bn || teacher.name || t.none} className="mx-auto h-8 w-8 rounded-full border border-gray-200 object-cover dark:border-slate-700" loading="lazy" />
@@ -516,7 +613,18 @@ const TeacherListPage = () => {
 
                         {orderedVisibleColumns.map((key) => (
                           <td key={key} className={`border px-2 py-1 dark:border-slate-700 ${tableColumnWidth(key)}`}>
-                            {key === "phone" && teacher.phone ? <a href={`tel:${teacher.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-300">{columnValueGetters[key](teacher)}</a> : columnValueGetters[key](teacher)}
+                            {key === "portal" ? (
+                              (() => {
+                                const state = portalState(teacher);
+                                return state ? (
+                                  <span title={state.title} className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold ${state.tone}`}>
+                                    {state.label}
+                                  </span>
+                                ) : (
+                                  orNone(null)
+                                );
+                              })()
+                            ) : key === "phone" && teacher.phone ? <a href={`tel:${teacher.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-300">{columnValueGetters[key](teacher)}</a> : columnValueGetters[key](teacher)}
                           </td>
                         ))}
 
@@ -539,6 +647,13 @@ const TeacherListPage = () => {
           )}
         </div>
       </div>
+
+      <TeacherSortOrderModal
+        open={sortOrderOpen}
+        teachers={teachers}
+        onClose={() => setSortOrderOpen(false)}
+        onSaved={loadTeachers}
+      />
 
       <BulkUpdateModal
         open={bulkUpdateOpen}

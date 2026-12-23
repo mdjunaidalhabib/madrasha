@@ -44,6 +44,7 @@ import {
   MetricTile,
   PageHeading,
   PlatformBadge,
+  PortalCreatorBadge,
   RowMenu,
   SelectField,
   StateChip,
@@ -388,6 +389,7 @@ export default function OnlineClassListPage() {
                     </h2>
                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm text-slate-600 dark:text-slate-400">
                       <span>{cls.teacher_name || t.common.noTeacher}</span>
+                      <PortalCreatorBadge cls={cls} compact />
                       <span className="tabular-nums">{formatTimeRange(cls.starts_at, cls.ends_at, lang, t)}</span>
                       <PlatformBadge platform={cls.platform} compact />
                     </div>
@@ -579,6 +581,7 @@ export default function OnlineClassListPage() {
                           </td>
                           <td className="px-4 py-3.5 align-top text-slate-700 dark:text-slate-300">
                             {cls.teacher_name || <span className="text-slate-400 dark:text-slate-500">{t.common.dash}</span>}
+                            <div className="mt-1"><PortalCreatorBadge cls={cls} compact /></div>
                           </td>
                           <td className="px-4 py-3.5 align-top">
                             <PlatformBadge platform={cls.platform} />
@@ -632,6 +635,7 @@ export default function OnlineClassListPage() {
                       {renderClassCell(cls)}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
                         <span>{cls.teacher_name || t.common.noTeacher}</span>
+                        <PortalCreatorBadge cls={cls} compact />
                         <PlatformBadge platform={cls.platform} compact />
                         {showAttendance(cls) && (
                           <span className="tabular-nums">

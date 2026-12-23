@@ -112,6 +112,7 @@ export class ExamService {
         return {
           ...rest,
           local_no: exam.localNo,
+          question_paper_deadline: exam.questionPaperDeadline ?? null,
           has_fee_link: _count.feeStructures > 0,
           // বিভাগভিত্তিক scope: empty division_ids = সকল বিভাগ.
           all_divisions: divisions.length === 0,

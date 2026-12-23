@@ -34,6 +34,7 @@ export const attendanceText = defineText({
       } as Record<string, string>,
       history: "ইতিহাস",
       checkIn: (time: string) => `প্রবেশ ${time}`,
+      teacherPortal: (name: string) => `শিক্ষক পোর্টাল: ${name}`,
     },
     historyModal: {
       title: (name: string) => `পরিবর্তনের ইতিহাস - ${name}`,
@@ -213,6 +214,11 @@ export const attendanceText = defineText({
         title: "বেতন থেকে কর্তন",
         hint: "{{teacher}}/স্টাফের অনুপস্থিত দিনের জন্য বেতন কর্তনের প্রস্তাব দেখানো হবে (বেতন পাতায় প্রয়োগ করতে হয়)।",
       },
+      classTeacher: {
+        title: "ক্লাস শিক্ষক শিক্ষক পোর্টাল থেকে শিক্ষার্থীদের হাজিরা নিতে পারবেন",
+        hint: "চালু থাকলে প্রতিটি {{class}}ের ক্লাস শিক্ষক শিক্ষক পোর্টাল থেকে নিজের {{class}}ের {{student}}দের হাজিরা নিতে পারবেন। ডিভাইস/QR ও অনুমোদিত ছুটির হাজিরা তাঁরা বদলাতে পারবেন না; সম্পাদনার সময়সীমা উপরের নিয়ম অনুযায়ী।",
+        link: "ক্লাস শিক্ষক নির্ধারণ করুন",
+      },
       calendar: {
         title: "সাপ্তাহিক ছুটি ও ছুটির দিন",
         hint: "ছুটির দিনে উপস্থিতি নেওয়া হয় না এবং শতাংশ হিসাবে গণ্য হয় না। এগুলো ডিভাইস সেটিংস থেকে নির্ধারণ করুন।",
@@ -252,6 +258,7 @@ export const attendanceText = defineText({
       },
       history: "History",
       checkIn: (time) => `In ${time}`,
+      teacherPortal: (name) => `Teacher portal: ${name}`,
     },
     historyModal: {
       title: (name) => `Change history - ${name}`,
@@ -429,6 +436,11 @@ export const attendanceText = defineText({
       payroll: {
         title: "Payroll deduction",
         hint: "Suggest a salary deduction for {{teacher}}/staff absent days (applied from the payroll page).",
+      },
+      classTeacher: {
+        title: "Class teachers can take student attendance from the teacher portal",
+        hint: "When on, each {{class}}'s class teacher can take attendance for the {{student}}s of their own {{class}} from the teacher portal. They cannot change device/QR or approved-leave rows; the edit window above applies.",
+        link: "Assign class teachers",
       },
       calendar: {
         title: "Weekly off days & holidays",

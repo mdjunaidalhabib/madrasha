@@ -12,8 +12,9 @@ import {
   MAX_GUARDIAN_LEAVE_DAYS,
   REQUESTED_VIA_ADMIN,
   REQUESTED_VIA_GUARDIAN,
+  REQUESTED_VIA_TEACHER,
 } from "./attendance-leave.constants";
-import type { CreateLeaveDto, GuardianCreateLeaveDto, ListLeavesQuery } from "./attendance-leave.dto";
+import type { CreateLeaveDto, GuardianCreateLeaveDto, ListLeavesQuery, TeacherCreateLeaveDto } from "./attendance-leave.dto";
 import { attendanceLeaveRepository, AttendanceLeaveRepository, Db } from "./attendance-leave.repository";
 import { checkLeaveRange, ExistingRow, planLeaveApproval, planLeaveRemoval, RangeError } from "./attendance-leave.rules";
 
@@ -206,6 +207,61 @@ export class AttendanceLeaveService {
     );
     if (moved.count === 0) throw this.wrongStatus(null);
     logger.info("Guardian leave request cancelled", { madrasaId, leaveId: id, guardianId });
+    return this.get(madrasaId, id);
+  }
+
+  /* ================= teacher (শিক্ষক পোর্টাল) ================= */
+
+  /** The teacher's own requests (any channel), newest first. */
+  async listForTeacher(madrasaId: number, teacherId: number): Promise<LeaveItem[]> {
+    const rows = await this.repository.findAll(madrasaId, { attendeeType: "TEACHER", attendeeId: teacherId }, 200);
+    return this.toItems(madrasaId, rows);
+  }
+
+  /** Own leave only - the attendee is always the authenticated teacher. Same
+   * range rules as a guardian request (self-service), PENDING until the office decides. */
+  async createForTeacher(madrasaId: number, teacherId: number, dto: TeacherCreateLeaveDto): Promise<LeaveItem> {
+    const earliest = addDays(todayLocal(), -GUARDIAN_BACKDATE_DAYS);
+    const rangeErr = checkLeaveRange(dto.from_date, dto.to_date, MAX_GUARDIAN_LEAVE_DAYS, earliest);
+    if (rangeErr) throw new BadRequestError(rangeMessage(rangeErr, MAX_GUARDIAN_LEAVE_DAYS));
+    const person = await this.findPerson(madrasaId, "TEACHER", teacherId);
+    if (!person) throw new NotFoundError(t({ bn: "শিক্ষক পাওয়া যায়নি", en: "Teacher not found" }));
+    await this.assertNoOverlap(madrasaId, "TEACHER", teacherId, dto.from_date, dto.to_date);
+
+    const created = await this.repository.transaction((tx) =>
+      this.repository.create(tx, {
+        madrasaId,
+        attendeeType: "TEACHER",
+        attendeeId: teacherId,
+        fromDate: dateOnly(dto.from_date),
+        toDate: dateOnly(dto.to_date),
+        leaveType: dto.leave_type,
+        reason: dto.reason,
+        status: "PENDING",
+        requestedVia: REQUESTED_VIA_TEACHER,
+      }),
+    );
+    logger.info("Teacher leave request created", { madrasaId, leaveId: created.id, teacherId });
+    return this.get(madrasaId, created.id);
+  }
+
+  /** A teacher may cancel only their own still-PENDING request that they submitted from the portal. */
+  async cancelForTeacher(madrasaId: number, teacherId: number, id: number): Promise<LeaveItem> {
+    const row = await this.repository.findById(madrasaId, id);
+    if (!row || row.attendeeType !== "TEACHER" || row.attendeeId !== teacherId) throw this.notFound();
+    if (row.requestedVia !== REQUESTED_VIA_TEACHER) {
+      throw new ForbiddenError(t({ bn: "এই আবেদনটি অফিস থেকে দেওয়া, বাতিল করতে অফিসে যোগাযোগ করুন", en: "This request was entered by the office; contact the office to cancel it" }));
+    }
+    if (row.status !== "PENDING") throw this.wrongStatus(row.status);
+    const moved = await this.repository.transaction((tx) =>
+      this.repository.transition(tx, madrasaId, id, ["PENDING"], {
+        status: "CANCELLED",
+        reviewNote: t({ bn: "শিক্ষক বাতিল করেছেন", en: "Cancelled by teacher" }),
+        reviewedAt: new Date(),
+      }),
+    );
+    if (moved.count === 0) throw this.wrongStatus(null);
+    logger.info("Teacher leave request cancelled", { madrasaId, leaveId: id, teacherId });
     return this.get(madrasaId, id);
   }
 
@@ -409,6 +465,8 @@ export class AttendanceLeaveService {
       const requestedBy =
         r.requestedVia === REQUESTED_VIA_GUARDIAN && r.guardianId
           ? guardianNames.get(r.guardianId) ?? null
+          : r.requestedVia === REQUESTED_VIA_TEACHER
+            ? person?.nameBn ?? null
           : r.requestedById
             ? userNames.get(r.requestedById) ?? null
             : null;

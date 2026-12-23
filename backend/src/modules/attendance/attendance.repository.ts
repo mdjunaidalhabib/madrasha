@@ -44,6 +44,16 @@ export class AttendanceRepository {
     return rows.map((r) => r.id);
   }
 
+  /** teacherId -> nameBn (portal attribution of attendance rows). */
+  async teacherNames(madrasaId: number, teacherIds: number[]): Promise<Map<number, string>> {
+    if (!teacherIds.length) return new Map();
+    const rows = await prisma.teacher.findMany({
+      where: { madrasaId, id: { in: teacherIds } },
+      select: { id: true, nameBn: true },
+    });
+    return new Map(rows.map((r) => [r.id, r.nameBn]));
+  }
+
   /** Everybody of a type that has at least one attendance row in the madrasa. */
   async attendeeIdsWithRecords(madrasaId: number, attendeeType: AttendeeType): Promise<number[]> {
     const rows = await prisma.attendance.groupBy({
