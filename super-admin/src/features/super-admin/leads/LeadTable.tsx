@@ -2,7 +2,6 @@ import { Link } from "react-router-dom";
 import { Phone, Mail, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock, MessageCircle, ArrowRight, MapPin } from "lucide-react";
 import { type Lead, type LeadStatus, districtLabel, formatNumber, isFollowUpOverdue, leadDate, leadSourceText, nextStage, pick, relativeTime, stageOptions, statusColors, statusLabels } from "./lead.types";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
-import { whatsappChatUrl } from "./leadTemplates";
 import { PAGE_SIZE } from "./useLeads";
 
 export function TableSkeleton() {
@@ -32,13 +31,13 @@ export function EmptyState({ bn, filtered, onAdd }: { bn: boolean; filtered: boo
   </div>;
 }
 
-/** Tel + WhatsApp buttons; each click is logged (a NEW lead becomes CONTACTED server-side). */
+/** Tel + WhatsApp buttons. Call is logged on click; WhatsApp opens the message composer (logged on send). */
 export function ContactButtons({ lead, bn, onContact, size = "md" }: { lead: Lead; bn: boolean; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; size?: "sm" | "md" }) {
   const cls = size === "sm" ? "gap-1 px-2 py-0.5 text-[11px]" : "gap-1.5 px-2.5 py-1 text-xs";
   const icon = size === "sm" ? 11 : 13;
   return <span className="inline-flex flex-wrap items-center gap-1.5">
     <a href={`tel:${lead.phone}`} onClick={(e) => { e.stopPropagation(); onContact?.(lead, "CALL"); }} title={bn ? `${lead.phone} নম্বরে কল করুন` : `Call ${lead.phone}`} className={`inline-flex items-center rounded-full bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 dark:hover:bg-indigo-900 ${cls}`}><Phone size={icon} />{bn ? "কল" : "Call"}</a>
-    <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); onContact?.(lead, "WHATSAPP"); }} title={bn ? `${lead.phone} নম্বরে WhatsApp করুন` : `WhatsApp ${lead.phone}`} className={`inline-flex items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900 ${cls}`}><MessageCircle size={icon} />WhatsApp</a>
+    <button type="button" onClick={(e) => { e.stopPropagation(); onContact?.(lead, "WHATSAPP"); }} title={bn ? `${lead.phone} নম্বরে WhatsApp বার্তা` : `WhatsApp ${lead.phone}`} className={`inline-flex items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900 ${cls}`}><MessageCircle size={icon} />WhatsApp</button>
   </span>;
 }
 
@@ -76,18 +75,20 @@ function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
           </span>
           <ChevronRight size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400 rtl:rotate-180" />
         </button>
+        {lead.email && <a href={`mailto:${lead.email}`} title={lead.email} className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 active:text-indigo-700 dark:text-slate-300"><Mail size={13} className="shrink-0 text-slate-400" /><span className="truncate">{lead.email}</span></a>}
         <div className="flex flex-wrap items-center gap-1.5">
+          <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-slate-500 dark:text-slate-400"><CalendarClock size={12} aria-hidden="true" className="text-slate-400" />{leadDate(lead.createdAt, bn)}</span>
           <AgeChip date={lead.createdAt} bn={bn} now={now} />
           <LeadFlags lead={lead} bn={bn} now={now} inline />
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={`tel:${lead.phone}`} onClick={() => onContact(lead, "CALL")} className={`${tap} bg-indigo-600 text-white active:bg-indigo-700`}><Phone size={16} />{say("কল", "Call")}</a>
-          <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={() => onContact(lead, "WHATSAPP")} className={`${tap} bg-emerald-50 text-emerald-700 active:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300`}><MessageCircle size={16} />WhatsApp</a>
+          <button type="button" onClick={() => onContact(lead, "WHATSAPP")} className={`${tap} bg-emerald-50 text-emerald-700 active:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300`}><MessageCircle size={16} />WhatsApp</button>
         </div>
         <StageControl lead={lead} bn={bn} onStage={onStage} block />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
           {lead.assignedTo ? <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><Avatar name={lead.assignedTo.name} />{lead.assignedTo.name}</span> : <span className="inline-flex items-center gap-1 text-slate-400"><UserX size={13} />{say("দায়িত্বহীন", "Unassigned")}</span>}
-          {lead.followUpAt && <span className={`inline-flex items-center gap-1 ${overdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-500"}`}><CalendarClock size={13} />{overdue ? say("ফলোআপ পেরিয়েছে · ", "Overdue · ") : ""}{relativeTime(lead.followUpAt, bn, now)}</span>}
+          {lead.followUpAt && <span className={`inline-flex items-center gap-1 ${overdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-500"}`}><CalendarClock size={13} />{overdue ? say("ফলোআপ পেরিয়েছে · ", "Overdue · ") : say("ফলোআপ · ", "Follow-up · ")}{leadDate(lead.followUpAt, bn)} ({relativeTime(lead.followUpAt, bn, now)})</span>}
           <span className="w-full truncate text-[11px] text-slate-400">{leadSourceText(lead, bn)}{lead.utmCampaign ? ` · ${lead.utmCampaign}` : ""}</span>
         </div>
         {lead.status === "CONVERTED" && lead.convertedMadrasa && <Link to={`/madrasas/${lead.convertedMadrasa.id}`} className="flex items-center gap-1 truncate text-xs font-semibold text-emerald-700 dark:text-emerald-300"><Building2 size={13} className="shrink-0" /><span className="truncate">{lead.convertedMadrasa.name}</span></Link>}

@@ -8,6 +8,7 @@ import LeadTable, { EmptyState, ErrorState, TableSkeleton } from "./LeadTable";
 import LeadBoard, { BoardSkeleton } from "./LeadBoard";
 import LeadDrawer from "./LeadDrawer";
 import AddLeadModal from "./AddLeadModal";
+import MessageComposerDialog from "./MessageComposerDialog";
 import { type Lead, type LeadBoardData, type LeadStatus, leadStatuses } from "./lead.types";
 import { downloadLeadsCsv, logActivity, useAssignees, useLeadBoard, useLeadFilters, useLeadList, useMyAdminId } from "./useLeads";
 import { useStageFlow } from "./useStageFlow";
@@ -28,6 +29,7 @@ export default function SuperAdminLeadsPage() {
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<Lead | null>(null);
+  const [waLead, setWaLead] = useState<Lead | null>(null);
 
   // `?lead=<id>` deep-links straight into the drawer.
   const openId = Number(params.get("lead")) || null;
@@ -67,10 +69,14 @@ export default function SuperAdminLeadsPage() {
     onSaved: (updated) => { list.patchRow(updated.id, updated); bump(); },
   });
   // Call / WhatsApp from the table: log it so the timeline and "contacted" stay right.
-  const logContact = useCallback((lead: Lead, type: "CALL" | "WHATSAPP") => {
+  const recordContact = useCallback((lead: Lead, type: "CALL" | "WHATSAPP", body?: string) => {
     if (lead.status === "NEW") list.patchRow(lead.id, { status: "CONTACTED" });
-    logActivity(lead.id, type).then(bump).catch(() => { /* toast shown by adminApi */ });
+    logActivity(lead.id, type, body).then(bump).catch(() => { /* toast shown by adminApi */ });
   }, [list.patchRow, bump]);
+  // WhatsApp opens the same composer as the drawer; it is logged once the message is sent.
+  const logContact = useCallback((lead: Lead, type: "CALL" | "WHATSAPP") => {
+    if (type === "WHATSAPP") setWaLead(lead); else recordContact(lead, type);
+  }, [recordContact]);
 
   async function exportCsv() {
     setExporting(true);
@@ -123,6 +129,7 @@ export default function SuperAdminLeadsPage() {
     {boardFlow.dialog}
     {listFlow.dialog}
     {openId && <LeadDrawer key={openId} leadId={openId} initial={selected?.id === openId ? selected : null} bn={bn} assignees={assignees.data} myId={myId} onClose={closeLead} onChanged={bump} />}
+    {waLead && <MessageComposerDialog lead={waLead} channel="WHATSAPP" bn={bn} onClose={() => setWaLead(null)} onSent={(_, name) => { setWaLead(null); recordContact(waLead, "WHATSAPP", name); }} />}
     {adding && <AddLeadModal bn={bn} assignees={assignees.data} myId={myId} onClose={() => setAdding(false)}
       onCreated={(lead) => { setAdding(false); setNotice(say("নতুন লিড যোগ হয়েছে।", "Lead added.")); bump(); openLead(lead); }}
       onOpenExisting={(id) => { setAdding(false); openLead(id); }} />}

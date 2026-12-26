@@ -86,7 +86,9 @@ export default function SuperAdminLayout() {
       <div className="flex min-w-0 flex-1 flex-col">
         <SuperAdminTopbar openSidebar={() => setMobileSidebar(true)} openSearch={openSearch} />
 
-        <main className="sa-main flex-1 overflow-y-auto text-slate-900 dark:text-slate-100">
+        {/* `relative` keeps absolutely-positioned children (e.g. sr-only labels) inside this
+            scroller; without it they escape to the page and add a second, outer scrollbar. */}
+        <main className="sa-main relative flex-1 overflow-y-auto text-slate-900 dark:text-slate-100">
           <div className="mx-auto w-full max-w-[1600px] px-3 py-5 sm:px-5 md:px-8 md:py-7">
             <RouteErrorBoundary key={`${location.pathname}:${refreshKey}`}>
               <Outlet />
