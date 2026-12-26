@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { commonText, getText, localizeDigits, useIsMadrasa, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { admissionReviewText } from "./admissionReview.text";
+import { UserRound } from "lucide-react";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 import { admissionText } from "../../components/admission/admission.text";
 import { admissionProgressText } from "./admissionReview.progress.text";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
@@ -359,32 +362,6 @@ const RejectedAdmissionsPage = () => {
           </button>
         </div>
 
-        {selectedIds.size > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
-            <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-              {t.selectedN(localizeDigits(selectedIds.size, lang))}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => handleBulkApprove(filteredRows.filter((row) => selectedIds.has(row.id)))}
-                className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
-              >
-                {t.reapproveSelected}
-              </button>
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => handleBulkDelete(filteredRows.filter((row) => selectedIds.has(row.id)))}
-                className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-              >
-                {t.deleteSelectedForever}
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Content */}
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {loading ? (
@@ -411,35 +388,59 @@ const RejectedAdmissionsPage = () => {
                 {filteredRows.map((student) => (
                   <div
                     key={student.id}
-                    className="rounded-lg border border-gray-200 p-3 shadow-sm dark:border-slate-700"
+                    className="flex flex-col rounded-xl border border-gray-200 p-3 shadow-sm dark:border-slate-700"
                   >
-                    <div className="flex items-center justify-between">
-                      <label className="flex items-center gap-2">
+                    <div className="mb-1 flex items-start gap-3 border-b border-gray-100 pb-3 max-[359px]:gap-2 dark:border-slate-800">
+                      {student.image ? (
+                        <img
+                          src={student.image}
+                          alt={student.name_bn || t.noName}
+                          className="h-12 w-12 shrink-0 rounded-full border border-gray-200 object-cover max-[359px]:h-10 max-[359px]:w-10 dark:border-slate-700"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 max-[359px]:h-10 max-[359px]:w-10 dark:bg-blue-950/40 dark:text-blue-300">
+                          <UserRound size={23} strokeWidth={1.6} aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-base font-semibold text-gray-800 dark:text-slate-100">
+                          {student.name_bn || t.noName}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap max-[359px]:gap-x-1">
+                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
+                            {admissionTypeLabel(student.admission_type)}
+                          </span>
+                          {student.residency_type ? (
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-slate-800 dark:text-slate-300">
+                              {residencyLabel(student.residency_type)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <CardInfoList>
+                      <CardInfoRow label={t.colFatherName}>{student.father_name || t.none}</CardInfoRow>
+                      <CardInfoRow label={t.colPhone}>{student.guardian_phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={student.guardian_phone} alignEnd /></span> : t.none}</CardInfoRow>
+                      <CardInfoRow label={t.colClass}>{student.current_class || t.none}</CardInfoRow>
+                      <CardInfoRow label={t.rejectReasonCol}>{student.rejection_reason || t.noReason}</CardInfoRow>
+                    </CardInfoList>
+
+                    <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                      <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
                         <input
                           type="checkbox"
                           checked={selectedIds.has(student.id)}
                           onChange={() => toggleSelect(student.id)}
-                          className="h-4 w-4 rounded border-gray-300"
+                          aria-label={`${student.name_bn || t.noName} নির্বাচন`}
+                          className="h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                         />
-                        <span className="font-semibold text-gray-800 dark:text-slate-100">
-                          {student.name_bn || t.noName}
-                        </span>
                       </label>
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
-                        {admissionTypeLabel(student.admission_type)}
-                      </span>
-                    </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {t.fatherLabel} {student.father_name || t.none} | {t.phoneLabel} {student.guardian_phone || t.none}
-                    </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {t.classLabel} {student.current_class || t.none}
-                    </div>
-                    <div className="mt-3 flex gap-2">
                       <button
                         type="button"
                         onClick={() => openDetail(student)}
-                        className="h-9 flex-1 rounded-md border border-gray-300 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 border border-gray-300 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
                         {t.details}
                       </button>
@@ -447,17 +448,17 @@ const RejectedAdmissionsPage = () => {
                         type="button"
                         disabled={busyId === student.id || bulkBusy}
                         onClick={() => handleApprove(student)}
-                        className="h-9 flex-1 rounded-md bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
                       >
-                        {t.reapprove}
+                        {t.approve}
                       </button>
                       <button
                         type="button"
                         disabled={busyId === student.id || bulkBusy}
                         onClick={() => handlePermanentDelete(student)}
-                        className="h-9 flex-1 rounded-md bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
                       >
-                        {t.deleteForever}
+                        {c.delete}
                       </button>
                     </div>
                   </div>
@@ -500,7 +501,7 @@ const RejectedAdmissionsPage = () => {
                           {student.name_bn || t.noName}
                         </td>
                         <td className="px-3 py-2">{student.father_name || t.none}</td>
-                        <td className="px-3 py-2">{student.guardian_phone || t.none}</td>
+                        <td className="px-3 py-2">{student.guardian_phone ? <PhoneWithActions phone={student.guardian_phone} /> : t.none}</td>
                         <td className="px-3 py-2">{student.current_class || t.none}</td>
                         <td className="px-3 py-2 max-w-xs truncate" title={student.rejection_reason || ""}>
                           {student.rejection_reason || t.noReason}
@@ -540,6 +541,33 @@ const RejectedAdmissionsPage = () => {
             </>
           )}
         </div>
+
+        {/* Selection bar: sticks to the bottom of the screen while the list scrolls */}
+        {selectedIds.size > 0 && (
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mt-2 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 py-1 pl-3 pr-1 shadow-lg dark:border-blue-900 dark:bg-slate-900">
+            <span className="min-w-0 text-sm font-medium text-blue-800 dark:text-blue-300">
+              {t.selectedN(localizeDigits(selectedIds.size, lang))}
+            </span>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkApprove(filteredRows.filter((row) => selectedIds.has(row.id)))}
+                className="h-8 rounded-md bg-green-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+              >
+                {t.approve}
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkDelete(filteredRows.filter((row) => selectedIds.has(row.id)))}
+                className="h-8 rounded-md bg-red-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {c.delete}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* বিস্তারিত মডাল - পেন্ডিং ভর্তি অনুমোদন পেজের সাথে সামঞ্জস্যপূর্ণ; নির্ধারিত
@@ -636,10 +664,10 @@ const RejectedAdmissionsPage = () => {
               <DetailRow label={t.motherName} value={detailTarget.mother_name} />
               <DetailRow label={t.motherNid} value={detailTarget.mother_nid} />
               <DetailRow label={t.motherOccupation} value={detailTarget.mother_occupation} />
-              <DetailRow label={t.mobile} value={detailTarget.guardian_phone} />
-              <DetailRow label={t.altMobile} value={detailTarget.guardian_phone_2} />
+              <DetailRow label={t.mobile} value={detailTarget.guardian_phone} phone />
+              <DetailRow label={t.altMobile} value={detailTarget.guardian_phone_2} phone />
               <DetailRow label={isMadrasa ? at.talimiMurubbi : at.reference} value={detailTarget.reference_name} />
-              <DetailRow label={isMadrasa ? at.talimiMurubbiPhone : at.referencePhone} value={detailTarget.reference_phone} />
+              <DetailRow label={isMadrasa ? at.talimiMurubbiPhone : at.referencePhone} value={detailTarget.reference_phone} phone />
             </DetailSection>
 
             {detailTarget.alt_guardian_name && (
@@ -647,7 +675,7 @@ const RejectedAdmissionsPage = () => {
                 <DetailRow label={t.colName} value={detailTarget.alt_guardian_name} />
                 <DetailRow label={t.altGuardianNid} value={detailTarget.alt_guardian_nid} />
                 <DetailRow label={t.relation} value={detailTarget.alt_guardian_relation} />
-                <DetailRow label={t.mobile} value={detailTarget.alt_guardian_phone} />
+                <DetailRow label={t.mobile} value={detailTarget.alt_guardian_phone} phone />
                 <DetailRow label={t.address} value={detailTarget.alt_guardian_address} />
               </DetailSection>
             )}
@@ -705,11 +733,11 @@ const DetailSection = ({ title, children }: { title: string; children: React.Rea
   </div>
 );
 
-const DetailRow = ({ label, value }: { label: string; value?: string | null }) =>
+const DetailRow = ({ label, value, phone }: { label: string; value?: string | null; phone?: boolean }) =>
   value ? (
     <div className="flex justify-between gap-2 border-b border-gray-100 pb-1 dark:border-slate-800">
       <span className="text-gray-500 dark:text-slate-400">{label}</span>
-      <span className="font-medium text-gray-800 dark:text-slate-200">{value}</span>
+      <span className="min-w-0 text-right font-medium text-gray-800 dark:text-slate-200">{phone ? <PhoneWithActions phone={value} alignEnd /> : value}</span>
     </div>
   ) : null;
 

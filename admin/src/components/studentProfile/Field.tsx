@@ -4,6 +4,7 @@ import { filterByScript, ScriptLang } from "@madrasha/shared-ui/src/components/u
 import { filterToDigits } from "@madrasha/shared-ui/src/components/ui/NumericInput";
 import { useText, commonText } from "@madrasha/shared-ui/src/i18n";
 import { studentProfileText } from "./studentProfile.text";
+import PhoneActions from "../common/PhoneActions";
 import { profileValueClass } from "./profileStyles";
 
 const Field = ({
@@ -19,6 +20,7 @@ const Field = ({
   options = [],
   scriptLang,
   numeric,
+  phone,
 }: any) => {
   const pt = useText(studentProfileText);
   const c = useText(commonText);
@@ -91,7 +93,7 @@ const Field = ({
       ) : (
         <>
           {/* 🔥 INPUT FIELD */}
-          {!isEditMode ? <p dir={scriptLang === "ar" ? "rtl" : undefined} className={profileValueClass}>{value === "" || value == null ? pt.notAvailable : value}</p> : <input
+          {!isEditMode ? <p dir={scriptLang === "ar" ? "rtl" : undefined} className={phone ? `${profileValueClass} flex flex-wrap items-center gap-x-1` : profileValueClass}>{value === "" || value == null ? pt.notAvailable : value}{phone && <PhoneActions phone={value} />}</p> : <input
             ref={inputRef}
             id={`student-${name}`}
             type={type}

@@ -3,6 +3,8 @@ import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { BarChart3, Eye, HandCoins, HandHeart, Layers, Pencil, Plus, RefreshCw, SearchX, UserCheck, UserRoundCheck, Users, Wallet } from "lucide-react";
 import { formatNumber, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import SearchInput from "../../components/common/SearchInput";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 import { donorMemberApi } from "../../services/donorMemberApi";
 import { donorMemberText } from "./donorMember.text";
 import { donorOpsText } from "./donorOps.text";
@@ -373,26 +375,58 @@ export default function DonorMemberListPage() {
             </div>
 
             {/* Mobile cards */}
-            <ul className="divide-y divide-slate-100 dark:divide-slate-800 md:hidden">
+            <ul className="grid grid-cols-1 gap-3 p-3 sm:grid-cols-2 md:hidden">
               {items.map((item) => (
-                <li key={item.memberNo} className="space-y-3 p-4">
-                  <div className="flex items-start justify-between gap-3">
-                    <Link to={detailPath(item.memberNo)} className="flex min-w-0 items-center gap-3">
-                      <MemberAvatar src={item.photoUrl} name={item.name} />
-                      <span className="min-w-0">
-                        <span className="block font-semibold text-slate-900 dark:text-slate-100">{item.name}</span>
-                        <span className="block text-[13px] text-slate-500 dark:text-slate-400">
+                <li key={item.memberNo} className="flex min-w-0 flex-col rounded-xl border border-slate-200 p-3 shadow-sm dark:border-slate-700">
+                  <div className="mb-1 flex items-start gap-3 border-b border-slate-100 pb-3 max-[359px]:gap-2 dark:border-slate-800">
+                    <MemberAvatar src={item.photoUrl} name={item.name} />
+                    <div className="min-w-0 flex-1">
+                      <Link to={detailPath(item.memberNo)} className="block break-words text-base font-semibold text-slate-900 dark:text-slate-100">
+                        {item.name}
+                      </Link>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap max-[359px]:gap-x-1">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           {t.common.memberNo} {num(item.memberNo)}
-                          {item.phone && <> · {localizeDigits(item.phone, lang)}</>}
                         </span>
-                      </span>
-                    </Link>
-                    <RowMenu items={menuFor(item.memberNo)} label={t.common.moreActions} />
+                        <MemberStatusChip status={item.status} />
+                      </div>
+                    </div>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
-                    <MemberStatusChip status={item.status} />
-                    <DueBadge amount={item.totalDue} text={taka(item.totalDue, lang)} noDueText={t.common.noDue} />
-                    <span className="tabular-nums">{pledgeText(item)}</span>
+
+                  <CardInfoList>
+                    <CardInfoRow label={t.common.phone}>
+                      {item.phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={item.phone} alignEnd /></span> : t.common.dash}
+                    </CardInfoRow>
+                    <CardInfoRow label={t.common.area}>{item.area || t.common.dash}</CardInfoRow>
+                    <CardInfoRow label={t.list.col.type}>{item.type?.name || t.common.dash}</CardInfoRow>
+                    <CardInfoRow label={o.collector}>{item.collector?.name || t.common.dash}</CardInfoRow>
+                    <CardInfoRow label={t.common.pledge}>{pledgeText(item)}</CardInfoRow>
+                    <CardInfoRow label={t.common.due}>
+                      <DueBadge amount={item.totalDue} text={taka(item.totalDue, lang)} noDueText={t.common.noDue} />
+                    </CardInfoRow>
+                    {item.advanceBalance > 0 && <CardInfoRow label={t.common.advance}>{taka(item.advanceBalance, lang)}</CardInfoRow>}
+                    <CardInfoRow label={t.common.lastPaid}>{item.lastPaidOn ? displayDate(item.lastPaidOn, lang) : t.common.never}</CardInfoRow>
+                  </CardInfoList>
+
+                  <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                    <Link to={detailPath(item.memberNo)} className="inline-flex h-9 items-center justify-center rounded-md text-sm font-medium transition flex-1 whitespace-nowrap px-1 border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800">
+                      {t.common.details}
+                    </Link>
+                    {canCollect && (
+                      <Link to={`/donor-members/collect?member=${item.memberNo}`} className="inline-flex h-9 items-center justify-center rounded-md text-sm font-medium transition flex-1 whitespace-nowrap bg-teal-600 px-1 text-white hover:bg-teal-700">
+                        {t.common.collect}
+                      </Link>
+                    )}
+                    {canManage && (
+                      <Link
+                        to={`${detailPath(item.memberNo)}/edit`}
+                        aria-label={`${t.common.edit}: ${item.name}`}
+                        title={t.common.edit}
+                        className="inline-flex h-9 items-center justify-center rounded-md text-sm font-medium transition w-9 shrink-0 border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                      >
+                        <Pencil size={15} aria-hidden="true" />
+                      </Link>
+                    )}
                   </div>
                 </li>
               ))}

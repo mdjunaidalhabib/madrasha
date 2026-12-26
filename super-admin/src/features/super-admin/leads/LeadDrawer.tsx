@@ -9,6 +9,8 @@ import { EnquiryChip, HotBadge, StageBadge, UncontactedChip, useNow } from "./Le
 import LeadTimeline, { TimelineSkeleton } from "./LeadTimeline";
 import LeadMessage, { parseLeadMessage } from "./LeadMessage";
 import MessageComposerDialog, { type MessageChannel } from "./MessageComposerDialog";
+import { whatsappChatUrl } from "./leadTemplates";
+import CopyPhoneButton from "./CopyPhoneButton";
 import { field, primaryBtn } from "./LeadModal";
 import { useDialog } from "./useDialog";
 import { type LeadPatch, logActivity, patchLead, useLeadDetail } from "./useLeads";
@@ -76,10 +78,10 @@ export default function LeadDrawer({ leadId, initial, bn, assignees, myId, onClo
         </div>
         {lead && <div className="mt-5 grid grid-cols-3 gap-2">
           <a href={`tel:${lead.phone}`} onClick={() => { void log("CALL"); }} title={lead.phone} className="flex items-center justify-center gap-2 rounded-xl bg-indigo-600 p-2.5 text-sm font-semibold text-white hover:bg-indigo-700"><Phone size={16} />{say("কল", "Call")}</a>
-          <button type="button" onClick={() => setComposer("WHATSAPP")} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle size={16} />WhatsApp</button>
+          <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={() => { void log("WHATSAPP"); }} title={lead.phone} className="flex items-center justify-center gap-2 rounded-xl bg-emerald-50 p-2.5 text-sm font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300"><MessageCircle size={16} />WhatsApp</a>
           <button type="button" onClick={() => setComposer("SMS")} className="flex items-center justify-center gap-2 rounded-xl bg-teal-50 p-2.5 text-sm font-semibold text-teal-700 hover:bg-teal-100 dark:bg-teal-950 dark:text-teal-300"><MessageSquareText size={16} />SMS</button>
         </div>}
-        {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span>{lead.phone}</span>{lead.email ? <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a> : <span className="inline-flex items-center gap-1"><Mail size={12} />{say("ইমেইল", "Email")}: —</span>}{!(lead.message && parseLeadMessage(lead.message).hasPlan) && <span>{say("প্ল্যান", "Plan")}: —</span>}</p>}
+        {lead && <p className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs text-slate-500"><span className="inline-flex items-center tabular-nums">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} /></span>{lead.email ? <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1 font-medium text-indigo-600 hover:underline dark:text-indigo-300"><Mail size={12} />{lead.email}</a> : <span className="inline-flex items-center gap-1"><Mail size={12} />{say("ইমেইল", "Email")}: —</span>}{!(lead.message && parseLeadMessage(lead.message).hasPlan) && <span>{say("প্ল্যান", "Plan")}: —</span>}</p>}
       </header>
 
       <div className="flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 sm:space-y-7 sm:p-6">

@@ -8,6 +8,9 @@ import { admissionFeeTotalsText } from "./AdmissionFeeTotals.text";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { UserRound } from "lucide-react";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 import { refreshPlanUsage } from "../../components/plans/StudentLimitAlert";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
@@ -87,7 +90,7 @@ type PendingStudent = {
 };
 
 /** Session name + a small "চলতি" / "আগামী ভর্তি" tag. */
-function SessionBadge({ student, compact = false }: { student: PendingStudent; compact?: boolean }) {
+function SessionBadge({ student }: { student: PendingStudent }) {
   const t = useText(admissionReviewText);
   const lang = useLang();
   if (!student.session_name) return <>{t.none}</>;
@@ -98,7 +101,7 @@ function SessionBadge({ student, compact = false }: { student: PendingStudent; c
         ? { label: t.sessionCurrent, cls: "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-800" }
         : null;
   return (
-    <span className={`inline-flex items-center gap-1.5 ${compact ? "" : "whitespace-nowrap"}`}>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
       <span>{localizeDigits(student.session_name, lang)}</span>
       {tag && (
         <span className={`rounded-full px-1.5 py-0.5 text-[11px] font-semibold leading-none ring-1 ring-inset ${tag.cls}`}>{tag.label}</span>
@@ -603,32 +606,6 @@ const PendingAdmissionsPage = () => {
           <p aria-live="polite" className="text-sm text-gray-500 dark:text-slate-400">{t.showingApplications(countText(visibleRows.length), countText(rows.length))}</p>
         </div>
 
-        {selectedRows.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
-            <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-              {t.selectedN(countText(selectedRows.length))}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => handleBulkApprove(selectedRows)}
-                className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
-              >
-                {t.approveSelected}
-              </button>
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => openBulkRejectModal(selectedRows)}
-                className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-              >
-                {t.rejectSelected}
-              </button>
-            </div>
-          </div>
-        )}
-
         {/* Content */}
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {loading ? (
@@ -646,44 +623,60 @@ const PendingAdmissionsPage = () => {
                 {visibleRows.map((student) => (
                   <div
                     key={student.id}
-                    className="rounded-lg border border-gray-200 p-3 text-center shadow-sm dark:border-slate-700"
+                    className="flex flex-col rounded-xl border border-gray-200 p-3 shadow-sm dark:border-slate-700"
                   >
-                    <div className="flex items-center justify-center">
-                      <label className="flex items-center gap-2">
+                    <div className="mb-1 flex items-start gap-3 border-b border-gray-100 pb-3 max-[359px]:gap-2 dark:border-slate-800">
+                      {student.image ? (
+                        <img
+                          src={student.image}
+                          alt={student.name_bn || t.noName}
+                          className="h-12 w-12 shrink-0 rounded-full border border-gray-200 object-cover max-[359px]:h-10 max-[359px]:w-10 dark:border-slate-700"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 max-[359px]:h-10 max-[359px]:w-10 dark:bg-blue-950/40 dark:text-blue-300">
+                          <UserRound size={23} strokeWidth={1.6} aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-base font-semibold text-gray-800 dark:text-slate-100">
+                          {student.name_bn || t.noName}
+                        </p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap max-[359px]:gap-x-1">
+                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
+                            {admissionTypeLabel(student.admission_type)}
+                          </span>
+                          {student.residency_type ? (
+                            <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700 dark:bg-slate-800 dark:text-slate-300">
+                              {residencyLabel(student.residency_type)}
+                            </span>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+
+                    <CardInfoList>
+                      <CardInfoRow label={t.colFatherName}>{student.father_name || t.none}</CardInfoRow>
+                      <CardInfoRow label={t.colPhone}>{student.guardian_phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={student.guardian_phone} alignEnd /></span> : t.none}</CardInfoRow>
+                      <CardInfoRow label={t.colClass}>{student.current_class || t.none}</CardInfoRow>
+                      <CardInfoRow label={t.colSession}><SessionBadge student={student} /></CardInfoRow>
+                      <CardInfoRow label={t.colSource}><AdmissionSourceBadge source={student.admission_source} /></CardInfoRow>
+                    </CardInfoList>
+
+                    <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                      <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
                         <input
                           type="checkbox"
                           checked={selectedIds.has(student.id)}
                           onChange={() => toggleSelect(student.id)}
-                          className="h-4 w-4 rounded border-gray-300"
+                          aria-label={`${student.name_bn || t.noName} নির্বাচন`}
+                          className="h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                         />
-                        <span className="font-semibold text-gray-800 dark:text-slate-100">
-                          {student.name_bn || t.noName}
-                        </span>
                       </label>
-                    </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {t.fatherLabel} {student.father_name || t.none} | {t.phoneLabel}{" "}
-                      {student.guardian_phone || t.none}
-                    </div>
-                    <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                      {t.classLabel} {student.current_class || t.none} | {t.sessionLabel} <SessionBadge student={student} compact />
-                    </div>
-                    <div className="mt-2 flex flex-wrap justify-center gap-1.5">
-                      <AdmissionSourceBadge source={student.admission_source} />
-                      <span className="rounded-full bg-blue-50 px-2 py-0.5 text-[11px] font-semibold text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
-                        {admissionTypeLabel(student.admission_type)}
-                      </span>
-                      {student.residency_type ? (
-                        <span className="rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-700 dark:bg-slate-800 dark:text-slate-300">
-                          {residencyLabel(student.residency_type)}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div className="mt-3 flex gap-2">
                       <button
                         type="button"
                         onClick={() => openDetail(student)}
-                        className="h-9 flex-1 rounded-md border border-gray-300 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 border border-gray-300 text-sm font-medium text-gray-700 transition hover:bg-gray-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
                         {t.details}
                       </button>
@@ -691,7 +684,7 @@ const PendingAdmissionsPage = () => {
                         type="button"
                         disabled={busyId === student.id || bulkBusy}
                         onClick={() => handleApprove(student)}
-                        className="h-9 flex-1 rounded-md bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
                       >
                         {t.approve}
                       </button>
@@ -699,7 +692,7 @@ const PendingAdmissionsPage = () => {
                         type="button"
                         disabled={busyId === student.id || bulkBusy}
                         onClick={() => openRejectModal(student)}
-                        className="h-9 flex-1 rounded-md bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+                        className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
                       >
                         {t.reject}
                       </button>
@@ -746,7 +739,7 @@ const PendingAdmissionsPage = () => {
                           {student.name_bn || t.noName}
                         </td>
                         <td className="px-3 py-2">{student.father_name || t.none}</td>
-                        <td className="px-3 py-2">{student.guardian_phone || t.none}</td>
+                        <td className="px-3 py-2">{student.guardian_phone ? <PhoneWithActions phone={student.guardian_phone} /> : t.none}</td>
                         <td className="px-3 py-2">{student.current_class || t.none}</td>
                         <td className="px-3 py-2"><SessionBadge student={student} /></td>
                         <td className="px-3 py-2">{admissionTypeLabel(student.admission_type)}</td>
@@ -786,6 +779,33 @@ const PendingAdmissionsPage = () => {
             </>
           )}
         </div>
+
+        {/* Selection bar: sticks to the bottom of the screen while the list scrolls */}
+        {selectedRows.length > 0 && (
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mt-2 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 py-1 pl-3 pr-1 shadow-lg dark:border-blue-900 dark:bg-slate-900">
+            <span className="min-w-0 text-sm font-medium text-blue-800 dark:text-blue-300">
+              {t.selectedN(countText(selectedRows.length))}
+            </span>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkApprove(selectedRows)}
+                className="h-8 rounded-md bg-green-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+              >
+                {t.approve}
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => openBulkRejectModal(selectedRows)}
+                className="h-8 rounded-md bg-red-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {t.reject}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Reject reason modal - single target or bulk, one reason applies to all */}
@@ -1006,10 +1026,10 @@ const PendingAdmissionsPage = () => {
               <DetailRow label={t.motherName} value={detailTarget.mother_name} />
               <DetailRow label={t.motherNid} value={detailTarget.mother_nid} />
               <DetailRow label={t.motherOccupation} value={detailTarget.mother_occupation} />
-              <DetailRow label={t.mobile} value={detailTarget.guardian_phone} />
-              <DetailRow label={t.altMobile} value={detailTarget.guardian_phone_2} />
+              <DetailRow label={t.mobile} value={detailTarget.guardian_phone} phone />
+              <DetailRow label={t.altMobile} value={detailTarget.guardian_phone_2} phone />
               <DetailRow label={isMadrasa ? at.talimiMurubbi : at.reference} value={detailTarget.reference_name} />
-              <DetailRow label={isMadrasa ? at.talimiMurubbiPhone : at.referencePhone} value={detailTarget.reference_phone} />
+              <DetailRow label={isMadrasa ? at.talimiMurubbiPhone : at.referencePhone} value={detailTarget.reference_phone} phone />
             </DetailSection>
 
             {detailTarget.alt_guardian_name && (
@@ -1017,7 +1037,7 @@ const PendingAdmissionsPage = () => {
                 <DetailRow label={t.colName} value={detailTarget.alt_guardian_name} />
                 <DetailRow label={t.altGuardianNid} value={detailTarget.alt_guardian_nid} />
                 <DetailRow label={t.relation} value={detailTarget.alt_guardian_relation} />
-                <DetailRow label={t.mobile} value={detailTarget.alt_guardian_phone} />
+                <DetailRow label={t.mobile} value={detailTarget.alt_guardian_phone} phone />
                 <DetailRow label={t.address} value={detailTarget.alt_guardian_address} />
               </DetailSection>
             )}
@@ -1075,11 +1095,11 @@ const DetailSection = ({ title, children }: { title: string; children: React.Rea
   </div>
 );
 
-const DetailRow = ({ label, value }: { label: string; value?: string | null }) =>
+const DetailRow = ({ label, value, phone }: { label: string; value?: string | null; phone?: boolean }) =>
   value ? (
     <div className="flex justify-between gap-2 border-b border-gray-100 pb-1 dark:border-slate-800">
       <span className="text-gray-500 dark:text-slate-400">{label}</span>
-      <span className="font-medium text-gray-800 dark:text-slate-200">{value}</span>
+      <span className="min-w-0 text-right font-medium text-gray-800 dark:text-slate-200">{phone ? <PhoneWithActions phone={value} alignEnd /> : value}</span>
     </div>
   ) : null;
 

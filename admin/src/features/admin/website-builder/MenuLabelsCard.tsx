@@ -145,7 +145,7 @@ export default function MenuLabelsCard({
           {keys.map((key) => {
             const custom = draft[key] ?? "";
             return (
-              <li key={key} className="grid gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center sm:gap-3">
+              <li key={key} className="grid grid-cols-1 gap-2 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_auto] sm:items-center sm:gap-3">
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-gray-900 dark:text-slate-100">{t.labels[key]}</p>
                   {t.notes[key] && <p className="text-xs text-gray-500 dark:text-slate-400">{t.notes[key]}</p>}

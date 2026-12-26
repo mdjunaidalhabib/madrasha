@@ -3,6 +3,7 @@ import { FaEdit } from "react-icons/fa";
 import { filterByScript, ScriptLang } from "@madrasha/shared-ui/src/components/ui/ScriptInput";
 import { filterToDigits } from "@madrasha/shared-ui/src/components/ui/NumericInput";
 import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
+import PhoneActions from "../common/PhoneActions";
 import { uiText } from "@madrasha/shared-ui/src/components/ui/ui.text";
 
 const SCRIPT_HINT_KEYS = {
@@ -25,6 +26,8 @@ interface Props {
   options?: { label: string; value: string }[];
   scriptLang?: ScriptLang;
   numeric?: boolean;
+  /** Shows copy / call / WhatsApp buttons in view mode. */
+  phone?: boolean;
 
   error?: string;
 }
@@ -41,6 +44,7 @@ const Field: React.FC<Props> = ({
   options,
   scriptLang,
   numeric,
+  phone,
   error,
 }) => {
   const ut = useText(uiText);
@@ -84,6 +88,11 @@ const Field: React.FC<Props> = ({
             </option>
           ))}
         </select>
+      ) : phone && !isEditMode ? (
+        <div className="flex min-h-[42px] flex-wrap items-center gap-x-1 rounded-lg border bg-gray-100 px-3 py-1 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100">
+          <span className="min-w-0 truncate">{value || ""}</span>
+          <PhoneActions phone={value} />
+        </div>
       ) : (
         <input
           type={type}

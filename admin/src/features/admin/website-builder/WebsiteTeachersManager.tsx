@@ -287,7 +287,7 @@ export default function WebsiteTeachersManager({
             </button>
           </div>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {teachers.map((item, index) => {
               const hidden = item.is_published === 0;
               const dragging = dragId === item.id;

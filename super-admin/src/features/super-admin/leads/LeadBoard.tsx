@@ -2,6 +2,7 @@ import { useState, type DragEvent } from "react";
 import { CalendarClock, GripVertical } from "lucide-react";
 import { type Lead, type LeadBoardData, type LeadStatus, activeLeadStatuses, formatNumber, isFollowUpOverdue, leadStatuses, pick, relativeTime, stageOptions, statusAccent, statusLabels } from "./lead.types";
 import { ContactButtons } from "./LeadTable";
+import CopyPhoneButton from "./CopyPhoneButton";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
 
 const DRAG_TYPE = "application/x-lead-id";
@@ -33,7 +34,7 @@ function LeadCard({ lead, bn, now, onOpen, onMove, onContact, dragging, setDragg
       {lead.assignedTo && <span title={lead.assignedTo.name}><Avatar name={lead.assignedTo.name} /></span>}
     </div>
     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-      <span className="text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300">{lead.phone}</span>
+      <span className="inline-flex items-center text-[11px] font-medium tabular-nums text-slate-600 dark:text-slate-300">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} size={12} /></span>
       <ContactButtons lead={lead} bn={bn} onContact={onContact} size="sm" />
       <AgeChip date={lead.createdAt} bn={bn} now={now} />
     </div>

@@ -99,7 +99,7 @@ export default function WebsiteSocialLinksEditor({ values, onSave }: {
         <Link2 className="mx-auto mb-2 text-slate-400" size={24} />
         <p className="text-sm text-slate-500 dark:text-slate-400">{tx("প্রতিষ্ঠানের সোশ্যাল লিংক যোগ করুন", "Add your institution’s social links")}</p>
         <button type="button" onClick={startEdit} className="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-blue-600 dark:text-blue-400"><Plus size={15} />{tx("লিংক যোগ করুন", "Add a link")}</button>
-      </div> : <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+      </div> : <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
         {values.map((link, index) => {
           const href = normalizeWebsiteSocialUrl(link.url, link.platform);
           return <div key={`${index}-${link.url}`} className="group flex min-w-0 items-center gap-3 rounded-xl border border-slate-100 p-3 transition hover:border-blue-200 hover:bg-blue-50/30 dark:border-slate-800 dark:hover:border-slate-600 dark:hover:bg-slate-800/40">
@@ -138,7 +138,7 @@ export default function WebsiteSocialLinksEditor({ values, onSave }: {
                 <button type="button" onClick={() => { setDraft((previous) => previous.filter((row) => row._k !== link._k)); toggleRow(link._k, false); setError(""); }} className={`${iconButton} hover:!bg-red-50 hover:!text-red-600 dark:hover:!bg-red-950/40`} aria-label={`${c.delete} ${index + 1}`}><Trash2 size={15} /></button>
               </div>
             </div>
-            {open && <div className="mt-2.5 grid min-w-0 gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800 sm:grid-cols-[170px_minmax(0,1fr)_minmax(0,2fr)]">
+            {open && <div className="mt-2.5 grid min-w-0 grid-cols-1 gap-2 border-t border-slate-100 pt-2.5 dark:border-slate-800 sm:grid-cols-[170px_minmax(0,1fr)_minmax(0,2fr)]">
               <select aria-label={tx("প্ল্যাটফর্ম", "Platform")} value={link.platform} onChange={(event) => patch(index, { platform: event.target.value as WebsiteSocialPlatform })} className="h-10 min-w-0 rounded-lg border border-gray-200 bg-white px-2 text-sm text-gray-900 outline-none focus:border-blue-400 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">{platforms.map(([key, item]) => <option key={key} value={key}>{item.label}</option>)}</select>
               <input className={fieldClass} value={link.label || ""} maxLength={80} aria-label={tx("নাম (ঐচ্ছিক)", "Name (optional)")} placeholder={tx("নাম (ঐচ্ছিক)", "Name (optional)")} onChange={(event) => patch(index, { label: event.target.value })} />
               <input className={fieldClass} autoFocus={!link.url} dir="ltr" type={link.platform === "whatsapp" ? "text" : "url"} value={link.url} maxLength={500} aria-label={`${platform.label} ${tx("লিংক", "link")}`} placeholder={platform.placeholder} onChange={(event) => patch(index, { url: event.target.value })} />

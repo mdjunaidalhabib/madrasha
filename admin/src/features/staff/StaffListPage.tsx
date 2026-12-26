@@ -13,6 +13,8 @@ import { searchPeople } from "../../utils/personSearch";
 import { UserRound } from "lucide-react";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 import SearchInput from "../../components/common/SearchInput";
 
 type StaffColumnKey =
@@ -215,7 +217,7 @@ const StaffListPage = () => {
   const orderedVisibleColumns = columnOrder.filter((key) => visibleColumns.has(key));
   const tableColumnWidth = (key: StaffColumnKey) => {
     if (key === "registration") return "w-24 min-w-24 whitespace-nowrap";
-    if (key === "phone" || key === "parentPhone") return "w-44 min-w-40 whitespace-nowrap";
+    if (key === "phone" || key === "parentPhone") return "w-52 min-w-48 whitespace-nowrap";
     if (key === "gender") return "w-20 min-w-20 whitespace-nowrap";
     if (key === "designation" || key === "department") return "min-w-32";
     if (key === "addressDivision" || key === "qualification") return "min-w-36";
@@ -350,15 +352,6 @@ const StaffListPage = () => {
           </div>
         </div>
 
-        {selectedStaff.length > 0 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900/50 dark:bg-red-950/20">
-            <p className="text-sm font-medium text-red-700 dark:text-red-400">{t.selectedCount(localizeDigits(selectedStaff.length, lang))}</p>
-            <button type="button" onClick={handleBulkTrash} disabled={bulkTrashBusy} className="h-9 rounded-md bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60">
-              {bulkTrashBusy ? t.moveToTrash : t.bulkTrashStaffButton(localizeDigits(selectedStaff.length, lang))}
-            </button>
-          </div>
-        )}
-
         {error && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
             {error}
@@ -374,22 +367,28 @@ const StaffListPage = () => {
                 {filteredStaff.length === 0 ? (
                   <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-sm text-gray-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">{t.noStaffFound}</div>
                 ) : filteredStaff.map((s) => (
-                  <article key={s.id} className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-                    <div className="mb-3 flex items-start gap-2 border-b border-gray-100 pb-3 dark:border-slate-800">
-                      <input type="checkbox" checked={selectedIds.has(String(s.id))} onChange={() => toggleSelectOne(s.id)} aria-label={`${s.name_bn || s.name || t.none} নির্বাচন`} className="mt-1 h-4 w-4 rounded border-gray-300" />
-                      {s.image ? <img src={s.image} alt={s.name_bn || s.name || t.none} className="h-11 w-11 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700" loading="lazy" /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><UserRound size={21} strokeWidth={1.6} aria-hidden="true" /></div>}
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-gray-800 dark:text-slate-100">{s.name_bn || s.name || t.none}</p>
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{t.fields.registration_no}: {columnValueGetters.registration(s)}</p>
+                  <article key={s.id} className="flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+                    <div className="mb-1 flex items-start gap-3 max-[359px]:gap-2 border-b border-gray-100 pb-3 dark:border-slate-800">
+                      {s.image ? <img src={s.image} alt={s.name_bn || s.name || t.none} className="h-12 w-12 max-[359px]:h-10 max-[359px]:w-10 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700" loading="lazy" /> : <div className="flex h-12 w-12 max-[359px]:h-10 max-[359px]:w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300"><UserRound size={23} strokeWidth={1.6} aria-hidden="true" /></div>}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-base font-semibold text-gray-800 dark:text-slate-100">{s.name_bn || s.name || t.none}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap max-[359px]:gap-x-1">
+                          <span className="text-xs text-gray-500 dark:text-slate-400">{t.registrationShort} {columnValueGetters.registration(s)}</span>
+                        </div>
                       </div>
                     </div>
-                    <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                      <div><dt className="text-xs text-gray-400 dark:text-slate-500">{t.fields.designation}</dt><dd className="text-gray-700 dark:text-slate-300">{columnValueGetters.designation(s)}</dd></div>
-                      <div><dt className="text-xs text-gray-400 dark:text-slate-500">{t.fields.mobile}</dt><dd className="text-gray-700 dark:text-slate-300">{s.phone ? <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-300">{s.phone}</a> : t.none}</dd></div>
-                      <div><dt className="text-xs text-gray-400 dark:text-slate-500">{t.fields.department}</dt><dd className="text-gray-700 dark:text-slate-300">{columnValueGetters.department(s)}</dd></div>
-                      <div><dt className="text-xs text-gray-400 dark:text-slate-500">{t.fields.division}</dt><dd className="text-gray-700 dark:text-slate-300">{columnValueGetters.addressDivision(s)}</dd></div>
-                    </dl>
-                    <button type="button" onClick={() => navigate(`/teacher_staff/staff/${s.id}`)} className="mt-4 w-full rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700">{c.view}</button>
+                    <CardInfoList>
+                      <CardInfoRow label={t.fields.designation}>{columnValueGetters.designation(s)}</CardInfoRow>
+                      <CardInfoRow label={t.fields.mobile}>{s.phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={s.phone} alignEnd /></span> : t.none}</CardInfoRow>
+                      <CardInfoRow label={t.fields.department}>{columnValueGetters.department(s)}</CardInfoRow>
+                      <CardInfoRow label={t.fields.division}>{columnValueGetters.addressDivision(s)}</CardInfoRow>
+                    </CardInfoList>
+                    <div className="mt-auto flex items-center gap-2 pt-3">
+                      <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
+                        <input type="checkbox" checked={selectedIds.has(String(s.id))} onChange={() => toggleSelectOne(s.id)} aria-label={`${s.name_bn || s.name || t.none} নির্বাচন`} className="h-4 w-4 rounded border-gray-300 dark:border-slate-600" />
+                      </label>
+                      <button type="button" onClick={() => navigate(`/teacher_staff/staff/${s.id}`)} className="flex-1 rounded-md bg-blue-600 px-3 py-2 text-sm font-medium text-white transition hover:bg-blue-700">{c.view}</button>
+                    </div>
                   </article>
                 ))}
               </div>
@@ -437,7 +436,7 @@ const StaffListPage = () => {
 
                         {orderedVisibleColumns.map((key) => (
                           <td key={key} className={`border px-2 py-1 dark:border-slate-700 ${tableColumnWidth(key)}`}>
-                            {key === "phone" && s.phone ? <a href={`tel:${s.phone.replace(/[^\d+]/g, "")}`} className="font-medium text-blue-700 underline underline-offset-2 dark:text-blue-300">{columnValueGetters[key](s)}</a> : columnValueGetters[key](s)}
+                            {key === "phone" && s.phone ? <PhoneWithActions phone={s.phone} /> : key === "parentPhone" && s.parent_phone ? <PhoneWithActions phone={s.parent_phone} /> : columnValueGetters[key](s)}
                           </td>
                         ))}
 
@@ -459,6 +458,16 @@ const StaffListPage = () => {
             </>
           )}
         </div>
+
+        {/* Selection bar: sticks to the bottom of the screen while the list scrolls */}
+        {selectedStaff.length > 0 && (
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mt-2 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 py-1 pl-3 pr-1 shadow-lg dark:border-red-900/50 dark:bg-slate-900">
+            <p className="min-w-0 text-sm font-medium text-red-700 dark:text-red-400">{t.selectedCount(localizeDigits(selectedStaff.length, lang))}</p>
+            <button type="button" onClick={handleBulkTrash} disabled={bulkTrashBusy} className="h-8 shrink-0 whitespace-nowrap rounded-md bg-red-600 px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60">
+              {t.moveToTrash}
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

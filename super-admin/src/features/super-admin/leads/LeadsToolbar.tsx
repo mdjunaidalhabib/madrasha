@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Search, Flame, CalendarClock, X, LayoutList, Columns3 } from "lucide-react";
+import { Search, Flame, CalendarClock, X, LayoutList, Columns3, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { type LeadStatus, type PersonRef, districtOptions, leadSources, leadStatuses, pick, sourceLabels, stageOptions, statusLabels } from "./lead.types";
 import { type LeadFilters, type LeadSort } from "./useLeads";
 import { field } from "./LeadModal";
@@ -29,6 +29,9 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
 
   const board = filters.view === "board";
   const active = !!(filters.search || filters.assigned || filters.source || filters.district || filters.hot || (!board && (filters.status || filters.due || filters.sort !== "newest")));
+  // Dropdown filters in use (phone: they fold behind the "ফিল্টার" button).
+  const selectCount = [filters.assigned, filters.source, filters.district, !board && filters.status, !board && filters.sort !== "newest"].filter(Boolean).length;
+  const [open, setOpen] = useState(false);
 
   return <div className="space-y-3 p-4 sm:p-5">
     <div className="flex flex-col gap-3 lg:flex-row">
@@ -37,12 +40,17 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
         <input type="search" aria-label={say("লিড খুঁজুন", "Search leads")} placeholder={say("নাম, নম্বর, প্রতিষ্ঠান বা ক্যাম্পেইন খুঁজুন…", "Search name, phone, institution or campaign…")} value={draft} onChange={(e) => setDraft(e.target.value)} className={`${field} pl-9`} />
       </form>
       <div className="flex flex-wrap gap-2">
+        <button type="button" aria-expanded={open} aria-controls="lead-filter-selects" onClick={() => setOpen((v) => !v)} className={`${toggle(open || selectCount > 0)} md:hidden`}>
+          <SlidersHorizontal size={15} />{say("ফিল্টার", "Filters")}
+          {selectCount > 0 && <span className="rounded-full bg-indigo-600 px-1.5 text-[11px] leading-5 text-white">{selectCount.toLocaleString(bn ? "bn-BD" : "en-GB")}</span>}
+          <ChevronDown size={15} className={`transition ${open ? "rotate-180" : ""}`} />
+        </button>
         <button type="button" aria-pressed={filters.hot} onClick={() => update({ hot: !filters.hot })} className={toggle(filters.hot)}><Flame size={15} className={filters.hot ? "text-orange-500" : ""} />{say("হট লিড", "Hot")}</button>
         {!board && <button type="button" aria-pressed={filters.due} onClick={() => update({ due: !filters.due, status: null })} className={toggle(filters.due)}><CalendarClock size={15} />{say("ফলোআপ বাকি", "Follow-up due")}</button>}
         {active && <button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 hover:text-rose-600"><X size={15} />{say("ফিল্টার মুছুন", "Clear")}</button>}
       </div>
     </div>
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+    <div id="lead-filter-selects" className={`${open ? "grid" : "hidden"} grid-cols-2 gap-2 md:grid md:grid-cols-3 xl:grid-cols-5`}>
       {!board && <select aria-label={say("ধাপ ফিল্টার", "Filter by stage")} value={filters.status} onChange={(e) => update({ status: e.target.value, due: null })} className={field}>
         <option value="">{say("সব ধাপ", "All stages")}</option>
         {stageOptions((leadStatuses as readonly string[]).includes(filters.status) ? filters.status as LeadStatus : "NEW").map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}

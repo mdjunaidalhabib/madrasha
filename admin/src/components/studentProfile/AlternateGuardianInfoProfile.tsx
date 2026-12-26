@@ -74,6 +74,7 @@ const AlternateGuardianInfoProfile = ({
         <Field
           label={t.mobileNo}
           name="alt_guardian_phone"
+          phone
           value={student.alt_guardian_phone}
           onChange={handleChange}
           editableField={editableField}

@@ -23,7 +23,7 @@ export function WebsiteSettingsContentSkeleton({ tab = "general" }: { tab?: stri
       </div>}
       <div className={cardClass}>
         <div className="mb-4 flex items-start justify-between gap-3"><div className="flex-1 space-y-2"><Placeholder className="h-5 w-44 max-w-full" /><Placeholder className="h-3 w-3/4" /></div><Placeholder className="h-6 w-11 shrink-0 rounded-full" /></div>
-        {tab === "general" ? <div className="grid gap-3 md:grid-cols-2">
+        {tab === "general" ? <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {Array.from({ length: 12 }, (_, index) => <div key={index} className="flex min-h-[78px] items-center justify-between gap-4 rounded-xl border border-gray-200 p-4 dark:border-slate-700"><div className="flex-1 space-y-2"><Placeholder className={`h-4 ${index % 2 ? "w-2/3" : "w-3/4"}`} /><Placeholder className="h-3 w-full" /></div><Placeholder className="h-6 w-11 shrink-0 rounded-full" /></div>)}
         </div> : <div className="space-y-2">
           {Array.from({ length: 3 }, (_, index) => <div key={index} className="space-y-2 rounded-xl border border-gray-100 px-4 py-3 dark:border-slate-800"><Placeholder className="h-3 w-28" /><Placeholder className={`h-4 ${index ? "w-full" : "w-2/3"}`} />{index > 0 && <Placeholder className="h-4 w-3/4" />}</div>)}

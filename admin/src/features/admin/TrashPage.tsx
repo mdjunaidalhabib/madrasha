@@ -10,6 +10,8 @@ import { commonText, formatDate as formatLangDate, localizeDigits, useLang, useT
 import { trashText } from "./trash.text";
 import { useAuthStore } from "../../store/authStore";
 import { hasPermission } from "../../utils/permissions";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 
 type TrashText = typeof trashText.bn;
 
@@ -481,34 +483,38 @@ export default function TrashPage() {
   const allVisibleSelected = itemKeys.length > 0 && itemKeys.every((k) => selected.has(k));
   const totalCount = TABS.reduce((sum, tab) => sum + rowsByTab[tab].length, 0);
 
-  // One-line summary of a row's extra fields (mobile cards + the "all" view).
-  const detailText = (tab: TabKey, row: TrashRow): string => {
+  // A row's extra fields: one line each on the mobile cards, joined in the "all" table.
+  const detailFields = (tab: TabKey, row: TrashRow): { label: string; value: string; phone?: boolean }[] => {
+    const text = (value: string | number | null | undefined) => (value == null || value === "" ? t.none : String(value));
+    const phoneField = (value?: string | null) => ({ label: t.phone, value: text(value), phone: Boolean(value) });
     switch (tab) {
       case "students": {
         const r = row as TrashStudentRow;
-        return `${t.roll}: ${r.roll ?? t.none} | ${t.class}: ${r.current_class || t.none}`;
+        return [{ label: t.roll, value: text(r.roll) }, { label: t.class, value: text(r.current_class) }];
       }
       case "teachers":
       case "staff": {
         const r = row as TrashTeacherRow;
-        return `${t.regNo}: ${r.registration_no ?? t.none} | ${t.phone}: ${r.phone || t.none}`;
+        return [{ label: t.regNo, value: text(r.registration_no) }, phoneField(r.phone)];
       }
       case "exams":
-        return `${t.year}: ${(row as TrashExamRow).year || t.none}`;
+        return [{ label: t.year, value: text((row as TrashExamRow).year) }];
       case "classes":
-        return `${t.division}: ${(row as TrashClassRow).division_name_bn || t.none}`;
+        return [{ label: t.division, value: text((row as TrashClassRow).division_name_bn) }];
       case "results": {
         const r = row as TrashResultRow;
-        return `${t.year}: ${r.exam_year || t.none} | ${t.state}: ${r.status || t.none}`;
+        return [{ label: t.year, value: text(r.exam_year) }, { label: t.state, value: text(r.status) }];
       }
       case "donor-members": {
         const r = row as TrashDonorMemberRow;
-        return `${t.memberNo}: ${r.memberNo != null ? localizeDigits(r.memberNo, lang) : t.none} | ${t.phone}: ${r.phone || t.none}`;
+        return [{ label: t.memberNo, value: r.memberNo != null ? localizeDigits(r.memberNo, lang) : t.none }, phoneField(r.phone)];
       }
       default:
-        return "";
+        return [];
     }
   };
+  const detailText = (tab: TabKey, row: TrashRow) =>
+    detailFields(tab, row).map((field) => `${field.label}: ${field.value}`).join(" | ");
 
   const typeBadge = (tab: TabKey) => (
     <span className="inline-block whitespace-nowrap rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300">
@@ -558,32 +564,6 @@ export default function TrashPage() {
           })}
         </div>
 
-        {selectedItems.length > 0 && (
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 dark:border-blue-900 dark:bg-blue-950/30">
-            <span className="text-sm font-medium text-blue-800 dark:text-blue-300">
-              {t.selectedCount(n(selectedItems.length))}
-            </span>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => handleBulkRestore(selectedItems)}
-                className="h-8 rounded-md bg-green-600 px-3 text-xs font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
-              >
-                {t.restoreSelected}
-              </button>
-              <button
-                type="button"
-                disabled={bulkBusy}
-                onClick={() => handleBulkDelete(selectedItems)}
-                className="h-8 rounded-md bg-red-600 px-3 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-              >
-                {t.deleteSelected}
-              </button>
-            </div>
-          </div>
-        )}
-
         <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
           {loading ? (
             <SkeletonTable rows={5} columns={4} />
@@ -604,32 +584,40 @@ export default function TrashPage() {
                 </label>
                 {items.map(({ tab, row }) => {
                   const key = itemKey(tab, row.id);
-                  const detail = detailText(tab, row);
                   return (
-                    <div key={key} className="rounded-lg border border-gray-200 p-3 shadow-sm dark:border-slate-700">
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="flex items-center gap-2">
+                    <div key={key} className="flex flex-col rounded-xl border border-gray-200 p-3 shadow-sm dark:border-slate-700">
+                      <div className="mb-1 border-b border-gray-100 pb-3 dark:border-slate-800">
+                        <p className="break-words text-base font-semibold text-gray-800 dark:text-slate-100">{getRowName(tab, row) || t.none}</p>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                          {isAll && typeBadge(tab)}
+                          {daysBadge(row.days_remaining, t, lang)}
+                        </div>
+                      </div>
+
+                      <CardInfoList>
+                        {detailFields(tab, row).map((field) => (
+                          <CardInfoRow key={field.label} label={field.label}>
+                            {field.phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={field.value} alignEnd /></span> : field.value}
+                          </CardInfoRow>
+                        ))}
+                        <CardInfoRow label={t.deletedAt}>{formatDate(row.deleted_at, lang)}</CardInfoRow>
+                      </CardInfoList>
+
+                      <div className="mt-auto flex flex-wrap items-center gap-2 pt-3">
+                        <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
                           <input
                             type="checkbox"
                             checked={selected.has(key)}
                             onChange={() => toggleSelect(key)}
-                            className="h-4 w-4 rounded border-gray-300"
+                            aria-label={`${getRowName(tab, row) || t.none} নির্বাচন`}
+                            className="h-4 w-4 rounded border-gray-300 dark:border-slate-600"
                           />
-                          <span className="font-semibold text-gray-800 dark:text-slate-100">{getRowName(tab, row)}</span>
                         </label>
-                        {daysBadge(row.days_remaining, t, lang)}
-                      </div>
-                      {isAll && <div className="mt-1.5">{typeBadge(tab)}</div>}
-                      {detail && <div className="mt-1 text-xs text-gray-500 dark:text-slate-400">{detail}</div>}
-                      <div className="mt-1 text-xs text-gray-400 dark:text-slate-500">
-                        {t.deletedAt}: {formatDate(row.deleted_at, lang)}
-                      </div>
-                      <div className="mt-3 flex gap-2">
                         <button
                           type="button"
                           disabled={busyId === key || bulkBusy}
                           onClick={() => handleRestore(tab, row)}
-                          className="h-9 flex-1 rounded-md bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+                          className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-green-600 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
                         >
                           {t.restore}
                         </button>
@@ -637,9 +625,9 @@ export default function TrashPage() {
                           type="button"
                           disabled={busyId === key || bulkBusy}
                           onClick={() => handlePermanentDelete(tab, row)}
-                          className="h-9 flex-1 rounded-md bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+                          className="h-9 flex-1 whitespace-nowrap rounded-md px-1 bg-red-600 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
                         >
-                          {t.permanentDelete}
+                          {c.delete}
                         </button>
                       </div>
                     </div>
@@ -793,6 +781,33 @@ export default function TrashPage() {
             </>
           )}
         </div>
+
+        {/* Selection bar: sticks to the bottom of the screen while the list scrolls */}
+        {selectedItems.length > 0 && (
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mt-2 flex items-center justify-between gap-2 rounded-lg border border-blue-200 bg-blue-50 py-1 pl-3 pr-1 shadow-lg dark:border-blue-900 dark:bg-slate-900">
+            <span className="min-w-0 text-sm font-medium text-blue-800 dark:text-blue-300">
+              {t.selectedCount(n(selectedItems.length))}
+            </span>
+            <div className="flex shrink-0 gap-1.5">
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkRestore(selectedItems)}
+                className="h-8 rounded-md bg-green-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-green-700 disabled:opacity-60"
+              >
+                {t.restore}
+              </button>
+              <button
+                type="button"
+                disabled={bulkBusy}
+                onClick={() => handleBulkDelete(selectedItems)}
+                className="h-8 rounded-md bg-red-600 whitespace-nowrap px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+              >
+                {c.delete}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

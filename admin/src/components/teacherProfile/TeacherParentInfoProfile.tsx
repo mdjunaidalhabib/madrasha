@@ -111,6 +111,7 @@ const TeacherParentInfoProfile = ({
         <Field
           label={t.fields.mobile}
           name="parent_phone"
+          phone
           value={data.parent_phone}
           onChange={handleChange}
           numeric

@@ -23,6 +23,8 @@ import {
 import { type Session } from "../../services/sessionApi";
 import { useColumnVisibility } from "../../hooks/useColumnVisibility";
 import { UserRound } from "lucide-react";
+import { CardInfoList, CardInfoRow } from "../../components/common/CardInfoList";
+import { PhoneWithActions } from "../../components/common/PhoneActions";
 import SearchInput from "../../components/common/SearchInput";
 import { pickSessionForDivision } from "@madrasha/shared-ui/src/utils/sessionScope";
 
@@ -207,6 +209,14 @@ type Student = {
   admission_status?: string | null;
   admission_type?: string | null;
   session_id?: number | string | null;
+};
+
+/** Columns that hold a phone number (shown with copy / call / WhatsApp icons). */
+const PHONE_FIELDS: Partial<Record<StudentColumnKey, "guardian_phone" | "guardian_phone_2" | "alt_guardian_phone" | "reference_phone">> = {
+  phone: "guardian_phone",
+  guardianPhone2: "guardian_phone_2",
+  altGuardianPhone: "alt_guardian_phone",
+  referencePhone: "reference_phone",
 };
 
 const StudentListPage = () => {
@@ -476,7 +486,7 @@ const StudentListPage = () => {
     if (key === "roll") return "w-14 min-w-14 whitespace-nowrap";
     if (key === "registration" || key === "previousResult") return "w-24 min-w-24 whitespace-nowrap";
     if (key === "fatherName") return "w-52 min-w-48";
-    if (key === "phone") return "w-40 min-w-36 whitespace-nowrap";
+    if (PHONE_FIELDS[key]) return "w-52 min-w-48 whitespace-nowrap";
     return "";
   };
 
@@ -773,22 +783,6 @@ const StudentListPage = () => {
           </div>
         </div>
 
-        {selectedIds.size > 0 && (
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-red-200 bg-red-50 p-3 dark:border-red-900/50 dark:bg-red-950/20">
-            <p className="text-sm font-medium text-red-700 dark:text-red-400">
-              {t.selectedN(toBanglaDigits(selectedIds.size))}
-            </p>
-            <button
-              type="button"
-              onClick={handleBulkDelete}
-              disabled={bulkBusy}
-              className="h-9 rounded-md bg-red-600 px-4 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
-            >
-              {bulkBusy ? t.sending : t.sendToTrash}
-            </button>
-          </div>
-        )}
-
         {error && (
           <div className="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900/50 dark:bg-red-950/20 dark:text-red-400">
             {error}
@@ -809,74 +803,51 @@ const StudentListPage = () => {
               {paginatedStudents.map((student) => (
                 <div
                   key={student.id}
-                  className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+                  className="flex flex-col rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-slate-700 dark:bg-slate-900"
                 >
-                  <div className="mb-3 flex items-start justify-between gap-2 border-b border-gray-100 pb-3 dark:border-slate-800">
-                    <div className="flex items-start gap-2">
-                      <input
-                        type="checkbox"
-                        checked={selectedIds.has(String(student.id))}
-                        onChange={() => toggleSelectOne(student.id)}
-                        className="mt-1 h-4 w-4 rounded border-gray-300 dark:border-slate-600"
-                      />
-                      <div className="flex min-w-0 items-start gap-3">
-                        {student.image ? (
-                          <img
-                            src={student.image}
-                            alt={student.name_bn || student.name || t.none}
-                            className="h-12 w-12 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700"
-                            loading="lazy"
-                          />
-                        ) : (
-                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
-                            <UserRound size={23} strokeWidth={1.6} aria-hidden="true" />
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                        <p className="text-base font-semibold text-gray-800 dark:text-slate-100">
+                  <div className="mb-1 border-b border-gray-100 pb-3 dark:border-slate-800">
+                    <div className="flex items-start gap-3 max-[359px]:gap-2">
+                      {student.image ? (
+                        <img
+                          src={student.image}
+                          alt={student.name_bn || student.name || t.none}
+                          className="h-12 w-12 max-[359px]:h-10 max-[359px]:w-10 shrink-0 rounded-full border border-gray-200 object-cover dark:border-slate-700"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-12 w-12 max-[359px]:h-10 max-[359px]:w-10 shrink-0 items-center justify-center rounded-full bg-blue-50 text-blue-700 dark:bg-blue-950/40 dark:text-blue-300">
+                          <UserRound size={23} strokeWidth={1.6} aria-hidden="true" />
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="break-words text-base font-semibold text-gray-800 dark:text-slate-100">
                           {student.name_bn || student.name || t.none}
                         </p>
-                        <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
-                          {t.registrationLabel} {student.registration_no || t.none}
-                        </p>
-                        <div className="mt-1">{statusBadge(student.is_active)}</div>
+                        <div className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-1 whitespace-nowrap max-[359px]:gap-x-1">
+                          <span className="text-xs text-gray-500 dark:text-slate-400">
+                            {t.registrationShort} {student.registration_no || t.none}
+                          </span>
+                          <span className="rounded-full bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
+                            {t.roll(String(student.roll || t.none))}
+                          </span>
+                          {statusBadge(student.is_active)}
                         </div>
                       </div>
                     </div>
-                    <span className="shrink-0 rounded-full bg-blue-50 px-2.5 py-1 text-xs font-medium text-blue-700 dark:bg-blue-950/40 dark:text-blue-400">
-                      {t.roll(String(student.roll || t.none))}
-                    </span>
                   </div>
 
-                  <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-sm">
-                    <div>
-                      <dt className="text-xs text-gray-400 dark:text-slate-500">{t.columns.fatherName}</dt>
-                      <dd className="text-gray-700 dark:text-slate-300">{student.father_name || t.none}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-gray-400 dark:text-slate-500">{t.columns.phone}</dt>
-                      <dd className="text-gray-700 dark:text-slate-300">{student.guardian_phone || t.none}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-gray-400 dark:text-slate-500">{t.columns.academicYear}</dt>
-                      <dd className="text-gray-700 dark:text-slate-300">{student.academic_year || t.none}</dd>
-                    </div>
-                    <div>
-                      <dt className="text-xs text-gray-400 dark:text-slate-500">{t.columns.division}</dt>
-                      <dd className="text-gray-700 dark:text-slate-300">{getDivisionName(student.division_id)}</dd>
-                    </div>
-                    <div className="col-span-2">
-                      <dt className="text-xs text-gray-400 dark:text-slate-500">{t.columns.currentClass}</dt>
-                      <dd className="text-gray-700 dark:text-slate-300">
-                        {getClassName(
-                          student.class_id,
-                          student.current_class || student.class_name || student.class,
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
+                  <CardInfoList>
+                    <CardInfoRow label={t.columns.fatherName}>{student.father_name || t.none}</CardInfoRow>
+                    <CardInfoRow label={t.columns.phone}>{student.guardian_phone ? <span className="-mr-1.5 flex justify-end"><PhoneWithActions phone={student.guardian_phone} alignEnd /></span> : t.none}</CardInfoRow>
+                    <CardInfoRow label={t.columns.academicYear}>{student.academic_year || t.none}</CardInfoRow>
+                    <CardInfoRow label={t.columns.division}>{getDivisionName(student.division_id)}</CardInfoRow>
+                    <CardInfoRow label={t.columns.currentClass}>{getClassName(student.class_id, student.current_class || student.class_name || student.class)}</CardInfoRow>
+                  </CardInfoList>
 
-                  <div className="mt-4 flex gap-2">
+                  <div className="mt-auto flex items-center gap-2 pt-3">
+                    <label className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-md border border-gray-200 dark:border-slate-700">
+                      <input type="checkbox" checked={selectedIds.has(String(student.id))} onChange={() => toggleSelectOne(student.id)} aria-label={`${student.name_bn || student.name || t.none} নির্বাচন`} className="h-4 w-4 rounded border-gray-300 dark:border-slate-600" />
+                    </label>
                     <button
                       type="button"
                       onClick={() => navigate(studentPath(student))}
@@ -946,18 +917,15 @@ const StudentListPage = () => {
                           {student.name_bn || student.name || t.none}
                         </td>
 
-                        {orderedVisibleColumns.map((key) => (
+                        {orderedVisibleColumns.map((key) => {
+                          const phoneField = PHONE_FIELDS[key];
+                          const phoneValue = phoneField ? student[phoneField] : null;
+                          return (
                           <td key={key} className={`border px-2 py-1 dark:border-slate-700 ${tableColumnWidth(key)}`}>
-                            {key === "status" ? statusBadge(student.is_active) : key === "phone" && student.guardian_phone ? (
-                              <a
-                                href={`tel:${student.guardian_phone.replace(/[^\d+]/g, "")}`}
-                                className="font-medium text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900 dark:text-blue-300 dark:decoration-blue-700 dark:hover:text-blue-200"
-                              >
-                                {columnValueGetters[key](student)}
-                              </a>
-                            ) : columnValueGetters[key](student)}
+                            {key === "status" ? statusBadge(student.is_active) : phoneValue ? <PhoneWithActions phone={phoneValue} /> : columnValueGetters[key](student)}
                           </td>
-                        ))}
+                          );
+                        })}
 
                         <td className="border px-2 py-1 dark:border-slate-700">
                           <div className="flex justify-center gap-1.5">
@@ -1023,6 +991,23 @@ const StudentListPage = () => {
               </div>
             </div>
           </>
+        )}
+
+        {/* Selection bar: sticks to the bottom of the screen while the list scrolls */}
+        {selectedIds.size > 0 && (
+          <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-20 mt-2 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 py-1 pl-3 pr-1 shadow-lg dark:border-red-900/50 dark:bg-slate-900">
+            <p className="min-w-0 text-sm font-medium text-red-700 dark:text-red-400">
+              {t.selectedN(toBanglaDigits(selectedIds.size))}
+            </p>
+            <button
+              type="button"
+              onClick={handleBulkDelete}
+              disabled={bulkBusy}
+              className="h-8 shrink-0 whitespace-nowrap rounded-md bg-red-600 px-3 text-sm font-medium text-white transition hover:bg-red-700 disabled:opacity-60"
+            >
+              {bulkBusy ? t.sending : t.sendToTrash}
+            </button>
+          </div>
         )}
       </div>
 

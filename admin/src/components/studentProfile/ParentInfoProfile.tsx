@@ -122,6 +122,7 @@ const ParentInfoProfile = ({
         <Field
           label={t.guardianMobile}
           name="guardian_phone"
+          phone
           value={student.guardian_phone}
           onChange={handleChange}
           editableField={editableField}
@@ -132,6 +133,7 @@ const ParentInfoProfile = ({
         <Field
           label={t.guardianAltMobile}
           name="guardian_phone_2"
+          phone
           value={student.guardian_phone_2}
           onChange={handleChange}
           editableField={editableField}

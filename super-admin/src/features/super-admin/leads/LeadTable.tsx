@@ -1,8 +1,10 @@
 import { Link } from "react-router-dom";
 import { Phone, Mail, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock, MessageCircle, ArrowRight, MapPin } from "lucide-react";
-import { type Lead, type LeadStatus, districtLabel, formatNumber, isFollowUpOverdue, leadDate, leadSourceText, nextStage, pick, relativeTime, stageOptions, statusColors, statusLabels } from "./lead.types";
+import { type Lead, type LeadStatus, districtLabel, formatNumber, isFollowUpOverdue, leadDate, leadSourceText, nextStage, pick, relativeTime, stageOptions, statusAccent, statusColors, statusLabels } from "./lead.types";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
 import { PAGE_SIZE } from "./useLeads";
+import { whatsappChatUrl } from "./leadTemplates";
+import CopyPhoneButton from "./CopyPhoneButton";
 
 export function TableSkeleton() {
   return <div role="status" aria-label="Loading" className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -31,13 +33,13 @@ export function EmptyState({ bn, filtered, onAdd }: { bn: boolean; filtered: boo
   </div>;
 }
 
-/** Tel + WhatsApp buttons. Call is logged on click; WhatsApp opens the message composer (logged on send). */
+/** Tel + WhatsApp (plain chat, no prefilled text) buttons; each click is logged (a NEW lead becomes CONTACTED server-side). */
 export function ContactButtons({ lead, bn, onContact, size = "md" }: { lead: Lead; bn: boolean; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; size?: "sm" | "md" }) {
   const cls = size === "sm" ? "gap-1 px-2 py-0.5 text-[11px]" : "gap-1.5 px-2.5 py-1 text-xs";
   const icon = size === "sm" ? 11 : 13;
   return <span className="inline-flex flex-wrap items-center gap-1.5">
     <a href={`tel:${lead.phone}`} onClick={(e) => { e.stopPropagation(); onContact?.(lead, "CALL"); }} title={bn ? `${lead.phone} নম্বরে কল করুন` : `Call ${lead.phone}`} className={`inline-flex items-center rounded-full bg-indigo-50 font-semibold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950 dark:text-indigo-300 dark:hover:bg-indigo-900 ${cls}`}><Phone size={icon} />{bn ? "কল" : "Call"}</a>
-    <button type="button" onClick={(e) => { e.stopPropagation(); onContact?.(lead, "WHATSAPP"); }} title={bn ? `${lead.phone} নম্বরে WhatsApp বার্তা` : `WhatsApp ${lead.phone}`} className={`inline-flex items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900 ${cls}`}><MessageCircle size={icon} />WhatsApp</button>
+    <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={(e) => { e.stopPropagation(); onContact?.(lead, "WHATSAPP"); }} title={bn ? `${lead.phone} নম্বরে WhatsApp করুন` : `WhatsApp ${lead.phone}`} className={`inline-flex items-center rounded-full bg-emerald-50 font-semibold text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300 dark:hover:bg-emerald-900 ${cls}`}><MessageCircle size={icon} />WhatsApp</a>
   </span>;
 }
 
@@ -48,11 +50,11 @@ function StageControl({ lead, bn, onStage, block = false }: { lead: Lead; bn: bo
   return <div className={block ? "grid grid-cols-2 gap-2" : ""}>
     <label className={block ? (next ? "block min-w-0" : "col-span-2 block") : "block"}>
       <span className="sr-only">{say("ধাপ পরিবর্তন", "Change stage")}</span>
-      <select value={lead.status} onChange={(e) => onStage(lead, e.target.value as LeadStatus)} className={`${block ? "w-full py-2.5 text-sm" : "w-40 py-1.5 text-xs"} cursor-pointer rounded-lg border-0 px-2.5 font-semibold outline-none ring-1 ring-inset ring-black/5 focus:ring-2 focus:ring-indigo-500 ${statusColors[lead.status]}`}>
+      <select value={lead.status} onChange={(e) => onStage(lead, e.target.value as LeadStatus)} className={`${block ? "w-full py-1.5 text-sm" : "w-40 py-1.5 text-xs"} cursor-pointer rounded-lg border-0 px-2.5 font-semibold outline-none ring-1 ring-inset ring-black/5 focus:ring-2 focus:ring-indigo-500 ${statusColors[lead.status]}`}>
         {stageOptions(lead.status).map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
       </select>
     </label>
-    {next && <button type="button" onClick={() => onStage(lead, next)} title={say("এক ক্লিকে পরের ধাপে নিন", "Move to the next stage")} className={`${block ? "min-w-0 justify-center py-2.5 text-sm" : "mt-2 py-1 text-[11px]"} inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-semibold text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}>
+    {next && <button type="button" onClick={() => onStage(lead, next)} title={say("এক ক্লিকে পরের ধাপে নিন", "Move to the next stage")} className={`${block ? "min-w-0 justify-center py-1.5 text-sm" : "mt-2 py-1 text-[11px]"} inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 font-semibold text-slate-600 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800`}>
       {!block && <>{say("পরের ধাপ", "Next")}: </>}<span className="truncate">{pick(statusLabels[next], bn)}</span><ArrowRight size={block ? 15 : 12} className="shrink-0 rtl:rotate-180" />
     </button>}
   </div>;
@@ -63,18 +65,19 @@ function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
   rows: Lead[]; bn: boolean; now: number; onOpen: (lead: Lead) => void; onStage: (lead: Lead, to: LeadStatus) => void; onContact: (lead: Lead, type: "CALL" | "WHATSAPP") => void;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
-  const tap = "flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold";
-  return <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+  const tap = "flex items-center justify-center gap-2 rounded-lg py-1.5 text-sm font-semibold";
+  // Each lead is its own raised card on a tinted background, with a stage-coloured stripe.
+  return <ul className="space-y-3 bg-slate-100/70 p-3 dark:bg-slate-950/60">
     {rows.map((lead) => {
       const overdue = isFollowUpOverdue(lead, now);
-      return <li key={lead.id} className="space-y-2.5 p-4">
-        <button type="button" onClick={() => onOpen(lead)} className="flex w-full items-start justify-between gap-3 text-left">
+      return <li key={lead.id} className="relative space-y-2.5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">        <button type="button" onClick={() => onOpen(lead)} className="flex w-full items-start justify-between gap-3 text-left">
           <span className="min-w-0">
             <span className="block break-words font-semibold text-slate-900 dark:text-white">{lead.institution}</span>
-            <span className="mt-0.5 block text-xs text-slate-500">{lead.name} · <span className="tabular-nums">{lead.phone}</span>{lead.district && <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={11} aria-hidden="true" />{districtLabel(lead.district, bn)}</span>}</span>
+            <span className="mt-0.5 block text-xs text-slate-500">{lead.name}{lead.district && <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={11} aria-hidden="true" />{districtLabel(lead.district, bn)}</span>}</span>
           </span>
           <ChevronRight size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400 rtl:rotate-180" />
         </button>
+        <p className="-my-1 flex items-center text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} size={15} /></p>
         {lead.email && <a href={`mailto:${lead.email}`} title={lead.email} className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 active:text-indigo-700 dark:text-slate-300"><Mail size={13} className="shrink-0 text-slate-400" /><span className="truncate">{lead.email}</span></a>}
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-slate-500 dark:text-slate-400"><CalendarClock size={12} aria-hidden="true" className="text-slate-400" />{leadDate(lead.createdAt, bn)}</span>
@@ -83,7 +86,7 @@ function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
         </div>
         <div className="grid grid-cols-2 gap-2">
           <a href={`tel:${lead.phone}`} onClick={() => onContact(lead, "CALL")} className={`${tap} bg-indigo-600 text-white active:bg-indigo-700`}><Phone size={16} />{say("কল", "Call")}</a>
-          <button type="button" onClick={() => onContact(lead, "WHATSAPP")} className={`${tap} bg-emerald-50 text-emerald-700 active:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300`}><MessageCircle size={16} />WhatsApp</button>
+          <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={() => onContact(lead, "WHATSAPP")} className={`${tap} bg-emerald-50 text-emerald-700 active:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300`}><MessageCircle size={16} />WhatsApp</a>
         </div>
         <StageControl lead={lead} bn={bn} onStage={onStage} block />
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
@@ -92,6 +95,7 @@ function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
           <span className="w-full truncate text-[11px] text-slate-400">{leadSourceText(lead, bn)}{lead.utmCampaign ? ` · ${lead.utmCampaign}` : ""}</span>
         </div>
         {lead.status === "CONVERTED" && lead.convertedMadrasa && <Link to={`/madrasas/${lead.convertedMadrasa.id}`} className="flex items-center gap-1 truncate text-xs font-semibold text-emerald-700 dark:text-emerald-300"><Building2 size={13} className="shrink-0" /><span className="truncate">{lead.convertedMadrasa.name}</span></Link>}
+        <span aria-hidden="true" className={`absolute inset-y-0 left-0 !mt-0 w-1.5 ${statusAccent[lead.status]}`} />
       </li>;
     })}
   </ul>;
@@ -117,7 +121,7 @@ export default function LeadTable({ rows, total, page, loading, bn, onOpen, onPa
               <button type="button" onClick={(e) => { e.stopPropagation(); onOpen(lead); }} className="text-left font-semibold text-slate-900 hover:text-indigo-700 focus:outline-none focus-visible:underline dark:text-white dark:hover:text-indigo-300">{lead.institution}</button>
               <p className="mt-1 text-xs text-slate-500">{lead.name}{lead.district && <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={11} aria-hidden="true" />{districtLabel(lead.district, bn)}</span>}</p>
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                <span className="text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">{lead.phone}</span>
+                <span className="inline-flex items-center text-xs font-medium tabular-nums text-slate-600 dark:text-slate-300">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} /></span>
                 <ContactButtons lead={lead} bn={bn} onContact={onContact} />
                 {lead.email && <a onClick={(e) => e.stopPropagation()} className="inline-flex max-w-[14rem] items-center gap-1 truncate text-xs font-medium text-slate-500 hover:text-indigo-600 dark:text-slate-400" href={`mailto:${lead.email}`} title={lead.email}><Mail size={12} className="shrink-0" /><span className="truncate">{lead.email}</span></a>}
                 <AgeChip date={lead.createdAt} bn={bn} now={now} />

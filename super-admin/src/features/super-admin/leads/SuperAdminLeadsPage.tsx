@@ -8,7 +8,6 @@ import LeadTable, { EmptyState, ErrorState, TableSkeleton } from "./LeadTable";
 import LeadBoard, { BoardSkeleton } from "./LeadBoard";
 import LeadDrawer from "./LeadDrawer";
 import AddLeadModal from "./AddLeadModal";
-import MessageComposerDialog from "./MessageComposerDialog";
 import { type Lead, type LeadBoardData, type LeadStatus, leadStatuses } from "./lead.types";
 import { downloadLeadsCsv, logActivity, useAssignees, useLeadBoard, useLeadFilters, useLeadList, useMyAdminId } from "./useLeads";
 import { useStageFlow } from "./useStageFlow";
@@ -29,8 +28,6 @@ export default function SuperAdminLeadsPage() {
   const [exporting, setExporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [selected, setSelected] = useState<Lead | null>(null);
-  const [waLead, setWaLead] = useState<Lead | null>(null);
-
   // `?lead=<id>` deep-links straight into the drawer.
   const openId = Number(params.get("lead")) || null;
   const openLead = useCallback((lead: Lead | number) => {
@@ -69,14 +66,10 @@ export default function SuperAdminLeadsPage() {
     onSaved: (updated) => { list.patchRow(updated.id, updated); bump(); },
   });
   // Call / WhatsApp from the table: log it so the timeline and "contacted" stay right.
-  const recordContact = useCallback((lead: Lead, type: "CALL" | "WHATSAPP", body?: string) => {
-    if (lead.status === "NEW") list.patchRow(lead.id, { status: "CONTACTED" });
-    logActivity(lead.id, type, body).then(bump).catch(() => { /* toast shown by adminApi */ });
-  }, [list.patchRow, bump]);
-  // WhatsApp opens the same composer as the drawer; it is logged once the message is sent.
   const logContact = useCallback((lead: Lead, type: "CALL" | "WHATSAPP") => {
-    if (type === "WHATSAPP") setWaLead(lead); else recordContact(lead, type);
-  }, [recordContact]);
+    if (lead.status === "NEW") list.patchRow(lead.id, { status: "CONTACTED" });
+    logActivity(lead.id, type).then(bump).catch(() => { /* toast shown by adminApi */ });
+  }, [list.patchRow, bump]);
 
   async function exportCsv() {
     setExporting(true);
@@ -87,8 +80,17 @@ export default function SuperAdminLeadsPage() {
   const headerBtn = "inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50";
 
   // Overlays sit outside the space-y wrapper: its margin-top would push fixed drawers down.
-  return <><div className="space-y-5 sm:space-y-7">
-    <div className="relative overflow-hidden rounded-2xl bg-[#151c39] p-5 text-white sm:rounded-3xl sm:p-8">
+  const iconBtn = "inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800";
+  return <><div className="space-y-4 sm:space-y-7">
+    {/* Phone: one compact row instead of the big banner, so leads show sooner. */}
+    <div className="flex items-center gap-2 sm:hidden">
+      <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-slate-900 dark:text-white">{say("লিড", "Leads")}</h1>
+      <Link to="/leads/analytics" aria-label={say("বিশ্লেষণ", "Analytics")} title={say("বিশ্লেষণ", "Analytics")} className={iconBtn}><BarChart3 size={17} /></Link>
+      <button type="button" disabled={exporting} onClick={() => void exportCsv()} aria-label={say("CSV এক্সপোর্ট", "Export CSV")} title={say("CSV এক্সপোর্ট", "Export CSV")} className={iconBtn}><Download size={17} /></button>
+      <Link to="/settings#lead-alerts" aria-label={say("সতর্কতা সেটিংস", "Alert settings")} title={say("সতর্কতা সেটিংস", "Alert settings")} className={iconBtn}><BellRing size={17} /></Link>
+      <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700"><UserPlus size={16} />{say("নতুন", "Add")}</button>
+    </div>
+    <div className="relative hidden overflow-hidden rounded-3xl bg-[#151c39] p-8 text-white sm:block">
       <div aria-hidden="true" className="absolute -right-12 -top-20 h-64 w-64 rounded-full border-[40px] border-indigo-400/10" />
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
@@ -111,7 +113,7 @@ export default function SuperAdminLeadsPage() {
 
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900">
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4 sm:p-5 dark:border-slate-700">
-        <div><h2 className="font-bold text-slate-900 dark:text-white">{board ? say("বিক্রয় পাইপলাইন", "Sales pipeline") : say("লিড ইনবক্স", "Lead inbox")}</h2><p className="mt-1 text-xs text-slate-500">{board ? say("কার্ড টেনে এক ধাপ থেকে অন্য ধাপে নিন।", "Drag cards between stages.") : say("যোগাযোগ করুন। ফলোআপ রাখুন। এগিয়ে যান।", "Connect. Follow up. Move forward.")}</p></div>
+        <div><h2 className="font-bold text-slate-900 dark:text-white">{board ? say("বিক্রয় পাইপলাইন", "Sales pipeline") : say("লিড ইনবক্স", "Lead inbox")}</h2><p className="mt-1 hidden text-xs text-slate-500 sm:block">{board ? say("কার্ড টেনে এক ধাপ থেকে অন্য ধাপে নিন।", "Drag cards between stages.") : say("যোগাযোগ করুন। ফলোআপ রাখুন। এগিয়ে যান।", "Connect. Follow up. Move forward.")}</p></div>
         <div className="flex items-center gap-2">
           <ViewToggle view={filters.view} onChange={(v) => update({ view: v })} bn={bn} />
           <button type="button" onClick={bump} aria-label={say("রিফ্রেশ", "Refresh")} className="flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"><RefreshCw size={14} className={(board ? pipeline.loading : list.loading) ? "animate-spin" : ""} /><span className="hidden sm:inline">{say("রিফ্রেশ", "Refresh")}</span></button>
@@ -129,7 +131,6 @@ export default function SuperAdminLeadsPage() {
     {boardFlow.dialog}
     {listFlow.dialog}
     {openId && <LeadDrawer key={openId} leadId={openId} initial={selected?.id === openId ? selected : null} bn={bn} assignees={assignees.data} myId={myId} onClose={closeLead} onChanged={bump} />}
-    {waLead && <MessageComposerDialog lead={waLead} channel="WHATSAPP" bn={bn} onClose={() => setWaLead(null)} onSent={(_, name) => { setWaLead(null); recordContact(waLead, "WHATSAPP", name); }} />}
     {adding && <AddLeadModal bn={bn} assignees={assignees.data} myId={myId} onClose={() => setAdding(false)}
       onCreated={(lead) => { setAdding(false); setNotice(say("নতুন লিড যোগ হয়েছে।", "Lead added.")); bump(); openLead(lead); }}
       onOpenExisting={(id) => { setAdding(false); openLead(id); }} />}

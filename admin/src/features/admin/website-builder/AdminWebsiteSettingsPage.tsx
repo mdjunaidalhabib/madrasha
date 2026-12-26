@@ -1314,7 +1314,7 @@ export default function AdminWebsiteSettingsPage() {
             title={t.sectionVisibility}
             hint={t.sectionVisibilityHint}
           >
-            <div className="grid gap-3 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {toggleFields.filter(([key]) => !websiteOnly || !WEBSITE_ONLY_HIDDEN_TOGGLES.includes(key)).map(([key]) => [key, ...(t.sections[String(key)] ?? ["", ""])] as const).map(([key, label, hint]) => (
                 <div
                   key={String(key)}
@@ -1681,7 +1681,7 @@ export default function AdminWebsiteSettingsPage() {
             title={t.allVideos}
             hint={t.allVideosHint}
           >
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <WebsiteAddCard label={t.addVideo} onClick={() => setItemAddOpen("video")} />
                 {videos.map((item) =>
 (
@@ -1702,7 +1702,7 @@ export default function AdminWebsiteSettingsPage() {
                       )}
                       <div className="mt-2 flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="truncate font-semibold text-gray-900 dark:text-slate-100">{item.title || t.video}</p>
+                          <p className="line-clamp-2 break-words font-semibold text-gray-900 dark:text-slate-100">{item.title || t.video}</p>
                           {item.is_published === 0 && <p className="text-xs text-amber-600 dark:text-amber-400">{t.unpublished}</p>}
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
@@ -1756,7 +1756,7 @@ export default function AdminWebsiteSettingsPage() {
             title={t.allSlides}
             hint={t.allSlidesHint}
           >
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <WebsiteAddCard label={t.addSlide} onClick={() => setItemAddOpen("slider")} />
                 {slides.map((item) =>
 (
@@ -1828,7 +1828,7 @@ export default function AdminWebsiteSettingsPage() {
             title={t.members}
             hint={t.membersHint}
           >
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 <WebsiteAddCard label={t.addMember} onClick={() => setItemAddOpen("committee")} />
                 {committee.map((item) =>
 (

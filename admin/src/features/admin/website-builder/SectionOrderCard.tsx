@@ -222,7 +222,7 @@ export default function SectionOrderCard({
           <p className="mt-3 text-xs text-gray-400 dark:text-slate-500">{text.bottomSame}</p>
         </div>
       ) : (
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {SECTION_AREA_KEYS.map((area) => {
           const visible = layout[area].filter((key) => items[key]);
           if (area === "bottom" && !visible.length) return null;

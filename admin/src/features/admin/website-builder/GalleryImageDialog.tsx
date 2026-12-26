@@ -41,7 +41,7 @@ export default function GalleryImageDialog({ open, editing, draft, original, cou
     <Modal open={open} title={editing ? t.editImage : t.addImage} onClose={() => { if (!saving && !uploading) onClose(); }} maxWidthClassName="max-w-2xl" closeButtonTone="danger">
       <form onSubmit={(event) => { event.preventDefault(); if (canSubmit) void onSubmit(); }}>
         <fieldset disabled={saving} className="min-w-0">
-          <div className="grid gap-6 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-[minmax(0,0.9fr)_minmax(0,1fr)]">
             <div className="rounded-2xl border border-indigo-100 bg-gradient-to-br from-indigo-50 via-violet-50/60 to-white p-4 dark:border-indigo-900 dark:from-indigo-950/50 dark:via-slate-900 dark:to-slate-900">
               <div className="mb-4 flex items-center gap-2 text-indigo-700 dark:text-indigo-300">
                 <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white shadow-sm dark:bg-indigo-900"><Images size={17} /></span>

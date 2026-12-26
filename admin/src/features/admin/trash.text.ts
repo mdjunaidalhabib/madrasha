@@ -51,8 +51,6 @@ export const trashText = defineText({
     subtitle:
       "মুছে ফেলা {{student}}, {{teacher}}, স্টাফ, পরীক্ষা, {{division}}, {{class}}, {{subject}} ও রেজাল্ট এখানে ৭ দিন থাকে — এর মধ্যে ফিরিয়ে আনতে না পারলে স্বয়ংক্রিয়ভাবে স্থায়ীভাবে মুছে যাবে।",
     selectedCount: (n: string) => `${n}টি নির্বাচিত`,
-    restoreSelected: "নির্বাচিতগুলো ফিরিয়ে আনুন",
-    deleteSelected: "নির্বাচিতগুলো স্থায়ী মুছুন",
     empty: "ট্র্যাশ খালি আছে",
     none: "নেই",
     roll: "রোল",
@@ -120,8 +118,6 @@ export const trashText = defineText({
     subtitle:
       "Deleted {{student}}s, {{teacher}}s, staff, exams, {{division}}s, {{class}}es, {{subject}}s and results stay here for 7 days — if not restored by then, they are permanently deleted automatically.",
     selectedCount: (n) => `${n} selected`,
-    restoreSelected: "Restore selected",
-    deleteSelected: "Delete selected permanently",
     empty: "The trash is empty",
     none: "None",
     roll: "Roll",

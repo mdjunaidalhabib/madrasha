@@ -500,6 +500,7 @@ const StudentInfoProfile = ({
         <Field
           label={isMadrasa ? t.talimiMurubbiPhone : t.referencePhone}
           name="reference_phone"
+          phone
           value={student.reference_phone}
           onChange={handleChange}
           editableField={editableField}

@@ -102,6 +102,7 @@ const StaffInfoProfile = ({
         <Field
           label={t.fields.mobile}
           name="phone"
+          phone
           value={data?.phone || ""}
           onChange={handleChange}
           {...{ editableField, setEditableField, isEditMode }}
