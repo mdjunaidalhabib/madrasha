@@ -1,8 +1,19 @@
 import { useEffect, useState } from "react";
 import { Search, Flame, CalendarClock, X, LayoutList, Columns3, SlidersHorizontal, ChevronDown } from "lucide-react";
 import { type LeadStatus, type PersonRef, districtOptions, leadSources, leadStatuses, pick, sourceLabels, stageOptions, statusLabels } from "./lead.types";
-import { type LeadFilters, type LeadSort } from "./useLeads";
+import { type LeadDateRange, type LeadFilters, type LeadSort, dateRanges, resolveDateRange } from "./useLeads";
+import { dhakaToday } from "./analytics/analytics.types";
 import { field } from "./LeadModal";
+
+const rangeLabels: Record<Exclude<LeadDateRange, "">, [string, string]> = {
+  today: ["আজ", "Today"],
+  yesterday: ["গতকাল", "Yesterday"],
+  "7": ["গত ৭ দিন", "Last 7 days"],
+  "30": ["গত ৩০ দিন", "Last 30 days"],
+  month: ["এই মাস", "This month"],
+  lastMonth: ["গত মাস", "Last month"],
+  custom: ["নির্দিষ্ট তারিখ…", "Custom dates…"],
+};
 
 const toggle = (on: boolean) => `inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${on ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-400 dark:bg-indigo-950 dark:text-indigo-200" : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"}`;
 
@@ -28,9 +39,9 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
   }, [draft]);
 
   const board = filters.view === "board";
-  const active = !!(filters.search || filters.assigned || filters.source || filters.district || filters.hot || (!board && (filters.status || filters.due || filters.sort !== "newest")));
+  const active = !!(filters.search || filters.assigned || filters.source || filters.district || filters.hot || filters.range || (!board && (filters.status || filters.due || filters.sort !== "newest")));
   // Dropdown filters in use (phone: they fold behind the "ফিল্টার" button).
-  const selectCount = [filters.assigned, filters.source, filters.district, !board && filters.status, !board && filters.sort !== "newest"].filter(Boolean).length;
+  const selectCount = [filters.assigned, filters.source, filters.district, filters.range, !board && filters.status, !board && filters.sort !== "newest"].filter(Boolean).length;
   const [open, setOpen] = useState(false);
 
   return <div className="space-y-3 p-4 sm:p-5">
@@ -50,7 +61,15 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
         {active && <button type="button" onClick={reset} className="inline-flex items-center gap-1 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-500 hover:text-rose-600"><X size={15} />{say("ফিল্টার মুছুন", "Clear")}</button>}
       </div>
     </div>
-    <div id="lead-filter-selects" className={`${open ? "grid" : "hidden"} grid-cols-2 gap-2 md:grid md:grid-cols-3 xl:grid-cols-5`}>
+    <div id="lead-filter-selects" className={`${open ? "grid" : "hidden"} grid-cols-2 gap-2 md:grid md:grid-cols-3 ${board ? "xl:grid-cols-4" : "xl:grid-cols-6"}`}>
+      <select aria-label={say("তারিখ ফিল্টার", "Filter by date")} value={filters.range} onChange={(e) => {
+        const range = e.target.value as LeadDateRange;
+        // Custom starts from the days already on screen.
+        update({ range, ...(range === "custom" ? resolveDateRange(filters) : { from: null, to: null }) });
+      }} className={field}>
+        <option value="">{say("সব তারিখ", "All dates")}</option>
+        {dateRanges.map((r) => <option key={r} value={r}>{pick(rangeLabels[r], bn)}</option>)}
+      </select>
       {!board && <select aria-label={say("ধাপ ফিল্টার", "Filter by stage")} value={filters.status} onChange={(e) => update({ status: e.target.value, due: null })} className={field}>
         <option value="">{say("সব ধাপ", "All stages")}</option>
         {stageOptions((leadStatuses as readonly string[]).includes(filters.status) ? filters.status as LeadStatus : "NEW").map((s) => <option key={s} value={s}>{pick(statusLabels[s], bn)}</option>)}
@@ -75,5 +94,13 @@ export default function LeadsToolbar({ filters, update, reset, assignees, bn }: 
         <option value="lastEnquiry">{say("সাম্প্রতিক অনুরোধ", "Latest enquiry")}</option>
       </select>}
     </div>
+    {filters.range === "custom" && <div className={`${open ? "grid" : "hidden"} grid-cols-2 gap-2 md:flex`}>
+      <label className="min-w-0 text-xs font-medium text-slate-500 md:w-48 dark:text-slate-400">{say("শুরুর তারিখ", "From")}
+        <input type="date" value={filters.from} max={filters.to || dhakaToday()} onChange={(e) => update({ from: e.target.value })} className={`${field} mt-1 dark:[color-scheme:dark]`} />
+      </label>
+      <label className="min-w-0 text-xs font-medium text-slate-500 md:w-48 dark:text-slate-400">{say("শেষ তারিখ", "To")}
+        <input type="date" value={filters.to} min={filters.from || undefined} max={dhakaToday()} onChange={(e) => update({ to: e.target.value })} className={`${field} mt-1 dark:[color-scheme:dark]`} />
+      </label>
+    </div>}
   </div>;
 }

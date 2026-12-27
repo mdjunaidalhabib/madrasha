@@ -76,7 +76,7 @@ export default function SuperAdminLeadsPage() {
     try { await downloadLeadsCsv(filters); } catch { /* toast shown by adminApi */ } finally { setExporting(false); }
   }
 
-  const filtered = !!(filters.search || filters.status || filters.due || filters.assigned || filters.source || filters.district || filters.hot);
+  const filtered = !!(filters.search || filters.status || filters.due || filters.assigned || filters.source || filters.district || filters.hot || filters.range);
   const headerBtn = "inline-flex items-center justify-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50";
 
   // Overlays sit outside the space-y wrapper: its margin-top would push fixed drawers down.

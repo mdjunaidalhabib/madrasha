@@ -11,6 +11,7 @@ import {
   closedLeadStatuses, leadStatuses, normalizeLeadPhone, outboundActivityTypes,
   type AddActivityInput, type LeadFilters, type ManualLeadInput, type PublicLeadInput, type UpdateLeadInput,
 } from "./lead.validation";
+import { dhakaMidnight } from "./lead.analytics";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -129,6 +130,8 @@ export async function buildLeadWhere(filters: Partial<LeadFilters>, currentAdmin
   if (filters.due) and.push({ followUpAt: { lte: new Date() }, status: { notIn: [...closedLeadStatuses] } });
   if (filters.source) and.push({ source: filters.source });
   if (filters.district) and.push({ district: filters.district });
+  if (filters.from) and.push({ createdAt: { gte: dhakaMidnight(filters.from) } });
+  if (filters.to) and.push({ createdAt: { lt: new Date(dhakaMidnight(filters.to).getTime() + 24 * 60 * 60 * 1000) } });
   if (filters.assigned === "me") and.push({ assignedToId: currentAdminId });
   else if (filters.assigned === "none") and.push({ assignedToId: null });
   else if (filters.assigned) and.push({ assignedToId: Number(filters.assigned) });

@@ -17,7 +17,7 @@ export const MAX_ANALYTICS_DAYS = 3 * 366;
 /** YYYY-MM-DD of an instant in Dhaka. */
 export const dhakaDate = (value: Date) => new Date(value.getTime() + DHAKA_OFFSET_MS).toISOString().slice(0, 10);
 /** Midnight (Dhaka) of a YYYY-MM-DD, as a UTC instant. */
-const dhakaMidnight = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) - DHAKA_OFFSET_MS);
+export const dhakaMidnight = (ymd: string) => new Date(Date.parse(`${ymd}T00:00:00Z`) - DHAKA_OFFSET_MS);
 const addDays = (ymd: string, days: number) => new Date(Date.parse(`${ymd}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
 /** Monday (YYYY-MM-DD) of the week containing a YYYY-MM-DD. */
 export const mondayOf = (ymd: string) => {

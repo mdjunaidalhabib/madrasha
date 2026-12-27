@@ -95,6 +95,7 @@ export const convertLeadSchema = z.object({ madrasaId: z.coerce.number().int().p
 
 const queryText = z.preprocess((value) => (Array.isArray(value) ? value[0] : value), z.string().optional());
 const emptyToUndefined = (value: unknown) => (Array.isArray(value) ? value[0] : value) || undefined;
+const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value));
 export const leadFilterSchema = z.object({
   search: queryText.transform((value) => (value || "").trim().slice(0, 180)),
   status: z.preprocess(emptyToUndefined, z.enum(leadStatuses).optional()),
@@ -103,6 +104,9 @@ export const leadFilterSchema = z.object({
   source: z.preprocess(emptyToUndefined, z.enum(leadSources).optional()),
   district: queryText.transform((value) => (value || "").trim().slice(0, 60) || undefined),
   hot: queryText.transform((value) => value === "true"),
+  // Day the lead came in (Asia/Dhaka, both days included); either end may be open.
+  from: z.preprocess(emptyToUndefined, ymd.optional()),
+  to: z.preprocess(emptyToUndefined, ymd.optional()),
   sort: z.preprocess(emptyToUndefined, z.enum(["newest", "followup", "lastEnquiry"]).default("newest")),
 });
 export type LeadFilters = z.infer<typeof leadFilterSchema>;
@@ -112,7 +116,6 @@ export const leadListQuerySchema = leadFilterSchema.extend({
   pageSize: z.preprocess(emptyToUndefined, z.coerce.number().int().min(1).max(100).default(20)),
 });
 
-const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).refine((value) => !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value));
 export const analyticsQuerySchema = z.object({
   from: z.preprocess(emptyToUndefined, ymd.optional()),
   to: z.preprocess(emptyToUndefined, ymd.optional()),

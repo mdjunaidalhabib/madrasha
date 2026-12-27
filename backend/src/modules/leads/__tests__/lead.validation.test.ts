@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { buildLeadWhere } from "../lead.service";
 import { addActivitySchema, createLeadSchema, leadListQuerySchema, manualLeadSchema, updateLeadSchema } from "../lead.validation";
 
 const valid = { name: "Demo Contact", phone: "01712345678", email: "demo@example.com", institution: "Demo School", institutionType: "school", consent: true };
@@ -84,6 +85,14 @@ describe("lead input validation", () => {
     expect(addActivitySchema.safeParse({ type: "NOTE", body: "  " }).success).toBe(false);
     expect(addActivitySchema.safeParse({ type: "CALL" }).success).toBe(true);
     expect(addActivitySchema.safeParse({ type: "STATUS_CHANGE" }).success).toBe(false);
+  });
+  it("date filter covers whole Dhaka days and rejects bad dates", async () => {
+    expect(leadListQuerySchema.parse({ from: "", to: "" })).toMatchObject({ from: undefined, to: undefined });
+    expect(leadListQuerySchema.safeParse({ from: "2026-02-30" }).success).toBe(false);
+    expect(await buildLeadWhere(leadListQuerySchema.parse({ from: "2026-12-01", to: "2026-12-27" }), 1)).toEqual({ AND: [
+      { createdAt: { gte: new Date("2026-12-01T00:00:00+06:00") } },
+      { createdAt: { lt: new Date("2026-12-28T00:00:00+06:00") } },
+    ] });
   });
   it("list filters cap pageSize at 100 and validate assigned", () => {
     expect(leadListQuerySchema.parse({}).pageSize).toBe(20);

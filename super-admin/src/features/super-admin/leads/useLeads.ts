@@ -6,14 +6,35 @@ import {
   type Activity, type Lead, type LeadBoardData, type LeadDetail, type LeadLostReason, type LeadStatus,
   type LoggableActivityType, type PersonRef, currentAdminId, leadStatuses,
 } from "./lead.types";
+import { addDays, dhakaToday, isYmd } from "./analytics/analytics.types";
 
 export const PAGE_SIZE = 20;
 export type LeadSort = "newest" | "followup" | "lastEnquiry";
 export type LeadView = "table" | "board";
 
+export const dateRanges = ["today", "yesterday", "7", "30", "month", "lastMonth", "custom"] as const;
+export type LeadDateRange = typeof dateRanges[number] | "";
+
+/** Asia/Dhaka days for a preset; worked out on use, so a saved "today" link stays today. */
+export function resolveDateRange(f: { range: LeadDateRange; from: string; to: string }): { from: string; to: string } {
+  const today = dhakaToday();
+  switch (f.range) {
+    case "today": return { from: today, to: today };
+    case "yesterday": { const day = addDays(today, -1); return { from: day, to: day }; }
+    case "7": return { from: addDays(today, -6), to: today };
+    case "30": return { from: addDays(today, -29), to: today };
+    case "month": return { from: `${today.slice(0, 7)}-01`, to: today };
+    case "lastMonth": { const last = addDays(`${today.slice(0, 7)}-01`, -1); return { from: `${last.slice(0, 7)}-01`, to: last }; }
+    case "custom": return f.from && f.to && f.from > f.to ? { from: f.to, to: f.from } : { from: f.from, to: f.to };
+    default: return { from: "", to: "" };
+  }
+}
+
 export type LeadFilters = {
   search: string; status: string; due: boolean; page: number; assigned: string;
   source: string; district: string; hot: boolean; sort: LeadSort; view: LeadView;
+  /** Date the lead came in; from/to are only used by the "custom" range. */
+  range: LeadDateRange; from: string; to: string;
 };
 
 /** All filters live in the URL so links/back button/refresh keep the view. */
@@ -21,6 +42,7 @@ export function useLeadFilters() {
   const [params, setParams] = useSearchParams();
   const filters: LeadFilters = useMemo(() => {
     const sort = params.get("sort");
+    const day = (key: string) => { const value = params.get(key); return isYmd(value) ? value : ""; };
     return {
       search: params.get("search") || "",
       status: params.get("status") || "",
@@ -32,6 +54,9 @@ export function useLeadFilters() {
       hot: params.get("hot") === "true",
       sort: sort === "followup" || sort === "lastEnquiry" ? sort : "newest",
       view: params.get("view") === "board" ? "board" : "table",
+      range: dateRanges.find((r) => r === params.get("range")) ?? "",
+      from: day("from"),
+      to: day("to"),
     };
   }, [params]);
 
@@ -67,6 +92,9 @@ export function filterParams(f: LeadFilters, mode: "list" | "board" | "export") 
   if (f.source) p.source = f.source;
   if (f.district) p.district = f.district;
   if (f.hot) p.hot = true;
+  const { from, to } = resolveDateRange(f);
+  if (from) p.from = from;
+  if (to) p.to = to;
   if (mode !== "board") {
     if (f.status) p.status = f.status;
     if (f.due) p.due = true;
