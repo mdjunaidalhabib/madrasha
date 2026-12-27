@@ -32,7 +32,7 @@ export default function SuperAdminBillingReportsPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [channel]);
 
-  const creditUnit = channel === "SMS" ? t.unitSms : t.unitEmails;
+  const unit = channel === "SMS" ? t.unitSms : t.unitEmails;
 
   return (
     <div>
@@ -54,7 +54,7 @@ export default function SuperAdminBillingReportsPage() {
 
       {loading && (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 6 }).map((_, i) => (
             <SkeletonCard key={i} lines={1} />
           ))}
         </div>
@@ -63,11 +63,6 @@ export default function SuperAdminBillingReportsPage() {
       {!loading && report && (
         <>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label={t.totalSold(creditUnit)} value={fmtInt(report.totalSold)} />
-            <StatCard label={t.totalUsed(creditUnit)} value={fmtInt(report.totalUsed)} />
-            <StatCard label={t.totalRemaining(creditUnit)} value={fmtInt(report.totalRemaining)} />
-            <StatCard label={t.activeSubscriptions} value={fmtInt(report.activeSubscriptions)} />
-
             <StatCard label={t.revenue} value={`৳ ${fmtMoney(report.revenue)}`} />
             <StatCard label={t.providerCostTotal} value={`৳ ${fmtMoney(report.providerCostTotal)}`} />
             <StatCard
@@ -75,7 +70,9 @@ export default function SuperAdminBillingReportsPage() {
               value={`৳ ${fmtMoney(report.profit)}`}
               hint={Number(report.profit) < 0 ? t.loss : undefined}
             />
-            <StatCard label={t.expiredSubscriptions} value={fmtInt(report.expiredCount)} />
+            <StatCard label={t.totalSent(unit)} value={fmtInt(report.totalUnits)} />
+            <StatCard label={t.totalBalance} value={`৳ ${fmtMoney(report.totalBalance)}`} />
+            <StatCard label={t.activeWallets} value={fmtInt(report.activeWallets)} />
           </div>
 
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -83,15 +80,15 @@ export default function SuperAdminBillingReportsPage() {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t.today}</h3>
               <div className="mt-3 grid grid-cols-3 gap-2 text-sm text-gray-700 dark:text-slate-300">
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.requests}</div>
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.messages}</div>
                   {fmtInt(report.today.count)}
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.creditUsed}</div>
-                  {fmtInt(report.today.credit)}
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{unit}</div>
+                  {fmtInt(report.today.units)}
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.cost}</div>৳ {fmtMoney(report.today.cost)}
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.spent}</div>৳ {fmtMoney(report.today.cost)}
                 </div>
               </div>
             </div>
@@ -100,24 +97,24 @@ export default function SuperAdminBillingReportsPage() {
               <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t.thisMonth}</h3>
               <div className="mt-3 grid grid-cols-3 gap-2 text-sm text-gray-700 dark:text-slate-300">
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.requests}</div>
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.messages}</div>
                   {fmtInt(report.month.count)}
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.creditUsed}</div>
-                  {fmtInt(report.month.credit)}
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{unit}</div>
+                  {fmtInt(report.month.units)}
                 </div>
                 <div>
-                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.cost}</div>৳ {fmtMoney(report.month.cost)}
+                  <div className="text-xs text-gray-500 dark:text-slate-400">{t.spent}</div>৳ {fmtMoney(report.month.cost)}
                 </div>
               </div>
             </div>
           </div>
 
           <div className="mt-5">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t.lowCreditTitle}</h3>
+            <h3 className="text-sm font-semibold text-gray-900 dark:text-slate-100">{t.lowBalanceTitle}</h3>
             <p className="text-xs text-gray-500 dark:text-slate-400">
-              {t.lowCreditSubtitle}
+              {t.lowBalanceSubtitle}
             </p>
 
             <div className="mt-3 overflow-hidden rounded-2xl border bg-white dark:border-slate-700 dark:bg-slate-900">
@@ -127,22 +124,22 @@ export default function SuperAdminBillingReportsPage() {
                     <tr>
                       <th className="px-4 py-3">{t.colInstitution}</th>
                       <th className="px-4 py-3">{t.colSlug}</th>
-                      <th className="px-4 py-3">{t.remainingCredit}</th>
+                      <th className="px-4 py-3">{t.balance}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y dark:divide-slate-800">
-                    {report.lowCreditMadrasas.map((m) => (
+                    {report.lowBalanceMadrasas.map((m) => (
                       <tr key={m.madrasaId} className="hover:bg-gray-50/60 dark:hover:bg-slate-800/60">
                         <td className="px-4 py-3 font-medium text-gray-900 dark:text-slate-100">{m.name}</td>
                         <td className="px-4 py-3 text-gray-500 dark:text-slate-400">{m.slug}</td>
-                        <td className="px-4 py-3 text-gray-700 dark:text-slate-300">{fmtInt(m.remainingCredit)}</td>
+                        <td className="px-4 py-3 text-gray-700 dark:text-slate-300">৳ {fmtMoney(m.balance)}</td>
                       </tr>
                     ))}
 
-                    {report.lowCreditMadrasas.length === 0 && (
+                    {report.lowBalanceMadrasas.length === 0 && (
                       <tr>
                         <td colSpan={3} className="px-4 py-8 text-center text-sm text-gray-500 dark:text-slate-400">
-                          {t.noLowCredit}
+                          {t.noLowBalance}
                         </td>
                       </tr>
                     )}

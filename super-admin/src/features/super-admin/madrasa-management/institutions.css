@@ -38,3 +38,13 @@
 .dark .institutions-table tbody tr:hover { background: #172235; }
 .dark .institutions-stat-icon { background: #153d38 !important; color: #99f6e4 !important; }
 @media (prefers-reduced-motion: reduce) { .institutions-table tbody tr { transition: none; } }
+/* An inline editor lives in a half-width column: its grids follow the card's
+   own width, not the screen's. */
+.institution-edit-inline { container-type: inline-size; }
+@container (max-width: 760px) {
+  .institution-edit-inline .xl\:grid-cols-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 480px) {
+  .institution-edit-inline .grid { grid-template-columns: minmax(0, 1fr); }
+  .institution-edit-inline .md\:col-span-2 { grid-column: auto; }
+}

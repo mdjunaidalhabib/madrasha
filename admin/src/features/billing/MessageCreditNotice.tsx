@@ -4,6 +4,7 @@ import { type NotificationChannel } from "../../services/phase4Api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useLang, useText, formatNumber } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import { taka } from "./taka";
 
 interface MessageCreditNoticeProps {
   channel: NotificationChannel;
@@ -37,9 +38,9 @@ const StatTile = ({ label, value }: { label: string; value: string | number }) =
   </div>
 );
 
-/** Shows remaining SMS/Email credit near the composer's send button, plus a
+/** Shows the remaining SMS/Email balance near the composer's send button, plus a
  * live SMS segment/cost preview (debounced, server-authoritative). Purely
- * UX-level guidance - the backend already enforces the real credit check. */
+ * UX-level guidance - the backend already enforces the real balance check. */
 const MessageCreditNotice = ({ channel, message, onDisabledChange }: MessageCreditNoticeProps) => {
   const tx = useText(billingText);
   const lang = useLang();
@@ -90,7 +91,7 @@ const MessageCreditNotice = ({ channel, message, onDisabledChange }: MessageCred
     };
   }, [channel, message]);
 
-  const blocked = !!subscription && (!subscription.active || subscription.remainingCredit <= 0);
+  const blocked = !!subscription && !subscription.canSend;
 
   useEffect(() => {
     onDisabledChange?.(blocked);
@@ -105,16 +106,15 @@ const MessageCreditNotice = ({ channel, message, onDisabledChange }: MessageCred
           className={`rounded-md border px-3 py-2 text-xs ${
             blocked
               ? "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/30 dark:text-red-400"
-              : subscription.isLowCredit
+              : subscription.isLowBalance
                 ? "border-amber-200 bg-amber-50 text-amber-700 dark:border-amber-900 dark:bg-amber-950/30 dark:text-amber-400"
                 : "border-gray-200 bg-gray-50 text-gray-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400"
           }`}
         >
-          {!subscription.active
-            ? tx.packageInactive(channelLabel)
-            : subscription.remainingCredit <= 0
-              ? tx.creditExhausted(channelLabel)
-              : tx.creditRemaining(formatNumber(subscription.remainingCredit, lang), channelLabel)}
+          {blocked
+            ? tx.balanceEmpty(channelLabel)
+            : tx.balanceLeft(taka(subscription.balance, lang)) +
+              (subscription.approxUnits === null ? "" : tx.approxLeft(formatNumber(subscription.approxUnits, lang), channelLabel))}
         </div>
       )}
 

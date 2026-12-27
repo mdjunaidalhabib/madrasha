@@ -15,7 +15,7 @@ export class SubscriptionsRepository {
     return tx.madrasaSubscription.findFirst({
       where: { madrasaId },
       orderBy: { id: "desc" },
-      include: { plan: { select: { servicePackage: true } } },
+      include: { plan: { select: { name: true, servicePackage: true, price: true, renewalPrice: true, durationDays: true, studentLimit: true } } },
     });
   }
   plans(tx: TransactionClient) {
@@ -35,7 +35,40 @@ export class SubscriptionsRepository {
   }
   forPayment(tx: TransactionClient, madrasaId: number, id: number) { return tx.madrasaSubscription.findFirst({ where: { id, madrasaId }, include: { plan: { select: { price: true } } } }); }
   setPaid(tx: TransactionClient, id: number, amount: number) { return tx.madrasaSubscription.update({ where: { id }, data: { pricePaid: amount } }); }
-  updatePayment(tx: TransactionClient, madrasaId: number, subscriptionId: number, paymentId: number, data: { amount: number; paymentMethod: string }) {
+  findPayment(tx: TransactionClient, madrasaId: number, subscriptionId: number, id: number) {
+    return tx.subscriptionPayment.findFirst({ where: { id, madrasaId, subscriptionId, status: "paid" }, select: { createdAt: true, amount: true, paymentMethod: true } });
+  }
+  historyTerms(madrasaId: number) {
+    return prisma.madrasaSubscription.findMany({
+      where: { madrasaId },
+      orderBy: { id: "desc" },
+      select: {
+        id: true, cycle: true, startDate: true, endDate: true, agreedAmount: true, discountAmount: true, pricePaid: true, refundedAt: true, refundAmount: true,
+        plan: { select: { name: true, nameBn: true, price: true } },
+      },
+    });
+  }
+  historyPayments(madrasaId: number) {
+    return prisma.subscriptionPayment.findMany({
+      where: { madrasaId },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, subscriptionId: true, amount: true, paymentMethod: true, transactionId: true, status: true, createdAt: true },
+    });
+  }
+  paymentEditLogs(madrasaId: number) {
+    return prisma.activityLog.findMany({
+      where: { madrasaId, entity: "subscriptions", details: { contains: '"editedPaymentId"' } },
+      orderBy: { id: "asc" },
+      select: { details: true, createdAt: true },
+    });
+  }
+  setDiscount(tx: TransactionClient, id: number, discountAmount: number, agreedAmount: number) {
+    return tx.madrasaSubscription.update({ where: { id }, data: { discountAmount, agreedAmount } });
+  }
+  setTerm(tx: TransactionClient, id: number, startDate: Date, endDate: Date) {
+    return tx.madrasaSubscription.update({ where: { id }, data: { startDate, endDate } });
+  }
+  updatePayment(tx: TransactionClient, madrasaId: number, subscriptionId: number, paymentId: number, data: { amount: number; paymentMethod: string; createdAt?: Date }) {
     return tx.subscriptionPayment.updateMany({ where: { id: paymentId, madrasaId, subscriptionId, status: "paid" }, data });
   }
   paidPayments(tx: TransactionClient, subscriptionId: number) {

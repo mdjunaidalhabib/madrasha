@@ -31,6 +31,11 @@ export type Madrasa = {
   phone?: string | null;
   start_date?: string | null;
   end_date?: string | null;
+  /** Current term's plan fee, discount, net fee and amount paid (detail page only). */
+  term_base_fee?: number | null;
+  term_discount?: number;
+  term_fee?: number | null;
+  term_paid?: number | null;
   institution_type?: InstitutionType;
   /** Effective default language (list rows resolve the type default). */
   default_language?: Lang;

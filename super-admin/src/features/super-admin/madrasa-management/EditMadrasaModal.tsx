@@ -5,7 +5,7 @@ import { Link } from "react-router-dom";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
-import { commonText, formatNumber, getLang, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
+import { commonText, formatDate, formatNumber, getLang, useText, type InstitutionType } from "@madrasha/shared-ui/src/i18n";
 import adminApi, { cachedGet } from "../../../services/adminApi";
 import { getMadrasa, normalizeServicePackage, type ServicePackage } from "../../../services/superAdminApi";
 import ServicePackageSection, {
@@ -32,6 +32,22 @@ function toDateInputValue(value?: string | null) {
   const date = value ? new Date(value) : new Date();
   const base = Number.isNaN(date.getTime()) ? new Date() : date;
   return base.toISOString().slice(0, 10);
+}
+
+const DAY = 86_400_000;
+const MAX_TERM_DAYS = 3650;
+/** Days after which a renewal starts today instead of after the old term (backend RENEWAL_GRACE_DAYS). */
+const RENEWAL_GRACE_DAYS = 60;
+const addDays = (day: string, days: number) => new Date(Date.parse(day) + days * DAY).toISOString().slice(0, 10);
+
+/** The saved term as the form edits it: start day + number of days. */
+function savedTerm(madrasa: Madrasa) {
+  const start = toDateInputValue(madrasa.start_date);
+  const days =
+    madrasa.start_date && madrasa.end_date
+      ? String(Math.round((Date.parse(toDateInputValue(madrasa.end_date)) - Date.parse(start)) / DAY) + 1)
+      : "";
+  return { start_date: start, term_days: days };
 }
 
 /** Which part of the institution the modal edits; omitted = everything. */
@@ -68,6 +84,8 @@ export default function EditMadrasaModal({
   const upgrading = savedPackage === "WEBSITE_ONLY" && servicePackage === "FULL";
   const downgrading = savedPackage === "FULL" && servicePackage === "WEBSITE_ONLY";
 
+  const show = (k: EditSection) => !section || section === k;
+
   // Institution type + raw default-language override (detail endpoint; "" = type default).
   const [institutionType, setInstitutionType] = useState<InstitutionType>(madrasa.institution_type ?? "MADRASA");
   const [defaultLanguage, setDefaultLanguage] = useState<DefaultLanguageValue>("");
@@ -82,7 +100,9 @@ export default function EditMadrasaModal({
     is_active: Number(madrasa.is_active || 0),
     website_status: madrasa.website_status || "active",
     plan_id: madrasa.plan_id ? String(madrasa.plan_id) : "",
-    start_date: toDateInputValue(madrasa.start_date),
+    ...savedTerm(madrasa),
+    discount: madrasa.term_discount ? String(madrasa.term_discount) : "",
+    paid_now: "",
   });
 
   const update = (key: keyof typeof form, value: string | number) =>
@@ -119,11 +139,26 @@ export default function EditMadrasaModal({
   // বাছলে আগের/ম্যানুয়াল ভ্যালুই থাকে, editable থাকে।
   const handlePlanChange = (id: string) => {
     setForm((prev) => {
-      if (!id) return { ...prev, plan_id: id };
+      // A new plan starts without a discount; the current one shows its own.
+      const isCurrent = !id || id === String(madrasa.plan_id ?? "");
+      prev = { ...prev, discount: isCurrent && madrasa.term_discount ? String(madrasa.term_discount) : "", paid_now: "" };
+      if (!id) return { ...prev, ...savedTerm(madrasa), plan_id: id };
       const plan = plans.find((p) => String(p.id) === id);
-      if (!plan) return { ...prev, plan_id: id };
+      // The current plan again: its own saved term.
+      const samePlan = id === String(madrasa.plan_id ?? "");
+      let term = samePlan ? savedTerm(madrasa) : { start_date: prev.start_date, term_days: prev.term_days };
+      if (!plan) return { ...prev, ...term, plan_id: id };
+      if (!samePlan) {
+        // A new plan starts where the backend would start it: right after the
+        // current term, or today for a package switch / a long expired term.
+        const today = toDateInputValue();
+        const end = madrasa.end_date ? toDateInputValue(madrasa.end_date) : "";
+        const continues = end && (plan.servicePackage ?? "FULL") === savedPackage && addDays(end, RENEWAL_GRACE_DAYS) >= today;
+        term = { start_date: continues ? addDays(end, 1) : today, term_days: String(plan.durationDays || 365) };
+      }
       return {
         ...prev,
+        ...term,
         plan_id: id,
         student_limit: plan.studentLimit,
         user_limit: Number(plan.userLimit ?? 0),
@@ -248,6 +283,7 @@ export default function EditMadrasaModal({
       plan_id: madrasa.plan_id ? String(madrasa.plan_id) : "",
       student_limit: Number(madrasa.student_limit || 0),
       user_limit: Number(madrasa.user_limit || 0),
+      ...savedTerm(madrasa),
     }));
   };
 
@@ -274,6 +310,49 @@ export default function EditMadrasaModal({
       onConfirm: () => applyPackage(pkg),
     });
   };
+
+  // The term is start day + number of days; the end date is only shown. A new
+  // plan is a purchase whose term then follows the same two fields.
+  const initialTerm = savedTerm(madrasa);
+  const newPlan = form.plan_id !== String(madrasa.plan_id ?? "");
+  const termChanged =
+    show("plan") &&
+    !!form.plan_id &&
+    (newPlan || form.start_date !== initialTerm.start_date || form.term_days !== initialTerm.term_days);
+  const termDays = Number(form.term_days);
+  const termValid = !!form.start_date && Number.isInteger(termDays) && termDays >= 1 && termDays <= MAX_TERM_DAYS;
+  const termInvalid = termChanged && !termValid;
+  const termEnd = termValid ? addDays(form.start_date, termDays - 1) : "";
+  const termPast = termChanged && termValid && termEnd < toDateInputValue();
+
+  // Discount: the plan price stays, the term's total is what is left of it.
+  const wholeAmount = (v: string) => /^\d{1,8}$/.test(v.trim());
+  const money = (v: number) => `৳${formatNumber(v, getLang())}`;
+  const feePlan = plans.find((p) => String(p.id) === form.plan_id);
+  const renews = !!madrasa.plan_id && (feePlan?.servicePackage ?? "FULL") === savedPackage;
+  const planFee = newPlan
+    ? feePlan
+      ? Number((renews ? feePlan.renewalPrice : null) ?? feePlan.price ?? 0)
+      : null
+    : madrasa.term_base_fee ?? null;
+  const discountText = String(form.discount).trim();
+  const editsFee = show("plan") && !!form.plan_id;
+  const discountChanged = editsFee && Number(discountText || 0) !== (newPlan ? 0 : madrasa.term_discount ?? 0);
+  const maxDiscount = Math.max(0, (planFee ?? 0) - (newPlan ? 0 : Number(madrasa.term_paid ?? 0)));
+  const discountError = !discountChanged
+    ? ""
+    : discountText && !wholeAmount(discountText)
+      ? t.discountInvalid
+      : Number(discountText || 0) > maxDiscount
+        ? t.discountTooBig(money(maxDiscount))
+        : "";
+  const discountValue = discountError ? 0 : Number(discountText || 0);
+  // Untouched, the current term keeps the total it was saved with.
+  const netFee = !newPlan && !discountChanged ? madrasa.term_fee ?? planFee : planFee == null ? null : planFee - discountValue;
+  const paidText = String(form.paid_now).trim();
+  const paidNow = editsFee && newPlan && paidText !== "";
+  const paidError =
+    paidNow && (!wholeAmount(paidText) || Number(paidText) > (netFee ?? Infinity));
 
   const upgradeIncomplete = upgrading && (!divisions.length || !modules.length);
 
@@ -319,7 +398,6 @@ export default function EditMadrasaModal({
     setBooks(validKeys);
   }, [classes, allBooks]);
 
-  const show = (k: EditSection) => !section || section === k;
   // A package upgrade also needs its divisions/modules, so the setup block
   // follows the package editor while upgrading.
   const showSetup = show("setup") || (section === "package" && upgrading);
@@ -330,6 +408,49 @@ export default function EditMadrasaModal({
     website: t.webSection,
     setup: t.academicSection,
     users: t.usersSection,
+  };
+  /** Only the edited section's own fields; the full modal sends all of them. */
+  const buildPayload = (): Partial<Madrasa> & Record<string, unknown> => {
+    // The backend clears address/phone when they are missing, so the saved
+    // values always go along unless this section edits them.
+    const payload: Record<string, unknown> = { address: madrasa.address || "", phone: madrasa.phone || "" };
+    if (show("basic")) {
+      Object.assign(payload, { name: form.name, slug: form.slug, address: form.address, phone: form.phone });
+    }
+    // The upgrade panel shows the type/language pickers too.
+    if (show("basic") || (show("package") && upgrading)) {
+      payload.default_language = defaultLanguage || null;
+      // Only a WEBSITE_ONLY institution (or its upgrading save) may change type.
+      if (typeEditable) payload.institution_type = institutionType;
+    }
+    if (show("plan") || (show("package") && switchingPackage)) {
+      payload.student_limit = form.student_limit;
+      payload.user_limit = form.user_limit;
+      // A package switch always carries the new package's plan (the backend
+      // requires it); otherwise only a changed plan is sent.
+      if (form.plan_id && (switchingPackage || form.plan_id !== String(madrasa.plan_id ?? ""))) {
+        payload.plan_id = Number(form.plan_id);
+      }
+      if (form.plan_id) payload.start_date = form.start_date;
+      if (discountChanged) payload.discount_amount = Number(discountText || 0);
+      if (paidNow) payload.amount_paid = Number(paidText);
+      if (termChanged) payload.subscription_term = { start_date: form.start_date, days: termDays };
+    }
+    if (show("plan")) payload.is_active = form.is_active;
+    // Domains are saved on the domain settings page only.
+    if (show("website")) payload.website_status = form.website_status;
+    if (show("package")) payload.service_package = servicePackage;
+    // WEBSITE_ONLY: leave the academic links untouched - the backend forces the
+    // website modules, and an upgrade later sends the real selection.
+    if (showSetup && !websiteOnly) {
+      Object.assign(payload, {
+        divisions: divisions.map(Number),
+        modules: modules.map(Number),
+        classes: classes.map(Number),
+        books: books.map(Number),
+      });
+    }
+    return payload as Partial<Madrasa> & Record<string, unknown>;
   };
   // Users save themselves inside MadrasaUsersSection - no form Save there.
   const usersOnly = section === "users";
@@ -563,9 +684,87 @@ export default function EditMadrasaModal({
               onChange={(e) => update("start_date", e.target.value)}
             />
             <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">
-              {t.startDateHint}
+              {!form.plan_id ? t.startDateHint : newPlan ? t.termNewPlanHint : t.termHint}
             </p>
           </div>
+          <div>
+            <label htmlFor="edit-term-days" className={editLabelClass}>{t.termDaysLabel}</label>
+            <input
+              id="edit-term-days"
+              type="number"
+              min={1}
+              max={MAX_TERM_DAYS}
+              step={1}
+              className={editFieldClass}
+              value={form.term_days}
+              disabled={!form.plan_id}
+              aria-invalid={termInvalid || undefined}
+              onChange={(e) => update("term_days", e.target.value)}
+            />
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {[30, 180, 365].map((days) => (
+                <button
+                  key={days}
+                  type="button"
+                  disabled={!form.plan_id}
+                  onClick={() => update("term_days", String(days))}
+                  className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {t.daysCount(formatNumber(days, getLang()))}
+                </button>
+              ))}
+            </div>
+            {termEnd && form.plan_id && (
+              <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
+                {t.termEndsOn(formatDate(termEnd, getLang(), { day: "numeric", month: "short", year: "numeric" }))}
+              </p>
+            )}
+            {termInvalid && <p role="alert" className="mt-1 text-sm font-medium text-rose-600 dark:text-rose-400">{t.termInvalid}</p>}
+            {termPast && <p role="status" className="mt-1 text-sm font-medium text-amber-700 dark:text-amber-300">{t.termPastWarning}</p>}
+          </div>
+          {form.plan_id && (
+            <div>
+              <label htmlFor="edit-discount" className={editLabelClass}>{t.discountInput}</label>
+              <input
+                id="edit-discount"
+                type="number"
+                min={0}
+                max={maxDiscount}
+                step={1}
+                className={editFieldClass}
+                value={form.discount}
+                placeholder="0"
+                aria-invalid={!!discountError || undefined}
+                onChange={(e) => update("discount", e.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{t.discountHint}</p>
+              {discountError && <p role="alert" className="mt-1 text-sm font-medium text-rose-600 dark:text-rose-400">{discountError}</p>}
+              {planFee != null && netFee != null && (
+                <dl className="mt-2 space-y-1 rounded-lg bg-slate-50 p-3 text-sm dark:bg-slate-800/60">
+                  <div className="flex justify-between gap-3"><dt>{t.planFee}</dt><dd className="font-semibold tabular-nums">{money(planFee)}</dd></div>
+                  <div className="flex justify-between gap-3"><dt>{t.discount}</dt><dd className="font-semibold tabular-nums text-emerald-700 dark:text-emerald-400">− {money(discountValue)}</dd></div>
+                  <div className="flex justify-between gap-3 border-t border-slate-200 pt-1 dark:border-slate-700"><dt>{t.netFee}</dt><dd className="font-bold tabular-nums">{money(netFee)}</dd></div>
+                </dl>
+              )}
+            </div>
+          )}
+          {form.plan_id && newPlan && (
+            <div>
+              <label htmlFor="edit-paid-now" className={editLabelClass}>{t.paidNow}</label>
+              <input
+                id="edit-paid-now"
+                type="number"
+                min={0}
+                step={1}
+                className={editFieldClass}
+                value={form.paid_now}
+                aria-invalid={paidError || undefined}
+                onChange={(e) => update("paid_now", e.target.value)}
+              />
+              <p className="mt-1 text-xs text-slate-400 dark:text-slate-500">{t.paidNowHint}</p>
+              {paidError && <p role="alert" className="mt-1 text-sm font-medium text-rose-600 dark:text-rose-400">{t.paidNowInvalid}</p>}
+            </div>
+          )}
           <div>
             <label className="mb-1 block text-sm font-semibold dark:text-slate-200">{t.institutionStatus}</label>
             <select
@@ -645,34 +844,9 @@ export default function EditMadrasaModal({
           {!usersOnly && <Button
             className="flex-1 sm:flex-none"
             onClick={() =>
-              onSubmit({
-                // Domains are saved on the domain settings page only.
-                ...form,
-                default_language: defaultLanguage || null,
-                // A package switch always carries the new package's plan (the
-                // backend requires it); otherwise only a changed plan is sent.
-                plan_id:
-                  form.plan_id && (switchingPackage || form.plan_id !== String(madrasa.plan_id ?? ""))
-                    ? Number(form.plan_id)
-                    : undefined,
-                start_date: form.plan_id ? form.start_date : undefined,
-                service_package: servicePackage,
-                // Only a WEBSITE_ONLY institution (or its upgrading save) may change type.
-                institution_type: typeEditable ? institutionType : undefined,
-                // WEBSITE_ONLY: leave the academic links untouched - the
-                // backend forces the website modules, and an upgrade later
-                // sends the real selection.
-                ...(websiteOnly
-                  ? {}
-                  : {
-                      divisions: divisions.map(Number),
-                      modules: modules.map(Number),
-                      classes: classes.map(Number),
-                      books: books.map(Number),
-                    }),
-              } as any)
+              onSubmit(buildPayload())
             }
-            disabled={busy || loadingSetup || setupError || upgradeIncomplete || switchPlanMissing || codeAvailability === "taken" || codeAvailability === "invalid"}
+            disabled={busy || loadingSetup || setupError || termInvalid || !!discountError || paidError || upgradeIncomplete || switchPlanMissing || codeAvailability === "taken" || codeAvailability === "invalid"}
           >
             <Save size={17} aria-hidden="true" />
             {busy ? c.saving : t.saveChanges}

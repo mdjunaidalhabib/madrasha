@@ -14,7 +14,7 @@ const ACTIVITY_MODULE_ALIASES: Record<string, string[]> = {
   "fee-structures": ["fee-structures", "fee-billing-rules"],
   grades: ["general-grades", "madrasa-grades", "fail-mark"],
   settings: ["settings", "sidebar"],
-  attendance: ["attendance", "attendance-analytics"],
+  attendance: ["attendance", "attendance-analytics", "attendance-qr"],
 };
 
 /** A UI action filter covers the service-specific verbs that mean the same
@@ -61,6 +61,29 @@ const ACTIVITY_ACTION_GROUPS: Record<string, string[]> = {
   LOGOUT: ["LOGOUT", "LOGOUT_DEVICE", "LOGOUT_OTHERS", "LOGOUT_ALL"],
 };
 
+/**
+ * Support-team rows an institution sees in its own panel: only what affects it
+ * (its subscription, payments, domain, users, data, or a changed detail).
+ * Everything else the support team does - payment corrections, internal
+ * edits, any action not listed here - shows only in the super-admin panel.
+ */
+const SUPPORT_ACTIONS_FOR_INSTITUTION = [
+  "SUPER_ADMIN_SUBSCRIPTION_PURCHASED",
+  "SUPER_ADMIN_SUBSCRIPTION_REFUNDED",
+  "SUPER_ADMIN_DOMAIN_UPDATED",
+  "SUPER_ADMIN_MADRASA_UPDATED",
+  "SUPER_ADMIN_MADRASA_DATA_CLEANED",
+  "SUPER_ADMIN_USER_CREATED",
+  "SUPER_ADMIN_USER_DELETED",
+  "SUPER_ADMIN_USER_CREDENTIALS_RESET",
+  "SUPER_ADMIN_USER_ROLE_STATUS_UPDATED",
+];
+const VISIBLE_TO_INSTITUTION_SQL = Prisma.sql`(
+  (a.action <> 'MADRASA_CREATED' AND NOT STARTS_WITH(a.action, 'SUPER_ADMIN_'))
+  OR (a.action IN (${Prisma.join(SUPPORT_ACTIONS_FOR_INSTITUTION)})
+    AND POSITION('"editedPaymentId"' IN COALESCE(a.details, '')) = 0
+    AND NOT (a.action = 'SUPER_ADMIN_MADRASA_UPDATED' AND COALESCE(a.details, '{}') = '{}')))`;
+
 export class ActivityRepository {
   /**
    * activity_logs.user_id has no FK constraint in the DB schema (a log
@@ -103,13 +126,15 @@ export class ActivityRepository {
     )`
       : Prisma.empty;
 
+    const scope = Prisma.sql`a.madrasa_id = ${madrasaId} AND ${VISIBLE_TO_INSTITUTION_SQL}`;
+
     const [rows, totalRows] = await Promise.all([
       prisma.$queryRaw<ActivityLogRow[]>`
         SELECT a.*, u.name, u.photo_url, r.name_bn AS role_name
         FROM activity_logs a
         LEFT JOIN users u ON u.id = a.user_id
         LEFT JOIN roles r ON r.id = u.role_id
-        WHERE a.madrasa_id = ${madrasaId} AND a.created_at >= ${from} AND a.created_at <= ${to} ${entityFilter} ${actionFilter} ${searchFilter}
+        WHERE ${scope} AND a.created_at >= ${from} AND a.created_at <= ${to} ${entityFilter} ${actionFilter} ${searchFilter}
         ORDER BY a.created_at DESC, a.id DESC
         LIMIT ${limit} OFFSET ${offset}
       `,
@@ -117,7 +142,7 @@ export class ActivityRepository {
         SELECT COUNT(*)::bigint AS count
         FROM activity_logs a
         LEFT JOIN users u ON u.id = a.user_id
-        WHERE a.madrasa_id = ${madrasaId} AND a.created_at >= ${from} AND a.created_at <= ${to} ${entityFilter} ${actionFilter} ${searchFilter}
+        WHERE ${scope} AND a.created_at >= ${from} AND a.created_at <= ${to} ${entityFilter} ${actionFilter} ${searchFilter}
       `,
     ]);
 

@@ -1,4 +1,7 @@
-import { defineText, formatNumber, getText, localizeDigits, type Lang } from "@madrasha/shared-ui/src/i18n";
+import { formatCurrency, formatDate, formatNumber, localizeDigits } from "../i18n/format";
+import { defineText, getText } from "../i18n/text";
+import type { Lang } from "../i18n/types";
+import { banglaDetailLine, DETAIL_CODES_BN, MENU_NAMES_BN } from "./activityDetailBn";
 
 // Activity-log UI text + the dictionaries that turn a raw {entity, action}
 // log row into a readable sentence. Values may use {{term}} placeholders
@@ -80,6 +83,8 @@ const ENTITY_NOUNS: Record<"bn" | "en", Record<string, string>> = {
     "question-papers": "প্রশ্নপত্র",
     "question-paper-submissions": "প্রশ্নপত্র জমা",
     "attendance-analytics": "হাজিরা বিশ্লেষণ",
+    "attendance-qr": "QR হাজিরা",
+    subscriptions: "সাবস্ক্রিপশন",
     grades: "গ্রেড ও ফেল মার্ক",
   },
   en: {
@@ -150,6 +155,8 @@ const ENTITY_NOUNS: Record<"bn" | "en", Record<string, string>> = {
     "question-papers": "Question paper",
     "question-paper-submissions": "Question paper submission",
     "attendance-analytics": "Attendance analytics",
+    "attendance-qr": "QR attendance",
+    subscriptions: "Subscription",
     grades: "Grades & fail mark",
   },
 };
@@ -546,6 +553,8 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "attendance-analytics/payroll-apply|CREATE", bn: "হাজিরা অনুযায়ী বেতন কর্তন প্রয়োগ করা হয়েছে", en: "Attendance deductions applied to payroll" },
 
   // ---- Attendance / devices ----
+  { key: "attendance-qr/scan|CREATE", bn: "QR কোড স্ক্যান করে হাজিরা নেওয়া হয়েছে", en: "Attendance taken by QR scan" },
+  { key: "attendance-qr/tokens|CREATE", bn: "আইডি কার্ডের QR কোড তৈরি করা হয়েছে", en: "ID card QR codes generated" },
   { key: "attendance/policy|UPDATE", bn: "উপস্থিতি সেটিংস আপডেট করা হয়েছে", en: "Attendance settings updated" },
   { key: "attendance-devices/settings|UPDATE", bn: "হাজিরার ডিভাইস সেটিংস আপডেট করা হয়েছে", en: "Attendance device settings updated" },
   { key: "attendance-devices/devices|CREATE", bn: "হাজিরার ডিভাইস যোগ করা হয়েছে", en: "Attendance device added" },
@@ -651,6 +660,13 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "guardian/change-password|CREATE", bn: "অভিভাবক পোর্টালের পাসওয়ার্ড পরিবর্তন করা হয়েছে", en: "Guardian portal password changed" },
 
   // ---- Super-admin actions on this institution ----
+  { key: "subscriptions|SUPER_ADMIN_SUBSCRIPTION_PURCHASED", bn: "সাবস্ক্রিপশন চালু করা হয়েছে", en: "Subscription started" },
+  { key: "subscriptions|SUBSCRIPTION_RENEWAL_CREATED", bn: "সাবস্ক্রিপশন নবায়ন করা হয়েছে", en: "Subscription renewed" },
+  { key: "subscriptions|SUBSCRIPTION_PAYMENT_CREATED", bn: "সাবস্ক্রিপশন ফির কিস্তি জমা হয়েছে", en: "Subscription installment received" },
+  { key: "subscriptions|SUBSCRIPTION_PAYMENT_UPDATED", bn: "সাবস্ক্রিপশন ফির জমার তথ্য সংশোধন করা হয়েছে", en: "Subscription payment corrected" },
+  { key: "subscriptions|SUPER_ADMIN_SUBSCRIPTION_REFUNDED", bn: "সাবস্ক্রিপশন বাতিল ও টাকা ফেরত দেওয়া হয়েছে", en: "Subscription cancelled and refunded" },
+  { key: "subscriptions|SUPER_ADMIN_DOMAIN_UPDATED", bn: "ডোমেইনের তথ্য আপডেট করা হয়েছে", en: "Domain updated" },
+  { key: "subscriptions|DOMAIN_CONNECTION_DELETED", bn: "ডোমেইনের সংযোগ বিচ্ছিন্ন করা হয়েছে", en: "Domain disconnected" },
   { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_PURCHASED", bn: "সাবস্ক্রিপশন কেনা/নবায়ন করা হয়েছে (সাপোর্ট টিম)", en: "Subscription purchased (support team)" },
   { key: "madrasa|SUPER_ADMIN_SUBSCRIPTION_REFUNDED", bn: "সাবস্ক্রিপশন বাতিল ও রিফান্ড করা হয়েছে (সাপোর্ট টিম)", en: "Subscription refunded (support team)" },
   { key: "madrasa|SUPER_ADMIN_DOMAIN_UPDATED", bn: "ডোমেইন সংযোগ আপডেট করা হয়েছে (সাপোর্ট টিম)", en: "Domain updated (support team)" },
@@ -721,6 +737,29 @@ const DETAIL_LABELS: Record<Lang, Record<string, string>> = {
     failCount: "ফেল",
     absentCount: "অনুপস্থিত",
     withheldCount: "স্থগিত",
+    cycle: "ধরন",
+    amount: "টাকার পরিমাণ",
+    installment: "কিস্তি জমা",
+    paidTotal: "মোট জমা",
+    amountPaid: "জমা",
+    due: "বকেয়া",
+    refundAmount: "ফেরত",
+    payment_method: "পেমেন্ট মাধ্যম",
+    paymentDate: "জমার তারিখ",
+    start_date: "মেয়াদ শুরু",
+    end_date: "মেয়াদ শেষ",
+    domain: "ডোমেইন",
+    service_package: "সেবার প্যাকেজ",
+    institution_type: "প্রতিষ্ঠানের ধরন",
+    agreed_amount: "মোট ফি (ছাড়ের পরে)",
+    base_fee: "প্ল্যান ফি (ছাড়ের আগে)",
+    discount_amount: "সাবস্ক্রিপশন ফিতে ছাড়",
+    kind: "ডোমেইনের ধরন",
+    previous: "আগের ডোমেইন",
+    force: "জোর করে সংযোগ",
+    guardianId: "অভিভাবক আইডি",
+    cardVerified: "কার্ড যাচাই করা হয়েছে",
+    resetConfirmed: "রিসেট নিশ্চিত করা হয়েছে",
   },
   en: {
     name: "Name",
@@ -762,6 +801,29 @@ const DETAIL_LABELS: Record<Lang, Record<string, string>> = {
     failCount: "Failed",
     absentCount: "Absent",
     withheldCount: "Withheld",
+    cycle: "Type",
+    amount: "Amount",
+    installment: "Installment paid",
+    paidTotal: "Total paid",
+    amountPaid: "Paid",
+    due: "Due",
+    refundAmount: "Refunded",
+    payment_method: "Payment method",
+    paymentDate: "Payment date",
+    start_date: "Term start",
+    end_date: "Term end",
+    domain: "Domain",
+    service_package: "Service package",
+    institution_type: "Institution type",
+    agreed_amount: "Total fee (after discount)",
+    base_fee: "Plan fee (before discount)",
+    discount_amount: "Discount on subscription fee",
+    kind: "Domain type",
+    previous: "Previous domain",
+    force: "Forced connection",
+    guardianId: "Guardian ID",
+    cardVerified: "Card verified",
+    resetConfirmed: "Reset confirmed",
   },
 };
 
@@ -789,6 +851,16 @@ const DETAIL_VALUES: Record<Lang, Record<string, string>> = {
 // `sections` list) - looked up before the generic DETAIL_VALUES.
 const DETAIL_KEY_VALUES: Record<Lang, Record<string, Record<string, string>>> = {
   bn: {
+    cycle: { first: "প্রথম ক্রয়", renewal: "নবায়ন" },
+    kind: { admin: "অ্যাডমিন প্যানেল", website: "ওয়েবসাইট" },
+    field: { mark: "নম্বর" },
+    component: {
+      written: "লিখিত", mcq: "বহুনির্বাচনী", practical: "ব্যবহারিক", oral: "মৌখিক",
+      assignment: "অ্যাসাইনমেন্ট", class_assessment: "{{class}} মূল্যায়ন", other: "অন্যান্য",
+    },
+    payment_method: { cash: "নগদ টাকা", bkash: "বিকাশ", nagad: "নগদ (মোবাইল ব্যাংকিং)", bank: "ব্যাংক", manual: "ম্যানুয়াল" },
+    service_package: { full: "সম্পূর্ণ সফটওয়্যার", website_only: "শুধু ওয়েবসাইট" },
+    institution_type: { madrasa: "মাদ্রাসা", school: "স্কুল", college: "কলেজ", kindergarten: "কিন্ডারগার্টেন" },
     mode: { operational: "আংশিক (নির্বাচিত অংশ)", full: "সম্পূর্ণ (ফ্যাক্টরি রিসেট)" },
     reason: {
       manual_recalculate: "নির্দিষ্ট একটি ফলাফল পুনঃগণনা",
@@ -810,6 +882,16 @@ const DETAIL_KEY_VALUES: Record<Lang, Record<string, Record<string, string>>> = 
     },
   },
   en: {
+    cycle: { first: "First purchase", renewal: "Renewal" },
+    kind: { admin: "Admin panel", website: "Website" },
+    field: { mark: "Mark" },
+    component: {
+      written: "Written", mcq: "MCQ", practical: "Practical", oral: "Oral",
+      assignment: "Assignment", class_assessment: "Class assessment", other: "Other",
+    },
+    payment_method: { cash: "Cash", bkash: "bKash", nagad: "Nagad", bank: "Bank", manual: "Manual" },
+    service_package: { full: "Full software", website_only: "Website only" },
+    institution_type: { madrasa: "Madrasa", school: "School", college: "College", kindergarten: "Kindergarten" },
     mode: { operational: "Partial (selected sections)", full: "Full (factory reset)" },
     reason: {
       manual_recalculate: "Single result recalculated",
@@ -834,7 +916,12 @@ const DETAIL_KEY_VALUES: Record<Lang, Record<string, Record<string, string>>> = 
 
 // Internal keys never shown to the institution: the user column already says
 // "support team", and a numeric account id means nothing to them.
-const HIDDEN_DETAIL_KEYS = new Set(["superAdminId"]);
+const HIDDEN_DETAIL_KEYS = new Set(["superAdminId", "planId", "editedPaymentId", "disconnected"]);
+
+const MONEY_DETAIL_KEYS = new Set(["amount", "installment", "paidTotal", "amountPaid", "due", "refundAmount", "base_fee", "agreed_amount", "discount_amount"]);
+
+// Plain-text note older domain rows were logged with.
+const OLD_DOMAIN_NOTE = "Domain manually disconnected";
 
 const DETAIL_TEXT: Record<Lang, { yes: string; no: string; active: string; inactive: string; changed: string }> = {
   bn: { yes: "হ্যাঁ", no: "না", active: "সক্রিয়", inactive: "নিষ্ক্রিয়", changed: "পরিবর্তিত" },
@@ -914,6 +1001,8 @@ export const activityText = defineText({
     detailValues: DETAIL_VALUES.bn,
     detailKeyValues: DETAIL_KEY_VALUES.bn,
     detailWords: DETAIL_TEXT.bn,
+    detailCodes: DETAIL_CODES_BN,
+    menuNames: MENU_NAMES_BN,
   },
   en: {
     title: "Activity Log",
@@ -985,6 +1074,8 @@ export const activityText = defineText({
     detailValues: DETAIL_VALUES.en as Record<string, string>,
     detailKeyValues: DETAIL_KEY_VALUES.en,
     detailWords: DETAIL_TEXT.en,
+    detailCodes: {},
+    menuNames: {},
   },
 });
 
@@ -997,6 +1088,28 @@ function humanize(value: string): string {
     .split(/[-_.]/)
     .join(" ")
     .replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+/**
+ * Every subscription change is logged under one action (…_PURCHASED), so a
+ * payment correction would read as a purchase. The details tell them apart;
+ * returns the specific action, or the row's own.
+ */
+export function resolveActivityAction(entity: string, action: string, details: string | null): string {
+  if (entity !== "subscriptions" || !details) return action;
+  if (details === OLD_DOMAIN_NOTE) return "DOMAIN_CONNECTION_DELETED";
+  let data: Record<string, unknown> | null;
+  try {
+    data = JSON.parse(details);
+  } catch {
+    return action;
+  }
+  if (!data || typeof data !== "object") return action;
+  if (data.disconnected) return "DOMAIN_CONNECTION_DELETED";
+  if (data.editedPaymentId) return "SUBSCRIPTION_PAYMENT_UPDATED";
+  if (data.installment) return "SUBSCRIPTION_PAYMENT_CREATED";
+  if (data.cycle === "RENEWAL") return "SUBSCRIPTION_RENEWAL_CREATED";
+  return action;
 }
 
 /** Turns a raw {entity, action} activity-log row into a readable sentence in
@@ -1021,10 +1134,19 @@ export function translateEntityName(entity: string, t: ActivityLogText = getText
   return t.entities[baseEntity] ?? humanize(normEntity);
 }
 
+/** Every line of a row's details in the reader's language (plain text keeps its indentation). */
+export function activityDetailLines(text: string, lang: Lang, t: ActivityLogText = getText(activityText)): { json: boolean; lines: string[] } {
+  const json = formatJsonDetails(text, lang, t);
+  if (json) return { json: true, lines: json };
+  const lines = text.split("\n").filter((line) => line.trim());
+  return { json: false, lines: lang === "bn" ? lines.map((line) => banglaDetailLine(line, t.detailCodes, t.menuNames)) : lines };
+}
+
 /** Returns readable lines for a JSON-object `details` string, or null when
  * the text isn't JSON (plain-text details are rendered as they are). */
 export function formatJsonDetails(text: string, lang: Lang, t: ActivityLogText = getText(activityText)): string[] | null {
   const trimmed = text.trim();
+  if (trimmed === OLD_DOMAIN_NOTE) return [];
   if (!trimmed.startsWith("{")) return null;
   let data: unknown;
   try {
@@ -1041,6 +1163,7 @@ export function formatJsonDetails(text: string, lang: Lang, t: ActivityLogText =
     if (value === null || value === undefined || value === "") return "";
     if (key === "is_active") return Number(value) ? words.active : words.inactive;
     if (typeof value === "boolean") return value ? words.yes : words.no;
+    if (MONEY_DETAIL_KEYS.has(key) && typeof value === "number") return formatCurrency(value, lang);
     if (typeof value === "number") return /_id$|Id$/.test(key) ? localizeDigits(value, lang) : formatNumber(value, lang);
     if (Array.isArray(value)) return value.map((v) => valueOf(key, v)).filter(Boolean).join(", ");
     if (typeof value === "object") {
@@ -1053,6 +1176,8 @@ export function formatJsonDetails(text: string, lang: Lang, t: ActivityLogText =
         .join(" – ");
     }
     const str = String(value);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str))
+      return formatDate(str, lang, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
     return t.detailKeyValues[key]?.[str.toLowerCase()] ?? t.detailValues[str.toLowerCase()] ?? str;
   };
 

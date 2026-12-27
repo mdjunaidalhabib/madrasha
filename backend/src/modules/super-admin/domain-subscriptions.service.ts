@@ -111,7 +111,7 @@ export class DomainSubscriptionsService {
         madrasaId,
         MADRASA_ACTIVITY.DOMAIN_UPDATED,
         id,
-        "Domain manually disconnected",
+        JSON.stringify({ domain: row.domain, disconnected: true }),
       );
       return row.domain;
     });

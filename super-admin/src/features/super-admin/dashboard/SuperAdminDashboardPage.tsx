@@ -18,7 +18,7 @@ import {
 } from "@madrasha/shared-ui/src/i18n";
 import { dashboardText } from "./dashboard.text";
 import { Link } from "react-router-dom";
-import PlatformActivityTable from "../activity/PlatformActivityTable";
+import PlatformActivityList from "../activity/PlatformActivityList";
 import { useAdminAuthStore } from "../../../store/adminAuthStore";
 import { shellText } from "../../../components/sidebar/shell.text";
 import { GROUP_TONES, TONE_CLASSES, groupNavItems } from "../../../components/sidebar/navConfig";
@@ -368,7 +368,7 @@ export default function SuperAdminDashboardPage() {
         {!stats?.recentActivities?.length ? (
           <p className="px-5 py-8 text-center text-sm text-slate-500 dark:text-slate-400">{t.noActivity}</p>
         ) : (
-          <PlatformActivityTable rows={stats.recentActivities} compact />
+          <PlatformActivityList rows={stats.recentActivities} />
         )}
       </Card>
     </div>

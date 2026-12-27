@@ -194,6 +194,17 @@ describe("institution create/update: plan must match the package", () => {
     await service.updateMadrasa(7, { service_package: "FULL", plan_id: 1, divisions: [1], modules: [] } as any);
     expect(purchaseOnTx).toHaveBeenCalledTimes(1);
   });
+  it("applies the chosen start and days after the purchase of the same request", async () => {
+    purchaseOnTx.mockClear();
+    vi.spyOn(subscriptionsService, "purchaseOnTx").mockImplementation(purchaseOnTx as any);
+    const updateTerm = vi.spyOn(subscriptionsService, "updateTermOnTx").mockResolvedValue(null);
+    const { service, tx } = madrasaService({ institutionType: "MADRASA", servicePackage: "FULL" });
+    const subscription_term = { start_date: "2026-01-01", days: 200 };
+    await service.updateMadrasa(7, { plan_id: 1, subscription_term } as any);
+    expect(updateTerm).toHaveBeenCalledWith(tx, 7, subscription_term);
+    expect(purchaseOnTx.mock.invocationCallOrder[0]).toBeLessThan(updateTerm.mock.invocationCallOrder[0]);
+    updateTerm.mockRestore();
+  });
 });
 
 describe("institution type: changeable only while WEBSITE_ONLY", () => {

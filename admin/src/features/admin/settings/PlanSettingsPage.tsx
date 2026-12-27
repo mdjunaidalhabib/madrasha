@@ -171,12 +171,29 @@ export default function PlanSettingsPage({
             {[
               [t.startDate, date(plan.start_date)],
               [t.endDate, date(plan.end_date)],
+              ...(plan.agreed_amount != null && plan.discount_amount
+                ? [[t.planFee, money(plan.base_fee)], [t.discount, `− ${money(plan.discount_amount)}`, "clear"]]
+                : []),
+              ...(plan.agreed_amount != null ? [[t.totalFee, money(plan.agreed_amount)]] : []),
               [t.pricePaid, plan.price_paid == null ? t.notRecorded : money(plan.price_paid)],
+              ...(plan.due_amount != null
+                ? [[t.dueAmount, plan.due_amount > 0 ? money(plan.due_amount) : t.noDue, plan.due_amount > 0 ? "due" : "clear"]]
+                : []),
               [t.state, daysLabel],
-            ].map(([label, value]) => (
+            ].map(([label, value, mark]) => (
               <div key={label}>
                 <dt className="text-slate-500 dark:text-slate-400">{label}</dt>
-                <dd className="mt-1 font-semibold">{value}</dd>
+                <dd
+                  className={`mt-1 font-semibold ${
+                    mark === "due"
+                      ? "text-rose-600 dark:text-rose-400"
+                      : mark === "clear"
+                        ? "text-emerald-700 dark:text-emerald-400"
+                        : ""
+                  }`}
+                >
+                  {value}
+                </dd>
               </div>
             ))}
           </dl>

@@ -174,6 +174,27 @@ describe("GET /settings/plan", () => {
     expect((await fetch(base + "/plan", { headers: { "x-madrasa-slug": "7" } })).status).toBe(401);
   });
 
+  it("reports the unpaid part of the agreed fee, and none without a fee or after a refund", async () => {
+    const current = await db.madrasaSubscription.findFirst({ where: { madrasaId: 7 } });
+    const dueFor = async (over: object) => {
+      db.madrasaSubscription.findFirst.mockResolvedValue({ ...current, ...over });
+      const { data } = await (await request(7)).json() as any;
+      return [data.agreed_amount, data.due_amount];
+    };
+    expect(await dueFor({ agreedAmount: 12000, pricePaid: 10000 })).toEqual([12000, 2000]);
+    expect(await dueFor({ agreedAmount: 10000, pricePaid: 10000 })).toEqual([10000, 0]);
+    expect(await dueFor({ agreedAmount: null })).toEqual([null, null]);
+    expect(await dueFor({ agreedAmount: 12000, pricePaid: 10000, refundedAt: now })).toEqual([null, null]);
+  });
+
+  it("keeps the plan price and shows a discount on its own", async () => {
+    const current = await db.madrasaSubscription.findFirst({ where: { madrasaId: 7 } });
+    const planPrice = Number(current.plan.price);
+    db.madrasaSubscription.findFirst.mockResolvedValue({ ...current, agreedAmount: planPrice - 1000, discountAmount: 1000, pricePaid: 0 });
+    const { data } = await (await request(7)).json() as any;
+    expect(data).toMatchObject({ price: planPrice, base_fee: planPrice, discount_amount: 1000, agreed_amount: planPrice - 1000, due_amount: planPrice - 1000 });
+  });
+
   it("quotes the same refund amount as cancellation for a legacy subscription without pricePaid", async () => {
     const current = await db.madrasaSubscription.findFirst({ where: { madrasaId: 7 }, orderBy: { id: "desc" } });
     db.madrasaSubscription.findFirst.mockImplementation(async ({ where, orderBy }) => orderBy?.id === "asc" ? { id: where.madrasaId } : {

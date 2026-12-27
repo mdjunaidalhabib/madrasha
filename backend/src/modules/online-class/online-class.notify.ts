@@ -123,10 +123,9 @@ export class OnlineClassNotifier {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  /** True when the madrasa has an active SMS package with credit left. */
+  /** True when the madrasa's SMS balance covers at least one SMS. */
   async hasSmsCredit(madrasaId: number): Promise<boolean> {
-    const summary = await billingService.getSubscriptionSummary(madrasaId, "SMS");
-    return summary.active && summary.remainingCredit > 0;
+    return (await billingService.getSubscriptionSummary(madrasaId, "SMS")).canSend;
   }
 
   /** Queues one SMS per guardian phone. sent = newly queued; skipped = no phone or already queued. */

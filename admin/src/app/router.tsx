@@ -81,6 +81,7 @@ const RolesPermissionsPage = lazy(() => import("../features/roles/RolesPermissio
 const UsersPage = lazy(() => import("../features/users/UsersPage"));
 const SingleSendPage = lazy(() => import("../features/notifications/SingleSendPage"));
 const BulkSendPage = lazy(() => import("../features/notifications/BulkSendPage"));
+const NotificationHistoryLayout = lazy(() => import("../features/notifications/NotificationHistoryLayout"));
 const NotificationHistoryPage = lazy(() => import("../features/notifications/NotificationHistoryPage"));
 const CommunicationDashboardPage = lazy(
   () => import("../features/notifications/CommunicationDashboardPage"),
@@ -770,23 +771,24 @@ const madrasaAdminChildren = [
     path: "communication/bulk-send",
     element: <ModuleGuard module="communication">{withSuspense(<BulkSendPage />)}</ModuleGuard>,
   },
+  // পাঠানোর ইতিহাস: one sidebar entry, two tabs (own sends + teacher-portal messages).
   {
-    path: "communication/history",
-    element: <ModuleGuard module="communication">{withSuspense(<NotificationHistoryPage />)}</ModuleGuard>,
+    element: <ModuleGuard module="communication">{withSuspense(<NotificationHistoryLayout />)}</ModuleGuard>,
+    children: [
+      { path: "communication/history", element: withSuspense(<NotificationHistoryPage />) },
+      // Office view of teacher-portal messages to guardians (remove needs notifications.send).
+      {
+        path: "communication/teacher-messages",
+        element: (
+          <PermissionGuard permission={["notifications.read", "notifications.send"]}>{withSuspense(<TeacherMessagesPage />)}</PermissionGuard>
+        ),
+      },
+    ],
   },
   {
     path: "communication/auto-settings",
     element: (
       <ModuleGuard module="communication">{withSuspense(<AutoNotificationSettingsPage />)}</ModuleGuard>
-    ),
-  },
-  // শিক্ষকের বার্তা: office view of teacher-portal messages to guardians (remove needs notifications.send).
-  {
-    path: "communication/teacher-messages",
-    element: (
-      <ModuleGuard module="communication">
-        <PermissionGuard permission={["notifications.read", "notifications.send"]}>{withSuspense(<TeacherMessagesPage />)}</PermissionGuard>
-      </ModuleGuard>
     ),
   },
   {

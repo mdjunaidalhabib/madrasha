@@ -46,6 +46,9 @@ export interface UpdateMadrasaRequestDto extends SubscriptionPurchaseDto {
   plan_id?: number | string;
   /** See CreateMadrasaRequestDto.start_date. */
   start_date?: string;
+  /** Start day + number of days of the term; the end date is worked out from
+   * them. Applies to the current term, or to the one this request purchases. */
+  subscription_term?: { start_date?: unknown; days?: unknown };
   divisions?: unknown;
   modules?: unknown;
   classes?: unknown;

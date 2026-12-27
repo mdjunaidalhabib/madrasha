@@ -749,8 +749,7 @@ export class SidebarService {
             { key: "bulk_send", label: "বাল্ক পাঠান", sortOrder: 2 },
             { key: "history", label: "পাঠানোর ইতিহাস", sortOrder: 3 },
             { key: "auto_settings", label: "অটো নোটিফিকেশন", sortOrder: 4 },
-            // শিক্ষক পোর্টাল থেকে অভিভাবকদের পাঠানো বার্তা (moderation).
-            { key: "teacher_messages", label: "শিক্ষকের বার্তা", sortOrder: 5 },
+            // Teacher-portal messages have no entry: they are a tab of "history".
           ];
         for (const fallback of fallbackCommunicationChildren) {
           if (!children.some((child) => child.key === fallback.key)) {

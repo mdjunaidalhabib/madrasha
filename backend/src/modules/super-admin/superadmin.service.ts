@@ -829,6 +829,7 @@ export class SuperAdminService {
     let newPlanName: string | null = null;
 
     await this.repository.runTransaction(async (tx) => {
+      let purchased = false;
       await this.repository.updateMadrasaFieldsOnTx(tx, id, {
         ...(dto.name ? { name: dto.name } : {}),
         ...(normalizedSlug ? { slug: normalizedSlug } : {}),
@@ -860,8 +861,16 @@ export class SuperAdminService {
         if (current?.planId !== plan.id) {
           const subscription = await subscriptionsService.purchaseOnTx(tx, id, dto);
           newPlanId = subscription.planId;
+          purchased = true;
         }
       }
+      // A purchase already took the discount; otherwise it applies to the current term.
+      const discountChange = dto.discount_amount !== undefined && !purchased
+        ? await subscriptionsService.updateDiscountOnTx(tx, id, dto.discount_amount)
+        : null;
+      const termChange = dto.subscription_term
+        ? await subscriptionsService.updateTermOnTx(tx, id, dto.subscription_term)
+        : null;
 
       if (websiteOnlyAfter) {
         // WEBSITE_ONLY: divisions/classes/books are ignored (never touched) and
@@ -931,6 +940,8 @@ export class SuperAdminService {
             newPlanName && newPlanId !== beforePlan?.planId
               ? { from: beforePlan?.plan?.name ?? "", to: newPlanName }
               : undefined,
+          ...(discountChange ?? {}),
+          ...(termChange ?? {}),
         }),
       });
     });

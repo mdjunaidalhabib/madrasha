@@ -13,7 +13,7 @@ export const SUBSCRIPTION_INCLUDES = [
   { bn: "হাজিরা ডিভাইস সংযোগ", en: "Attendance-device connector" },
 ];
 export const SUBSCRIPTION_EXCLUDES = [
-  { bn: "এসএমএস/ইমেইল ক্রেডিট (আলাদা প্যাক)", en: "SMS/email credits (separate packs)" },
+  { bn: "এসএমএস/ইমেইল খরচ (আলাদা রিচার্জ)", en: "SMS/email cost (separate recharge)" },
   { bn: "হাজিরা ডিভাইস", en: "Attendance hardware" },
   { bn: "নিজস্ব ডোমেইন (আলাদা সেবা)", en: "Custom-domain add-on" },
 ];

@@ -1,7 +1,7 @@
 import { DATA_RETENTION_WARNING_DAYS, retentionNotice, customDomainPricesFor, SUBSCRIPTION_INCLUDES, SUBSCRIPTION_EXCLUDES } from "../../shared/subscription/subscription.constants";
 import { getServicePackage } from "../../shared/subscription/service-package";
 import { studentCapacityState } from "../../shared/subscription/student-limit";
-import { recommendOverLimitAction, pickPlanForStudents, priceForCycle, isRefundEligible, REFUND_DAYS, daysRemainingInTerm } from "../../shared/subscription/subscription-pricing";
+import { recommendOverLimitAction, pickPlanForStudents, priceForCycle, termBaseFee, isRefundEligible, REFUND_DAYS, daysRemainingInTerm } from "../../shared/subscription/subscription-pricing";
 import { Prisma } from "@prisma/client";
 import { vendorPromoService } from "../super-admin/vendor-promo.service";
 import { BadRequestError, NotFoundError } from "../../shared/errors";
@@ -374,6 +374,8 @@ const MARKSHEET_FIELD_LABELS_BN: Record<string, string> = {
   general_grade: "গ্রেড",
   status: "ফলাফল",
   rank_no: "মেধাস্থান",
+  watermark: "ওয়াটারমার্ক",
+  grade_scale: "গ্রেড তালিকা",
   sig_teacher: "শ্রেণি শিক্ষকের স্বাক্ষর",
   sig_principal: "মুহতামিমের স্বাক্ষর",
 };
@@ -1246,6 +1248,7 @@ export class SettingsService {
       remainingDays: Math.max(0, (daysRemaining ?? -1) + 1),
       durationDays: subscription.plan.durationDays ?? 365,
     }) : null;
+    const agreedAmount = subscription?.agreedAmount == null || subscription.refundedAt ? null : Number(subscription.agreedAmount);
     const now = new Date();
     const firstPurchase = subscription?.id === firstSubscription?.id;
     const active = madrasa.isActive !== 0 && !!subscription?.isActive && !subscription.cancelledAt && (daysRemaining === null || daysRemaining >= 0);
@@ -1254,11 +1257,8 @@ export class SettingsService {
     return {
       plan_name: subscription?.plan?.name ?? null,
       subscription_id: subscription?.id ?? null,
-      price: subscription?.agreedAmount != null
-        ? Number(subscription.agreedAmount)
-        : subscription?.plan?.price !== undefined && subscription?.plan?.price !== null
-          ? Number(subscription.plan.price)
-        : null,
+      // The plan's own price; what this institution pays is agreed_amount.
+      price: subscription?.plan?.price == null ? null : Number(subscription.plan.price),
       duration_days: subscription?.plan?.durationDays ?? null,
       start_date: subscription?.startDate ?? null,
       end_date: endDate,
@@ -1275,6 +1275,10 @@ export class SettingsService {
       cycle: subscription?.cycle ?? null,
       renewal_price: subscription?.plan ? priceForCycle(subscription.plan, "RENEWAL") : null,
       price_paid: subscription?.pricePaid == null ? null : Number(subscription.pricePaid),
+      agreed_amount: agreedAmount,
+      base_fee: subscription?.plan ? termBaseFee(subscription) : null,
+      discount_amount: Number(subscription?.discountAmount ?? 0),
+      due_amount: agreedAmount === null ? null : Math.max(0, agreedAmount - Number(subscription?.pricePaid ?? 0)),
       next_renewal_price: fitting === "CUSTOM" ? null : priceForCycle(fitting, "RENEWAL"),
       days_since_expiry: daysRemaining !== null && daysRemaining < 0 ? -daysRemaining : null,
       retention_warning_days: DATA_RETENTION_WARNING_DAYS,

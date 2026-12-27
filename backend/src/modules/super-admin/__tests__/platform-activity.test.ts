@@ -12,7 +12,7 @@ import { preparePlatformAudit, safePlatformFields } from "../platform-activity.a
 import { listPlatformActivities } from "../platform-activity.repository";
 import { getPlatformActivities } from "../platform-activity.controller";
 import { activityLoggerMiddleware } from "../../../shared/middleware/activityLogger.middleware";
-import { activityAction, activityDetails, activityEntity, type PlatformActivity } from "../../../../../super-admin/src/features/super-admin/activity/platformActivity";
+import { activityAction, activityBreakdown, activityEntity, activityLines, activityTitle, type PlatformActivity } from "../../../../../super-admin/src/features/super-admin/activity/platformActivity";
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -47,7 +47,7 @@ describe("platform audit coverage and safe details", () => {
     await audit.ready; name = "নতুন নাম"; await audit.finish({});
     const details = mocks.create.mock.calls[0][0].data.details;
     expect(JSON.parse(details).source_log_ids).toEqual([10]);
-    expect(activityDetails(row({ details }))).toContain("নাম: আগের নাম → নতুন নাম");
+    expect(activityLines(row({ details, madrasa_name: "নতুন নাম" }))).toEqual(["নাম: আগের নাম → নতুন নাম"]);
   });
   it("never stores credentials, images or arbitrary nested request contents", () => {
     const result = safePlatformFields({ name: "প্রতিষ্ঠান", password: "private-password", api_key: "private-key", logo: "data:image/private", config: { host: "smtp.example.test", pass: "private-smtp" }, default_users: [{ name: "প্রধান", password: "private-nested" }] });
@@ -114,12 +114,32 @@ describe("platform log query and Bangla display", () => {
     await getPlatformActivities({ query: { from: "2026-02-31" } } as unknown as Request, response, next);
     expect(response.status).toHaveBeenCalledWith(400);
   });
+  it("limits the log to one institution and never widens a bad id to all", async () => {
+    mocks.query.mockResolvedValueOnce([]).mockResolvedValueOnce([{ total: 0n }]);
+    const response = { json: vi.fn(), status: vi.fn().mockReturnThis() } as unknown as Response;
+    await getPlatformActivities({ query: { madrasa_id: "34" } } as unknown as Request, response, vi.fn());
+    for (const [sql] of mocks.query.mock.calls) {
+      expect(sql.sql).toContain("AND madrasa_id = ?");
+      expect(sql.values).toContain(34);
+    }
+    mocks.query.mockClear();
+    await getPlatformActivities({ query: { madrasa_id: "abc" } } as unknown as Request, response, vi.fn());
+    expect(response.status).toHaveBeenCalledWith(400);
+    expect(mocks.query).not.toHaveBeenCalled();
+  });
   it("translates legacy JSON, actions and entity names instead of displaying raw codes", () => {
     const event = row({ action: "SUPER_ADMIN_USER_ROLE_STATUS_UPDATED", entity: "user", details: '{"role_id":{"from":2,"to":3},"is_active":true}' });
     expect(activityAction(event)).toBe("ইউজারের রোল ও সক্রিয়তা পরিবর্তন করেছেন");
     expect(activityEntity(event)).toBe("ইউজার");
-    expect(activityDetails(event)).toContain("রোল আইডি: আগে: ২");
-    expect(activityDetails(event)).toContain("সক্রিয়: হ্যাঁ");
-    expect(activityDetails(event)).not.toContain("role_id");
+    expect(activityLines(event)).toEqual(["রোল আইডি: ২ → ৩", "অবস্থা: সক্রিয়"]);
+  });
+  it("says what was done in one sentence, with the record, device and sent data", () => {
+    const suspended = row({ entity: "super/madrasas/suspend", details: JSON.stringify({ version: 1, method: "POST", device: "Mac", ip: "10.0.0.1", input: { "কারণ": "বকেয়া পেমেন্ট" }, source_log_ids: [] }) });
+    expect(activityTitle(suspended)).toBe("প্রতিষ্ঠান স্থগিত করেছেন");
+    expect(activityBreakdown(suspended)).toMatchObject({ facts: [{ label: "কারণ", value: "বকেয়া পেমেন্ট" }], device: "Mac", ip: "10.0.0.1" });
+    const payment = row({ entity: "super/madrasas/subscriptions/payments", details: JSON.stringify({ version: 1, method: "PATCH", input: {}, events: [{ action: "SUPER_ADMIN_SUBSCRIPTION_PURCHASED", entity: "subscriptions", details: '{"editedPaymentId":1,"amount":{"from":500,"to":1500}}' }] }) });
+    expect(activityTitle(payment)).toBe("সাবস্ক্রিপশন ফির জমার তথ্য সংশোধন করেছেন");
+    expect(activityLines(payment)).toEqual(["টাকার পরিমাণ: ৳ ৫০০ → ৳ ১,৫০০"]);
+    expect(activityTitle(row({ entity: "super/divisions", details: '{"version":1,"method":"POST","input":{}}' }))).toBe("বিভাগ তৈরি করেছেন");
   });
 });

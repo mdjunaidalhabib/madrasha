@@ -138,6 +138,7 @@ export default function SuperAdminCreateMadrasaPage() {
   const [durationDays, setDurationDays] = useState(365);
   const [startDate, setStartDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [amountPaid, setAmountPaid] = useState("");
+  const [discountInput, setDiscountInput] = useState("");
 
   // ===== master data =====
   const [allDivisionItems, setAllDivisionItems] = useState<DivisionItem[]>([]);
@@ -365,6 +366,14 @@ export default function SuperAdminCreateMadrasaPage() {
   }, [plans, planId, divisionItems, divisions, allClasses, classes]);
 
   const selectedPlan = packagePlans.find((p) => String(p.id) === planId);
+  // The plan price for the chosen number of days (as the backend works it
+  // out); a negotiated discount is taken off it.
+  const regularFee = selectedPlan ? Math.ceil((Number(selectedPlan.price ?? 0) * durationDays) / (selectedPlan.durationDays || 365)) : 0;
+  const discount = Number(discountInput || 0);
+  const termFee = Math.max(0, regularFee - discount);
+  const amountsValid =
+    Number.isInteger(discount) && discount >= 0 && discount <= regularFee &&
+    (amountPaid === "" || (Number(amountPaid) >= 0 && Number(amountPaid) <= termFee));
   const selectedPlanName = selectedPlan ? (lang === "bn" ? selectedPlan.nameBn || selectedPlan.name : selectedPlan.name) : "";
   // Academic default users make no sense for a website-only tenant.
   const visibleDefaultUsers = websiteOnly ? defaultUsers.filter((u) => u.role === "muhtamim") : defaultUsers;
@@ -386,6 +395,8 @@ export default function SuperAdminCreateMadrasaPage() {
     if (key === "basic" && codeAvailability === "invalid") e.loginCode = t.loginCodeInvalid;
     if (key === "plan" && !selectedPlan) e.plan = t.errPlanRequired;
     if (key === "plan" && (!Number.isInteger(durationDays) || durationDays < 1 || durationDays > 3650)) e.durationDays = t.errDuration;
+    if (key === "plan" && !amountsValid)
+      e.amounts = lang === "bn" ? "ছাড় পূর্ণ সংখ্যায় দিন, যা প্ল্যানের মূল্যের বেশি হবে না। জমাও মোট ফির বেশি হবে না।" : "Enter the discount as a whole number, at most the plan price. The amount paid cannot exceed the total fee.";
     if (key === "academic" && !websiteOnly) {
       if (divisionItems.length && !divisions.length) e.divisions = t.errDivisionsRequired;
       if (moduleItems.length && !modules.length) e.modules = t.errModulesRequired;
@@ -447,6 +458,7 @@ export default function SuperAdminCreateMadrasaPage() {
       duration_days: durationDays,
       start_date: startDate,
       amount_paid: amountPaid === "" ? undefined : Number(amountPaid),
+      discount_amount: discount > 0 ? discount : undefined,
       // WEBSITE_ONLY: the backend links no catalogue and forces the
       // dashboard/settings/website modules itself.
       divisions: websiteOnly ? [] : divisions.map(Number),
@@ -534,7 +546,7 @@ export default function SuperAdminCreateMadrasaPage() {
   const languageLabel = defaultLanguage
     ? LANGUAGE_LABELS[defaultLanguage]
     : t.typeDefault(LANGUAGE_LABELS[defaultLanguageForInstitution(institutionType)]);
-  const blockingError = errors.plan || errors.durationDays || errors.divisions || errors.modules;
+  const blockingError = errors.plan || errors.durationDays || errors.amounts || errors.divisions || errors.modules;
   const counter = t.stepCounter(num(stepIndex + 1), num(steps.length));
   const StepIcon = STEP_ICONS[step];
   const editStep = (key: StepKey) => () => goTo(steps.indexOf(key));
@@ -830,9 +842,14 @@ export default function SuperAdminCreateMadrasaPage() {
                     regBlockPreview={websiteOnly ? [] : regBlockPreview}
                   />
                   <div className="mt-4 max-w-md rounded-xl border border-slate-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-900">
+                    <label htmlFor="initial-discount" className="text-sm font-semibold text-slate-800 dark:text-slate-100">{lang === "bn" ? "ছাড় (৳), ঐচ্ছিক" : "Discount (৳), optional"}</label>
+                    <input id="initial-discount" type="number" min="0" max={regularFee} step="1" value={discountInput} onChange={(e) => setDiscountInput(e.target.value)} placeholder="0" className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600" />
+                    <p className="mb-4 mt-1 text-xs text-slate-500">
+                      {lang === "bn" ? `প্ল্যানের মূল্য ৳${num(regularFee)} · ছাড় ৳${num(discount)} · মোট ফি ৳${num(termFee)}` : `Plan price ৳${num(regularFee)} · Discount ৳${num(discount)} · Total fee ৳${num(termFee)}`}
+                    </p>
                     <label htmlFor="initial-amount-paid" className="text-sm font-semibold text-slate-800 dark:text-slate-100">{lang === "bn" ? "এখন জমা (৳)" : "Paid now (৳)"}</label>
-                    <input id="initial-amount-paid" type="number" min="0" max={Number(selectedPlan?.price ?? 0)} value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} placeholder={String(selectedPlan?.price ?? 0)} className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600" />
-                    <p className="mt-1 text-xs text-slate-500">{lang === "bn" ? `মোট ৳${num(Number(selectedPlan?.price ?? 0))} · বাকি ৳${num(Math.max(0, Number(selectedPlan?.price ?? 0) - Number(amountPaid || selectedPlan?.price || 0)))}` : `Total ৳${num(Number(selectedPlan?.price ?? 0))} · Due ৳${num(Math.max(0, Number(selectedPlan?.price ?? 0) - Number(amountPaid || selectedPlan?.price || 0)))}`}</p>
+                    <input id="initial-amount-paid" type="number" min="0" max={termFee} value={amountPaid} onChange={(e) => setAmountPaid(e.target.value)} placeholder={String(termFee)} className="mt-2 h-10 w-full rounded-lg border border-slate-300 bg-transparent px-3 text-sm dark:border-slate-600" />
+                    <p className="mt-1 text-xs text-slate-500">{lang === "bn" ? `মোট ৳${num(termFee)} · বাকি ৳${num(amountPaid === "" ? 0 : Math.max(0, termFee - Number(amountPaid)))}` : `Total ৳${num(termFee)} · Due ৳${num(amountPaid === "" ? 0 : Math.max(0, termFee - Number(amountPaid)))}`}</p>
                   </div>
                   </>
                 ))}
@@ -883,7 +900,8 @@ export default function SuperAdminCreateMadrasaPage() {
                       <SummaryRow label={t.plan}>
                         {selectedPlan ? (
                           <>
-                            {selectedPlanName} · <span className="tabular-nums">৳{num(Number(selectedPlan.price ?? 0))}</span>
+                            {selectedPlanName} · <span className="tabular-nums">৳{num(regularFee)}</span>
+                            {discount > 0 && <span className="tabular-nums"> · {lang === "bn" ? "ছাড়" : "Discount"} ৳{num(discount)} · {lang === "bn" ? "মোট ফি" : "Total fee"} ৳{num(termFee)}</span>}
                           </>
                         ) : (
                           <span className="text-rose-600 dark:text-rose-400">{t.errPlanRequired}</span>

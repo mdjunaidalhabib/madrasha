@@ -1,11 +1,10 @@
 import api from "./api";
 
 /**
- * Billing API bindings: SMS/Email package & credit billing system.
+ * Billing API bindings: prepaid SMS/Email balance in Taka.
  */
 
 export type BillingChannel = "SMS" | "EMAIL";
-export type PackageType = "PACKAGE" | "RECHARGE";
 export type PurchaseRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 export type BillingTransactionType =
   | "PACKAGE_PURCHASE"
@@ -21,27 +20,28 @@ export type SmsEncoding = "GSM_7" | "UNICODE";
 export interface MessagePackage {
   id: number;
   channel: BillingChannel;
-  type: PackageType;
   name: string;
   description: string | null;
   price: string;
   currency: string;
-  credit: number;
-  validityDays: number;
+  /** Taka added to the balance; above `price` = bonus. */
+  balanceAmount: string;
   isActive: boolean;
 }
 
 export interface SubscriptionSummaryDto {
   channel: BillingChannel;
-  active: boolean;
-  packageId: number | null;
+  /** Enough balance for at least one message. */
+  canSend: boolean;
+  balance: number;
+  totalAdded: number;
+  totalSpent: number;
+  pricePerUnit: number;
+  /** About how many messages the balance covers (null when they are free). */
+  approxUnits: number | null;
+  isLowBalance: boolean;
+  minRecharge: number;
   packageName: string | null;
-  startDate: string | null;
-  expiryDate: string | null;
-  totalCredit: number;
-  usedCredit: number;
-  remainingCredit: number;
-  isLowCredit: boolean;
 }
 
 export interface SmsPreviewResult {
@@ -51,7 +51,7 @@ export interface SmsPreviewResult {
   segmentCount: number;
   pricePerSegment: string;
   estimatedCost: string;
-  remainingCredit: number;
+  balance: string;
 }
 
 export interface BillingTransaction {
@@ -60,8 +60,10 @@ export interface BillingTransaction {
   type: BillingTransactionType;
   packageId: number | null;
   amount: string | null;
+  balanceDelta: string | null;
+  balanceAfterAmount: string | null;
+  /** Only on rows from before the Taka balance (balanceDelta null). */
   creditDelta: number;
-  balanceAfter: number;
   note: string | null;
   createdAt: string;
   package: { id: number; name: string } | null;
@@ -76,7 +78,6 @@ export interface MessageUsageLog {
   segmentCount: number | null;
   pricePerUnit: string;
   totalCost: string;
-  creditUsed: number;
   provider: string | null;
   providerMessageId: string | null;
   status: MessageUsageStatus;
@@ -95,7 +96,7 @@ export interface MessagePurchaseRequest {
   reviewNote: string | null;
   reviewedAt: string | null;
   createdAt: string;
-  package: { id: number; name: string; channel: BillingChannel; type: PackageType } | null;
+  package: { id: number; name: string; channel: BillingChannel } | null;
 }
 
 export const billingApi = {
@@ -118,7 +119,9 @@ export const billingApi = {
 
   createPurchaseRequest: (payload: {
     channel: BillingChannel;
-    packageId: number;
+    /** Omit packageId to recharge any `amount`. */
+    packageId?: number;
+    amount?: number;
     paymentMethodLabel?: string;
     transactionRef?: string;
     note?: string;

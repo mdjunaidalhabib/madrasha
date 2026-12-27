@@ -15,6 +15,12 @@ export type MyPlan = {
   cycle?: "FIRST" | "RENEWAL" | null;
   renewal_price?: number | null;
   price_paid?: number | null;
+  /** Agreed fee of the current term / its unpaid part (null = not recorded). */
+  agreed_amount?: number | null;
+  /** Fee before the discount / the discount given for this term. */
+  base_fee?: number | null;
+  discount_amount?: number;
+  due_amount?: number | null;
   next_renewal_price?: number | null;
   days_since_expiry?: number | null;
   retention_warning_days?: number;

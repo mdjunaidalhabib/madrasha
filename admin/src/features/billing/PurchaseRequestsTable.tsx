@@ -47,7 +47,7 @@ const PurchaseRequestsTable = forwardRef<PurchaseRequestsTableHandle>((_props, r
         <div key={r.id} className="rounded-lg border border-gray-200 p-3 text-sm dark:border-slate-700">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="font-medium text-gray-800 dark:text-slate-200">
-              {r.channel === "SMS" ? "SMS" : tx.email} — {r.package?.name || tx.packageBadge}
+              {r.channel === "SMS" ? "SMS" : tx.email} — {r.package?.name || tx.recharge}
             </span>
             <span className={`rounded px-2 py-0.5 text-xs ${STATUS_CLASSES[r.status]}`}>
               {tx.requestStatus[r.status]}

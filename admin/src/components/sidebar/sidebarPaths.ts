@@ -54,7 +54,6 @@ export const ABSOLUTE_CHILD_PATHS: Record<string, string> = {
   bulk_send: "communication/bulk-send",
   history: "communication/history",
   auto_settings: "communication/auto-settings",
-  teacher_messages: "communication/teacher-messages",
 };
 
 // Per-module child routes that don't follow "module/childKey" - keyed by
@@ -107,6 +106,8 @@ const ROUTE_ALIASES: Record<string, string> = {
   "students/admissions/rejected": "ihtemam/rejected",
   // উপস্থিতি রিপোর্ট hub: the monthly report is part of the one entry.
   "attendance/report": "attendance/dashboard",
+  // পাঠানোর ইতিহাস: teacher-portal messages are its second tab.
+  "communication/teacher-messages": "communication/history",
   // ডিভাইস উপস্থিতি hub (DeviceAttendanceLayout): one sidebar entry for all five K40 pages.
   "attendance/devices": "attendance/device-today",
   "attendance/device-mapping": "attendance/device-today",

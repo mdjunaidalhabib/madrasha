@@ -71,7 +71,7 @@ export class NotificationService {
       // Billing gate (PHASE 6/7/8/19/20): resolved per-recipient (not once
       // per batch) since a personalized template can render to a different
       // SMS segment count per recipient. Nothing is sent to the provider
-      // until credit is atomically reserved - a rejection here never
+      // until the cost is atomically reserved - a rejection here never
       // touches the provider at all.
       let charge;
       try {
@@ -124,9 +124,6 @@ export class NotificationService {
         } else {
           await this.repository.markFailed(log.id, outcome.provider, outcome.errorMessage || "");
           await billingService.releaseSendFailure(
-            madrasaId,
-            dto.channel,
-            charge.segmentCount,
             charge.usageLogId,
             outcome.errorMessage || "Provider rejected the message",
           );
@@ -134,13 +131,7 @@ export class NotificationService {
         }
       } catch (err) {
         logger.error(`Notification send failed for ${recipient}:`, err);
-        await billingService.releaseSendFailure(
-          madrasaId,
-          dto.channel,
-          charge.segmentCount,
-          charge.usageLogId,
-          (err as Error)?.message || "Unexpected error",
-        );
+        await billingService.releaseSendFailure(charge.usageLogId, (err as Error)?.message || "Unexpected error");
         results.push({ recipient, status: "FAILED", error: "Unexpected error" });
       }
     }

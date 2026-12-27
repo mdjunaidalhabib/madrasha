@@ -1,95 +1,59 @@
 import { type BillingChannel, type SubscriptionSummaryDto } from "../../services/billingApi";
 import { SkeletonCard } from "@madrasha/shared-ui/src/components/ui/Skeleton";
-import { useLang, useText, formatNumber, formatDate as formatLocalDate, type Lang } from "@madrasha/shared-ui/src/i18n";
+import { useLang, useText, formatNumber } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import { taka } from "./taka";
 
-const formatDate = (value: string | null, lang: Lang) =>
-  value ? formatLocalDate(value, lang) : "—";
-
-interface SubscriptionCardProps {
+interface BalanceCardProps {
   channel: BillingChannel;
-  subscription?: SubscriptionSummaryDto;
-  onBuyClick: (channel: BillingChannel) => void;
+  wallet?: SubscriptionSummaryDto;
+  onRechargeClick: (channel: BillingChannel) => void;
 }
 
-const SubscriptionCard = ({ channel, subscription, onBuyClick }: SubscriptionCardProps) => {
+const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => {
   const tx = useText(billingText);
   const lang = useLang();
   const label = channel === "SMS" ? "SMS" : tx.email;
-
-  if (!subscription || !subscription.active) {
-    return (
-      <div className="rounded-xl bg-white p-4 shadow-sm dark:bg-slate-900">
-        <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400">{label}</h3>
-        <p className="mt-3 text-sm text-gray-600 dark:text-slate-400">
-          {tx.notActive(label)}
-        </p>
-        <button
-          type="button"
-          onClick={() => onBuyClick(channel)}
-          className="mt-3 h-9 rounded-md bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700"
-        >
-          {tx.buyPackage}
-        </button>
-      </div>
-    );
-  }
-
-  const usedPct = subscription.totalCredit > 0
-    ? Math.min(100, Math.round((subscription.usedCredit / subscription.totalCredit) * 100))
-    : 0;
+  const empty = !wallet?.canSend;
+  const warn = empty || wallet.isLowBalance;
 
   return (
-    <div className="rounded-xl bg-white p-4 shadow-sm dark:bg-slate-900">
+    <div className="flex flex-col rounded-xl bg-white p-4 shadow-sm dark:bg-slate-900">
       <div className="flex items-start justify-between gap-2">
-        <div>
-          <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400">{label}</h3>
-          <p className="mt-0.5 text-base font-bold text-gray-800 dark:text-slate-100">
-            {subscription.packageName}
-          </p>
-        </div>
-        {subscription.isLowCredit && (
-          <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-400">
-            {tx.lowCredit(label)}
+        <h3 className="text-sm font-semibold text-gray-500 dark:text-slate-400">{tx.balanceOf(label)}</h3>
+        {warn && (
+          <span
+            className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+              empty
+                ? "bg-red-100 text-red-700 dark:bg-red-950/40 dark:text-red-400"
+                : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+            }`}
+          >
+            {empty ? tx.noBalance : tx.lowBalance}
           </span>
         )}
       </div>
 
-      <div className="mt-3">
-        <div className="h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-slate-800">
-          <div
-            className={`h-full rounded-full ${subscription.isLowCredit ? "bg-amber-500" : "bg-blue-600"}`}
-            style={{ width: `${usedPct}%` }}
-          />
-        </div>
-        <p className="mt-1.5 text-xs text-gray-500 dark:text-slate-400">
-          {tx.usedOfTotal(formatNumber(subscription.usedCredit, lang), formatNumber(subscription.totalCredit, lang), label)}
-        </p>
-      </div>
-
-      <div className="mt-3 flex items-end justify-between">
-        <div>
-          <p className="text-xs text-gray-500 dark:text-slate-400">{tx.remaining}</p>
-          <p
-            className={`text-2xl font-extrabold ${
-              subscription.isLowCredit ? "text-amber-600 dark:text-amber-400" : "text-gray-800 dark:text-slate-100"
-            }`}
-          >
-            {formatNumber(subscription.remainingCredit, lang)}{" "}
-            <span className="text-sm font-semibold">{tx.unitOf(label)}</span>
+      <p className="mt-1 text-3xl font-extrabold text-gray-800 dark:text-slate-100">৳{taka(wallet?.balance ?? 0, lang)}</p>
+      {wallet && (
+        <>
+          {wallet.approxUnits !== null && (
+            <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">
+              {tx.approxUnits(formatNumber(wallet.approxUnits, lang), label)}
+            </p>
+          )}
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
+            {tx.pricePerUnit(formatNumber(wallet.pricePerUnit, lang), label)} · {tx.spentTotal(taka(wallet.totalSpent, lang))}
           </p>
-        </div>
-        <p className="text-xs text-gray-500 dark:text-slate-400">
-          {tx.expiry}: {formatDate(subscription.expiryDate, lang)}
-        </p>
-      </div>
+        </>
+      )}
 
       <button
         type="button"
-        onClick={() => onBuyClick(channel)}
-        className="mt-3 h-8 rounded-md bg-gray-100 px-3 text-xs font-medium text-gray-700 transition hover:bg-gray-200 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+        onClick={() => onRechargeClick(channel)}
+        className="mt-3 h-9 self-start rounded-md bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700"
       >
-        {tx.buyMore}
+        {tx.rechargeNow}
       </button>
     </div>
   );
@@ -111,13 +75,16 @@ const SubscriptionSummaryCards = ({ subscriptions, loading, onBuyClick }: Subscr
     );
   }
 
-  const smsSubscription = subscriptions.find((s) => s.channel === "SMS");
-  const emailSubscription = subscriptions.find((s) => s.channel === "EMAIL");
-
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <SubscriptionCard channel="SMS" subscription={smsSubscription} onBuyClick={onBuyClick} />
-      <SubscriptionCard channel="EMAIL" subscription={emailSubscription} onBuyClick={onBuyClick} />
+      {(["SMS", "EMAIL"] as const).map((channel) => (
+        <BalanceCard
+          key={channel}
+          channel={channel}
+          wallet={subscriptions.find((s) => s.channel === channel)}
+          onRechargeClick={onBuyClick}
+        />
+      ))}
     </div>
   );
 };

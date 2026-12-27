@@ -80,7 +80,12 @@ const BillingDashboardPage = () => {
         </div>
 
         {tab === "packages" && (
-          <PackageList channel={packageChannel} onChannelChange={setPackageChannel} onPurchased={handlePurchased} />
+          <PackageList
+            channel={packageChannel}
+            wallet={subscriptions.find((s) => s.channel === packageChannel)}
+            onChannelChange={setPackageChannel}
+            onPurchased={handlePurchased}
+          />
         )}
         {tab === "requests" && (
           <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">

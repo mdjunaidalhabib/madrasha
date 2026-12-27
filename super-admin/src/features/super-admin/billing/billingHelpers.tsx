@@ -33,18 +33,13 @@ export function StatusBadge({ status }: { status: "PENDING" | "APPROVED" | "REJE
   );
 }
 
-export function TypeBadge({ type }: { type: "PACKAGE" | "RECHARGE" }) {
+export function BonusBadge({ price, balanceAmount }: { price: string; balanceAmount: string }) {
   const t = useText(billingText);
+  const bonus = Number(balanceAmount) - Number(price);
+  if (!(bonus > 0)) return null;
   return (
-    <span
-      className={[
-        "inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium",
-        type === "PACKAGE"
-          ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
-          : "bg-sky-100 text-sky-700 dark:bg-sky-950/40 dark:text-sky-300",
-      ].join(" ")}
-    >
-      {type === "PACKAGE" ? t.typePackage : t.typeRecharge}
+    <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400">
+      {t.bonus(fmtMoney(bonus))}
     </span>
   );
 }

@@ -133,7 +133,7 @@ export default function SuperAdminBillingRequestsPage() {
                 <div>
                   <div className="font-medium text-gray-900 dark:text-slate-100">{r.madrasa?.name ?? "-"}</div>
                   <div className="text-xs text-gray-500 dark:text-slate-400">
-                    {r.channel} — {r.package?.name ?? "-"}
+                    {r.channel} — {r.package?.name ?? t.anyAmount}
                   </div>
                 </div>
                 <StatusBadge status={r.status} />
@@ -200,7 +200,7 @@ export default function SuperAdminBillingRequestsPage() {
                       <div className="text-xs text-gray-500">{r.madrasa?.slug ?? ""}</div>
                     </td>
                     <td className="px-4 py-3 text-gray-700">{r.channel}</td>
-                    <td className="px-4 py-3 text-gray-700">{r.package?.name ?? "-"}</td>
+                    <td className="px-4 py-3 text-gray-700">{r.package?.name ?? t.anyAmount}</td>
                     <td className="px-4 py-3 text-gray-700">৳ {fmtMoney(r.amount)}</td>
                     <td className="px-4 py-3">
                       <div className="text-gray-700">{r.paymentMethodLabel}</div>
@@ -248,7 +248,8 @@ export default function SuperAdminBillingRequestsPage() {
           <div className="rounded-xl border bg-gray-50 p-3 text-sm dark:border-slate-700 dark:bg-slate-800">
             <div className="font-medium text-gray-900 dark:text-slate-100">{reviewTarget?.madrasa?.name}</div>
             <div className="text-xs text-gray-500 dark:text-slate-400">
-              {reviewTarget?.channel} — {reviewTarget?.package?.name} — ৳ {fmtMoney(reviewTarget?.amount)}
+              {reviewTarget?.channel} — {reviewTarget?.package?.name ?? t.anyAmount} — ৳ {fmtMoney(reviewTarget?.amount)}
+              {reviewTarget?.balanceAmount != null && ` · ${t.balanceAdds}: ৳ ${fmtMoney(reviewTarget.balanceAmount)}`}
             </div>
           </div>
 

@@ -8,6 +8,7 @@ import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { ApiResponse } from "../../shared/responses";
 import { TenantNotFoundInRequestError, ValidationError } from "../../shared/errors";
 import { ADMIN_PERMISSIONS } from "../attendance-device/attendance-device.constants";
+import { isRecordedQrScan } from "../../shared/utils/activityQrScan";
 import { attendanceQrService, scanSchema, tokensSchema } from "./attendance-qr.service";
 
 /**
@@ -37,6 +38,8 @@ router.post(
   scanLimiter,
   asyncHandler(async (req: Request, res: Response) => {
     const data = await attendanceQrService.scan(madrasaIdOf(req), parse(scanSchema, req.body));
+    // The same card held up again (or an invalid one) changes nothing.
+    if (!isRecordedQrScan(data.result)) res.locals.skipActivityLog = true;
     return ApiResponse.success(res, { data });
   }),
 );

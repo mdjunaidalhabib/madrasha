@@ -1,6 +1,6 @@
 import { type NotificationLogItem, type NotificationStatus } from "../../services/phase4Api";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
-import { commonText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { formatDateTime, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { notificationsText } from "./notifications.text";
 
 const STATUS_LABELS: Record<NotificationStatus, { label: string; className: string }> = {
@@ -16,7 +16,6 @@ interface NotificationHistoryListProps {
 
 const NotificationHistoryList = ({ logs, loading }: NotificationHistoryListProps) => {
   const t = useText(notificationsText);
-  const c = useText(commonText);
   const lang = useLang();
   if (loading) return <SkeletonList items={6} />;
   if (logs.length === 0) {
@@ -40,6 +39,18 @@ const NotificationHistoryList = ({ logs, loading }: NotificationHistoryListProps
           {log.errorMessage && (
             <p className="mt-1 text-xs text-red-600 dark:text-red-400">{t.errorLabel} {log.errorMessage}</p>
           )}
+          <time
+            dateTime={log.sentAt || log.createdAt}
+            className="mt-1.5 block text-xs tabular-nums text-gray-500 dark:text-slate-400"
+          >
+            {formatDateTime(log.sentAt || log.createdAt, lang, {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+              hour: "numeric",
+              minute: "2-digit",
+            })}
+          </time>
         </div>
       ))}
     </div>

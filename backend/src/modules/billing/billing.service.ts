@@ -5,22 +5,24 @@ import { analyzeSmsContent } from "../../shared/utils/sms-segment.util";
 import { billingRepository, BillingRepository } from "./billing.repository";
 import { BillingChannel, BILLING_CHANNELS, PerformedByType, SubscriptionSummaryDto } from "./billing.types";
 import {
-  creditMessages,
+  balanceMessages,
+  DEFAULT_LOW_BALANCE_THRESHOLD,
+  DEFAULT_MIN_RECHARGE,
   DEFAULT_PROVIDER_COST,
   DEFAULT_SELLING_PRICE,
-  MANUAL_GRANT_DEFAULT_VALIDITY_DAYS,
+  MAX_RECHARGE,
 } from "./billing.constants";
 import { t } from "../../shared/i18n";
-
-const addDays = (date: Date, days: number) => {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d;
-};
 
 const num = (v: unknown, def = 0) => {
   const n = Number(v);
   return Number.isFinite(n) ? n : def;
+};
+
+/** Taka amount with at most 2 decimals, or NaN. */
+const money = (v: unknown) => {
+  const n = typeof v === "string" && !v.trim() ? NaN : Number(v);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : NaN;
 };
 
 export interface ChargeResult {
@@ -30,7 +32,7 @@ export interface ChargeResult {
   segmentCount: number;
   pricePerUnit: Prisma.Decimal;
   totalCost: Prisma.Decimal;
-  remainingCreditAfter: number;
+  balanceAfter: Prisma.Decimal;
 }
 
 export class BillingService {
@@ -42,46 +44,25 @@ export class BillingService {
     return this.repository.findSellablePackages(channel);
   }
 
-  private toSummaryDto(
-    channel: BillingChannel,
-    sub: Awaited<ReturnType<BillingRepository["findSubscription"]>>,
-    lowCreditThreshold: number,
-  ): SubscriptionSummaryDto {
-    if (!sub) {
-      return {
-        channel,
-        active: false,
-        packageId: null,
-        packageName: null,
-        startDate: null,
-        expiryDate: null,
-        totalCredit: 0,
-        usedCredit: 0,
-        remainingCredit: 0,
-        isLowCredit: false,
-      };
-    }
-    const active = sub.status === "ACTIVE" && sub.expiryDate.getTime() >= Date.now();
-    return {
-      channel,
-      active,
-      packageId: sub.packageId,
-      packageName: sub.package?.name ?? null,
-      startDate: sub.startDate,
-      expiryDate: sub.expiryDate,
-      totalCredit: sub.totalCredit,
-      usedCredit: sub.usedCredit,
-      remainingCredit: sub.remainingCredit,
-      isLowCredit: active && sub.remainingCredit <= lowCreditThreshold,
-    };
-  }
-
   async getSubscriptionSummary(madrasaId: number, channel: BillingChannel): Promise<SubscriptionSummaryDto> {
     const [sub, pricing] = await Promise.all([
       this.repository.findSubscription(madrasaId, channel),
-      this.repository.findGlobalPricing(channel),
+      this.resolvePricing(madrasaId, channel),
     ]);
-    return this.toSummaryDto(channel, sub, pricing?.lowCreditThreshold ?? 100);
+    const balance = sub?.balance ?? new Prisma.Decimal(0);
+    const price = pricing.sellingPrice;
+    return {
+      channel,
+      canSend: !!sub && balance.gte(price),
+      balance: balance.toNumber(),
+      totalAdded: sub?.totalAdded.toNumber() ?? 0,
+      totalSpent: sub?.totalSpent.toNumber() ?? 0,
+      pricePerUnit: price.toNumber(),
+      approxUnits: price.gt(0) ? balance.div(price).floor().toNumber() : null,
+      isLowBalance: !!sub && balance.lte(pricing.lowBalanceThreshold),
+      minRecharge: pricing.minRecharge.toNumber(),
+      packageName: sub?.package?.name ?? null,
+    };
   }
 
   async getAllSubscriptionSummaries(madrasaId: number): Promise<SubscriptionSummaryDto[]> {
@@ -97,7 +78,7 @@ export class BillingService {
       ...analysis,
       pricePerSegment: sellingPrice,
       estimatedCost: sellingPrice.mul(analysis.segmentCount),
-      remainingCredit: sub?.remainingCredit ?? 0,
+      balance: sub?.balance ?? new Prisma.Decimal(0),
     };
   }
 
@@ -119,32 +100,30 @@ export class BillingService {
     return {
       sellingPrice: override?.sellingPrice ?? global?.sellingPrice ?? new Prisma.Decimal(DEFAULT_SELLING_PRICE),
       providerCost: global?.providerCost ?? new Prisma.Decimal(DEFAULT_PROVIDER_COST),
-      lowCreditThreshold: global?.lowCreditThreshold ?? 100,
+      lowBalanceThreshold: global?.lowBalanceThreshold ?? new Prisma.Decimal(DEFAULT_LOW_BALANCE_THRESHOLD),
+      minRecharge: global?.minRecharge ?? new Prisma.Decimal(DEFAULT_MIN_RECHARGE),
     };
   }
 
-  /* ================= SEND-TIME CREDIT CHECK + DEDUCT (PHASE 19/20) ================= */
+  /* ================= SEND-TIME BALANCE CHECK + DEDUCT ================= */
 
   /**
    * Pre-flight check used to fail fast with a specific, user-friendly
-   * message (PHASE 7/8) before any provider call is attempted. This is
-   * advisory only - `chargeForSend` re-checks atomically regardless, so a
-   * race lost between this check and the actual deduct still fails safely.
+   * message before any provider call is attempted. This is advisory only -
+   * `chargeForSend` re-checks atomically regardless, so a race lost between
+   * this check and the actual deduct still fails safely.
    */
-  private async assertCanSend(madrasaId: number, channel: BillingChannel, unitsNeeded: number) {
+  private async assertCanSend(madrasaId: number, channel: BillingChannel, cost: Prisma.Decimal) {
     const sub = await this.repository.findSubscription(madrasaId, channel);
-    const messages = creditMessages(channel);
-    if (!sub) throw new BadRequestError(messages.noSubscription);
-    if (sub.expiryDate.getTime() < Date.now()) throw new BadRequestError(messages.expired);
-    if (sub.remainingCredit <= 0) throw new BadRequestError(messages.exhausted);
-    if (sub.remainingCredit < unitsNeeded) throw new BadRequestError(messages.insufficient);
+    const messages = balanceMessages(channel);
+    if (!sub || (sub.balance.lte(0) && cost.gt(0))) throw new BadRequestError(messages.empty);
+    if (sub.balance.lt(cost)) throw new BadRequestError(messages.insufficient);
   }
 
   /**
-   * Computes cost, atomically reserves/deducts credit, and writes both the
+   * Computes cost, atomically reserves/deducts it from the balance, and writes both the
    * usage log row and its ledger entry in one DB transaction. Throws (with
-   * no credit deducted) if the subscription is missing/expired/short on
-   * credit - callers must catch this per-recipient and skip that recipient
+   * nothing deducted) if the wallet is missing or short on balance - callers must catch this per-recipient and skip that recipient
    * rather than aborting the whole batch (see notification.service.ts).
    */
   async chargeForSend(
@@ -156,24 +135,18 @@ export class BillingService {
     const analysis = channel === "SMS" ? analyzeSmsContent(message) : null;
     const units = channel === "SMS" ? Math.max(analysis!.segmentCount, 1) : 1;
 
-    await this.assertCanSend(madrasaId, channel, units);
-
     const { sellingPrice } = await this.resolvePricing(madrasaId, channel);
     const totalCost = sellingPrice.mul(units);
 
+    await this.assertCanSend(madrasaId, channel, totalCost);
+
     return prisma.$transaction(async (tx) => {
       const deductResult = await tx.messageSubscription.updateMany({
-        where: {
-          madrasaId,
-          channel,
-          status: "ACTIVE",
-          expiryDate: { gte: new Date() },
-          remainingCredit: { gte: units },
-        },
-        data: { usedCredit: { increment: units }, remainingCredit: { decrement: units } },
+        where: { madrasaId, channel, balance: { gte: totalCost } },
+        data: { balance: { decrement: totalCost }, totalSpent: { increment: totalCost } },
       });
       if (deductResult.count === 0) {
-        throw new BadRequestError(creditMessages(channel).insufficient);
+        throw new BadRequestError(balanceMessages(channel).insufficient);
       }
 
       const sub = await tx.messageSubscription.findUniqueOrThrow({
@@ -201,8 +174,8 @@ export class BillingService {
           channel,
           type: "USAGE",
           amount: null,
-          creditDelta: -units,
-          balanceAfter: sub.remainingCredit,
+          balanceDelta: totalCost.neg(),
+          balanceAfterAmount: sub.balance,
           performedByType: "SYSTEM",
           usageLogId: usageLog.id,
         },
@@ -215,35 +188,36 @@ export class BillingService {
         segmentCount: units,
         pricePerUnit: sellingPrice,
         totalCost,
-        remainingCreditAfter: sub.remainingCredit,
+        balanceAfter: sub.balance,
       };
     });
   }
 
   /** Marks the reserved usage as actually sent - the provider accepted it,
-   * so the deducted credit stands. */
+   * so the deducted money stands. */
   async finalizeSendSuccess(usageLogId: number, provider: string, providerMessageId?: string) {
     await this.repository.updateUsageLogStatus(usageLogId, "SENT", { providerMessageId });
     await prisma.messageUsageLog.update({ where: { id: usageLogId }, data: { provider } });
   }
 
   /**
-   * Provider rejected the message before acceptance - releases the
-   * reserved credit back to the wallet and records the reversal
-   * (PHASE 19 step 16 / PHASE 21: never silently deduct on failure).
+   * Provider rejected the message before acceptance - returns exactly what
+   * was charged to the wallet and records the reversal (never silently
+   * deduct on failure). Only a still-PENDING usage row is refunded, so a
+   * repeated call, or one after the send already succeeded, pays nothing back.
    */
-  async releaseSendFailure(
-    madrasaId: number,
-    channel: BillingChannel,
-    units: number,
-    usageLogId: number,
-    reason: string,
-  ) {
+  async releaseSendFailure(usageLogId: number, reason: string) {
     await prisma.$transaction(async (tx) => {
-      const sub = await this.repository.refundCredit(madrasaId, channel, units, tx);
-      await tx.messageUsageLog.update({
-        where: { id: usageLogId },
+      const flip = await tx.messageUsageLog.updateMany({
+        where: { id: usageLogId, status: "PENDING" },
         data: { status: "FAILED", failureReason: reason.slice(0, 500) },
+      });
+      if (flip.count === 0) return;
+
+      const { madrasaId, channel, totalCost } = await tx.messageUsageLog.findUniqueOrThrow({ where: { id: usageLogId } });
+      const sub = await tx.messageSubscription.update({
+        where: { madrasaId_channel: { madrasaId, channel } },
+        data: { balance: { increment: totalCost }, totalSpent: { decrement: totalCost } },
       });
       await tx.billingTransaction.create({
         data: {
@@ -251,8 +225,8 @@ export class BillingService {
           channel,
           type: "REFUND",
           amount: null,
-          creditDelta: units,
-          balanceAfter: sub.remainingCredit,
+          balanceDelta: totalCost,
+          balanceAfterAmount: sub.balance,
           note: "Provider send failed before acceptance",
           performedByType: "SYSTEM",
           usageLogId,
@@ -263,34 +237,45 @@ export class BillingService {
 
   /* ================= PURCHASE REQUESTS (manual-approval flow) ================= */
 
+  /** With packageId: buys that package. Without: recharges any `amount` (≥ the channel minimum). */
   async createPurchaseRequest(
     madrasaId: number,
     requestedById: number | undefined,
-    dto: { channel?: string; packageId?: number | string; paymentMethodLabel?: string; transactionRef?: string; note?: string },
+    dto: { channel?: string; packageId?: number | string | null; amount?: number | string; paymentMethodLabel?: string; transactionRef?: string; note?: string },
   ) {
     const channel = String(dto.channel || "").toUpperCase();
     if (channel !== "SMS" && channel !== "EMAIL") throw new BadRequestError(t({ bn: "channel অবশ্যই SMS অথবা EMAIL হতে হবে", en: "channel must be SMS or EMAIL" }));
 
-    const pkg = await this.repository.findPackageById(num(dto.packageId));
-    if (!pkg || !pkg.isActive || pkg.channel !== channel) {
-      throw new NotFoundError(t({ bn: "প্যাকেজ পাওয়া যায়নি বা নিষ্ক্রিয়", en: "Package not found or inactive" }));
-    }
-    if (pkg.type === "RECHARGE") {
-      const sub = await this.repository.findSubscription(madrasaId, channel as BillingChannel);
-      if (!sub) {
-        throw new BadRequestError(
-          channel === "SMS"
-            ? t({ bn: "রিচার্জ করার আগে অন্তত একটি SMS প্যাকেজ ক্রয় করতে হবে", en: "You must purchase at least one SMS package before recharging" })
-            : t({ bn: "রিচার্জ করার আগে অন্তত একটি ইমেইল প্যাকেজ ক্রয় করতে হবে", en: "You must purchase at least one email package before recharging" }),
-        );
+    let packageId: number | null = null;
+    let amount: Prisma.Decimal | number;
+    let balanceAmount: Prisma.Decimal | number;
+    if (dto.packageId) {
+      const pkg = await this.repository.findPackageById(num(dto.packageId));
+      if (!pkg || !pkg.isActive || pkg.channel !== channel) {
+        throw new NotFoundError(t({ bn: "প্যাকেজ পাওয়া যায়নি বা নিষ্ক্রিয়", en: "Package not found or inactive" }));
       }
+      packageId = pkg.id;
+      amount = pkg.price;
+      balanceAmount = pkg.balanceAmount;
+    } else {
+      amount = money(dto.amount);
+      if (!(amount > 0)) throw new BadRequestError(t({ bn: "রিচার্জের টাকার পরিমাণ দিন", en: "Enter the recharge amount" }));
+      const { minRecharge } = await this.resolvePricing(madrasaId, channel as BillingChannel);
+      if (minRecharge.gt(amount)) {
+        throw new BadRequestError(t({ bn: `সর্বনিম্ন রিচার্জ ৳${minRecharge}`, en: `The minimum recharge is ৳${minRecharge}` }));
+      }
+      if (amount > MAX_RECHARGE) {
+        throw new BadRequestError(t({ bn: `একবারে সর্বোচ্চ ৳${MAX_RECHARGE} রিচার্জ করা যায়`, en: `The maximum single recharge is ৳${MAX_RECHARGE}` }));
+      }
+      balanceAmount = amount;
     }
 
     return this.repository.createPurchaseRequest({
       madrasaId,
       channel: channel as BillingChannel,
-      packageId: pkg.id,
-      amount: pkg.price,
+      packageId,
+      amount,
+      balanceAmount,
       paymentMethodLabel: dto.paymentMethodLabel?.trim() || null,
       transactionRef: dto.transactionRef?.trim() || null,
       note: dto.note?.trim() || null,
@@ -311,17 +296,23 @@ export class BillingService {
     if (!request) throw new NotFoundError(t({ bn: "ক্রয়ের অনুরোধ পাওয়া যায়নি", en: "Purchase request not found" }));
     if (request.status !== "PENDING") throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
 
-    const flip = await this.repository.markPurchaseRequestReviewed(id, "APPROVED", reviewedById, reviewNote);
-    if (flip.count === 0) throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
+    // One transaction: an approved request always has its money in the wallet.
+    await prisma.$transaction(async (tx) => {
+      const flip = await this.repository.markPurchaseRequestReviewed(id, "APPROVED", reviewedById, reviewNote, tx);
+      if (flip.count === 0) throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
 
-    await this.applyPackageToSubscription(
-      request.madrasaId,
-      request.channel as BillingChannel,
-      request.package,
-      Number(request.amount),
-      reviewedById,
-      "SUPER_ADMIN",
-    );
+      await this.topUp(tx, {
+        madrasaId: request.madrasaId,
+        channel: request.channel,
+        type: request.packageId ? "PACKAGE_PURCHASE" : "RECHARGE",
+        packageId: request.packageId,
+        amount: request.amount,
+        // Requests from before the Taka balance carry no balanceAmount.
+        balanceAmount: request.balanceAmount ?? request.package?.balanceAmount ?? request.amount,
+        performedById: reviewedById,
+        performedByType: "SUPER_ADMIN",
+      });
+    });
   }
 
   async rejectPurchaseRequest(id: number, reviewedById: number | undefined, reviewNote?: string) {
@@ -329,100 +320,51 @@ export class BillingService {
     if (flip.count === 0) throw new ConflictError(t({ bn: "এই অনুরোধ পাওয়া যায়নি বা ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request was not found or has already been reviewed" }));
   }
 
-  /**
-   * Applies an approved package purchase to the tenant's wallet:
-   *  - PACKAGE type, no existing/expired subscription -> fresh window starting today.
-   *  - PACKAGE type, currently active subscription -> extends the CURRENT
-   *    expiry date (chosen renewal behavior: unused validity/credit is
-   *    never lost) and adds the new credit on top of what remains.
-   *  - RECHARGE type -> adds credit only, validity window untouched.
-   * Every branch writes exactly one BillingTransaction row in the same DB
-   * transaction as the wallet update (PHASE 16: never a mutable-balance-only change).
-   */
-  private async applyPackageToSubscription(
-    madrasaId: number,
-    channel: BillingChannel,
-    pkg: { id: number; type: string; credit: number; validityDays: number },
-    price: number,
-    performedById: number | undefined,
-    performedByType: PerformedByType,
+  /** Adds money to the wallet (creating it on the first top-up) and writes its
+   * ledger row - always inside the caller's transaction, so the balance and
+   * its audit row never diverge. The balance never expires. */
+  private async topUp(
+    tx: Prisma.TransactionClient,
+    p: {
+      madrasaId: number;
+      channel: BillingChannel;
+      type: "PACKAGE_PURCHASE" | "RECHARGE" | "MANUAL_CREDIT";
+      balanceAmount: Prisma.Decimal | number;
+      amount?: Prisma.Decimal | number | null;
+      packageId?: number | null;
+      note?: string | null;
+      performedById: number | undefined;
+      performedByType: PerformedByType;
+    },
   ) {
-    return prisma.$transaction(async (tx) => {
-      const existing = await tx.messageSubscription.findUnique({
-        where: { madrasaId_channel: { madrasaId, channel } },
-      });
-      const now = new Date();
-      const isCurrentlyActive = !!existing && existing.status === "ACTIVE" && existing.expiryDate.getTime() >= now.getTime();
-
-      let txType: "PACKAGE_PURCHASE" | "RECHARGE" | "RENEWAL";
-      let updated;
-
-      if (pkg.type === "RECHARGE") {
-        if (!existing) throw new BadRequestError(t({ bn: "রিচার্জ করার আগে একটি প্যাকেজ ক্রয় করতে হবে", en: "You must purchase a package before recharging" }));
-        txType = "RECHARGE";
-        updated = await tx.messageSubscription.update({
-          where: { madrasaId_channel: { madrasaId, channel } },
-          data: {
-            packageId: pkg.id,
-            totalCredit: { increment: pkg.credit },
-            remainingCredit: { increment: pkg.credit },
-          },
-        });
-      } else if (isCurrentlyActive) {
-        txType = "RENEWAL";
-        updated = await tx.messageSubscription.update({
-          where: { madrasaId_channel: { madrasaId, channel } },
-          data: {
-            packageId: pkg.id,
-            expiryDate: addDays(existing!.expiryDate, pkg.validityDays),
-            purchasedPrice: price,
-            totalCredit: { increment: pkg.credit },
-            remainingCredit: { increment: pkg.credit },
-          },
-        });
-      } else {
-        txType = "PACKAGE_PURCHASE";
-        const data = {
-          madrasaId,
-          channel,
-          packageId: pkg.id,
-          startDate: now,
-          expiryDate: addDays(now, pkg.validityDays),
-          status: "ACTIVE" as const,
-          purchasedPrice: price,
-          totalCredit: pkg.credit,
-          usedCredit: 0,
-          remainingCredit: pkg.credit,
-        };
-        updated = await tx.messageSubscription.upsert({
-          where: { madrasaId_channel: { madrasaId, channel } },
-          create: data,
-          update: data,
-        });
-      }
-
-      await tx.billingTransaction.create({
-        data: {
-          madrasaId,
-          channel,
-          type: txType,
-          packageId: pkg.id,
-          amount: price,
-          creditDelta: pkg.credit,
-          balanceAfter: updated.remainingCredit,
-          performedById: performedById ?? null,
-          performedByType,
-        },
-      });
-
-      return updated;
+    const { madrasaId, channel, balanceAmount } = p;
+    const packageId = p.packageId ?? null;
+    const paid = p.type === "MANUAL_CREDIT" ? {} : { packageId, purchasedPrice: p.amount ?? 0 };
+    const wallet = await tx.messageSubscription.upsert({
+      where: { madrasaId_channel: { madrasaId, channel } },
+      create: { madrasaId, channel, startDate: new Date(), balance: balanceAmount, totalAdded: balanceAmount, ...paid },
+      update: { balance: { increment: balanceAmount }, totalAdded: { increment: balanceAmount }, ...paid },
     });
+    await tx.billingTransaction.create({
+      data: {
+        madrasaId,
+        channel,
+        type: p.type,
+        packageId,
+        amount: p.amount ?? null,
+        balanceDelta: balanceAmount,
+        balanceAfterAmount: wallet.balance,
+        note: p.note ?? null,
+        performedById: p.performedById ?? null,
+        performedByType: p.performedByType,
+      },
+    });
+    return wallet;
   }
 
-  /** Super Admin's direct credit grant/deduction (PHASE 16 MANUAL_*),
-   * bypassing the purchase-request flow entirely - e.g. goodwill credit or
-   * correcting a mistake. Auto-creates the wallet row on a positive grant
-   * to a tenant that has never purchased anything. */
+  /** Super Admin's direct balance change in Taka (MANUAL_*), bypassing the
+   * purchase-request flow entirely - e.g. a goodwill top-up or correcting a
+   * mistake. A positive one also opens the wallet of a new institution. */
   async manualAdjustCredit(
     madrasaId: number,
     channel: BillingChannel,
@@ -430,70 +372,43 @@ export class BillingService {
     note: string | undefined,
     performedById: number | undefined,
   ) {
-    if (!Number.isFinite(delta) || delta === 0) throw new BadRequestError(t({ bn: "delta একটি শূন্য নয় এমন সংখ্যা হতে হবে", en: "delta must be a non-zero number" }));
+    const amount = money(delta);
+    if (!Number.isFinite(amount) || amount === 0) throw new BadRequestError(t({ bn: "delta একটি শূন্য নয় এমন সংখ্যা হতে হবে", en: "delta must be a non-zero number" }));
+    const cleanNote = note?.trim() || null;
 
     return prisma.$transaction(async (tx) => {
-      const existing = await tx.messageSubscription.findUnique({
-        where: { madrasaId_channel: { madrasaId, channel } },
-      });
-
-      if (!existing) {
-        if (delta < 0) throw new BadRequestError(t({ bn: "কোনো সক্রিয় সাবস্ক্রিপশন নেই - কমানোর কিছু নেই", en: "No active subscription - nothing to deduct" }));
-        const now = new Date();
-        const created = await tx.messageSubscription.create({
-          data: {
-            madrasaId,
-            channel,
-            startDate: now,
-            expiryDate: addDays(now, MANUAL_GRANT_DEFAULT_VALIDITY_DAYS),
-            status: "ACTIVE",
-            purchasedPrice: 0,
-            totalCredit: delta,
-            usedCredit: 0,
-            remainingCredit: delta,
-          },
+      if (amount > 0) {
+        return this.topUp(tx, {
+          madrasaId,
+          channel,
+          type: "MANUAL_CREDIT",
+          balanceAmount: amount,
+          note: cleanNote,
+          performedById,
+          performedByType: "SUPER_ADMIN",
         });
-        await tx.billingTransaction.create({
-          data: {
-            madrasaId,
-            channel,
-            type: "MANUAL_CREDIT",
-            amount: null,
-            creditDelta: delta,
-            balanceAfter: created.remainingCredit,
-            note: note?.trim() || null,
-            performedById: performedById ?? null,
-            performedByType: "SUPER_ADMIN",
-          },
-        });
-        return created;
       }
 
-      const newRemaining = existing.remainingCredit + delta;
-      if (newRemaining < 0) throw new BadRequestError(t({ bn: "বর্তমান অবশিষ্ট ক্রেডিটের চেয়ে বেশি কমানো যাবে না", en: "Cannot deduct more than the current remaining credit" }));
-
-      const updated = await tx.messageSubscription.update({
-        where: { madrasaId_channel: { madrasaId, channel } },
-        data: {
-          totalCredit: delta > 0 ? { increment: delta } : undefined,
-          usedCredit: delta < 0 ? { increment: -delta } : undefined,
-          remainingCredit: { increment: delta },
-        },
+      const deduct = await tx.messageSubscription.updateMany({
+        where: { madrasaId, channel, balance: { gte: -amount } },
+        data: { balance: { increment: amount }, totalAdded: { increment: amount } },
       });
+      if (deduct.count === 0) throw new BadRequestError(t({ bn: "বর্তমান ব্যালেন্সের চেয়ে বেশি কমানো যাবে না", en: "Cannot deduct more than the current balance" }));
+      const wallet = await tx.messageSubscription.findUniqueOrThrow({ where: { madrasaId_channel: { madrasaId, channel } } });
       await tx.billingTransaction.create({
         data: {
           madrasaId,
           channel,
-          type: delta > 0 ? "MANUAL_CREDIT" : "MANUAL_DEDUCTION",
+          type: "MANUAL_DEDUCTION",
           amount: null,
-          creditDelta: delta,
-          balanceAfter: updated.remainingCredit,
-          note: note?.trim() || null,
+          balanceDelta: amount,
+          balanceAfterAmount: wallet.balance,
+          note: cleanNote,
           performedById: performedById ?? null,
           performedByType: "SUPER_ADMIN",
         },
       });
-      return updated;
+      return wallet;
     });
   }
 
@@ -503,29 +418,29 @@ export class BillingService {
     return this.repository.findAllPackages(channel ? { channel, deletedAt: null } : { deletedAt: null });
   }
 
+  private validatePackage(name: string, price: number, balanceAmount: number) {
+    if (!name) throw new BadRequestError(t({ bn: "প্যাকেজের নাম আবশ্যক", en: "Package name is required" }));
+    if (!(price >= 0)) throw new BadRequestError(t({ bn: "মূল্য ঋণাত্মক হতে পারবে না", en: "Price cannot be negative" }));
+    if (!(balanceAmount > 0)) throw new BadRequestError(t({ bn: "ব্যালেন্স 0 এর বেশি হতে হবে", en: "Balance must be greater than 0" }));
+    if (balanceAmount < price) throw new BadRequestError(t({ bn: "ব্যালেন্স মূল্যের চেয়ে কম হতে পারবে না", en: "Balance cannot be less than the price" }));
+  }
+
   async createPackageAdmin(dto: Record<string, unknown>, createdById?: number) {
     const channel = String(dto.channel || "").toUpperCase();
     if (channel !== "SMS" && channel !== "EMAIL") throw new BadRequestError(t({ bn: "channel অবশ্যই SMS অথবা EMAIL হতে হবে", en: "channel must be SMS or EMAIL" }));
     const name = String(dto.name || "").trim();
-    const credit = num(dto.credit);
-    const price = num(dto.price);
-    const validityDays = num(dto.validityDays ?? dto.validity_days);
-    const type = String(dto.type || "PACKAGE").toUpperCase() === "RECHARGE" ? "RECHARGE" : "PACKAGE";
-
-    if (!name) throw new BadRequestError(t({ bn: "প্যাকেজের নাম আবশ্যক", en: "Package name is required" }));
-    if (credit <= 0) throw new BadRequestError(t({ bn: "ক্রেডিট 0 এর বেশি হতে হবে", en: "Credit must be greater than 0" }));
-    if (price < 0) throw new BadRequestError(t({ bn: "মূল্য ঋণাত্মক হতে পারবে না", en: "Price cannot be negative" }));
-    if (type === "PACKAGE" && validityDays <= 0) throw new BadRequestError(t({ bn: "মেয়াদ (দিন) 1 বা তার বেশি হতে হবে", en: "Validity days must be 1 or more" }));
+    const price = money(dto.price);
+    const balanceAmount = money(dto.balanceAmount ?? dto.price);
+    this.validatePackage(name, price, balanceAmount);
 
     return this.repository.createPackage({
       channel: channel as BillingChannel,
-      type,
       name,
       description: dto.description ? String(dto.description).trim() : null,
       price,
       currency: dto.currency ? String(dto.currency).trim() : "BDT",
-      credit,
-      validityDays: type === "RECHARGE" ? 0 : validityDays,
+      balanceAmount,
+      credit: 0,
       isActive: dto.isActive === undefined ? true : Boolean(dto.isActive),
       createdById: createdById ?? null,
     });
@@ -536,23 +451,15 @@ export class BillingService {
     if (!existing) throw new NotFoundError(t({ bn: "প্যাকেজ পাওয়া যায়নি", en: "Package not found" }));
 
     const name = String(dto.name || existing.name).trim();
-    const credit = dto.credit === undefined ? existing.credit : num(dto.credit);
-    const price = dto.price === undefined ? Number(existing.price) : num(dto.price);
-    const validityDays =
-      dto.validityDays === undefined && dto.validity_days === undefined
-        ? existing.validityDays
-        : num(dto.validityDays ?? dto.validity_days);
-
-    if (!name) throw new BadRequestError(t({ bn: "প্যাকেজের নাম আবশ্যক", en: "Package name is required" }));
-    if (credit <= 0) throw new BadRequestError(t({ bn: "ক্রেডিট 0 এর বেশি হতে হবে", en: "Credit must be greater than 0" }));
-    if (price < 0) throw new BadRequestError(t({ bn: "মূল্য ঋণাত্মক হতে পারবে না", en: "Price cannot be negative" }));
+    const price = dto.price === undefined ? Number(existing.price) : money(dto.price);
+    const balanceAmount = dto.balanceAmount === undefined ? Number(existing.balanceAmount) : money(dto.balanceAmount);
+    this.validatePackage(name, price, balanceAmount);
 
     const result = await this.repository.updatePackage(id, {
       name,
       description: dto.description === undefined ? existing.description : String(dto.description || "").trim() || null,
       price,
-      credit,
-      validityDays: existing.type === "RECHARGE" ? 0 : validityDays,
+      balanceAmount,
       isActive: dto.isActive === undefined ? existing.isActive : Boolean(dto.isActive),
       updatedById: updatedById ?? null,
     });
@@ -566,10 +473,6 @@ export class BillingService {
   }
 
   async deletePackageAdmin(id: number) {
-    const running = await this.repository.countRunningSubscriptionsForPackage(id);
-    if (running > 0) {
-      throw new ConflictError(t({ bn: "এই প্যাকেজ বর্তমানে সক্রিয় সাবস্ক্রিপশনে ব্যবহৃত হচ্ছে। ডিলিট না করে নিষ্ক্রিয় করুন।", en: "This package is used by an active subscription. Deactivate it instead of deleting." }));
-    }
     const result = await this.repository.softDeletePackage(id);
     if (result.count === 0) throw new NotFoundError(t({ bn: "প্যাকেজ পাওয়া যায়নি", en: "Package not found" }));
   }
@@ -584,18 +487,27 @@ export class BillingService {
         channel,
         sellingPrice: row?.sellingPrice ?? new Prisma.Decimal(DEFAULT_SELLING_PRICE),
         providerCost: row?.providerCost ?? new Prisma.Decimal(DEFAULT_PROVIDER_COST),
-        lowCreditThreshold: row?.lowCreditThreshold ?? 100,
+        lowBalanceThreshold: row?.lowBalanceThreshold ?? new Prisma.Decimal(DEFAULT_LOW_BALANCE_THRESHOLD),
+        minRecharge: row?.minRecharge ?? new Prisma.Decimal(DEFAULT_MIN_RECHARGE),
       };
     });
   }
 
-  setGlobalPricingAdmin(channel: BillingChannel, dto: { sellingPrice?: number; providerCost?: number; lowCreditThreshold?: number }) {
-    if (dto.sellingPrice !== undefined && num(dto.sellingPrice) < 0) throw new BadRequestError(t({ bn: "বিক্রয় মূল্য ঋণাত্মক হতে পারবে না", en: "Selling price cannot be negative" }));
-    if (dto.providerCost !== undefined && num(dto.providerCost) < 0) throw new BadRequestError(t({ bn: "প্রোভাইডার খরচ ঋণাত্মক হতে পারবে না", en: "Provider cost cannot be negative" }));
+  setGlobalPricingAdmin(
+    channel: BillingChannel,
+    dto: { sellingPrice?: number; providerCost?: number; lowBalanceThreshold?: number; minRecharge?: number },
+  ) {
+    const value = (raw: number | undefined, bn: string, en: string) => {
+      if (raw === undefined) return undefined;
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) throw new BadRequestError(t({ bn: `${bn} ঋণাত্মক হতে পারবে না`, en: `${en} cannot be negative` }));
+      return n;
+    };
     return this.repository.upsertGlobalPricing(channel, {
-      sellingPrice: dto.sellingPrice === undefined ? undefined : num(dto.sellingPrice),
-      providerCost: dto.providerCost === undefined ? undefined : num(dto.providerCost),
-      lowCreditThreshold: dto.lowCreditThreshold === undefined ? undefined : num(dto.lowCreditThreshold),
+      sellingPrice: value(dto.sellingPrice, "বিক্রয় মূল্য", "Selling price"),
+      providerCost: value(dto.providerCost, "প্রোভাইডার খরচ", "Provider cost"),
+      lowBalanceThreshold: value(dto.lowBalanceThreshold, "কম ব্যালেন্সের সীমা", "Low balance limit"),
+      minRecharge: value(dto.minRecharge, "সর্বনিম্ন রিচার্জ", "Minimum recharge"),
     });
   }
 
@@ -623,52 +535,45 @@ export class BillingService {
   }
 
   async getReport(channel: BillingChannel) {
-    const [totals, pricing, lowCreditMadrasas] = await Promise.all([
-      this.repository.reportTotals(channel),
-      this.repository.findGlobalPricing(channel),
-      this.repository.findLowCreditMadrasas(channel, 100),
-    ]);
-
+    const pricing = await this.repository.findGlobalPricing(channel);
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
     const startOfMonth = new Date(startOfToday.getFullYear(), startOfToday.getMonth(), 1);
     const now = new Date();
 
-    const [today, month] = await Promise.all([
+    const [totals, lowBalance, allTime, today, month] = await Promise.all([
+      this.repository.reportTotals(channel),
+      this.repository.findLowBalanceMadrasas(channel, pricing?.lowBalanceThreshold ?? DEFAULT_LOW_BALANCE_THRESHOLD),
+      this.repository.reportUsageCostBetween(channel, new Date(0), now),
       this.repository.reportUsageCostBetween(channel, startOfToday, now),
       this.repository.reportUsageCostBetween(channel, startOfMonth, now),
     ]);
+    const usage = (row: typeof today) => ({
+      count: row._count,
+      units: row._sum.creditUsed || 0,
+      cost: row._sum.totalCost || new Prisma.Decimal(0),
+    });
 
-    const providerCost = pricing?.providerCost ?? new Prisma.Decimal(DEFAULT_PROVIDER_COST);
-    const totalUsed = totals.totalUsed;
-    const totalCostEstimate = providerCost.mul(totalUsed);
+    const totalUnits = allTime._sum.creditUsed || 0;
+    const providerCostTotal = (pricing?.providerCost ?? new Prisma.Decimal(DEFAULT_PROVIDER_COST)).mul(totalUnits);
 
     return {
       channel,
-      totalSold: totals.totalSold,
-      totalUsed,
-      totalRemaining: totals.totalRemaining,
       revenue: totals.totalRevenue,
-      providerCostTotal: totalCostEstimate,
-      profit: totals.totalRevenue.sub(totalCostEstimate),
-      today: { count: today._count, credit: today._sum.creditUsed || 0, cost: today._sum.totalCost || new Prisma.Decimal(0) },
-      month: { count: month._count, credit: month._sum.creditUsed || 0, cost: month._sum.totalCost || new Prisma.Decimal(0) },
-      lowCreditMadrasas: lowCreditMadrasas.map((s) => ({
+      totalUnits,
+      totalBalance: totals.totalBalance,
+      activeWallets: totals.activeWallets,
+      providerCostTotal,
+      profit: totals.totalRevenue.sub(providerCostTotal),
+      today: usage(today),
+      month: usage(month),
+      lowBalanceMadrasas: lowBalance.map((s) => ({
         madrasaId: s.madrasaId,
         name: s.madrasa.name,
         slug: s.madrasa.slug,
-        remainingCredit: s.remainingCredit,
+        balance: s.balance,
       })),
-      expiredCount: totals.expiredCount,
-      activeSubscriptions: totals.activeSubscriptions,
     };
-  }
-
-  /** Status-sync only (PHASE 6: cron never gates access, real-time check
-   * always does) - keeps the denormalized `status` column accurate for
-   * dashboards/reports without requiring a read on every check. */
-  async syncExpiredSubscriptions() {
-    return this.repository.markExpiredSubscriptions();
   }
 }
 

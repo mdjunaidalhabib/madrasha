@@ -20,8 +20,8 @@ import { examsForDivision, useClearMismatchedExam } from "../../components/ExamP
 
 type AudienceMode = "all_students" | "class_students" | "all_teachers" | "results";
 
-type Division = { id: number; nameBn: string };
-type ClassRow = { id: number; nameBn: string };
+type Division = { division_id: number; division_name_bn: string };
+type ClassRow = { class_id: number; class_name_bn: string };
 type Exam = { id: number; name: string; division_ids?: number[] };
 
 type Recipient = { to: string; vars: Record<string, string | number> };
@@ -222,8 +222,8 @@ const BulkSendPage = () => {
                 >
                   <option value="">{t.chooseDivision}</option>
                   {divisions.map((d) => (
-                    <option key={d.id} value={d.id}>
-                      {d.nameBn}
+                    <option key={d.division_id} value={d.division_id}>
+                      {d.division_name_bn}
                     </option>
                   ))}
                 </select>
@@ -233,10 +233,10 @@ const BulkSendPage = () => {
                   disabled={!divisionId}
                   className="h-9 flex-1 rounded-md border border-gray-300 px-2 text-sm outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
-                  <option value="">{t.chooseDivision}</option>
+                  <option value="">{t.chooseClass}</option>
                   {classes.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.nameBn}
+                    <option key={c.class_id} value={c.class_id}>
+                      {c.class_name_bn}
                     </option>
                   ))}
                 </select>
@@ -246,7 +246,7 @@ const BulkSendPage = () => {
                     onChange={(e) => setExamId(e.target.value)}
                     className="h-9 flex-1 rounded-md border border-gray-300 px-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
-                    <option value="">{t.chooseDivision}</option>
+                    <option value="">{t.chooseExam}</option>
                     {examsForDivision(exams, divisionId).map((e) => (
                       <option key={e.id} value={e.id}>
                         {e.name}

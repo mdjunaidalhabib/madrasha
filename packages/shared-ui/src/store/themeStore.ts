@@ -43,6 +43,7 @@ function resolveTheme(): Theme {
 }
 
 function applyTheme(theme: Theme) {
+  if (typeof document === "undefined") return;
   document.documentElement.classList.toggle("dark", theme === "dark");
 }
 

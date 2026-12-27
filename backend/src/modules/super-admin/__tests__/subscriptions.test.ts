@@ -52,6 +52,137 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
+describe("payment date edit", () => {
+  const withPayment = () => {
+    const s = setup();
+    Object.assign(s.repo, {
+      forPayment: vi.fn(async () => ({ id: 30, agreedAmount: 6000, plan: { price: 6000 } })),
+      findPayment: vi.fn(async () => ({ createdAt: new Date("2026-11-05T20:00:00Z") })), // 6 Nov in Dhaka
+      updatePayment: vi.fn(async () => ({ count: 1 })),
+      paidPayments: vi.fn(async () => [{ amount: 500 }]),
+      setPaid: vi.fn(),
+    });
+    return { ...s, repo: s.repo as any };
+  };
+  const base = { amount: 500, payment_method: "cash" };
+  it("moves the payment to the chosen day", async () => {
+    const { service, repo } = withPayment();
+    await service.editPayment(7, 30, 1, { ...base, payment_date: "2026-10-01" });
+    expect(repo.updatePayment.mock.calls[0][4].createdAt).toEqual(new Date("2026-10-01T06:00:00Z"));
+  });
+  it("keeps the original time when the day is unchanged or omitted", async () => {
+    const { service, repo } = withPayment();
+    await service.editPayment(7, 30, 1, { ...base, payment_date: "2026-11-06" });
+    await service.editPayment(7, 30, 1, base);
+    for (const call of repo.updatePayment.mock.calls) expect(call[4]).not.toHaveProperty("createdAt");
+  });
+  it("rejects future and impossible dates", async () => {
+    const { service, repo } = withPayment();
+    for (const payment_date of ["2026-11-08", "2026-02-31", ""])
+      await expect(service.editPayment(7, 30, 1, { ...base, payment_date })).rejects.toThrow();
+    expect(repo.updatePayment).not.toHaveBeenCalled();
+  });
+});
+
+describe("discount", () => {
+  it("is taken off the plan fee and recorded on its own", async () => {
+    const { service } = setup();
+    expect(await service.purchase(7, { plan_id: basic.id, discount_amount: 1500, amount_paid: 1000 }))
+      .toMatchObject({ agreedAmount: 4500, discountAmount: 1500, pricePaid: 1000 });
+    expect(await service.purchase(7, { plan_id: basic.id })).not.toHaveProperty("discountAmount");
+    await expect(service.purchase(7, { plan_id: basic.id, discount_amount: 6001 })).rejects.toThrow();
+    await expect(service.purchase(7, { plan_id: basic.id, discount_amount: "" as any })).rejects.toThrow();
+  });
+  it("changes the current term's total from the same plan fee every time", async () => {
+    const { service, repo, tx } = setup();
+    const setDiscount = vi.fn();
+    Object.assign(repo, { setDiscount });
+    const term = { id: 30, isActive: 1, cancelledAt: null, cycle: "FIRST", startDate: now, endDate: new Date(+now + 364 * day), plan: basic, agreedAmount: 6000, discountAmount: null, pricePaid: 3000 };
+    repo.latest.mockResolvedValue(term);
+    expect(await service.updateDiscountOnTx(tx as any, 7, 1000)).toEqual({
+      plan: basic.name, base_fee: 6000, discount_amount: { from: 0, to: 1000 }, agreed_amount: { from: 6000, to: 5000 }, paidTotal: 3000, due: 2000,
+    });
+    expect(setDiscount).toHaveBeenLastCalledWith(tx, 30, 1000, 5000);
+    for (const bad of [3001, -1, "", null]) await expect(service.updateDiscountOnTx(tx as any, 7, bad)).rejects.toThrow();
+    repo.latest.mockResolvedValue({ ...term, agreedAmount: 5000, discountAmount: 1000 });
+    expect(await service.updateDiscountOnTx(tx as any, 7, 1000)).toBeNull();
+    await service.updateDiscountOnTx(tx as any, 7, 500);
+    expect(setDiscount).toHaveBeenLastCalledWith(tx, 30, 500, 5500);
+    await service.updateDiscountOnTx(tx as any, 7, 0);
+    expect(setDiscount).toHaveBeenLastCalledWith(tx, 30, 0, 6000);
+  });
+  it("uses a short term's own fee, not the full plan price", async () => {
+    const { service, repo, tx } = setup();
+    const setDiscount = vi.fn();
+    Object.assign(repo, { setDiscount });
+    repo.latest.mockResolvedValue({ id: 30, isActive: 1, cancelledAt: null, cycle: "FIRST", startDate: now, endDate: new Date(+now + 29 * day), plan: basic, agreedAmount: 494, discountAmount: null, pricePaid: 0 });
+    await service.updateDiscountOnTx(tx as any, 7, 94);
+    expect(setDiscount).toHaveBeenCalledWith(tx, 30, 94, 400);
+  });
+  it("counts from the plan price when an earlier lower total sits on a shortened term", async () => {
+    const { service, repo, tx } = setup();
+    const setDiscount = vi.fn();
+    Object.assign(repo, { setDiscount });
+    repo.latest.mockResolvedValue({ id: 30, isActive: 1, cancelledAt: null, cycle: "FIRST", startDate: now, endDate: new Date(+now + 179 * day), plan: basic, agreedAmount: 2000, discountAmount: null, pricePaid: 1100 });
+    await service.updateDiscountOnTx(tx as any, 7, 500);
+    expect(setDiscount).toHaveBeenCalledWith(tx, 30, 500, 5500);
+  });
+});
+
+describe("payment history", () => {
+  it("groups payments by term with their edits and keeps unlinked ones", async () => {
+    const { service, repo } = setup();
+    const plan = { name: "Basic", nameBn: null, price: 6000 };
+    const row = (id: number, subscriptionId: number | null, amount: number, status = "paid") => ({ id, subscriptionId, amount, status, paymentMethod: "cash", transactionId: null, createdAt: now });
+    Object.assign(repo, {
+      historyTerms: vi.fn(async () => [
+        { id: 31, cycle: "RENEWAL", agreedAmount: 5000, pricePaid: 1500, plan },
+        { id: 30, cycle: "FIRST", agreedAmount: null, pricePaid: null, plan },
+      ]),
+      historyPayments: vi.fn(async () => [row(1, 30, 6000), row(2, 31, 1000), row(3, 31, 500), row(4, null, 200), row(5, 30, 900, "failed")]),
+      paymentEditLogs: vi.fn(async () => [
+        { details: '{"editedPaymentId":3,"amount":{"from":400,"to":500}}', createdAt: now },
+        { details: '{"editedPaymentId":2,"amount":1000,"payment_method":{"from":"bank","to":"cash"}}', createdAt: now },
+        { details: 'broken "editedPaymentId"', createdAt: now },
+      ]),
+    });
+    const { terms, unlinked } = await service.paymentHistory(7);
+    expect(terms.map((s) => [s.id, s.total, s.paid, s.payments.map((p) => p.id)])).toEqual([[31, 5000, 1500, [2, 3]], [30, 6000, 6000, [1, 5]]]);
+    expect(terms[0].payments[0].edits).toEqual([{ at: now, method: { from: "bank", to: "cash" } }]);
+    expect(terms[0].payments[1].edits).toEqual([{ at: now, amount: { from: 400, to: 500 } }]);
+    expect(unlinked.map((p) => p.id)).toEqual([4]);
+  });
+});
+
+describe("term edit", () => {
+  const withTerm = (over = {}) => {
+    const s = setup();
+    const repo = Object.assign(s.repo, { setTerm: vi.fn() });
+    repo.latest.mockResolvedValue({ id: 30, isActive: 1, cancelledAt: null, startDate: new Date("2026-01-01"), endDate: new Date("2026-12-31"), ...over });
+    return { ...s, repo };
+  };
+  it("saves new dates and reports only what changed", async () => {
+    const { service, repo, tx } = withTerm();
+    const change = await service.updateTermOnTx(tx as any, 7, { start_date: "2026-01-01", days: 455 });
+    expect(repo.setTerm).toHaveBeenCalledWith(tx, 30, new Date("2026-01-01"), new Date("2027-03-31"));
+    expect(change).toEqual({ start_date: undefined, end_date: { from: "2026-12-31", to: "2027-03-31" } });
+  });
+  it("does nothing when the dates are unchanged", async () => {
+    const { service, repo, tx } = withTerm();
+    expect(await service.updateTermOnTx(tx as any, 7, { start_date: "2026-01-01", days: 365 })).toBeNull();
+    expect(repo.setTerm).not.toHaveBeenCalled();
+  });
+  it("rejects invalid lengths, bad dates and cancelled terms", async () => {
+    const { service, repo, tx } = withTerm();
+    for (const days of [0, -5, 1.5, 3651, "", undefined])
+      await expect(service.updateTermOnTx(tx as any, 7, { start_date: "2026-01-01", days })).rejects.toThrow();
+    await expect(service.updateTermOnTx(tx as any, 7, { start_date: "2026-02-31", days: 30 })).rejects.toThrow();
+    const cancelled = withTerm({ isActive: 0, cancelledAt: now });
+    await expect(cancelled.service.updateTermOnTx(tx as any, 7, { start_date: "2026-01-01", days: 366 })).rejects.toThrow();
+    expect(repo.setTerm).not.toHaveBeenCalled();
+  });
+});
+
 describe("subscription purchase and renewal", () => {
   it("records first-cycle price, limit snapshot and a paid payment in one transaction", async () => {
     const { service, repo, tx } = setup();

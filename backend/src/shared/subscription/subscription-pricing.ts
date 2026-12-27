@@ -43,6 +43,27 @@ export function priceForCycle(plan: PricingPlan, cycle: PricingCycle): number {
   return Number(cycle === "RENEWAL" ? (plan.renewalPrice ?? plan.price ?? 0) : (plan.price ?? 0));
 }
 
+/** A term's fee before its discount. */
+export function termBaseFee(term: {
+  agreedAmount?: unknown;
+  discountAmount?: unknown;
+  cycle: PricingCycle;
+  startDate: Date | null;
+  endDate: Date | null;
+  plan: PricingPlan & { durationDays?: number | null };
+}): number {
+  const price = priceForCycle(term.plan, term.cycle);
+  if (term.agreedAmount == null) return price;
+  const agreed = Number(term.agreedAmount);
+  if (term.discountAmount != null) return agreed + Number(term.discountAmount);
+  // No recorded discount: a term sold for fewer days keeps its own prorated fee.
+  // Any other lower total was a reduction, so the fee is still the plan price.
+  const duration = term.plan.durationDays ?? 365;
+  const days = term.startDate && term.endDate ? Math.round((+term.endDate - +term.startDate) / DAY_MS) + 1 : duration;
+  const soldByDays = days < duration && agreed === Math.ceil((price * days) / duration);
+  return soldByDays ? agreed : Math.max(agreed, price);
+}
+
 function prorate(amount: number, remainingDays: number, durationDays: number): number {
   if (durationDays <= 0 || remainingDays <= 0 || amount <= 0) return 0;
   const charge = (amount * Math.min(remainingDays, durationDays)) / durationDays;

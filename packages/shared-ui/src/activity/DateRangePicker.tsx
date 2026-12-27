@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight, X } from "lucide-react";
-import Button from "@madrasha/shared-ui/src/components/ui/Button";
-import { LOCALE_MAP, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import Button from "../components/ui/Button";
+import { LOCALE_MAP, localizeDigits, useLang, useText } from "../i18n";
 import { activityText } from "./activity.text";
 
 // Dates travel as local "YYYY-MM-DD" keys - the same shape the backend's

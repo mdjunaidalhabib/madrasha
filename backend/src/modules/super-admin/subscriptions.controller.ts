@@ -29,6 +29,9 @@ export const cancelAndRefund = handle(async (req, res) => {
 export const recordSubscriptionPayment = handle(async (req, res) => {
   res.status(201).json({ data: await subscriptionsService.recordPayment(id(req.params.id), id(req.params.subscriptionId), req.body) });
 });
+export const listSubscriptionPayments = handle(async (req, res) => {
+  res.json({ data: await subscriptionsService.paymentHistory(id(req.params.id)) });
+});
 export const editSubscriptionPayment = handle(async (req, res) => {
   res.json({ data: await subscriptionsService.editPayment(id(req.params.id), id(req.params.subscriptionId), id(req.params.paymentId), req.body) });
 });

@@ -19,16 +19,14 @@ import type { TeacherMessageSendInput } from "./teacher-portal.validation";
 /** Just the slice of NotificationService / billing this feature uses (mockable). */
 export interface MessageSmsGateway {
   send(madrasaId: number, message: string, phones: string[]): Promise<{ results: Array<{ recipient: string; status: string }> }>;
+  /** About how many SMS the balance still covers. */
   balance(madrasaId: number): Promise<number | null>;
 }
 
 const defaultGateway: MessageSmsGateway = {
   // NotificationService.send = billing reserve per recipient → provider → NotificationLog (never bypassed).
   send: (madrasaId, message, phones) => notificationService.send(madrasaId, undefined, { channel: "SMS", recipients: phones, message }),
-  balance: async (madrasaId) => {
-    const summary = await billingService.getSubscriptionSummary(madrasaId, "SMS");
-    return summary.active ? Number(summary.remainingCredit) : 0;
-  },
+  balance: async (madrasaId) => (await billingService.getSubscriptionSummary(madrasaId, "SMS")).approxUnits,
 };
 
 const messagingDisabled = () =>

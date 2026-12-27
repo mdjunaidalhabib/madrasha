@@ -1,33 +1,45 @@
 import { useEffect, useState } from "react";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
-import { billingApi, type MessagePackage } from "../../services/billingApi";
+import { billingApi, type BillingChannel, type MessagePackage } from "../../services/billingApi";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
-import { getText, useLang, useText, formatNumber } from "@madrasha/shared-ui/src/i18n";
+import { getText, toAsciiDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import { taka } from "./taka";
+
+/** A package, or (pkg null) any amount from `minRecharge` up. */
+export type RechargeTarget = { channel: BillingChannel; pkg: MessagePackage | null; minRecharge: number };
 
 interface PurchaseRequestModalProps {
-  pkg: MessagePackage | null;
+  target: RechargeTarget | null;
   onClose: () => void;
   onSuccess: () => void;
 }
 
-const PurchaseRequestModal = ({ pkg, onClose, onSuccess }: PurchaseRequestModalProps) => {
+const PurchaseRequestModal = ({ target, onClose, onSuccess }: PurchaseRequestModalProps) => {
   const tx = useText(billingText);
   const lang = useLang();
+  const pkg = target?.pkg ?? null;
+  const [amountText, setAmountText] = useState("");
   const [paymentMethodLabel, setPaymentMethodLabel] = useState("");
   const [transactionRef, setTransactionRef] = useState("");
   const [note, setNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    setAmountText("");
     setPaymentMethodLabel("");
     setTransactionRef("");
     setNote("");
-  }, [pkg]);
+  }, [target]);
 
   const handleSubmit = async () => {
-    if (!pkg) return;
+    if (!target) return;
+    const amount = Number(amountText);
+    if (!pkg && !(amount > 0 && amount >= target.minRecharge)) {
+      useToastStore.getState().show(getText(billingText).enterAmount(taka(target.minRecharge, lang)), "error");
+      return;
+    }
     if (!paymentMethodLabel.trim()) {
       useToastStore.getState().show(getText(billingText).enterPaymentMethod, "error");
       return;
@@ -36,8 +48,8 @@ const PurchaseRequestModal = ({ pkg, onClose, onSuccess }: PurchaseRequestModalP
     try {
       setSubmitting(true);
       await billingApi.createPurchaseRequest({
-        channel: pkg.channel,
-        packageId: pkg.id,
+        channel: target.channel,
+        ...(pkg ? { packageId: pkg.id } : { amount }),
         paymentMethodLabel: paymentMethodLabel.trim(),
         transactionRef: transactionRef.trim() || undefined,
         note: note.trim() || undefined,
@@ -45,7 +57,7 @@ const PurchaseRequestModal = ({ pkg, onClose, onSuccess }: PurchaseRequestModalP
       useToastStore
         .getState()
         .show(
-          getText(billingText).requestSent(pkg.channel === "SMS" ? "SMS" : getText(billingText).email),
+          getText(billingText).requestSent(target.channel === "SMS" ? "SMS" : getText(billingText).email),
           "success",
         );
       onSuccess();
@@ -60,16 +72,32 @@ const PurchaseRequestModal = ({ pkg, onClose, onSuccess }: PurchaseRequestModalP
   };
 
   return (
-    <Modal open={!!pkg} title={tx.requestTitle} onClose={onClose} maxWidthClassName="max-w-md">
-      {pkg && (
+    <Modal open={!!target} title={tx.requestTitle} onClose={onClose} maxWidthClassName="max-w-md">
+      {target && (
         <div className="flex flex-col gap-3">
-          <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
-            <p className="font-semibold text-gray-800 dark:text-slate-100">{pkg.name}</p>
-            <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">
-              {tx.creditCount(formatNumber(pkg.credit, lang), pkg.channel === "SMS" ? "SMS" : tx.email)} ·{" "}
-              {tx.validity(formatNumber(pkg.validityDays, lang))} · ৳{formatNumber(Number(pkg.price), lang)}
-            </p>
-          </div>
+          {pkg ? (
+            <div className="rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-800">
+              <p className="font-semibold text-gray-800 dark:text-slate-100">
+                {pkg.name} · ৳{taka(pkg.price, lang)}
+              </p>
+              <p className="mt-0.5 text-xs text-gray-500 dark:text-slate-400">{tx.getsBalance(taka(pkg.balanceAmount, lang))}</p>
+            </div>
+          ) : (
+            <div>
+              <label htmlFor="recharge-amount" className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">
+                {tx.amount} <span className="text-red-500">*</span>
+              </label>
+              <input
+                id="recharge-amount"
+                inputMode="decimal"
+                value={amountText}
+                onChange={(e) => setAmountText(toAsciiDigits(e.target.value).replace(/[^\d.]/g, ""))}
+                placeholder={`৳${taka(target.minRecharge, lang)}`}
+                className="h-10 w-full rounded-md border border-gray-300 px-3 text-base font-semibold outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              />
+              <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{tx.anyAmountHint(taka(target.minRecharge, lang))}</p>
+            </div>
+          )}
 
           <div>
             <label className="mb-1 block text-xs font-medium text-gray-600 dark:text-slate-400">

@@ -1,5 +1,6 @@
 import { prisma } from "../database/prisma";
 import { describeStudentsByClass, loadAcademicNames } from "./activityDetails";
+import { describeQrScan } from "./activityQrScan";
 import { linkName } from "./tenant-name.util";
 
 /**
@@ -519,6 +520,13 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
         `ব্লক: ${range}`,
       ].join("\n");
     },
+  },
+
+  /* ---------- QR attendance ---------- */
+
+  // One card per request, but the name/outcome only exist in the reply.
+  "attendance-qr/scan": {
+    describe: async ({ response }) => describeQrScan(response?.data),
   },
 
   /* ---------- fees / payroll ---------- */

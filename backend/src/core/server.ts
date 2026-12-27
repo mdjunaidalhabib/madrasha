@@ -9,7 +9,6 @@ import {
   registerProcessSafetyNets,
   startTrashPurgeScheduler,
   startActivityLogPurgeScheduler,
-  startMessageSubscriptionExpirySync,
   startRefreshTokenPurgeScheduler,
   startCurrentMonthInvoiceScheduler,
   startSmsQueueWorker,
@@ -32,7 +31,6 @@ async function start() {
   startTrashPurgeScheduler();
   startImageCleanupScheduler();
   startActivityLogPurgeScheduler();
-  startMessageSubscriptionExpirySync();
   startRefreshTokenPurgeScheduler();
   startCurrentMonthInvoiceScheduler();
   startSmsQueueWorker();

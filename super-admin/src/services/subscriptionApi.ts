@@ -49,6 +49,11 @@ export type SubscriptionSnapshot = {
   price: number | null;
   renewal_price: number | null;
   next_renewal_price: number | null;
+  /** Net fee of the term, the fee before its discount, the discount, the due. */
+  agreed_amount: number | null;
+  base_fee: number | null;
+  discount_amount: number;
+  due_amount: number | null;
   plan_status: string;
   student_limit: number;
   usage: { students: number; users: number };
@@ -103,8 +108,39 @@ export async function cancelSubscription(id: number, subscriptionId: number) {
 export async function recordSubscriptionPayment(id: number, subscriptionId: number, payload: { amount: number; payment_method?: string; transaction_id?: string }) {
   return (await api.post(`/super/madrasas/${id}/subscriptions/${subscriptionId}/payments`, payload)).data;
 }
-export async function editSubscriptionPayment(id: number, subscriptionId: number, paymentId: number, payload: { amount: number; payment_method: string }) {
+export async function editSubscriptionPayment(id: number, subscriptionId: number, paymentId: number, payload: { amount: number; payment_method: string; payment_date?: string }) {
   return (await api.patch(`/super/madrasas/${id}/subscriptions/${subscriptionId}/payments/${paymentId}`, payload)).data;
+}
+type Change<T> = { from: T; to: T };
+export type HistoryPayment = {
+  id: number;
+  subscription_id: number | null;
+  amount: number;
+  method: string | null;
+  transaction_id: string | null;
+  status: string | null;
+  date: string;
+  edits: { at: string; amount?: Change<number>; method?: Change<string | null>; date?: Change<string> }[];
+};
+export type PaymentHistoryTerm = {
+  id: number;
+  plan_name: string;
+  plan_name_bn: string | null;
+  cycle: "FIRST" | "RENEWAL";
+  start_date: string | null;
+  end_date: string | null;
+  /** Already taken off `total`. */
+  discount: number;
+  total: number;
+  paid: number;
+  refunded_at: string | null;
+  refund_amount: number | null;
+  payments: HistoryPayment[];
+};
+export type PaymentHistoryData = { terms: PaymentHistoryTerm[]; unlinked: HistoryPayment[] };
+/** Every payment of an institution, grouped by term (newest term first). */
+export async function getPaymentHistory(id: number): Promise<PaymentHistoryData> {
+  return (await api.get(`/super/madrasas/${id}/subscriptions/payments`)).data.data;
 }
 export type ExpiredSubscription = {
   id: number;

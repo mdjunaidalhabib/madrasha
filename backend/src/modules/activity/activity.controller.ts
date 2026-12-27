@@ -2,7 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { activityService } from "./activity.service";
 
-const readQuery = (req: Request, entityOverride?: string) => {
+export const readActivityQuery = (req: Request, entityOverride?: string) => {
   const { days, from, to, page, limit, entity, action, search } = req.query;
   return {
     days: days ? Number(days) : undefined,
@@ -17,11 +17,11 @@ const readQuery = (req: Request, entityOverride?: string) => {
 };
 
 export const getLogs = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await activityService.getLogs(req.tenant!.madrasa_id, readQuery(req)));
+  res.json(await activityService.getLogs(req.tenant!.madrasa_id, readActivityQuery(req)));
 });
 
 /** হিসাব বিভাগের নিজস্ব লগ - আয়/ব্যয়, ফান্ড-খাত, পেরোল; module always forced,
  * gated on accounts.read so an accountant needs no activity.read. */
 export const getAccountsLogs = asyncHandler(async (req: Request, res: Response) => {
-  res.json(await activityService.getLogs(req.tenant!.madrasa_id, readQuery(req, "accounts_section")));
+  res.json(await activityService.getLogs(req.tenant!.madrasa_id, readActivityQuery(req, "accounts_section")));
 });

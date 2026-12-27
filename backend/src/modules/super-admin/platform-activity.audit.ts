@@ -1,6 +1,7 @@
 import type { Request } from "express";
 import { prisma } from "../../shared/database/prisma";
 import type { ActivityRequestContext } from "../../shared/utils/activityContext";
+import { describeDevice } from "../../shared/utils/device.util";
 import { describeActivityRequest, responseEntityId } from "../../shared/utils/activityRequestDetails";
 
 export const PLATFORM_AUDIT_ACTION = "SUPER_ADMIN_AUDIT";
@@ -20,17 +21,18 @@ const fields: Record<string, string> = {
   reason: "কারণ", note: "মন্তব্য", suspensionReason: "স্থগিতের কারণ", suspensionNote: "স্থগিতের নোট", suspendedAt: "স্থগিতের সময়", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য",
   channel: "মাধ্যম", quantity: "পরিমাণ", credits: "ক্রেডিট", credit: "ক্রেডিট", unit_price: "একক মূল্য",
   sortOrder: "ক্রম", sort_order: "ক্রম", url: "লিংক", type: "ধরন", mode: "ক্লিনের ধরন",
-  enabled: "চালু", pixelId: "Meta Pixel ID", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
+  enabled: "চালু", pixelId: "মেটা পিক্সেল আইডি", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
   sections: "নির্বাচিত অংশ", modules: "মডিউল", divisions: "বিভাগ", classes: "শ্রেণি", books: "বই",
   permission_ids: "পারমিশন", permissions: "পারমিশন", ids: "নির্বাচিত রেকর্ড", items: "এন্ট্রি",
   default_users: "প্রাথমিক ইউজার", users: "ইউজার", limits: "সীমা", config: "কনফিগারেশন",
   institution: "প্রতিষ্ঠান", studentCount: "শিক্ষার্থী সংখ্যা", followUpAt: "পরবর্তী যোগাযোগের সময়",
   assignedToId: "দায়িত্বপ্রাপ্ত আইডি", lostReason: "হারানোর কারণ", lostNote: "হারানোর নোট", convertedMadrasaId: "গ্রাহক প্রতিষ্ঠানের আইডি",
-  custom_amount: "নির্ধারিত মূল্য", payment_method: "পরিশোধের মাধ্যম", transaction_id: "লেনদেন নম্বর",
+  custom_amount: "নির্ধারিত মূল্য", discount_amount: "সাবস্ক্রিপশন ফিতে ছাড়", payment_method: "পরিশোধের মাধ্যম", transaction_id: "লেনদেন নম্বর",
   theme: "থিম", template: "টেমপ্লেট", template_id: "টেমপ্লেট আইডি", access: "প্রবেশাধিকার", can_receive_donations: "অনুদান গ্রহণের অনুমতি",
   donation_enabled: "অনুদান চালু", is_enabled: "চালু", channel_type: "বার্তার মাধ্যম", unitPrice: "একক মূল্য",
   rate: "দর", validity_days: "মেয়াদ (দিন)", balance: "ব্যালেন্স", adjustment: "সমন্বয়", description: "বিবরণ",
-  reg_block_sizes: "রেজিস্ট্রেশন নম্বরের বরাদ্দ", validityDays: "মেয়াদ (দিন)",
+  reg_block_sizes: "রেজিস্ট্রেশন নম্বরের বরাদ্দ", validityDays: "মেয়াদ (দিন)",
+  balanceAmount: "ব্যালেন্সে যোগ হবে (৳)", lowBalanceThreshold: "কম ব্যালেন্সের সীমা (৳)", minRecharge: "সর্বনিম্ন রিচার্জ (৳)",
   label: "নাম", subLabel: "সহায়ক লেখা", sub_label: "সহায়ক লেখা", frequency: "ফির পুনরাবৃত্তি", feeType: "ফির ধরন",
   fee_type: "ফির ধরন", classId: "শ্রেণির আইডি", class_id: "শ্রেণির আইডি", provider: "সেবাদাতা",
   host: "সার্ভারের ঠিকানা", port: "পোর্ট", secure: "নিরাপদ সংযোগ", from_email: "প্রেরকের ইমেইল",
@@ -102,14 +104,23 @@ async function snapshot(path: string, id: number | null) {
   if (entity === "super/important-links") return prisma.importantLink.findUnique({ where: { id }, select: { id: true, label: true, subLabel: true, url: true, isActive: true, sortOrder: true } });
   if (entity === "super/tutorial-videos") return prisma.tutorialVideo.findUnique({ where: { id }, select: { id: true, title: true, youtubeId: true, module: true, pageKeys: true, isActive: true, sortOrder: true } });
   if (entity === "super/default-fee-structures") return prisma.defaultFeeStructure.findUnique({ where: { id }, select: { id: true, name: true, amount: true, frequency: true, feeType: true, isActive: true } });
-  if (/^super\/message-billing\/packages(?:\/toggle)?$/.test(entity)) return prisma.messagePackage.findUnique({ where: { id }, select: { id: true, name: true, channel: true, price: true, credit: true, validityDays: true, isActive: true } });
+  if (/^super\/message-billing\/packages(?:\/toggle)?$/.test(entity)) return prisma.messagePackage.findUnique({ where: { id }, select: { id: true, name: true, channel: true, price: true, balanceAmount: true, isActive: true } });
   return null;
+}
+
+/** The institution a request is about, including routes that name it only
+ * through another record (an SMS/email purchase request). */
+async function institutionOf(info: ReturnType<typeof target>): Promise<{ id: number; name: string } | null> {
+  let id = info.madrasaId;
+  if (!id && info.id && info.entity.includes("/purchase-requests"))
+    id = (await prisma.messagePurchaseRequest.findUnique({ where: { id: info.id }, select: { madrasaId: true } }))?.madrasaId ?? null;
+  return id ? prisma.madrasa.findUnique({ where: { id }, select: { id: true, name: true } }) : null;
 }
 
 export function preparePlatformAudit(req: Request, context: ActivityRequestContext) {
   const info = target(req.originalUrl);
   const before = snapshot(req.originalUrl, info.id).catch(() => null);
-  const institution = info.madrasaId ? prisma.madrasa.findUnique({ where: { id: info.madrasaId }, select: { id: true, name: true } }).catch(() => null) : Promise.resolve(null);
+  const institution = institutionOf(info).catch(() => null);
   const input = safePlatformFields(req.body);
   return {
     ready: Promise.all([before, institution]),
@@ -130,6 +141,7 @@ export function preparePlatformAudit(req: Request, context: ActivityRequestConte
         madrasaId: null, userId: req.user.id, action: PLATFORM_AUDIT_ACTION,
         entity: info.entity.slice(0, 100), entityId: id,
         details: JSON.stringify({ version: 1, method: req.method, actor_name: actor?.name ?? "সুপার অ্যাডমিন",
+          ip: req.ip, device: req.headers?.["user-agent"] ? describeDevice(req.headers["user-agent"]) : undefined,
           madrasa_name: madrasa?.name ?? (info.entity === "super/madrasas" && typeof root.madrasa_id === "number" ? req.body?.name : null),
           madrasa_id: madrasa?.id ?? (typeof root.madrasa_id === "number" ? root.madrasa_id : null),
           input, before: old ? safePlatformFields(old) : null, after: after ? safePlatformFields(after) : null,

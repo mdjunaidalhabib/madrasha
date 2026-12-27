@@ -130,6 +130,13 @@ export interface MyPlanData {
   cycle: "FIRST" | "RENEWAL" | null;
   renewal_price: number | null;
   price_paid: number | null;
+  /** Agreed fee of the current term and what is still unpaid; null when no
+   * fee was recorded or the term was refunded. */
+  agreed_amount: number | null;
+  /** The term's fee before the discount, and the discount (0 = none). */
+  base_fee: number | null;
+  discount_amount: number;
+  due_amount: number | null;
   next_renewal_price: number | null;
   days_since_expiry: number | null;
   retention_warning_days: number;

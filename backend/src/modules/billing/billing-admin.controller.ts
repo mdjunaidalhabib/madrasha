@@ -126,7 +126,7 @@ export const listPurchaseRequestsAdmin = async (req: Request, res: Response) => 
 export const approvePurchaseRequestAdmin = async (req: Request, res: Response) => {
   try {
     await billingService.approvePurchaseRequest(Number(req.params.id), req.user?.id, req.body?.reviewNote);
-    res.json({ message: t({ bn: "অনুরোধ অনুমোদিত হয়েছে এবং ক্রেডিট যোগ হয়েছে", en: "Request approved and credit added" }) });
+    res.json({ message: t({ bn: "অনুরোধ অনুমোদিত হয়েছে এবং ব্যালেন্স যোগ হয়েছে", en: "Request approved and balance added" }) });
   } catch (error) {
     respondError(res, error, "approvePurchaseRequestAdmin ERROR:");
   }
@@ -149,7 +149,7 @@ export const manualAdjustCreditAdmin = async (req: Request, res: Response) => {
     const madrasaId = Number(req.params.madrasaId);
     const delta = Number(req.body.delta);
     const data = await billingService.manualAdjustCredit(madrasaId, channel, delta, req.body.note, req.user?.id);
-    res.json({ message: t({ bn: "ক্রেডিট সমন্বয় হয়েছে", en: "Credit adjusted" }), data });
+    res.json({ message: t({ bn: "ব্যালেন্স সমন্বয় হয়েছে", en: "Balance adjusted" }), data });
   } catch (error) {
     respondError(res, error, "manualAdjustCreditAdmin ERROR:");
   }

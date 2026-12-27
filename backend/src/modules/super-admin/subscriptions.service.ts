@@ -8,6 +8,7 @@ import {
   pickPlanForStudents,
   priceForCycle,
   renewalTerms,
+  termBaseFee,
 } from "../../shared/subscription/subscription-pricing";
 import { DATA_RETENTION_WARNING_DAYS } from "../../shared/subscription/subscription.constants";
 import { MADRASA_ACTIVITY } from "./superadmin.constants";
@@ -16,7 +17,11 @@ import { subscriptionsRepository, SubscriptionsRepository } from "./subscription
 import { z } from "zod";
 import { isWebsiteOnly, normalizeServicePackage } from "../../shared/subscription/service-package";
 
+/** Strict number: an empty string is an error, not a ৳0 discount. */
+const discountSchema = z.number().int().min(0).max(99_999_999);
+
 const purchaseSchema = z.object({
+  discount_amount: discountSchema.optional(),
   plan_id: z.coerce.number().int().positive().optional(),
   duration_days: z.coerce.number().int().min(1).max(3650).optional(),
   start_date: z
@@ -32,6 +37,18 @@ const purchaseSchema = z.object({
 const DAY = 86_400_000;
 export const dateOnly = (date: Date) =>
   new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()));
+
+const MAX_TERM_DAYS = 3650;
+/** The calendar day in Dhaka (UTC+6, no DST) as yyyy-mm-dd. */
+const dhakaDay = (date: Date) => new Date(+date + 6 * 3_600_000).toISOString().slice(0, 10);
+/** A real yyyy-mm-dd day (rejects 2026-02-31). */
+const daySchema = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const d = new Date(v);
+    return !Number.isNaN(+d) && d.toISOString().slice(0, 10) === v;
+  });
 
 export class SubscriptionsService {
   constructor(private readonly repository: SubscriptionsRepository = subscriptionsRepository) {}
@@ -110,6 +127,11 @@ export class SubscriptionsService {
       endDate = new Date(+startDate + (duration - 1) * DAY);
     } else endDate = new Date(+startDate + (duration - 1) * DAY);
     amount = Math.ceil(amount);
+    // The plan fee stays as it is; the discount is recorded next to it.
+    const discount = dto.discount_amount ?? 0;
+    if (discount > amount)
+      throw new BadRequestError(t({ bn: "ছাড় প্ল্যানের ফির বেশি হতে পারবে না।", en: "The discount cannot exceed the plan fee." }));
+    amount -= discount;
     await this.repository.deactivate(tx, madrasaId);
     const paid = dto.amount_paid == null ? amount : Math.ceil(Number(dto.amount_paid));
     if (paid > amount) throw new BadRequestError(t({ bn: "জমার টাকা মোট নির্ধারিত টাকার বেশি হতে পারবে না।", en: "Payment cannot exceed the agreed total." }));
@@ -121,6 +143,7 @@ export class SubscriptionsService {
       cycle,
       pricePaid: paid,
       agreedAmount: amount,
+      ...(discount > 0 ? { discountAmount: discount } : {}),
       studentLimitAtStart: plan.studentLimit,
       isActive: 1,
     });
@@ -138,7 +161,17 @@ export class SubscriptionsService {
       madrasaId,
       MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED,
       subscription.id,
-      JSON.stringify({ cycle, amount, planId: plan.id }),
+      JSON.stringify({
+        cycle,
+        plan: plan.name,
+        planId: plan.id,
+        amount,
+        ...(discount > 0 ? { base_fee: amount + discount, discount_amount: discount } : {}),
+        paidTotal: paid,
+        due: amount - paid,
+        start_date: startDate.toISOString().slice(0, 10),
+        end_date: endDate.toISOString().slice(0, 10),
+      }),
     );
     return subscription;
   }
@@ -161,32 +194,165 @@ export class SubscriptionsService {
       if (parsed.data.amount > total - paid) throw new BadRequestError(t({ bn: "জমার টাকা বকেয়ার বেশি হতে পারবে না।", en: "Payment cannot exceed the outstanding balance." }));
       await this.repository.payment(tx, { madrasaId, subscriptionId, amount: parsed.data.amount, status: "paid", paymentMethod: parsed.data.payment_method || "manual", transactionId: parsed.data.transaction_id || null });
       const updated = await this.repository.setPaid(tx, subscriptionId, paid + parsed.data.amount);
-      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({ installment: parsed.data.amount, paidTotal: paid + parsed.data.amount }));
+      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({ installment: parsed.data.amount, payment_method: parsed.data.payment_method || "manual", paidTotal: paid + parsed.data.amount, due: total - paid - parsed.data.amount }));
       return updated;
     });
     invalidateSubscriptionCache(madrasaId);
     return result;
   }
 
-  async editPayment(madrasaId: number, subscriptionId: number, paymentId: number, dto: { amount?: unknown; payment_method?: unknown }) {
-    const parsed = z.object({ amount: z.coerce.number().finite().positive().max(99_999_999), payment_method: z.string().trim().min(1).max(50) }).safeParse(dto);
+  async editPayment(madrasaId: number, subscriptionId: number, paymentId: number, dto: { amount?: unknown; payment_method?: unknown; payment_date?: unknown }) {
+    const parsed = z.object({ amount: z.coerce.number().finite().positive().max(99_999_999), payment_method: z.string().trim().min(1).max(50), payment_date: daySchema.optional() }).safeParse(dto);
     if (!parsed.success) throw new BadRequestError(t({ bn: "জমার তথ্য সঠিক নয়।", en: "Invalid payment details." }));
+    const newDay = parsed.data.payment_date;
+    if (newDay && newDay > dhakaDay(new Date()))
+      throw new BadRequestError(t({ bn: "জমার তারিখ ভবিষ্যতের হতে পারবে না।", en: "The payment date cannot be in the future." }));
     const result = await this.repository.transaction(async (tx) => {
       await this.repository.lock(tx, madrasaId);
       const sub = await this.repository.forPayment(tx, madrasaId, subscriptionId);
       if (!sub) throw new NotFoundError();
-      const updated = await this.repository.updatePayment(tx, madrasaId, subscriptionId, paymentId, { amount: parsed.data.amount, paymentMethod: parsed.data.payment_method });
+      const before = await this.repository.findPayment(tx, madrasaId, subscriptionId, paymentId);
+      const oldDay = before ? dhakaDay(before.createdAt) : undefined;
+      const dateChanged = !!newDay && newDay !== oldDay;
+      const updated = await this.repository.updatePayment(tx, madrasaId, subscriptionId, paymentId, {
+        amount: parsed.data.amount,
+        paymentMethod: parsed.data.payment_method,
+        // created_at is the payment date everywhere (history, revenue). Noon in
+        // Dhaka stays on the chosen day in UTC too.
+        ...(dateChanged ? { createdAt: new Date(`${newDay}T06:00:00.000Z`) } : {}),
+      });
       if (!updated.count) throw new NotFoundError(t({ bn: "জমার রেকর্ড পাওয়া যায়নি।", en: "Payment record not found." }));
       const payments = await this.repository.paidPayments(tx, subscriptionId);
       const paidTotal = payments.reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
       const total = Number(sub.agreedAmount ?? sub.plan.price);
       if (paidTotal > total) throw new BadRequestError(t({ bn: "মোট জমা নির্ধারিত ফির বেশি হতে পারবে না।", en: "Total paid cannot exceed the agreed fee." }));
       await this.repository.setPaid(tx, subscriptionId, paidTotal);
-      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({ editedPaymentId: paymentId, paidTotal }));
+      await this.repository.log(tx, madrasaId, MADRASA_ACTIVITY.SUBSCRIPTION_PURCHASED, subscriptionId, JSON.stringify({
+        editedPaymentId: paymentId,
+        // An unchanged amount still says which payment this was.
+        amount: before && Number(before.amount) !== parsed.data.amount ? { from: Number(before.amount), to: parsed.data.amount } : parsed.data.amount,
+        ...(before && before.paymentMethod !== parsed.data.payment_method ? { payment_method: { from: before.paymentMethod, to: parsed.data.payment_method } } : {}),
+        ...(dateChanged ? { paymentDate: { from: oldDay, to: newDay } } : {}),
+        paidTotal,
+        due: total - paidTotal,
+      }));
       return { paidTotal };
     });
     invalidateSubscriptionCache(madrasaId);
     return result;
+  }
+
+  /** Every payment ever recorded, grouped by the term it was paid for. */
+  async paymentHistory(madrasaId: number) {
+    const [terms, rows, logs] = await Promise.all([
+      this.repository.historyTerms(madrasaId),
+      this.repository.historyPayments(madrasaId),
+      this.repository.paymentEditLogs(madrasaId),
+    ]);
+    type Change<T> = { from: T; to: T };
+    type Edit = { at: Date; amount?: Change<number>; method?: Change<string | null>; date?: Change<string> };
+    // editPayment logs { from, to } for what changed (a plain value otherwise).
+    const change = <T>(value: any): Change<T> | undefined =>
+      value && typeof value === "object" && "from" in value && "to" in value ? { from: value.from, to: value.to } : undefined;
+    const edits = new Map<number, Edit[]>();
+    for (const log of logs) {
+      let d: any;
+      try {
+        d = JSON.parse(log.details ?? "");
+      } catch {
+        continue;
+      }
+      const key = Number(d?.editedPaymentId);
+      if (!key) continue;
+      edits.set(key, [...(edits.get(key) ?? []), { at: log.createdAt, amount: change(d.amount), method: change(d.payment_method), date: change(d.paymentDate) }]);
+    }
+    const payments = rows.map((p) => ({
+      id: p.id,
+      subscription_id: p.subscriptionId,
+      amount: Number(p.amount ?? 0),
+      method: p.paymentMethod,
+      transaction_id: p.transactionId,
+      status: p.status,
+      date: p.createdAt,
+      edits: edits.get(p.id) ?? [],
+    }));
+    return {
+      terms: terms.map((s) => {
+        const own = payments.filter((p) => p.subscription_id === s.id);
+        return {
+          id: s.id,
+          plan_name: s.plan.name,
+          plan_name_bn: s.plan.nameBn,
+          cycle: s.cycle,
+          start_date: s.startDate,
+          end_date: s.endDate,
+          discount: Number(s.discountAmount ?? 0),
+          total: Number(s.agreedAmount ?? s.plan.price ?? 0),
+          // Rows from before price_paid existed: add up their payments.
+          paid: s.pricePaid != null ? Number(s.pricePaid) : own.reduce((sum, p) => sum + (p.status === "paid" ? p.amount : 0), 0),
+          refunded_at: s.refundedAt,
+          refund_amount: s.refundAmount == null ? null : Number(s.refundAmount),
+          payments: own,
+        };
+      }),
+      unlinked: payments.filter((p) => p.subscription_id == null),
+    };
+  }
+
+  /** Set the current term's discount; plan fee and past payments stay. */
+  async updateDiscountOnTx(tx: TransactionClient, madrasaId: number, value: unknown) {
+    const parsed = discountSchema.safeParse(value);
+    if (!parsed.success)
+      throw new BadRequestError(t({ bn: "ছাড়ের পরিমাণ সঠিক নয়।", en: "Invalid discount." }));
+    await this.repository.lock(tx, madrasaId);
+    const current = await this.repository.latest(tx, madrasaId);
+    if (!current || !current.isActive || current.cancelledAt)
+      throw new BadRequestError(t({ bn: "ছাড় দেওয়ার মতো চালু সাবস্ক্রিপশন নেই।", en: "There is no active subscription to change." }));
+    const from = current.discountAmount == null ? 0 : Number(current.discountAmount);
+    if (current.discountAmount != null && from === parsed.data) return null;
+    const base = termBaseFee(current);
+    const agreed = base - parsed.data;
+    if (agreed < 0)
+      throw new BadRequestError(t({ bn: "ছাড় প্ল্যানের ফির বেশি হতে পারবে না।", en: "The discount cannot exceed the plan fee." }));
+    const paid = Number(current.pricePaid ?? 0);
+    if (agreed < paid)
+      throw new BadRequestError(t({
+        bn: `এই মেয়াদে ইতিমধ্যে ৳${paid} জমা হয়েছে, তাই সর্বোচ্চ ৳${Math.max(0, base - paid)} ছাড় দেওয়া যাবে।`,
+        en: `৳${paid} is already paid for this term, so the discount can be at most ৳${Math.max(0, base - paid)}.`,
+      }));
+    await this.repository.setDiscount(tx, current.id, parsed.data, agreed);
+    // Logged as is: what the discount was taken off, and what is left to pay.
+    return {
+      plan: current.plan.name,
+      base_fee: base,
+      discount_amount: { from, to: parsed.data },
+      agreed_amount: { from: Number(current.agreedAmount ?? base), to: agreed },
+      paidTotal: paid,
+      due: agreed - paid,
+    };
+  }
+
+  /** Set the current term to `days` days from `start_date` (both ends count);
+   * price and payments stay. */
+  async updateTermOnTx(tx: TransactionClient, madrasaId: number, dto: { start_date?: unknown; days?: unknown }) {
+    const parsed = z.object({ start_date: daySchema, days: z.coerce.number().int().min(1).max(MAX_TERM_DAYS) }).safeParse(dto);
+    if (!parsed.success)
+      throw new BadRequestError(t({ bn: "শুরুর তারিখ ও মেয়াদ (১ থেকে ৩৬৫০ দিন) সঠিকভাবে দিন।", en: "Enter a valid start date and a term of 1 to 3650 days." }));
+    const startDate = new Date(parsed.data.start_date);
+    const endDate = new Date(+startDate + (parsed.data.days - 1) * DAY);
+    await this.repository.lock(tx, madrasaId);
+    const current = await this.repository.latest(tx, madrasaId);
+    if (!current || !current.isActive || current.cancelledAt)
+      throw new BadRequestError(t({ bn: "মেয়াদ বদলানোর মতো চালু সাবস্ক্রিপশন নেই।", en: "There is no active subscription to change." }));
+    const day = (value: Date | null) => value?.toISOString().slice(0, 10) ?? "";
+    const from = { start: day(current.startDate), end: day(current.endDate) };
+    const to = { start: parsed.data.start_date, end: day(endDate) };
+    if (from.start === to.start && from.end === to.end) return null;
+    await this.repository.setTerm(tx, current.id, startDate, endDate);
+    return {
+      start_date: from.start === to.start ? undefined : { from: from.start, to: to.start },
+      end_date: from.end === to.end ? undefined : { from: from.end, to: to.end },
+    };
   }
 
   async cancelAndRefund(madrasaId: number, id: number) {

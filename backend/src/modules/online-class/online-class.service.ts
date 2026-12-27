@@ -5,7 +5,7 @@ import { HttpStatus } from "../../shared/constants";
 import { t } from "../../shared/i18n";
 import { logActivity } from "../../shared/utils/activity.util";
 import { tenantClassName } from "../../shared/utils/tenant-name.util";
-import { creditMessages } from "../billing/billing.constants";
+import { balanceMessages } from "../billing/billing.constants";
 import {
   AVG_ATTENDANCE_WINDOW_DAYS,
   DEFAULT_REPORT_RANGE_DAYS,
@@ -843,7 +843,7 @@ export class OnlineClassService {
     if (!absentIds.size) return { sent: 0, skipped: 0 };
 
     if (!(await this.notifier.hasSmsCredit(madrasaId))) {
-      throw new BadRequestError(creditMessages("SMS").exhausted);
+      throw new BadRequestError(balanceMessages("SMS").empty);
     }
 
     const students = await this.repository.findStudentsByIds(madrasaId, [...absentIds]);

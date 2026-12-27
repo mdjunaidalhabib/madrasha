@@ -33,6 +33,8 @@ export type CreateMadrasaPayload = {
   duration_days: number;
   start_date: string;
   amount_paid?: number;
+  /** Taken off the plan price for this term. */
+  discount_amount?: number;
 
   /* ========================
   System Setup

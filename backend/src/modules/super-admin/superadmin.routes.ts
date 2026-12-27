@@ -1,7 +1,7 @@
-import { renewSubscription, cancelAndRefund, recordSubscriptionPayment, editSubscriptionPayment, listExpiredSubscriptions, listDomainSubscriptions, createDomainSubscription, updateDomainSubscription, removeDomainSubscription } from "./subscriptions.controller";
+import { renewSubscription, cancelAndRefund, recordSubscriptionPayment, editSubscriptionPayment, listSubscriptionPayments, listExpiredSubscriptions, listDomainSubscriptions, createDomainSubscription, updateDomainSubscription, removeDomainSubscription } from "./subscriptions.controller";
 import { Router } from "express";
 import { getDomainSetup, verifyDomainSetup, disconnectDomainSetup, redeployDomainApp } from "./domain-setup/domain-setup.controller";
-import { getPlatformActivities } from "./platform-activity.controller";
+import { getPlatformActivities, getPlatformActivitySummary } from "./platform-activity.controller";
 import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middleware";
 
 /* =========================
@@ -165,10 +165,11 @@ import {
   checkPlatformEmailConnection,
 } from "./platform-settings.controller";
 import { getPlatformAdminLogo, savePlatformAdminLogo, deletePlatformAdminLogo, previewPlatformAdminLogo } from "./platform-brand.controller";
-import { getMadrasaAdminOverview } from "./madrasa-overview.controller";
+import { getMadrasaActivity, getMadrasaAdminOverview } from "./madrasa-overview.controller";
 
 const router = Router();
 router.get("/activity", superAdminMiddleware, getPlatformActivities);
+router.get("/activity/summary", superAdminMiddleware, getPlatformActivitySummary);
 
 /* =====================================================
    MADRASAS
@@ -177,6 +178,7 @@ router.get("/activity", superAdminMiddleware, getPlatformActivities);
 router.get("/madrasas/expired", superAdminMiddleware, listExpiredSubscriptions);
 router.post("/madrasas/:id/renew", superAdminMiddleware, renewSubscription);
 router.post("/madrasas/:id/subscriptions/:subscriptionId/cancel-refund", superAdminMiddleware, cancelAndRefund);
+router.get("/madrasas/:id/subscriptions/payments", superAdminMiddleware, listSubscriptionPayments);
 router.post("/madrasas/:id/subscriptions/:subscriptionId/payments", superAdminMiddleware, recordSubscriptionPayment);
 router.patch("/madrasas/:id/subscriptions/:subscriptionId/payments/:paymentId", superAdminMiddleware, editSubscriptionPayment);
 router.get("/madrasas/:id/domain-subscriptions", superAdminMiddleware, listDomainSubscriptions);
@@ -202,6 +204,7 @@ router.post("/madrasas/:id/restore", superAdminMiddleware, restoreMadrasa);
 // NOTE: kept after "/madrasas/trash" so "trash" doesn't get matched as :id
 router.get("/madrasas/:id", superAdminMiddleware, getMadrasaDetail);
 router.get("/madrasas/:id/admin-overview", superAdminMiddleware, getMadrasaAdminOverview);
+router.get("/madrasas/:id/activity", superAdminMiddleware, getMadrasaActivity);
 
 router.delete("/madrasas/:id/permanent", superAdminMiddleware, permanentDeleteMadrasa);
 

@@ -1,5 +1,6 @@
 import { activityRepository, ActivityRepository } from "./activity.repository";
 import { ACTIVITY_LOG_DEFAULT_DAYS, ACTIVITY_LOG_DEFAULT_LIMIT, ACTIVITY_LOG_MAX_LIMIT } from "./activity.constants";
+import { describeLoggedQrCodes } from "../../shared/utils/activityQrScan";
 import { ActivityLogListResult, ActivityLogQuery, ActivityLogRow } from "./activity.types";
 
 function parseDate(value?: string): Date | undefined {
@@ -48,7 +49,17 @@ export class ActivityService {
       action: query.action,
       search: query.search,
     });
-    return { rows: await this.withNames(madrasaId, rows), total, page, limit };
+    const named = await this.withScannedPeople(madrasaId, await this.withNames(madrasaId, rows));
+    return { rows: named, total, page, limit };
+  }
+
+  /** Older QR scan rows hold only the card's raw code - show whose card it was. */
+  private async withScannedPeople(madrasaId: number, rows: ActivityLogRow[]): Promise<ActivityLogRow[]> {
+    const people = await describeLoggedQrCodes(
+      madrasaId,
+      rows.map((row) => (row.entity === "attendance-qr/scan" ? row.details : null)),
+    );
+    return rows.map((row, i) => (people[i] ? { ...row, details: people[i]! } : row));
   }
 
   /**

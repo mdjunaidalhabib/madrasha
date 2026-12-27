@@ -55,7 +55,7 @@ export const getUsage = asyncHandler(async (req: Request, res: Response) => {
 
 export const createPurchaseRequest = asyncHandler(async (req: Request, res: Response) => {
   const data = await billingService.createPurchaseRequest(getMadrasaId(req), req.user?.id, req.body);
-  return ApiResponse.success(res, { message: t({ bn: "আপনার অনুরোধ পাঠানো হয়েছে - সিস্টেম থেকে অনুমোদন হলে ক্রেডিট যোগ হবে", en: "Your request has been sent - credit will be added once the system approves it" }), data });
+  return ApiResponse.success(res, { message: t({ bn: "আপনার অনুরোধ পাঠানো হয়েছে - সিস্টেম থেকে অনুমোদন হলে ব্যালেন্স যোগ হবে", en: "Your request has been sent - balance will be added once the system approves it" }), data });
 });
 
 export const getMyPurchaseRequests = asyncHandler(async (req: Request, res: Response) => {

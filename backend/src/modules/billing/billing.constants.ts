@@ -5,23 +5,21 @@ export const CHANNEL_LABEL_BN: Record<BillingChannel, string> = {
   EMAIL: "ইমেইল",
 };
 
-/** PHASE 7/8 exact wording - kept centralized so both the pre-check and the
- * atomic-deduct failure path return identical user-facing messages. */
-export const creditMessages = (channel: BillingChannel) => {
+/** Kept centralized so both the pre-check and the atomic-deduct failure path
+ * return identical user-facing messages. */
+export const balanceMessages = (channel: BillingChannel) => {
   const label = CHANNEL_LABEL_BN[channel];
   return {
-    noSubscription: `আপনার ${label} প্যাকেজ সক্রিয় নেই। অনুগ্রহ করে একটি ${label} প্যাকেজ ক্রয় করুন।`,
-    expired: `আপনার ${label} প্যাকেজের মেয়াদ শেষ হয়ে গেছে। অনুগ্রহ করে renew করুন।`,
-    exhausted: `আপনার ${label} ক্রেডিট শেষ হয়ে গেছে। অনুগ্রহ করে ব্যালেন্স রিচার্জ করুন।`,
-    insufficient: `আপনার ${label} ক্রেডিট অপর্যাপ্ত। অনুগ্রহ করে ব্যালেন্স রিচার্জ করুন।`,
+    empty: `আপনার ${label} ব্যালেন্সে টাকা নেই। অনুগ্রহ করে রিচার্জ করুন।`,
+    insufficient: `আপনার ${label} ব্যালেন্স যথেষ্ট নয়। অনুগ্রহ করে রিচার্জ করুন।`,
   };
 };
 
-export const DEFAULT_LOW_CREDIT_THRESHOLD = 100;
+/** All in Taka; used until Super Admin saves the channel's pricing. */
 export const DEFAULT_SELLING_PRICE = 0.5;
 export const DEFAULT_PROVIDER_COST = 0;
+export const DEFAULT_LOW_BALANCE_THRESHOLD = 50;
+export const DEFAULT_MIN_RECHARGE = 100;
 
-/** Manual credit grants with no prior purchase need *some* validity window
- * so the subscription row is a well-formed "active" record - Super Admin
- * can still recharge/extend it normally afterwards. */
-export const MANUAL_GRANT_DEFAULT_VALIDITY_DAYS = 365;
+/** Guards against a typo such as an extra zero or two. */
+export const MAX_RECHARGE = 1_000_000;

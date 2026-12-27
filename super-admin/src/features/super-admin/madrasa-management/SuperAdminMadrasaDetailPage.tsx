@@ -27,13 +27,13 @@ import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgre
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
+import ActivityLogView, { type ActivityLogParams } from "@madrasha/shared-ui/src/activity/ActivityLogView";
 import {
   commonText,
   defaultLanguageForInstitution,
   formatDate,
   formatNumber,
   getText,
-  formatDateTime,
   useLang,
   useText,
 } from "@madrasha/shared-ui/src/i18n";
@@ -45,6 +45,7 @@ import {
   suspendMadrasa,
   trashMadrasa,
   updateMadrasa,
+  getMadrasaActivity,
   getMadrasaAdminOverview,
   type MadrasaCleanPayload,
   type SuspensionReason,
@@ -52,6 +53,7 @@ import {
 import SuspendMadrasaModal from "../../../components/super-admin/SuspendMadrasaModal";
 import { suspendText } from "../../../components/super-admin/suspend.text";
 import SaPageHeader from "../../../components/ui/SaPageHeader";
+import PlatformActivityPanel from "../activity/PlatformActivityPanel";
 import InstitutionTypeBadge, { LanguageChip } from "../../../components/super-admin/InstitutionTypeBadge";
 import ServicePackageBadge from "../../../components/super-admin/ServicePackageBadge";
 import InstitutionWebsiteLink from "../../../components/super-admin/InstitutionWebsiteLink";
@@ -103,7 +105,6 @@ export default function SuperAdminMadrasaDetailPage() {
   const [subVersion, setSubVersion] = useState(0);
   const [adminOverview, setAdminOverview] = useState<any>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
-  const [activityPage, setActivityPage] = useState(1);
   const sxt = useText(suspendText);
 
   const load = useCallback(async () => {
@@ -142,11 +143,16 @@ export default function SuperAdminMadrasaDetailPage() {
   useEffect(() => {
     if (!id) return;
     setOverviewLoading(true);
-    getMadrasaAdminOverview(id, activityPage)
+    getMadrasaAdminOverview(id)
       .then(setAdminOverview)
       .catch((err) => logger.error("Load institution admin overview failed:", err))
       .finally(() => setOverviewLoading(false));
-  }, [id, activityPage]);
+  }, [id]);
+
+  const loadActivity = useCallback(
+    (params: ActivityLogParams, signal: AbortSignal) => getMadrasaActivity(id, params, signal),
+    [id],
+  );
 
   const n = (v: number | undefined | null) => formatNumber(v ?? 0, lang);
   const date = (v?: string | null) => (v ? formatDate(v, lang, { day: "numeric", month: "short", year: "numeric" }) : "—");
@@ -181,7 +187,9 @@ export default function SuperAdminMadrasaDetailPage() {
   const sub = m.subscription;
   const planName = sub ? (lang === "bn" ? sub.plan_name_bn || sub.plan_name : sub.plan_name) : null;
   // The plan snapshot's limit wins; the madrasa row is the fallback.
-  const planPrice = sub?.plan_name ? sub.price ?? sub.price_paid : null;
+  // The plan price never changes with a deal: the discount has its own figure.
+  const discount = sub?.plan_name ? sub.discount_amount ?? 0 : 0;
+  const planPrice = !sub?.plan_name ? null : discount > 0 ? sub.base_fee : sub.cycle === "RENEWAL" ? sub.renewal_price ?? sub.price : sub.price;
   const renewalFee = sub?.plan_name ? sub.next_renewal_price ?? sub.renewal_price : null;
   const planStudentLimit = Number(sub?.student_limit || m.student_limit || 0);
   const planStudentsUsed = Number(sub?.usage?.students ?? m.stats.students.active ?? 0);
@@ -211,6 +219,10 @@ export default function SuperAdminMadrasaDetailPage() {
     ...m,
     default_language: effectiveLang,
     plan_name: sub?.plan_name ?? null,
+    term_base_fee: sub?.base_fee ?? null,
+    term_discount: sub?.discount_amount ?? 0,
+    term_fee: sub?.agreed_amount ?? null,
+    term_paid: sub?.price_paid ?? null,
   };
 
   // Suspend asks for a reason (dialog); activate asks for a plain confirm.
@@ -305,8 +317,8 @@ export default function SuperAdminMadrasaDetailPage() {
     try {
       await updateMadrasa(m.id, payload);
       setEditing(null);
+      // The payments card follows `initial`; remounting it would drop its state.
       await load();
-      setSubVersion((v) => v + 1);
     } finally {
       setBusy(false);
     }
@@ -317,9 +329,7 @@ export default function SuperAdminMadrasaDetailPage() {
   /** The read card's place is taken by its inline editor while that section is edited. */
   const inlineEditor = (key: EditSection) =>
     editing === key ? (
-      <div className={key === "setup" || key === "users" || key === "package" ? "lg:col-span-2" : ""}>
-        <EditMadrasaModal inline section={key} madrasa={asRow} plans={plans} busy={busy} onClose={() => setEditing(null)} onSubmit={onEditSave} />
-      </div>
+      <EditMadrasaModal key={key} inline section={key} madrasa={asRow} plans={plans} busy={busy} onClose={() => setEditing(null)} onSubmit={onEditSave} />
     ) : null;
   const studentLimit = Number(m.student_limit || 0);
 
@@ -451,109 +461,151 @@ export default function SuperAdminMadrasaDetailPage() {
           stats={[
             ...(termDays != null ? [{ label: t.termLabel, value: t.daysCount(n(termDays)) }] : []),
             ...(planPrice != null ? [{ label: t.priceLabel, value: `৳${n(planPrice)}` }] : []),
+            ...(discount > 0
+              ? [
+                  { label: t.discount, value: `− ৳${n(discount)}` },
+                  { label: t.netFee, value: `৳${n(sub?.agreed_amount)}` },
+                ]
+              : []),
             ...(sub?.plan_name ? [{ label: t.renewalFee, value: renewalFee != null ? `৳${n(renewalFee)}` : "—" }] : []),
             ...(!websiteOnly && planStudentLimit > 0
               ? [{ label: t.colStudents, value: t.usageOf(n(planStudentsUsed), n(planStudentLimit)), danger: planStudentsUsed > planStudentLimit }]
               : []),
           ]}
-          href="#sa-payments"
         />
       </section>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        {/* Institution info */}
-        {inlineEditor("basic") ?? (
-          <SectionCard title={t.infoSection} icon={Building2} onEdit={() => setEditing("basic")} editLabel={c.edit} disabled={busy}>
-            <Info label={t.name} value={m.name} />
-            <Info label={t.loginCode} value={<span dir="ltr" className="font-mono">{m.slug}</span>} />
-            <Info label={t.realId} value={<span dir="ltr">#{m.id}{m.madrasa_no ? ` · ${m.madrasa_no}` : ""}</span>} />
-            <Info label={t.phone} value={m.phone ? <span dir="ltr">{m.phone}</span> : <Muted>—</Muted>} />
-            <Info label={t.language} value={<LanguageChip lang={effectiveLang} />} />
-            <Info label={t.address} value={m.address || <Muted>—</Muted>} />
-            <Info label={t.createdAt} value={date(m.created_at)} />
-          </SectionCard>
-        )}
-
-        {/* Package & plan */}
-        {inlineEditor("plan") ?? inlineEditor("package") ?? (
-          <SectionCard
-            title={t.packageAndPlan}
-            icon={CreditCard}
-            onEdit={() => setEditing("plan")}
-            editLabel={c.edit}
-            disabled={busy}
-            extra={
-              <button type="button" onClick={() => setEditing("package")} disabled={busy} className={sectionLinkCls}>
-                <Package size={14} aria-hidden="true" />
-                {t.changePackage}
-              </button>
-            }
-          >
-            <Info label={t.packageLabel} value={<ServicePackageBadge value={m.service_package} />} />
-            <Info label={t.plan} value={planName || <Muted>{t.noPlan}</Muted>} />
-            <Info label={t.institutionStatus} value={<StatusDot on={active} label={active ? c.active : c.inactive} />} />
-            <Info label={t.studentLimit} value={websiteOnly ? <Muted>—</Muted> : n(studentLimit)} />
-            <Info label={t.planStarts} value={date(sub?.start_date)} />
-            <Info label={t.planEnds} value={date(sub?.end_date)} />
-          </SectionCard>
-        )}
-
-        {/* Website + domains */}
-        {inlineEditor("website") ?? (
-          <SectionCard
-            title={t.websiteSection}
-            icon={Globe2}
-            onEdit={() => setEditing("website")}
-            editLabel={c.edit}
-            disabled={busy}
-            extra={<InstitutionWebsiteLink slug={m.slug} iconOnly />}
-          >
-            <Info
-              label={t.websiteStatus}
-              value={active ? ts.websiteStatus[m.website_status || "active"] || m.website_status : ts.websiteOffSuspended}
-            />
-            <Info label={t.websiteDomain} value={m.custom_domain ? <span dir="ltr">{m.custom_domain}</span> : <Muted>{t.notConnected}</Muted>} />
-            <Info label={t.adminPanelDomain} value={m.admin_domain ? <span dir="ltr">{m.admin_domain}</span> : <Muted>{t.notConnected}</Muted>} />
-            <Info
-              label={t.domainPageTitle}
-              value={
-                <Link to={`/madrasas/${m.id}/domain`} className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-300">
-                  {t.openDomainSettings}
-                  <ArrowRight size={14} aria-hidden="true" />
-                </Link>
-              }
-            />
-          </SectionCard>
-        )}
-
-        {/* Academic setup + users */}
-        {inlineEditor("setup") ?? inlineEditor("users") ?? (
-          <SectionCard
-            title={t.academicSection}
-            icon={Settings2}
-            onEdit={websiteOnly ? undefined : () => setEditing("setup")}
-            editLabel={c.edit}
-            disabled={busy}
-            extra={
-              <button type="button" onClick={() => setEditing("users")} disabled={busy} className={sectionLinkCls}>
-                <KeyRound size={14} aria-hidden="true" />
-                {t.manageUsers}
-              </button>
-            }
-          >
-            <Info label={t.divisionsCount} value={websiteOnly ? <Muted>—</Muted> : n(m.divisions?.length)} />
-            <Info label={t.modulesCount} value={n(m.modules?.length)} />
-            <Info label={t.usersSection} value={t.usageOf(n(s.users.active), n(s.users.total))} />
-          </SectionCard>
-        )}
+      {/* Two independent columns: a card growing into its editor never resizes
+          or moves the other column. On phones the order-* classes interleave them. */}
+      <div className="flex flex-col gap-4 lg:grid lg:grid-cols-2 lg:items-start">
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+          {/* Institution info */}
+          <div className="order-1 min-w-0">
+            {inlineEditor("basic") ?? (
+              <SectionCard title={t.infoSection} icon={Building2} onEdit={() => setEditing("basic")} editLabel={c.edit} disabled={busy}>
+                <Info label={t.name} value={m.name} />
+                <Info label={t.loginCode} value={<span dir="ltr" className="font-mono">{m.slug}</span>} />
+                <Info label={t.realId} value={<span dir="ltr">#{m.id}{m.madrasa_no ? ` · ${m.madrasa_no}` : ""}</span>} />
+                <Info label={t.phone} value={m.phone ? <span dir="ltr">{m.phone}</span> : <Muted>—</Muted>} />
+                <Info label={t.language} value={<LanguageChip lang={effectiveLang} />} />
+                <Info label={t.address} value={m.address || <Muted>—</Muted>} />
+                <Info label={t.createdAt} value={date(m.created_at)} />
+              </SectionCard>
+            )}
+          </div>
+          {/* Website + domains */}
+          <div className="order-3 min-w-0">
+            {inlineEditor("website") ?? (
+              <SectionCard
+                title={t.websiteSection}
+                icon={Globe2}
+                onEdit={() => setEditing("website")}
+                editLabel={c.edit}
+                disabled={busy}
+                extra={<InstitutionWebsiteLink slug={m.slug} iconOnly />}
+              >
+                <Info
+                  label={t.websiteStatus}
+                  value={active ? ts.websiteStatus[m.website_status || "active"] || m.website_status : ts.websiteOffSuspended}
+                />
+                <Info label={t.websiteDomain} value={m.custom_domain ? <span dir="ltr">{m.custom_domain}</span> : <Muted>{t.notConnected}</Muted>} />
+                <Info label={t.adminPanelDomain} value={m.admin_domain ? <span dir="ltr">{m.admin_domain}</span> : <Muted>{t.notConnected}</Muted>} />
+                <Info
+                  label={t.domainPageTitle}
+                  value={
+                    <Link to={`/madrasas/${m.id}/domain`} className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline dark:text-teal-300">
+                      {t.openDomainSettings}
+                      <ArrowRight size={14} aria-hidden="true" />
+                    </Link>
+                  }
+                />
+              </SectionCard>
+            )}
+          </div>
+        </div>
+        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+          {/* Package & plan */}
+          <div className="order-2 min-w-0">
+            {inlineEditor("plan") ?? inlineEditor("package") ?? (
+              <SectionCard
+                title={t.packageAndPlan}
+                icon={CreditCard}
+                onEdit={() => setEditing("plan")}
+                editLabel={c.edit}
+                disabled={busy}
+                extra={
+                  <button type="button" onClick={() => setEditing("package")} disabled={busy} className={sectionLinkCls}>
+                    <Package size={14} aria-hidden="true" />
+                    {t.changePackage}
+                  </button>
+                }
+              >
+                <Info label={t.packageLabel} value={<ServicePackageBadge value={m.service_package} />} />
+                <Info label={t.plan} value={planName || <Muted>{t.noPlan}</Muted>} />
+                <Info label={t.institutionStatus} value={<StatusDot on={active} label={active ? c.active : c.inactive} />} />
+                <Info label={t.studentLimit} value={websiteOnly ? <Muted>—</Muted> : n(studentLimit)} />
+                <Info label={t.planStarts} value={date(sub?.start_date)} />
+                <Info label={t.planEnds} value={date(sub?.end_date)} />
+              </SectionCard>
+            )}
+          </div>
+          {/* Academic setup + users */}
+          <div className="order-4 min-w-0">
+            {inlineEditor("setup") ?? inlineEditor("users") ?? (
+              <SectionCard
+                title={t.academicSection}
+                icon={Settings2}
+                onEdit={websiteOnly ? undefined : () => setEditing("setup")}
+                editLabel={c.edit}
+                disabled={busy}
+                extra={
+                  <button type="button" onClick={() => setEditing("users")} disabled={busy} className={sectionLinkCls}>
+                    <KeyRound size={14} aria-hidden="true" />
+                    {t.manageUsers}
+                  </button>
+                }
+              >
+                <Info label={t.divisionsCount} value={websiteOnly ? <Muted>—</Muted> : n(m.divisions?.length)} />
+                <Info label={t.modulesCount} value={n(m.modules?.length)} />
+                <Info label={t.usersSection} value={t.usageOf(n(s.users.active), n(s.users.total))} />
+              </SectionCard>
+            )}
+          </div>
+        </div>
 
         {/* Payments + refund (the subscription summary lives in the overview row) */}
-        <div id="sa-payments" className="scroll-mt-24 lg:col-span-2">
+        <div className="order-5 min-w-0 lg:col-span-2">
           <MadrasaSubscriptionCard key={`pay-${subVersion}`} part="payments" madrasaId={m.id} initial={sub} onChanged={load} />
         </div>
       </div>
 
-      {!websiteOnly && <AdminOverviewSection overview={adminOverview} loading={overviewLoading} onPageChange={setActivityPage} />}
+      {/* 3 parts activity log, 1 part registration blocks */}
+      <div className={websiteOnly ? undefined : "grid items-start gap-4 xl:grid-cols-4"}>
+          <section className="min-w-0 xl:col-span-3">
+            <ActivityLogView
+              key={id}
+              load={loadActivity}
+              institutionType={m.institution_type}
+              header={(refreshButton) => (
+                <div className="mb-3">
+                  <LogHeading title={t.activityLog} hint={t.activityLogHint} action={refreshButton} />
+                </div>
+              )}
+            />
+          </section>
+          {!websiteOnly && <RegistrationBlocksSection overview={adminOverview} loading={overviewLoading} />}
+      </div>
+
+      {/* Super-admin work on this institution - never shown in its own panel as a whole */}
+      <section>
+        <PlatformActivityPanel
+          key={id}
+          madrasaId={id}
+          header={(refreshButton) => (
+            <LogHeading title={t.supportLog} hint={t.supportLogHint} action={refreshButton} />
+          )}
+        />
+      </section>
 
       {editing === "all" && (
         <EditMadrasaModal madrasa={asRow} plans={plans} busy={busy} onClose={() => setEditing(null)} onSubmit={onEditSave} />
@@ -583,8 +635,19 @@ export default function SuperAdminMadrasaDetailPage() {
   );
 }
 
-function AdminOverviewSection({ overview, loading, onPageChange }: { overview: any; loading: boolean; onPageChange: (page: number) => void }) {
-  const lang = useLang();
+function LogHeading({ title, hint, action }: { title: string; hint: string; action: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">{title}</h2>
+        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{hint}</p>
+      </div>
+      {action}
+    </div>
+  );
+}
+
+function RegistrationBlocksSection({ overview, loading }: { overview: any; loading: boolean }) {
   const blocks = Array.isArray(overview?.registrationBlocks) ? overview.registrationBlocks : [];
   const blockRows = blocks.flatMap((division: any) => (division.classes || []).map((cl: any) => {
     const hasBlock = cl.reg_no_start != null && cl.reg_no_end != null;
@@ -601,144 +664,18 @@ function AdminOverviewSection({ overview, loading, onPageChange }: { overview: a
       ) : "ব্লক নেই",
     };
   }));
-  const logs = overview?.activity?.rows ?? [];
+  if (loading && !overview) return <div className="h-32 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" />;
   return (
-    <section className="space-y-4">
-      <h2 className="text-base font-bold text-slate-900 dark:text-slate-100">প্রতিষ্ঠানের কার্যক্রম ও রেজিস্ট্রেশন নম্বর</h2>
-      {loading && !overview ? <div className="h-32 animate-pulse rounded-xl bg-slate-200/70 dark:bg-slate-800" /> : (
-        <div className="grid gap-4 lg:grid-cols-3">
-          <div className="lg:col-span-2">
-          <SectionCard title="ইহতিমামের সাম্প্রতিক কার্যক্রম" icon={CalendarDays} editLabel="" contentAsList={false}>
-            {logs.length ? (
-              <div className="-mx-4 overflow-x-auto sm:mx-0">
-                <table className="w-full min-w-[640px] text-sm">
-                  <thead className="bg-slate-50 text-xs font-semibold text-slate-500 dark:bg-slate-800/70 dark:text-slate-400">
-                    <tr>
-                      <th className="px-4 py-2.5 text-start">ব্যবহারকারী</th>
-                      <th className="px-4 py-2.5 text-start">কার্যক্রম</th>
-                      <th className="px-4 py-2.5 text-start">বিস্তারিত</th>
-                      <th className="px-4 py-2.5 text-end">সময়</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
-                    {logs.map((row: any) => {
-                      const kind = getActivityKind(row.entity, row.action);
-                      const style = activityKindStyle(kind);
-                      const detailLines = row.details ? activityDetailLines(row.details) : null;
-                      return (
-                        <tr key={row.id} className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                          <td className="px-4 py-3">
-                            <div className="font-medium text-slate-900 dark:text-slate-100">{row.name || (row.user_id ? `সাবেক ব্যবহারকারী #${formatNumber(row.user_id, lang)}` : "স্বয়ংক্রিয় কার্যক্রম")}</div>
-                            {row.role_name && <div className="text-xs text-slate-500 dark:text-slate-400">{row.role_name}</div>}
-                          </td>
-                          <td className="min-w-[180px] max-w-[260px] px-4 py-3">
-                            <div className="flex items-start gap-2">
-                              <span className={`mt-[7px] h-2 w-2 shrink-0 rounded-full ${style.dot}`} aria-hidden="true" />
-                              <div className="min-w-0">
-                                <div className={`font-medium leading-snug ${style.text}`}>{translateActivity(row.entity, row.action)}</div>
-                                <span className="mt-1 inline-block rounded bg-slate-100 px-1.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-slate-800 dark:text-slate-400">{translateActivityEntity(row.entity)}</span>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-4 py-3 text-[13px]">
-                            {row.details ? detailLines ? <ul className="space-y-0.5">{detailLines.slice(0, 4).map((line: string, i: number) => <li key={i}>{line}</li>)}</ul> : row.details : "কোনো বিবরণ নেই"}
-                          </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-end text-xs text-slate-500 dark:text-slate-400">{formatDateTime(row.created_at, lang)}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            ) : <div className="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">গত ৩ দিনে কোনো কার্যক্রম নেই</div>}
-            {!!overview?.activity?.total && (
-              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 px-4 py-2.5 text-sm dark:border-slate-700">
-                <span className="text-slate-500 dark:text-slate-400">মোট {formatNumber(overview.activity.total, lang)}টি কার্যক্রম</span>
-                <div className="flex items-center gap-2">
-                  <button type="button" className={sectionLinkCls} disabled={overview.activity.page <= 1 || loading} onClick={() => onPageChange(Math.max(1, overview.activity.page - 1))}>আগের পৃষ্ঠা</button>
-                  <span className="text-xs text-slate-500 dark:text-slate-400">{formatNumber(overview.activity.page, lang)} / {formatNumber(Math.max(1, Math.ceil(overview.activity.total / overview.activity.limit)), lang)}</span>
-                  <button type="button" className={sectionLinkCls} disabled={overview.activity.page * overview.activity.limit >= overview.activity.total || loading} onClick={() => onPageChange(overview.activity.page + 1)}>পরের পৃষ্ঠা</button>
-                </div>
-              </div>
-            )}
-          </SectionCard>
-          </div>
-          <SectionCard title="রেজিস্ট্রেশন নম্বরের ব্লক" icon={KeyRound} editLabel="">
-            {blockRows.length ? blockRows.map((row: any) => <Info key={row.key} label={row.label} value={row.value} />) : <Info label="কোনো রেজিস্ট্রেশন নম্বরের ব্লক নেই" value="—" />}
-          </SectionCard>
+    <SectionCard title="রেজিস্ট্রেশন নম্বরের ব্লক" icon={KeyRound} editLabel="">
+      {blockRows.length ? blockRows.map((row: any) => (
+        // Wraps the numbers under the class name when the column is narrow.
+        <div key={row.key} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 py-2 text-sm">
+          <dt className="min-w-0 break-words text-slate-500 dark:text-slate-400">{row.label}</dt>
+          <dd className="font-medium text-slate-900 dark:text-slate-100">{row.value}</dd>
         </div>
-      )}
-    </section>
+      )) : <Info label="কোনো রেজিস্ট্রেশন নম্বরের ব্লক নেই" value="—" />}
+    </SectionCard>
   );
-}
-
-type ActivityKind = "create" | "update" | "delete" | "security" | "danger";
-
-function getActivityKind(entity: string, action: string): ActivityKind {
-  const e = (entity || "").toLowerCase();
-  const a = (action || "").toUpperCase();
-  if (e === "security") return a === "LOGIN_FAILED" || a === "ACCOUNT_LOCKED" ? "danger" : "security";
-  if (/DELETE|REFUNDED|CLEANED/.test(a) || /\/(delete|delete-teacher|clear|bulk-delete)$/.test(e)) return "delete";
-  if (a === "REJECT") return "danger";
-  if (/CREATE|CLONE|PURCHASED/.test(a) && !e.includes("/")) return "create";
-  return "update";
-}
-
-function translateActivity(entity: string, action: string) {
-  const noun = translateActivityEntity(entity);
-  const a = (action || "").toUpperCase();
-  if (/DELETE|REMOVE|TRASH/.test(a)) return `${noun} মুছে ফেলা হয়েছে`;
-  if (/CREATE|ADD|CLONE/.test(a)) return `${noun} যোগ করা হয়েছে`;
-  if (/LOGIN/.test(a)) return a === "LOGIN_FAILED" ? "প্রবেশের চেষ্টা ব্যর্থ হয়েছে" : "প্রবেশ করা হয়েছে";
-  if (/LOGOUT/.test(a)) return "প্রস্থান করা হয়েছে";
-  if (/SUSPEND/.test(a)) return "প্রতিষ্ঠান স্থগিত করা হয়েছে";
-  if (/ACTIVATE|RESTORE/.test(a)) return `${noun} সক্রিয় করা হয়েছে`;
-  if (/REJECT/.test(a)) return `${noun} প্রত্যাখ্যান করা হয়েছে`;
-  if (/APPROVE/.test(a)) return `${noun} অনুমোদন করা হয়েছে`;
-  if (/REFUND/.test(a)) return "ফেরত প্রদান করা হয়েছে";
-  return `${noun} হালনাগাদ করা হয়েছে`;
-}
-
-function translateActivityEntity(entity: string) {
-  const key = (entity || "").toLowerCase().split("/")[0];
-  const names: Record<string, string> = {
-    student: "শিক্ষার্থী", students: "শিক্ষার্থী", teacher: "শিক্ষক", teachers: "শিক্ষক",
-    staff: "কর্মী", user: "ব্যবহারকারী", users: "ব্যবহারকারী", "madrasa-classes": "শ্রেণি",
-    "madrasa-divisions": "বিভাগ", exams: "পরীক্ষা", results: "ফলাফল", attendance: "হাজিরা",
-    fees: "ফি", accounts: "হিসাব", settings: "সেটিংস", madrasa: "প্রতিষ্ঠান", security: "নিরাপত্তা",
-    auth: "প্রোফাইল", talimat: "তালিমাত", "class-routine": "শ্রেণির রুটিন", sessions: "শিক্ষাবর্ষ",
-  };
-  return names[key] || "কার্যক্রম";
-}
-
-function activityDetailLines(text: string): string[] | null {
-  const trimmed = text.trim();
-  if (!trimmed.startsWith("{")) return null;
-  try {
-    const value = JSON.parse(trimmed);
-    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
-    const labels: Record<string, string> = {
-      name: "নাম", nameBn: "বাংলা নাম", email: "ইমেইল", phone: "ফোন", user_id: "ব্যবহারকারী আইডি",
-      from: "আগে", to: "পরে", reason: "কারণ", note: "মন্তব্য", action: "কার্যক্রম", sections: "নির্বাচিত অংশ",
-      student_id: "শিক্ষার্থী আইডি", class_id: "শ্রেণি আইডি", registration_no: "রেজিস্ট্রেশন নম্বর",
-    };
-    return Object.entries(value as Record<string, unknown>)
-      .filter(([, item]) => item == null || ["string", "number", "boolean"].includes(typeof item))
-      .map(([key, item]) => `${labels[key] || "বিবরণ"}: ${item == null ? "—" : String(item)}`);
-  } catch {
-    return null;
-  }
-}
-
-function activityKindStyle(kind: ActivityKind) {
-  const styles = {
-    create: { dot: "bg-emerald-500", text: "text-emerald-700 dark:text-emerald-400" },
-    update: { dot: "bg-sky-500", text: "text-slate-800 dark:text-slate-100" },
-    delete: { dot: "bg-rose-500", text: "text-rose-700 dark:text-rose-400" },
-    security: { dot: "bg-amber-500", text: "text-amber-800 dark:text-amber-300" },
-    danger: { dot: "bg-rose-600 ring-2 ring-rose-200 dark:ring-rose-900", text: "text-rose-700 dark:text-rose-400" },
-  };
-  return styles[kind];
 }
 
 const TOOL_TONES = {
@@ -869,7 +806,6 @@ function SubscriptionTile({
   end,
   progress,
   stats,
-  href,
 }: {
   title: string;
   planName: string;
@@ -882,14 +818,12 @@ function SubscriptionTile({
   end: string;
   progress: number | null;
   stats: { label: string; value: string; danger?: boolean }[];
-  href: string;
 }) {
   const st = SUB_TONES[tone];
   const pct = progress == null ? null : Math.round(progress * 100);
   return (
-    <a
-      href={href}
-      className={`col-span-2 flex min-h-[168px] min-w-0 flex-col gap-3 rounded-xl border bg-white p-4 transition hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 dark:bg-slate-900 md:col-span-4 xl:col-span-2 ${st.ring}`}
+    <div
+      className={`col-span-2 flex min-h-[168px] min-w-0 flex-col gap-3 rounded-xl border bg-white p-4 dark:bg-slate-900 md:col-span-4 xl:col-span-2 ${st.ring}`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5">
@@ -940,7 +874,7 @@ function SubscriptionTile({
           ))}
         </dl>
       )}
-    </a>
+    </div>
   );
 }
 
@@ -951,7 +885,6 @@ function SectionCard({
   editLabel,
   disabled,
   extra,
-  contentAsList = true,
   children,
 }: {
   title: string;
@@ -960,7 +893,6 @@ function SectionCard({
   editLabel: string;
   disabled?: boolean;
   extra?: ReactNode;
-  contentAsList?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -987,9 +919,7 @@ function SectionCard({
           )}
         </div>
       </div>
-      {contentAsList ? (
-        <dl className="divide-y divide-slate-100 px-4 dark:divide-slate-800">{children}</dl>
-      ) : children}
+      <dl className="divide-y divide-slate-100 px-4 dark:divide-slate-800">{children}</dl>
     </section>
   );
 }

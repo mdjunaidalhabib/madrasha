@@ -9,15 +9,19 @@ export const isBillingChannel = (value: unknown): value is BillingChannel =>
 
 export type PerformedByType = "SUPER_ADMIN" | "ADMIN" | "SYSTEM";
 
+/** One channel's prepaid wallet. Money is in Taka. */
 export interface SubscriptionSummaryDto {
   channel: BillingChannel;
-  active: boolean;
-  packageId: number | null;
+  /** Enough balance for at least one message. */
+  canSend: boolean;
+  balance: number;
+  totalAdded: number;
+  totalSpent: number;
+  /** This institution's price of one SMS part / one email. */
+  pricePerUnit: number;
+  /** About how many messages the balance covers (null when they are free). */
+  approxUnits: number | null;
+  isLowBalance: boolean;
+  minRecharge: number;
   packageName: string | null;
-  startDate: Date | null;
-  expiryDate: Date | null;
-  totalCredit: number;
-  usedCredit: number;
-  remainingCredit: number;
-  isLowCredit: boolean;
 }

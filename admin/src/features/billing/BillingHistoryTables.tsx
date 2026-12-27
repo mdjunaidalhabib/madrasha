@@ -11,6 +11,7 @@ import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useLang, useText, formatNumber, formatDateTime } from "@madrasha/shared-ui/src/i18n";
 import { billingText } from "./billing.text";
+import { taka } from "./taka";
 
 type HistoryMode = "transactions" | "usage";
 
@@ -105,30 +106,37 @@ const BillingHistoryTables = () => {
           <div className="py-8 text-center text-sm text-gray-500 dark:text-slate-400">{tx.noTransactions}</div>
         ) : (
           <div className="flex flex-col gap-2">
-            {transactions.map((t) => (
+            {transactions.map((t) => {
+              const label = t.channel === "SMS" ? "SMS" : tx.email;
+              // Rows from before the Taka balance only know a message count.
+              const change = t.balanceDelta === null ? t.creditDelta : Number(t.balanceDelta);
+              const size =
+                t.balanceDelta === null ? tx.oldUnits(formatNumber(Math.abs(change), lang), label) : `৳${taka(Math.abs(change), lang)}`;
+              return (
               <div key={t.id} className="rounded-lg border border-gray-200 p-3 text-sm dark:border-slate-700">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium text-gray-800 dark:text-slate-200">
-                    {t.channel === "SMS" ? "SMS" : tx.email} — {tx.txType[t.type as BillingTransactionType]}
+                    {label} — {tx.txType[t.type as BillingTransactionType]}
                     {t.package?.name ? ` (${t.package.name})` : ""}
                   </span>
                   <span
                     className={`text-xs font-semibold ${
-                      t.creditDelta >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
+                      change >= 0 ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"
                     }`}
                   >
-                    {t.creditDelta >= 0 ? "+" : ""}
-                    {formatNumber(t.creditDelta, lang)} {tx.credit}
+                    {change >= 0 ? "+" : "−"}
+                    {size}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                  {tx.balance}: {formatNumber(t.balanceAfter, lang)}
-                  {t.amount && ` · ৳${formatNumber(Number(t.amount), lang)}`} ·{" "}
+                  {t.balanceAfterAmount !== null && `${tx.balance}: ৳${taka(t.balanceAfterAmount, lang)} · `}
+                  {t.amount && `${tx.paid} ৳${taka(t.amount, lang)} · `}
                   {formatDateTime(t.createdAt, lang)}
                 </p>
                 {t.note && <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{t.note}</p>}
               </div>
-            ))}
+              );
+            })}
           </div>
         )
       ) : usage.length === 0 ? (
@@ -146,9 +154,7 @@ const BillingHistoryTables = () => {
                 </span>
               </div>
               <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
-                {formatNumber(u.creditUsed, lang)} {tx.creditUsed}
-                {u.segmentCount ? ` · ${formatNumber(u.segmentCount, lang)} ${tx.segments}` : ""}
-                {u.totalCost && ` · ৳${formatNumber(Number(u.totalCost), lang)}`} ·{" "}
+                {tx.units(formatNumber(u.segmentCount ?? 1, lang), u.channel === "SMS" ? "SMS" : tx.email)} · ৳{taka(u.totalCost, lang)} ·{" "}
                 {formatDateTime(u.createdAt, lang)}
               </p>
               {u.failureReason && (

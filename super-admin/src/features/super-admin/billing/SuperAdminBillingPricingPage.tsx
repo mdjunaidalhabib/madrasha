@@ -15,13 +15,15 @@ import SaPageHeader from "../../../components/ui/SaPageHeader";
 type PricingForm = {
   sellingPriceText: string;
   providerCostText: string;
-  lowCreditThreshold: number;
+  lowBalanceText: string;
+  minRechargeText: string;
 };
 
 const emptyForm: PricingForm = {
   sellingPriceText: "0.5",
   providerCostText: "0",
-  lowCreditThreshold: 100,
+  lowBalanceText: "50",
+  minRechargeText: "100",
 };
 
 function PricingCard({
@@ -85,17 +87,23 @@ function PricingCard({
           <p className="text-[11px] text-gray-400">{t.providerCostHint}</p>
         </div>
 
-        <div className="grid gap-2">
-          <label className="text-xs text-gray-600 dark:text-slate-400">{t.lowCreditThreshold}</label>
-          <input
-            type="number"
-            min={0}
-            className="w-full rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-black/10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-            value={form.lowCreditThreshold}
-            onChange={(e) => onChange({ ...form, lowCreditThreshold: Number(e.target.value) })}
-          />
-          <p className="text-[11px] text-gray-400">{t.lowCreditHint}</p>
-        </div>
+        {(
+          [
+            ["minRechargeText", t.minRecharge, t.minRechargeHint],
+            ["lowBalanceText", t.lowBalanceThreshold, t.lowBalanceHint],
+          ] as const
+        ).map(([key, label, hint]) => (
+          <label key={key} className="grid gap-2">
+            <span className="text-xs text-gray-600 dark:text-slate-400">{label}</span>
+            <input
+              inputMode="decimal"
+              className="w-full rounded-xl border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-black/10 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+              value={form[key]}
+              onChange={(e) => onChange({ ...form, [key]: sanitizeDecimalText(e.target.value) })}
+            />
+            <span className="text-[11px] text-gray-400">{hint}</span>
+          </label>
+        ))}
 
         <div className="flex justify-end">
           <button
@@ -133,7 +141,8 @@ export default function SuperAdminBillingPricingPage() {
         next[row.channel] = {
           sellingPriceText: String(Number(row.sellingPrice ?? 0)),
           providerCostText: String(Number(row.providerCost ?? 0)),
-          lowCreditThreshold: Number(row.lowCreditThreshold ?? 0),
+          lowBalanceText: String(Number(row.lowBalanceThreshold ?? 0)),
+          minRechargeText: String(Number(row.minRecharge ?? 0)),
         };
       }
       setForms(next);
@@ -163,7 +172,9 @@ export default function SuperAdminBillingPricingPage() {
       show(tx.errProviderCost, "error");
       return;
     }
-    if (!Number.isFinite(form.lowCreditThreshold) || form.lowCreditThreshold < 0) {
+    const lowBalanceThreshold = Number(form.lowBalanceText || 0);
+    const minRecharge = Number(form.minRechargeText || 0);
+    if (!(lowBalanceThreshold >= 0) || !(minRecharge >= 0)) {
       show(tx.errThreshold, "error");
       return;
     }
@@ -173,7 +184,8 @@ export default function SuperAdminBillingPricingPage() {
       await updatePricing(channel, {
         sellingPrice,
         providerCost,
-        lowCreditThreshold: Math.round(form.lowCreditThreshold),
+        lowBalanceThreshold,
+        minRecharge,
       });
       show(tx.pricingUpdated, "success");
       await load();

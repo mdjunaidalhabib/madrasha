@@ -4,6 +4,9 @@ import { defineText } from "../../i18n";
  * states, address/date pickers, theme toggle, tenant block screen...). */
 export const uiText = defineText({
   bn: {
+    // SearchInput — সব মানুষ-খোঁজার বক্সে একই লেখা (মিলবে শুধু এই তিনটায়: admin utils/personSearch.ts)
+    peopleSearchPlaceholder: "নাম, রেজি. নং, ফোন দিয়ে খুঁজুন",
+    clearSearch: "সার্চ মুছুন",
     // AddressCascadeFields
     division: "বিভাগ",
     district: "জেলা",
@@ -57,6 +60,8 @@ export const uiText = defineText({
     breadcrumb: "ব্রেডক্রাম্ব",
   },
   en: {
+    peopleSearchPlaceholder: "Search by name, reg. no, phone",
+    clearSearch: "Clear search",
     division: "Division",
     district: "District",
     thana: "Thana / Upazila",

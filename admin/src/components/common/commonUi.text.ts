@@ -49,9 +49,6 @@ export const commonUiText = defineText({
     orDropHere: "অথবা ফাইলটি এখানে টেনে এনে ছাড়ুন",
     // ProfileQuickNav
     noName: "নাম নেই",
-    // SearchInput — সব মানুষ-খোঁজার বক্সে একই লেখা (মিলবে শুধু এই তিনটায়: utils/personSearch.ts)
-    peopleSearchPlaceholder: "নাম, রেজি. নং, ফোন দিয়ে খুঁজুন",
-    clearSearch: "সার্চ মুছুন",
     nothingFound: "কিছু পাওয়া যায়নি",
     expelled: "বহিষ্কৃত",
     inactive: "নিষ্ক্রিয়",
@@ -105,8 +102,6 @@ export const commonUiText = defineText({
     required: "Required",
     orDropHere: "or drag and drop the file here",
     noName: "No name",
-    peopleSearchPlaceholder: "Search by name, reg. no, phone",
-    clearSearch: "Clear search",
     nothingFound: "Nothing found",
     expelled: "Expelled",
     inactive: "Inactive",

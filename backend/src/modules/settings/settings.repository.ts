@@ -145,7 +145,7 @@ export class SettingsRepository {
       where: { madrasaId },
       orderBy: { id: "desc" },
       select: {
-        id: true, isActive: true, pricePaid: true, agreedAmount: true, cancelledAt: true, refundedAt: true,
+        id: true, isActive: true, pricePaid: true, agreedAmount: true, discountAmount: true, cancelledAt: true, refundedAt: true,
         payments: { where: { status: "paid" }, select: { amount: true } },
         cycle: true,
         startDate: true,

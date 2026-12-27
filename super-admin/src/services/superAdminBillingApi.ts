@@ -1,18 +1,16 @@
 import api, { cachedGet } from "./adminApi";
 
 export type BillingChannel = "SMS" | "EMAIL";
-export type PackageType = "PACKAGE" | "RECHARGE";
 
 export type MessagePackage = {
   id: number;
   channel: BillingChannel;
-  type: PackageType;
   name: string;
   description?: string | null;
   price: string;
   currency: string;
-  credit: number;
-  validityDays: number;
+  /** Taka added to the balance; above `price` = bonus. */
+  balanceAmount: string;
   isActive: boolean;
   createdAt: string;
   updatedAt: string;
@@ -22,7 +20,8 @@ export type ChannelPricing = {
   channel: BillingChannel;
   sellingPrice: string;
   providerCost: string;
-  lowCreditThreshold: number;
+  lowBalanceThreshold: string;
+  minRecharge: string;
 };
 
 export type PurchaseRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
@@ -39,22 +38,25 @@ export type PurchaseRequest = {
   reviewedAt?: string | null;
   createdAt: string;
   madrasa: { id: number; name: string; slug: string };
-  package: { id: number; name: string; channel: BillingChannel; type: PackageType };
+  /** Taka the approval adds; null on requests from before the Taka balance. */
+  balanceAmount: string | null;
+  /** null = any-amount recharge. */
+  package: { id: number; name: string; channel: BillingChannel } | null;
 };
 
 export type BillingReport = {
   channel: BillingChannel;
-  totalSold: number;
-  totalUsed: number;
-  totalRemaining: number;
   revenue: string;
+  /** Messages actually sent (SMS parts / emails). */
+  totalUnits: number;
+  /** Taka institutions still hold. */
+  totalBalance: string;
+  activeWallets: number;
   providerCostTotal: string;
   profit: string;
-  today: { count: number; credit: number; cost: string };
-  month: { count: number; credit: number; cost: string };
-  lowCreditMadrasas: { madrasaId: number; name: string; slug: string; remainingCredit: number }[];
-  expiredCount: number;
-  activeSubscriptions: number;
+  today: { count: number; units: number; cost: string };
+  month: { count: number; units: number; cost: string };
+  lowBalanceMadrasas: { madrasaId: number; name: string; slug: string; balance: string }[];
 };
 
 const BASE = "/super/message-billing";
@@ -70,13 +72,10 @@ export async function listPackages(channel?: BillingChannel) {
 
 export async function createPackage(payload: {
   channel: BillingChannel;
-  type?: PackageType;
   name: string;
   description?: string;
   price: number;
-  currency?: string;
-  credit: number;
-  validityDays: number;
+  balanceAmount: number;
 }) {
   const res = await api.post(`${BASE}/packages`, payload);
   return res.data;
@@ -86,13 +85,10 @@ export async function updatePackage(
   id: number,
   payload: Partial<{
     channel: BillingChannel;
-    type: PackageType;
     name: string;
     description: string;
     price: number;
-    currency: string;
-    credit: number;
-    validityDays: number;
+    balanceAmount: number;
   }>,
 ) {
   const res = await api.put(`${BASE}/packages/${id}`, payload);
@@ -120,7 +116,7 @@ export async function listPricing() {
 
 export async function updatePricing(
   channel: BillingChannel,
-  payload: Partial<{ sellingPrice: number; providerCost: number; lowCreditThreshold: number }>,
+  payload: Partial<{ sellingPrice: number; providerCost: number; lowBalanceThreshold: number; minRecharge: number }>,
 ) {
   const res = await api.put(`${BASE}/pricing/${channel}`, payload);
   return res.data;
@@ -163,9 +159,10 @@ export async function rejectPurchaseRequest(id: number, reviewNote?: string) {
 }
 
 /* =========================
-   MADRASA BILLING (support/inspect + manual credit)
+   MADRASA BILLING (support/inspect + manual balance change)
 ========================= */
 
+/** `delta` is in Taka (negative = deduct). */
 export async function manualCredit(
   madrasaId: number,
   payload: { channel: BillingChannel; delta: number; note?: string },

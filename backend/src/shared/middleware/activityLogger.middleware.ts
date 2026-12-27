@@ -34,6 +34,10 @@ const IGNORED_PATHS = new Set([
   "promotion/preview",
   "promotion/target-preview",
   "billing/sms/preview",
+  // Only computes the QR codes printed on ID cards.
+  "attendance-qr/tokens",
+  "super/platform-settings/logo/preview",
+  "super/tutorial-videos/lookup",
   "settings/branding/icon-preview",
   // অনলাইন ক্লাস: preview only computes dates/conflicts; a guardian's join
   // click is attendance, not an institution action.

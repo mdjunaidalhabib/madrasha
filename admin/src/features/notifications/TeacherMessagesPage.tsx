@@ -160,7 +160,7 @@ export default function TeacherMessagesPage() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl p-3 sm:p-4 md:p-6">
+    <div>
       <PageHeader
         title={t.title}
         subtitle={t.subtitle}
@@ -240,51 +240,8 @@ export default function TeacherMessagesPage() {
         </div>
       ) : (
         <>
-          {/* Desktop table */}
-          <div className="hidden overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900 lg:block">
-            <table className="w-full text-sm">
-              <thead className="bg-slate-50 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
-                <tr>
-                  <th className="px-4 py-3">{t.teacher}</th>
-                  <th className="px-4 py-3">{t.class}</th>
-                  <th className="px-4 py-3">{t.message}</th>
-                  <th className="px-4 py-3 text-center">{t.recipients}</th>
-                  <th className="px-4 py-3">{t.sms}</th>
-                  <th className="px-4 py-3">{t.time}</th>
-                  <th className="px-4 py-3" />
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {items.map((item) => (
-                  <tr key={item.id} className={item.deletedAt ? "bg-slate-50/70 dark:bg-slate-800/30" : "hover:bg-slate-50/60 dark:hover:bg-slate-800/40"}>
-                    <td className="px-4 py-3 align-top font-medium text-slate-800 dark:text-slate-100">{item.teacher?.name || "—"}</td>
-                    <td className="px-4 py-3 align-top text-slate-700 dark:text-slate-300">
-                      <div>{item.className || "—"}</div>
-                      <AudienceChip item={item} />
-                    </td>
-                    <td className="max-w-[360px] px-4 py-3 align-top">
-                      <MessagePreview item={item} />
-                    </td>
-                    <td className="px-4 py-3 text-center align-top">
-                      <ReadCount item={item} num={num} />
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <SmsCell item={item} num={num} />
-                    </td>
-                    <td className="whitespace-nowrap px-4 py-3 align-top text-slate-600 tabular-nums dark:text-slate-400">
-                      {fmtTime(item.createdAt, lang)}
-                    </td>
-                    <td className="px-4 py-3 align-top">
-                      <RowActions item={item} canRemove={canRemove} onView={() => setOpenId(item.id)} onRemove={() => remove(item)} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Mobile cards */}
-          <div className="space-y-3 lg:hidden">
+          {/* Cards at every size: a 7-column table does not fit the SMS pages' width. */}
+          <div className="space-y-3">
             {items.map((item) => (
               <div
                 key={item.id}

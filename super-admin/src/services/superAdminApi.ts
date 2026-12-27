@@ -1,6 +1,7 @@
 import type { PlanDisplayFields } from "./subscriptionApi";
 import api, { cachedGet } from "./adminApi";
 import type { InstitutionType, Lang } from "@madrasha/shared-ui/src/i18n";
+import type { ActivityLogParams, ActivityRow } from "@madrasha/shared-ui/src/activity/ActivityLogView";
 
 /** What the institution bought: the whole management software (+ website) or only the public website. */
 export type ServicePackage = "FULL" | "WEBSITE_ONLY";
@@ -49,9 +50,15 @@ export async function getMadrasa(id: number) {
   return res.data;
 }
 
-export async function getMadrasaAdminOverview(id: number, page = 1) {
-  const res = await cachedGet(`/super/madrasas/${id}/admin-overview`, { params: { page, limit: 10, days: 3 } });
+export async function getMadrasaAdminOverview(id: number) {
+  const res = await cachedGet(`/super/madrasas/${id}/admin-overview`);
   return res.data?.data;
+}
+
+/** The institution's own activity log, exactly as its admin panel shows it. */
+export async function getMadrasaActivity(id: number, params: ActivityLogParams, signal: AbortSignal) {
+  const res = await cachedGet<{ rows?: ActivityRow[]; total?: number }>(`/super/madrasas/${id}/activity`, { params, signal });
+  return res.data;
 }
 
 /* =========================

@@ -29,8 +29,7 @@ export interface DonorReminderRunResult {
 }
 
 const defaultHasCredit = async (madrasaId: number): Promise<boolean> => {
-  const summary = await billingService.getSubscriptionSummary(madrasaId, "SMS");
-  return summary.active && summary.remainingCredit > 0;
+  return (await billingService.getSubscriptionSummary(madrasaId, "SMS")).canSend;
 };
 
 export class DonorMemberReminderJob {
