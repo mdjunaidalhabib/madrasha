@@ -1,4 +1,5 @@
-import { ApiError, BadRequestError } from "../../shared/errors";
+import { ApiError, BadRequestError, ConflictError, NotFoundError } from "../../shared/errors";
+import { analyzeSmsContent } from "../../shared/utils/sms-segment.util";
 import { logger } from "../../shared/logger/logger";
 import { emailService } from "../../shared/notifications/email.service";
 import { smsService } from "../../shared/notifications/sms.service";
@@ -17,12 +18,21 @@ import {
 import { renderTemplate, resolveEventConfig } from "./notification.utils";
 import {
   DEFAULT_NOTIFICATION_TEMPLATES,
+  effectiveTemplate,
   isEventEnabledByDefault,
   NOTIFICATION_CHANNELS,
   NOTIFICATION_EVENTS,
   NotificationEventKey,
 } from "./notification.constants";
 import { t } from "../../shared/i18n";
+
+/** Most SMS one "resend failed" request takes; the admin sends in such batches. */
+export const MAX_RESEND_BATCH = 20;
+/** Sent side by side inside a batch, so it ends well before a proxy timeout. */
+const RESEND_CONCURRENCY = 4;
+const MAX_FAILED_ROWS = 1000;
+const DAY_MS = 86_400_000;
+const DHAKA_OFFSET_MS = 6 * 3_600_000;
 
 const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string): never => {
   logger.error(logTag, err);
@@ -93,8 +103,9 @@ export class NotificationService {
         continue;
       }
 
+      let log;
       try {
-        const log = await this.repository.create({
+        log = await this.repository.create({
           madrasaId,
           channel: dto.channel,
           recipient,
@@ -103,37 +114,13 @@ export class NotificationService {
           status: "PENDING",
           sentById: sentById ?? null,
         });
-
-        const outcome =
-          dto.channel === "EMAIL"
-            ? await emailService.send(
-                {
-                  to: recipient,
-                  subject: dto.subject!,
-                  html: message,
-                  text: message,
-                },
-                emailConfig,
-              )
-            : await smsService.send({ to: recipient, message }, smsConfig);
-
-        if (outcome.success) {
-          await this.repository.markSent(log.id, outcome.provider);
-          await billingService.finalizeSendSuccess(charge.usageLogId, outcome.provider);
-          results.push({ recipient, status: "SENT", provider: outcome.provider });
-        } else {
-          await this.repository.markFailed(log.id, outcome.provider, outcome.errorMessage || "");
-          await billingService.releaseSendFailure(
-            charge.usageLogId,
-            outcome.errorMessage || "Provider rejected the message",
-          );
-          results.push({ recipient, status: "FAILED", error: outcome.errorMessage });
-        }
       } catch (err) {
         logger.error(`Notification send failed for ${recipient}:`, err);
         await billingService.releaseSendFailure(charge.usageLogId, (err as Error)?.message || "Unexpected error");
         results.push({ recipient, status: "FAILED", error: "Unexpected error" });
+        continue;
       }
+      results.push(await this.deliver(log, charge.usageLogId, smsConfig, emailConfig));
     }
 
     return {
@@ -142,6 +129,146 @@ export class NotificationService {
       failed: results.filter((r) => r.status === "FAILED").length,
       results,
     };
+  }
+
+  /** Hands one already charged PENDING log row to the provider and records the outcome. */
+  private async deliver(
+    log: { id: number; channel: "SMS" | "EMAIL"; recipient: string; subject: string | null; message: string },
+    usageLogId: number,
+    smsConfig: Awaited<ReturnType<typeof platformSettingsService.resolveSmsConfig>>,
+    emailConfig: Awaited<ReturnType<typeof platformSettingsService.resolveEmailConfig>>,
+  ): Promise<{ recipient: string; status: "SENT" | "FAILED"; provider?: string; error?: string }> {
+    const { recipient, message } = log;
+    let accepted = false;
+    try {
+      const outcome =
+        log.channel === "EMAIL"
+          ? await emailService.send({ to: recipient, subject: log.subject || "", html: message, text: message }, emailConfig)
+          : await smsService.send({ to: recipient, message }, smsConfig);
+
+      if (outcome.success) {
+        accepted = true;
+        await this.repository.markSent(log.id, outcome.provider);
+        await billingService.finalizeSendSuccess(usageLogId, outcome.provider);
+        return { recipient, status: "SENT", provider: outcome.provider };
+      }
+      await this.repository.markFailed(log.id, outcome.provider, outcome.errorMessage || "");
+      await billingService.releaseSendFailure(usageLogId, outcome.errorMessage || "Provider rejected the message");
+      return { recipient, status: "FAILED", error: outcome.errorMessage };
+    } catch (err) {
+      logger.error(`Notification send failed for ${recipient}:`, err);
+      // Never left PENDING when nothing went out: only a FAILED row can be resent.
+      if (!accepted) {
+        await this.repository
+          .markFailed(log.id, null, "Unexpected error")
+          .catch((e) => logger.error("Notification markFailed error:", e));
+      }
+      await billingService.releaseSendFailure(usageLogId, (err as Error)?.message || "Unexpected error");
+      return { recipient, status: "FAILED", error: "Unexpected error" };
+    }
+  }
+
+  /**
+   * Sends one FAILED history row again (auto SMS included: admission, fee,
+   * result...) with the exact same text, on the same row. The failed attempt
+   * was never charged, so this charges once. A new failure puts the row back
+   * to FAILED and is reported as an error.
+   */
+  async resend(madrasaId: number, id: number) {
+    const smsConfig = await platformSettingsService.resolveSmsConfig();
+    const emailConfig = await platformSettingsService.resolveEmailConfig();
+
+    const log = await this.repository.claimFailedForResend(madrasaId, id);
+    if (log === "NOT_FOUND") throw new NotFoundError(t({ bn: "তথ্য পাওয়া যায়নি", en: "Not found" }));
+    if (log === "NOT_FAILED") {
+      throw new ConflictError(t({ bn: "শুধু ব্যর্থ বার্তা আবার পাঠানো যাবে", en: "Only a failed message can be sent again" }));
+    }
+    if (log === "ALREADY_SENT") {
+      throw new ConflictError(
+        t({
+          bn: "এই বার্তাটি পরে পাঠানো হয়েছে বা পাঠানোর লাইনে আছে, তাই আবার পাঠানো হয়নি",
+          en: "This message was sent later, or is waiting to be sent, so it was not sent again",
+        }),
+        { code: "ALREADY_SENT" },
+      );
+    }
+
+    let charge;
+    try {
+      charge = await billingService.chargeForSend(madrasaId, log.channel, log.recipient, log.message);
+    } catch (err) {
+      const reason =
+        err instanceof BadRequestError ? err.message : t({ bn: "বিলিং যাচাই ব্যর্থ হয়েছে", en: "Billing check failed" });
+      if (!(err instanceof BadRequestError)) logger.error("Notification resend charge failed:", err);
+      await this.repository.markFailed(log.id, null, reason);
+      throw new BadRequestError(reason);
+    }
+
+    const result = await this.deliver(log, charge.usageLogId, smsConfig, emailConfig);
+    if (result.status === "FAILED") {
+      throw new BadRequestError(result.error || t({ bn: "পাঠানো যায়নি", en: "Could not send" }));
+    }
+    if (log.channel === "SMS") {
+      await this.repository
+        .settleFailedQueueRows(madrasaId, log.recipient, log.message)
+        .catch((err) => logger.error("Notification resend queue sync failed:", err));
+    }
+    return { id: log.id, status: result.status };
+  }
+
+  /** What "resend all failed SMS" of the last `days` days (1 = today) would send and cost. */
+  async getFailedSmsSummary(madrasaId: number, daysRaw?: unknown) {
+    const days = Math.min(30, Math.max(1, Math.trunc(Number(daysRaw)) || 7));
+    const today = Math.floor((Date.now() + DHAKA_OFFSET_MS) / DAY_MS) * DAY_MS - DHAKA_OFFSET_MS;
+    const since = new Date(today - (days - 1) * DAY_MS);
+
+    const [{ rows, hasMore }, wallet] = await Promise.all([
+      this.repository.findResendableSms(madrasaId, since, MAX_FAILED_ROWS),
+      billingService.getSubscriptionSummary(madrasaId, "SMS"),
+    ]);
+    // Same count as chargeForSend.
+    const smsCount = rows.reduce((sum, row) => sum + Math.max(analyzeSmsContent(row.message).segmentCount, 1), 0);
+    return {
+      ids: rows.map((row) => row.id).sort((a, b) => a - b),
+      hasMore,
+      smsCount,
+      pricePerSms: wallet.pricePerUnit,
+      totalCost: Math.round(smsCount * wallet.pricePerUnit * 10_000) / 10_000,
+      balance: wallet.balance,
+      isFrozen: wallet.isFrozen,
+    };
+  }
+
+  /** Resends one batch; every row passes the same checks as a single resend. */
+  async resendMany(madrasaId: number, idsRaw: unknown) {
+    const ids = Array.isArray(idsRaw) ? [...new Set(idsRaw.map(Number))] : [];
+    if (!ids.length || ids.length > MAX_RESEND_BATCH || ids.some((id) => !Number.isInteger(id) || id <= 0 || id > 2_147_483_647)) {
+      throw new BadRequestError(t({ bn: "তালিকাটি সঠিক নয়", en: "Invalid list" }));
+    }
+    let sent = 0;
+    let failed = 0;
+    let skipped = 0;
+    let error: string | null = null;
+    const pending = [...ids];
+    const worker = async () => {
+      for (let id = pending.shift(); id !== undefined; id = pending.shift()) {
+        try {
+          await this.resend(madrasaId, id);
+          sent += 1;
+        } catch (err) {
+          // Someone else sent it (or removed it) meanwhile: not a failure.
+          if (err instanceof ConflictError || err instanceof NotFoundError) {
+            skipped += 1;
+            continue;
+          }
+          if (!(err instanceof BadRequestError)) logger.error("Notification resend failed:", err);
+          failed += 1;
+          error = err instanceof BadRequestError ? err.message : t({ bn: "পাঠানো যায়নি", en: "Could not send" });
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: RESEND_CONCURRENCY }, worker));
+    return { sent, failed, skipped, error: error as string | null };
   }
 
   async list(madrasaId: number, query: NotificationQueryDto) {
@@ -215,7 +342,8 @@ export class NotificationService {
       return {
         eventKey,
         isEnabled: row ? !!row.isEnabled : isEventEnabledByDefault(eventKey),
-        template: row?.template || DEFAULT_NOTIFICATION_TEMPLATES[eventKey],
+        template: effectiveTemplate(eventKey, row?.template),
+        defaultTemplate: DEFAULT_NOTIFICATION_TEMPLATES[eventKey],
       };
     });
 
@@ -249,8 +377,7 @@ export class NotificationService {
             : 0,
       template:
         dto.template?.trim() ||
-        existing?.template ||
-        DEFAULT_NOTIFICATION_TEMPLATES[eventKey as NotificationEventKey],
+        effectiveTemplate(eventKey as NotificationEventKey, existing?.template),
     });
   }
 

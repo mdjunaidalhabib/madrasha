@@ -40,18 +40,11 @@ export interface SubscriptionSummaryDto {
   /** About how many messages the balance covers (null when they are free). */
   approxUnits: number | null;
   isLowBalance: boolean;
+  /** Frozen by the support team: the balance stays but nothing can be sent. */
+  isFrozen: boolean;
+  freezeNote: string | null;
   minRecharge: number;
   packageName: string | null;
-}
-
-export interface SmsPreviewResult {
-  encoding: SmsEncoding;
-  characterCount: number;
-  effectiveLength: number;
-  segmentCount: number;
-  pricePerSegment: string;
-  estimatedCost: string;
-  balance: string;
 }
 
 export interface BillingTransaction {
@@ -107,9 +100,6 @@ export const billingApi = {
 
   getSubscription: (channel: BillingChannel) =>
     api.get<{ data: SubscriptionSummaryDto }>("/billing/subscription", { params: { channel } }),
-
-  previewSms: (message: string) =>
-    api.post<{ data: SmsPreviewResult }>("/billing/sms/preview", { message }),
 
   getTransactions: (params?: { channel?: BillingChannel; limit?: number }) =>
     api.get<{ data: BillingTransaction[] }>("/billing/transactions", { params }),

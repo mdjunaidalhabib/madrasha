@@ -288,6 +288,8 @@ model SmsQueue {
   /// e.g. attn:{madrasaId}:{studentId}:{YYYY-MM-DD}:{rule} - one SMS per rule.
   dedupeKey     String         @unique @map("dedupe_key") @db.VarChar(191)
   recipient     String         @db.VarChar(30)
+  /// Shown in the একক পাঠান history; null for a bare number.
+  recipientName String?        @map("recipient_name") @db.VarChar(100)
   message       String         @db.Text
   status        SmsQueueStatus @default(PENDING)
   attempts      Int            @default(0)
@@ -296,11 +298,13 @@ model SmsQueue {
   lockedAt      DateTime?      @map("locked_at") @db.Timestamptz(3)
   lastError     String?        @map("last_error") @db.VarChar(500)
   sentAt        DateTime?      @map("sent_at") @db.Timestamptz(3)
-  /// What produced this SMS: 'attendance'.
+  /// What produced this SMS: 'attendance', 'manual' (একক পাঠান), ...
   source        String         @default("attendance") @db.VarChar(30)
   studentId     Int?           @map("student_id")
   attendanceId  Int?           @map("attendance_id")
   forDate       DateTime?      @map("for_date") @db.Date
+  /// Admin user who queued it (manual sends only).
+  createdById   Int?           @map("created_by")
   createdAt     DateTime       @default(now()) @map("created_at")
   updatedAt     DateTime       @default(now()) @updatedAt @map("updated_at")
 
@@ -308,5 +312,6 @@ model SmsQueue {
 
   @@index([status, nextAttemptAt], map: "idx_sms_queue_status_next")
   @@index([madrasaId, forDate], map: "idx_sms_queue_madrasa_date")
+  @@index([madrasaId, source, id], map: "idx_sms_queue_madrasa_source")
   @@map("sms_queue")
 }

@@ -282,6 +282,12 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
 
   /* ---------- teachers ---------- */
 
+  // Sent in batches; only the first one is logged, with the total of the run.
+  "notifications/resend-failed": {
+    describe: async ({ body }) =>
+      `মোট ${Math.trunc(Number(body?.batchTotal)) || list(body?.ids).length}টি ব্যর্থ SMS একসাথে আবার পাঠানো শুরু হয়েছে`,
+  },
+
   "teachers/bulk": {
     describe: async ({ madrasaId, response }) => {
       const preview = list(response?.preview);

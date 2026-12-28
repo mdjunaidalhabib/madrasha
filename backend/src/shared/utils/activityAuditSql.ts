@@ -16,9 +16,9 @@ export const AUDIT_KIND_SQL = Prisma.sql`CASE
   WHEN ${METHOD} = 'LOGIN' THEN 'login'
   WHEN ${METHOD} = 'DELETE' OR a.action ~* '(DELETED?|REFUNDED|CLEANED)$'
     OR a.entity ~ '/(permanent|clean|cancel-refund|reset)$' THEN 'delete'
-  WHEN a.entity ~ '/(suspend|deactivate|reject)$' THEN 'restrict'
+  WHEN a.entity ~ '/(suspend|deactivate|reject|freeze)$' THEN 'restrict'
   WHEN a.action ~* '(CREATED?|PURCHASED)$' OR (${METHOD} = 'POST'
-    AND a.entity !~ '/(activate|restore|renew|assign-plan|student-limit-exemption|verify|redeploy|test|approve|resend|convert|manual-credit)$')
+    AND a.entity !~ '/(activate|restore|renew|assign-plan|student-limit-exemption|verify|redeploy|test|approve|resend|convert|manual-credit|unfreeze|reopen)$')
     THEN 'create'
   ELSE 'update' END`;
 

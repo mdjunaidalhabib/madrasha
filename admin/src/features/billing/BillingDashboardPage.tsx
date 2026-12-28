@@ -36,11 +36,6 @@ const BillingDashboardPage = () => {
     loadSubscriptions();
   }, [loadSubscriptions]);
 
-  const handleBuyClick = (channel: BillingChannel) => {
-    setPackageChannel(channel);
-    setTab("packages");
-  };
-
   const handlePurchased = () => {
     loadSubscriptions();
     requestsTableRef.current?.reload();
@@ -60,7 +55,6 @@ const BillingDashboardPage = () => {
           <SubscriptionSummaryCards
             subscriptions={subscriptions}
             loading={loadingSubscriptions}
-            onBuyClick={handleBuyClick}
           />
         </div>
 

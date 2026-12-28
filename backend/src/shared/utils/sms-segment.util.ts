@@ -83,3 +83,8 @@ export function analyzeSmsContent(message: string): SmsSegmentAnalysis {
     segmentCount: segmentsFor(characterCount, UNICODE_SINGLE_SEGMENT_LIMIT, UNICODE_MULTIPART_SEGMENT_LIMIT),
   };
 }
+
+/** The first text that costs a single SMS; the last (shortest) one if none
+ * does. List them from the most detailed to the shortest. */
+export const firstOneSmsText = (...texts: string[]): string =>
+  texts.find((text) => analyzeSmsContent(text).segmentCount <= 1) ?? texts[texts.length - 1];

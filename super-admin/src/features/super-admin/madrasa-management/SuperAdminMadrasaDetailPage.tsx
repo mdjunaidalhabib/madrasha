@@ -19,6 +19,7 @@ import {
   Trash2,
   UserCog,
   Users,
+  Wallet,
   type LucideIcon,
 } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
@@ -60,6 +61,10 @@ import InstitutionWebsiteLink from "../../../components/super-admin/InstitutionW
 import CleanMadrasaModal from "../../../components/super-admin/CleanMadrasaModal";
 import { superAdminText } from "../../../components/super-admin/superAdmin.text";
 import MadrasaSubscriptionCard from "../subscriptions/MadrasaSubscriptionCard";
+import AdjustBalanceModal from "../billing/AdjustBalanceModal";
+import { billingText } from "../billing/billing.text";
+import { FrozenBadge } from "../billing/billingHelpers";
+import { getMadrasaBillingSubscriptions, type MessageWallet } from "../../../services/superAdminBillingApi";
 import EditMadrasaModal, { type EditSection } from "./EditMadrasaModal";
 import StudentLimitPanel from "./StudentLimitPanel";
 import { madrasasText } from "./madrasas.text";
@@ -102,10 +107,26 @@ export default function SuperAdminMadrasaDetailPage() {
   const [cleaning, setCleaning] = useState(false);
   const [cleanBusy, setCleanBusy] = useState(false);
   const [suspending, setSuspending] = useState(false);
+  const [adjusting, setAdjusting] = useState(false);
+  const tb = useText(billingText);
+  const [wallets, setWallets] = useState<MessageWallet[]>([]);
+  const [walletVersion, setWalletVersion] = useState(0);
   const [subVersion, setSubVersion] = useState(0);
   const [adminOverview, setAdminOverview] = useState<any>(null);
   const [overviewLoading, setOverviewLoading] = useState(false);
   const sxt = useText(suspendText);
+
+  const walletMadrasaId = data?.id;
+  useEffect(() => {
+    if (!walletMadrasaId) return;
+    let alive = true;
+    getMadrasaBillingSubscriptions(walletMadrasaId)
+      .then((res) => alive && setWallets((res?.data ?? []) as MessageWallet[]))
+      .catch((err) => logger.error("Load message balances failed:", err));
+    return () => {
+      alive = false;
+    };
+  }, [walletMadrasaId, walletVersion]);
 
   const load = useCallback(async () => {
     if (!id) {
@@ -347,6 +368,7 @@ export default function SuperAdminMadrasaDetailPage() {
             <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${active ? "bg-green-50 text-green-700 dark:bg-green-950/40 dark:text-green-400" : "bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-400"}`}>
               {active ? c.active : c.inactive}
             </span>
+            {wallets.map((w) => w.frozenAt && <FrozenBadge key={w.channel} channel={w.channel} note={w.freezeNote} />)}
             <span dir="ltr" className="text-xs text-slate-500 dark:text-slate-400">/{m.slug} · #{m.id}</span>
           </span>
         }
@@ -357,7 +379,8 @@ export default function SuperAdminMadrasaDetailPage() {
           <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
             <ToolButton tone="primary" icon={Pencil} label={c.edit} onClick={() => setEditing("all")} disabled={busy} />
             <ToolButton icon={ShieldCheck} label={ts.staffPermissions} onClick={() => navigate(`/madrasas/${m.id}/staff`)} disabled={busy} />
-            <ToolButton icon={Globe2} label={t.openDomainSettings} onClick={() => navigate(`/madrasas/${m.id}/domain`)} disabled={busy} className="col-span-2 sm:col-span-1" />
+            <ToolButton icon={Globe2} label={t.openDomainSettings} onClick={() => navigate(`/madrasas/${m.id}/domain`)} disabled={busy} />
+            <ToolButton icon={Wallet} label={tb.adjustBalance} onClick={() => setAdjusting(true)} disabled={busy} />
           </div>
           <div className="grid grid-cols-3 gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800 sm:flex sm:flex-wrap lg:border-0 lg:pt-0">
             <ToolButton
@@ -610,6 +633,8 @@ export default function SuperAdminMadrasaDetailPage() {
       {editing === "all" && (
         <EditMadrasaModal madrasa={asRow} plans={plans} busy={busy} onClose={() => setEditing(null)} onSubmit={onEditSave} />
       )}
+
+      {adjusting && <AdjustBalanceModal madrasa={{ id: m.id, name: m.name }} onClose={() => setAdjusting(false)} onSaved={() => setWalletVersion((v) => v + 1)} />}
 
       {cleaning && (
         <CleanMadrasaModal

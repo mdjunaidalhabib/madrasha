@@ -49,6 +49,7 @@ const BulkSendPage = () => {
   const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [creditBlocked, setCreditBlocked] = useState(false);
+  const [balanceKey, setBalanceKey] = useState(0);
 
   const [divisions, setDivisions] = useState<Division[]>([]);
   const [classes, setClasses] = useState<ClassRow[]>([]);
@@ -166,11 +167,12 @@ const BulkSendPage = () => {
       useToastStore.getState().show(msg, "error");
     } finally {
       setSending(false);
+      setBalanceKey((k) => k + 1);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 sm:p-4 md:p-6">
       <ProgressOverlay {...progressTask.overlayProps} />
       <div className="mx-auto max-w-3xl">
         <div className="mb-4">
@@ -194,18 +196,25 @@ const BulkSendPage = () => {
           sendLabel={t.sendToAll}
           sendDisabled={creditBlocked}
           creditNotice={
-            <MessageCreditNotice channel={channel} message={message} onDisabledChange={setCreditBlocked} />
+            <MessageCreditNotice
+              channel={channel}
+              message={message}
+              recipients={recipients}
+              refreshKey={balanceKey}
+              onDisabledChange={setCreditBlocked}
+            />
           }
         >
           <div>
-            <div className="mb-2 flex flex-wrap gap-2">
+            <div className="mb-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
               {(Object.keys(AUDIENCE_LABELS) as AudienceMode[]).map((m) => (
                 <button
                   key={m}
                   type="button"
                   onClick={() => setMode(m)}
-                  className={`h-8 rounded-md px-3 text-xs font-medium transition ${
-                    mode === m ? "bg-slate-800 text-white dark:bg-slate-200 dark:text-slate-900" : "bg-gray-100 text-gray-600 dark:bg-slate-800 dark:text-slate-400"
+                  className={`min-h-11 rounded-xl border px-2 py-2 text-sm font-medium transition ${
+                    mode === m ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950/40 dark:text-indigo-300"
+                      : "border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
                   }`}
                 >
                   {AUDIENCE_LABELS[m]}
@@ -214,11 +223,11 @@ const BulkSendPage = () => {
             </div>
 
             {(mode === "class_students" || mode === "results") && (
-              <div className="mb-2 flex flex-wrap gap-2">
+              <div className="mb-3 flex flex-col gap-2 sm:flex-row">
                 <select
                   value={divisionId}
                   onChange={(e) => setDivisionId(e.target.value)}
-                  className="h-9 flex-1 rounded-md border border-gray-300 px-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3 text-sm sm:flex-1 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
                   <option value="">{t.chooseDivision}</option>
                   {divisions.map((d) => (
@@ -231,7 +240,7 @@ const BulkSendPage = () => {
                   value={classId}
                   onChange={(e) => setClassId(e.target.value)}
                   disabled={!divisionId}
-                  className="h-9 flex-1 rounded-md border border-gray-300 px-2 text-sm outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  className="h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3 text-sm sm:flex-1 outline-none disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                 >
                   <option value="">{t.chooseClass}</option>
                   {classes.map((c) => (
@@ -244,7 +253,7 @@ const BulkSendPage = () => {
                   <select
                     value={examId}
                     onChange={(e) => setExamId(e.target.value)}
-                    className="h-9 flex-1 rounded-md border border-gray-300 px-2 text-sm outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    className="h-11 w-full min-w-0 rounded-xl border border-slate-300 px-3 text-sm sm:flex-1 outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
                     <option value="">{t.chooseExam}</option>
                     {examsForDivision(exams, divisionId).map((e) => (

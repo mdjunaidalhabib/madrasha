@@ -25,9 +25,9 @@ type Division = { division_id: number; division_name_bn: string };
 type ClassItem = { class_id: number; class_name_bn: string };
 
 const CONTROL =
-  "h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200";
+  "h-10 w-full rounded-lg border border-slate-300 bg-white px-2.5 sm:h-9 text-sm text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200";
 const BTN =
-  "inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700";
+  "inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-300 sm:h-9 bg-white px-3 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:opacity-60 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700";
 
 const normalizeArray = (payload: any) => {
   const data = payload?.data?.data || payload?.data || [];
@@ -181,7 +181,7 @@ export default function TeacherMessagesPage() {
       />
 
       <div className="mb-3 flex flex-wrap items-end gap-2 rounded-xl border border-slate-200 bg-white p-3 shadow-sm dark:border-slate-700 dark:bg-slate-900">
-        <label className="flex min-w-[200px] flex-[1_1_220px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex min-w-0 flex-[1_1_100%] sm:flex-[1_1_220px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
           {t.teacher}
           <select value={teacherId} onChange={(e) => setParam({ teacher: e.target.value })} className={CONTROL}>
             <option value="">{t.allTeachers}</option>
@@ -192,7 +192,7 @@ export default function TeacherMessagesPage() {
             ))}
           </select>
         </label>
-        <label className="flex min-w-[160px] flex-[1_1_180px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex min-w-0 flex-[1_1_130px] sm:flex-[1_1_180px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
           {t.division}
           <select value={divisionId} onChange={(e) => setParam({ division: e.target.value, class: "" })} className={CONTROL}>
             <option value="">{t.allDivisions}</option>
@@ -203,7 +203,7 @@ export default function TeacherMessagesPage() {
             ))}
           </select>
         </label>
-        <label className="flex min-w-[160px] flex-[1_1_180px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
+        <label className="flex min-w-0 flex-[1_1_130px] sm:flex-[1_1_180px] flex-col gap-1 text-xs font-medium text-slate-500 dark:text-slate-400">
           {t.class}
           <select
             value={classId}
@@ -316,7 +316,7 @@ export default function TeacherMessagesPage() {
 function AudienceChip({ item }: { item: TeacherMessageItem }) {
   const t = useText(teacherPortalAdminText).messages;
   return (
-    <span className="mt-1 inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
+    <span className="mt-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300">
       <Users className="h-3 w-3" aria-hidden="true" />
       {item.audience === "STUDENTS" ? t.audienceStudents : t.audienceClass}
     </span>
@@ -341,7 +341,7 @@ function MessagePreview({ item }: { item: TeacherMessageItem }) {
           </span>
         )}
       </div>
-      <p className="mt-0.5 line-clamp-2 whitespace-pre-line text-slate-600 dark:text-slate-400">{item.body}</p>
+      <p className="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-slate-600 dark:text-slate-400">{item.body}</p>
     </div>
   );
 }
@@ -384,7 +384,7 @@ function RowActions({
       <button
         type="button"
         onClick={onView}
-        className="inline-flex h-8 items-center gap-1 rounded-lg border border-slate-300 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
+        className="inline-flex h-10 items-center gap-1 rounded-lg sm:h-8 border border-slate-300 px-2.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-800"
       >
         <Eye className="h-3.5 w-3.5" aria-hidden="true" />
         {t.view}
@@ -393,7 +393,7 @@ function RowActions({
         <button
           type="button"
           onClick={onRemove}
-          className="inline-flex h-8 items-center gap-1 rounded-lg border border-rose-200 px-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40"
+          className="inline-flex h-10 items-center gap-1 rounded-lg sm:h-8 border border-rose-200 px-2.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40"
         >
           <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
           {t.remove}
@@ -408,6 +408,26 @@ const SMS_TONE: Record<string, string> = {
   FAILED: "bg-rose-100 text-rose-800 dark:bg-rose-900/40 dark:text-rose-300",
   SKIPPED: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
 };
+
+function ReadAt({ value }: { value: string | null }) {
+  const t = useText(teacherPortalAdminText).messages;
+  const lang = useLang();
+  return value ? (
+    <span className="tabular-nums text-emerald-700 dark:text-emerald-300">{fmtTime(value, lang)}</span>
+  ) : (
+    <span className="text-slate-400 dark:text-slate-500">{t.notRead}</span>
+  );
+}
+
+function SmsStatus({ value }: { value: string | null }) {
+  const t = useText(teacherPortalAdminText).messages;
+  if (!value) return <span className="text-slate-400 dark:text-slate-500">—</span>;
+  return (
+    <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SMS_TONE[value] ?? SMS_TONE.SKIPPED}`}>
+      {t.smsStatusLabel[value] ?? value}
+    </span>
+  );
+}
 
 function MessageDetailModal({
   id,
@@ -448,7 +468,7 @@ function MessageDetailModal({
         <SkeletonList items={4} />
       ) : (
         <div className="space-y-4">
-          <div className="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
+          <div className="rounded-xl border border-slate-200 p-3 dark:border-slate-700 sm:p-4">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-slate-500 dark:text-slate-400">
               <span>
                 {t.sentBy}: <span className="font-semibold text-slate-800 dark:text-slate-100">{detail.teacher?.name || "—"}</span>
@@ -461,7 +481,7 @@ function MessageDetailModal({
             </div>
             <div className="mt-3">
               <MessagePreview item={{ ...detail, body: "" }} />
-              <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">{detail.body}</p>
+              <p className="mt-1 whitespace-pre-line break-words text-[15px] leading-relaxed text-slate-700 dark:text-slate-200">{detail.body}</p>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-4">
               <ReadCount item={detail} num={num} />
@@ -478,8 +498,8 @@ function MessageDetailModal({
                   <tr>
                     <th className="px-3 py-2">{t.roll}</th>
                     <th className="px-3 py-2">{t.student}</th>
-                    <th className="px-3 py-2">{t.readAt}</th>
-                    {detail.sendSms && <th className="px-3 py-2">{t.smsStatus}</th>}
+                    <th className="hidden px-3 py-2 sm:table-cell">{t.readAt}</th>
+                    {detail.sendSms && <th className="hidden px-3 py-2 sm:table-cell">{t.smsStatus}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -488,23 +508,18 @@ function MessageDetailModal({
                       <td className="px-3 py-2 tabular-nums text-slate-600 dark:text-slate-400">
                         {r.roll !== null && r.roll !== undefined && r.roll !== "" ? num(r.roll) : "—"}
                       </td>
-                      <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-100">{r.nameBn || `#${r.studentId}`}</td>
-                      <td className="px-3 py-2 tabular-nums">
-                        {r.readAt ? (
-                          <span className="text-emerald-700 dark:text-emerald-300">{fmtTime(r.readAt, lang)}</span>
-                        ) : (
-                          <span className="text-slate-400 dark:text-slate-500">{t.notRead}</span>
-                        )}
+                      <td className="px-3 py-2 font-medium text-slate-800 dark:text-slate-100">{r.nameBn || `#${r.studentId}`}
+                        <span className="mt-1 flex flex-wrap items-center gap-2 text-xs font-normal sm:hidden">
+                          <ReadAt value={r.readAt} />
+                          {detail.sendSms && <SmsStatus value={r.smsStatus} />}
+                        </span>
+                      </td>
+                      <td className="hidden px-3 py-2 tabular-nums sm:table-cell">
+                        <ReadAt value={r.readAt} />
                       </td>
                       {detail.sendSms && (
-                        <td className="px-3 py-2">
-                          {r.smsStatus ? (
-                            <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${SMS_TONE[r.smsStatus] ?? SMS_TONE.SKIPPED}`}>
-                              {t.smsStatusLabel[r.smsStatus] ?? r.smsStatus}
-                            </span>
-                          ) : (
-                            <span className="text-slate-400 dark:text-slate-500">—</span>
-                          )}
+                        <td className="hidden px-3 py-2 sm:table-cell">
+                          <SmsStatus value={r.smsStatus} />
                         </td>
                       )}
                     </tr>
@@ -519,7 +534,7 @@ function MessageDetailModal({
               <button
                 type="button"
                 onClick={() => onRemove(detail)}
-                className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 px-3 text-sm font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40"
+                className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-rose-200 sm:h-9 px-3 text-sm font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/40"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 {t.remove}

@@ -51,15 +51,18 @@ export class BillingService {
     ]);
     const balance = sub?.balance ?? new Prisma.Decimal(0);
     const price = pricing.sellingPrice;
+    const isFrozen = !!sub?.frozenAt;
     return {
       channel,
-      canSend: !!sub && balance.gte(price),
+      canSend: !!sub && !isFrozen && balance.gte(price),
       balance: balance.toNumber(),
       totalAdded: sub?.totalAdded.toNumber() ?? 0,
       totalSpent: sub?.totalSpent.toNumber() ?? 0,
       pricePerUnit: price.toNumber(),
-      approxUnits: price.gt(0) ? balance.div(price).floor().toNumber() : null,
+      approxUnits: isFrozen ? 0 : price.gt(0) ? balance.div(price).floor().toNumber() : null,
       isLowBalance: !!sub && balance.lte(pricing.lowBalanceThreshold),
+      isFrozen,
+      freezeNote: isFrozen ? sub.freezeNote : null,
       minRecharge: pricing.minRecharge.toNumber(),
       packageName: sub?.package?.name ?? null,
     };
@@ -116,6 +119,7 @@ export class BillingService {
   private async assertCanSend(madrasaId: number, channel: BillingChannel, cost: Prisma.Decimal) {
     const sub = await this.repository.findSubscription(madrasaId, channel);
     const messages = balanceMessages(channel);
+    if (sub?.frozenAt) throw new BadRequestError(messages.frozen);
     if (!sub || (sub.balance.lte(0) && cost.gt(0))) throw new BadRequestError(messages.empty);
     if (sub.balance.lt(cost)) throw new BadRequestError(messages.insufficient);
   }
@@ -142,7 +146,7 @@ export class BillingService {
 
     return prisma.$transaction(async (tx) => {
       const deductResult = await tx.messageSubscription.updateMany({
-        where: { madrasaId, channel, balance: { gte: totalCost } },
+        where: { madrasaId, channel, frozenAt: null, balance: { gte: totalCost } },
         data: { balance: { decrement: totalCost }, totalSpent: { increment: totalCost } },
       });
       if (deductResult.count === 0) {
@@ -291,16 +295,71 @@ export class BillingService {
     return this.repository.findAllPurchaseRequests(status, Math.min(limit, 200));
   }
 
-  async approvePurchaseRequest(id: number, reviewedById: number | undefined, reviewNote?: string) {
+  /** Super Admin's correction of a request. The money can change only while the
+   * request is pending: once approved it is already in the wallet and ledger.
+   * The balance is never typed in: what was received is what gets added. */
+  async updatePurchaseRequest(
+    id: number,
+    dto: { amount?: unknown; paymentMethodLabel?: unknown; transactionRef?: unknown; note?: unknown },
+  ) {
     const request = await this.repository.findPurchaseRequestById(id);
     if (!request) throw new NotFoundError(t({ bn: "ক্রয়ের অনুরোধ পাওয়া যায়নি", en: "Purchase request not found" }));
-    if (request.status !== "PENDING") throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
+    if (request.status === "REJECTED") {
+      throw new ConflictError(t({ bn: "বাতিল করা অনুরোধ এডিট করতে আগে আবার অপেক্ষমাণ করুন", en: "Move the rejected request back to pending before editing it" }));
+    }
+
+    const data: Prisma.MessagePurchaseRequestUncheckedUpdateManyInput = {};
+    if (dto.amount !== undefined) {
+      if (request.status !== "PENDING") {
+        throw new ConflictError(t({ bn: "অনুমোদিত অনুরোধের টাকা বদলানো যাবে না - ব্যালেন্স আগেই যোগ হয়েছে", en: "The money of an approved request cannot change - its balance has already been added" }));
+      }
+      const amount = money(dto.amount);
+      if (!(amount > 0)) throw new BadRequestError(t({ bn: "টাকার পরিমাণ 0 এর বেশি হতে হবে", en: "The amount must be greater than 0" }));
+      if (amount > MAX_RECHARGE) {
+        throw new BadRequestError(t({ bn: `একবারে সর্বোচ্চ ৳${MAX_RECHARGE} রিচার্জ করা যায়`, en: `The maximum single recharge is ৳${MAX_RECHARGE}` }));
+      }
+      // An unchanged amount leaves the balance (and any package bonus) alone.
+      if (!request.amount.equals(amount)) {
+        data.amount = amount;
+        // Only the full package price earns the package's bonus.
+        data.balanceAmount = request.package?.price.equals(amount) ? request.package.balanceAmount : amount;
+      }
+    }
+    for (const [key, max] of [["paymentMethodLabel", 150], ["transactionRef", 120], ["note", 300]] as const) {
+      if (dto[key] === undefined) continue;
+      const value = String(dto[key] ?? "").trim();
+      if (value.length > max) throw new BadRequestError(t({ bn: `লেখা সর্বোচ্চ ${max} অক্ষরের হতে পারবে`, en: `Text can be at most ${max} characters` }));
+      data[key] = value || null;
+    }
+    if (Object.keys(data).length === 0) return;
+
+    const updated = await this.repository.updatePurchaseRequestIn(id, request.status, data);
+    if (updated.count === 0) throw new ConflictError(t({ bn: "এই অনুরোধের অবস্থা এইমাত্র বদলেছে - রিফ্রেশ করে আবার চেষ্টা করুন", en: "This request's status just changed - refresh and try again" }));
+  }
+
+  /** Puts a request rejected by mistake back in the queue. */
+  async reopenPurchaseRequest(id: number) {
+    const reopened = await this.repository.updatePurchaseRequestIn(id, "REJECTED", {
+      status: "PENDING",
+      reviewedById: null,
+      reviewNote: null,
+      reviewedAt: null,
+    });
+    if (reopened.count === 0) throw new ConflictError(t({ bn: "শুধু বাতিল করা অনুরোধ আবার অপেক্ষমাণ করা যায়", en: "Only a rejected request can be moved back to pending" }));
+  }
+
+  async approvePurchaseRequest(id: number, reviewedById: number | undefined, reviewNote?: string) {
+    const found = await this.repository.findPurchaseRequestById(id);
+    if (!found) throw new NotFoundError(t({ bn: "ক্রয়ের অনুরোধ পাওয়া যায়নি", en: "Purchase request not found" }));
+    if (found.status !== "PENDING") throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
 
     // One transaction: an approved request always has its money in the wallet.
     await prisma.$transaction(async (tx) => {
       const flip = await this.repository.markPurchaseRequestReviewed(id, "APPROVED", reviewedById, reviewNote, tx);
       if (flip.count === 0) throw new ConflictError(t({ bn: "এই অনুরোধ ইতিমধ্যে পর্যালোচনা হয়ে গেছে", en: "This request has already been reviewed" }));
 
+      // Read after the flip has locked the row: an edit saved a moment ago counts.
+      const request = await tx.messagePurchaseRequest.findUniqueOrThrow({ where: { id }, include: { package: true } });
       await this.topUp(tx, {
         madrasaId: request.madrasaId,
         channel: request.channel,
@@ -362,9 +421,8 @@ export class BillingService {
     return wallet;
   }
 
-  /** Super Admin's direct balance change in Taka (MANUAL_*), bypassing the
-   * purchase-request flow entirely - e.g. a goodwill top-up or correcting a
-   * mistake. A positive one also opens the wallet of a new institution. */
+  /** Super Admin adds Taka straight to a balance (MANUAL_CREDIT), without a
+   * purchase request. Also opens the wallet of a new institution. */
   async manualAdjustCredit(
     madrasaId: number,
     channel: BillingChannel,
@@ -373,43 +431,36 @@ export class BillingService {
     performedById: number | undefined,
   ) {
     const amount = money(delta);
-    if (!Number.isFinite(amount) || amount === 0) throw new BadRequestError(t({ bn: "delta একটি শূন্য নয় এমন সংখ্যা হতে হবে", en: "delta must be a non-zero number" }));
-    const cleanNote = note?.trim() || null;
+    if (!(amount > 0)) throw new BadRequestError(t({ bn: "টাকার পরিমাণ 0 এর বেশি হতে হবে", en: "The amount must be greater than 0" }));
+    if (amount > MAX_RECHARGE) {
+      throw new BadRequestError(t({ bn: `একবারে সর্বোচ্চ ৳${MAX_RECHARGE} যোগ করা যায়`, en: `The maximum that can be added at once is ৳${MAX_RECHARGE}` }));
+    }
+    return prisma.$transaction((tx) =>
+      this.topUp(tx, {
+        madrasaId,
+        channel,
+        type: "MANUAL_CREDIT",
+        balanceAmount: amount,
+        note: note?.trim().slice(0, 300) || null,
+        performedById,
+        performedByType: "SUPER_ADMIN",
+      }),
+    );
+  }
 
-    return prisma.$transaction(async (tx) => {
-      if (amount > 0) {
-        return this.topUp(tx, {
-          madrasaId,
-          channel,
-          type: "MANUAL_CREDIT",
-          balanceAmount: amount,
-          note: cleanNote,
-          performedById,
-          performedByType: "SUPER_ADMIN",
-        });
-      }
-
-      const deduct = await tx.messageSubscription.updateMany({
-        where: { madrasaId, channel, balance: { gte: -amount } },
-        data: { balance: { increment: amount }, totalAdded: { increment: amount } },
-      });
-      if (deduct.count === 0) throw new BadRequestError(t({ bn: "বর্তমান ব্যালেন্সের চেয়ে বেশি কমানো যাবে না", en: "Cannot deduct more than the current balance" }));
-      const wallet = await tx.messageSubscription.findUniqueOrThrow({ where: { madrasaId_channel: { madrasaId, channel } } });
-      await tx.billingTransaction.create({
-        data: {
-          madrasaId,
-          channel,
-          type: "MANUAL_DEDUCTION",
-          amount: null,
-          balanceDelta: amount,
-          balanceAfterAmount: wallet.balance,
-          note: cleanNote,
-          performedById: performedById ?? null,
-          performedByType: "SUPER_ADMIN",
-        },
-      });
-      return wallet;
-    });
+  /** Frozen: the balance stays as it is, recharges still add to it, but
+   * nothing can be sent from it until it is unfrozen. */
+  async setBalanceFrozen(madrasaId: number, channel: BillingChannel, frozen: boolean, note?: string) {
+    const result = await this.repository.setFrozen(madrasaId, channel, frozen, note?.trim().slice(0, 300) || null);
+    if (result.count > 0) return;
+    if (!(await this.repository.findSubscription(madrasaId, channel))) {
+      throw new NotFoundError(t({ bn: "এই প্রতিষ্ঠানের এখনো কোনো ব্যালেন্স নেই", en: "This institution has no balance yet" }));
+    }
+    throw new ConflictError(
+      frozen
+        ? t({ bn: "ব্যালেন্স আগে থেকেই ফ্রিজ করা আছে", en: "The balance is already frozen" })
+        : t({ bn: "ব্যালেন্স ফ্রিজ করা নেই", en: "The balance is not frozen" }),
+    );
   }
 
   /* ================= SUPER ADMIN: PACKAGES ================= */

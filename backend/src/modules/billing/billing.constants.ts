@@ -11,6 +11,7 @@ export const balanceMessages = (channel: BillingChannel) => {
   const label = CHANNEL_LABEL_BN[channel];
   return {
     empty: `আপনার ${label} ব্যালেন্সে টাকা নেই। অনুগ্রহ করে রিচার্জ করুন।`,
+    frozen: `আপনার ${label} ব্যালেন্স সাময়িকভাবে ফ্রিজ করা আছে। বিস্তারিত জানতে সাপোর্ট টিমের সাথে যোগাযোগ করুন।`,
     insufficient: `আপনার ${label} ব্যালেন্স যথেষ্ট নয়। অনুগ্রহ করে রিচার্জ করুন।`,
   };
 };

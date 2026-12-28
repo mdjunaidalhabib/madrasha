@@ -291,7 +291,8 @@ export async function getPlatformSmsConfig() {
 export async function savePlatformSmsConfig(payload: {
   provider?: string;
   api_url: string;
-  api_key: string;
+  /** Leave out to keep the saved key. */
+  api_key?: string;
   sender_id?: string;
   http_method?: string;
   param_api_key?: string;
@@ -304,11 +305,6 @@ export async function savePlatformSmsConfig(payload: {
   balance_response_path?: string;
 }) {
   const res = await api.put("/super/platform-settings/sms", payload);
-  return res.data;
-}
-
-export async function deletePlatformSmsConfig() {
-  const res = await api.delete("/super/platform-settings/sms");
   return res.data;
 }
 

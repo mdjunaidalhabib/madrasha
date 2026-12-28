@@ -20,21 +20,52 @@ export const NOTIFICATION_EVENTS = [
 ] as const;
 export type NotificationEventKey = (typeof NOTIFICATION_EVENTS)[number];
 
+/** Every default is short enough to cost ONE SMS (70 Bangla characters) even
+ * with a long name - see __tests__/notification-one-sms.test.ts. */
 export const DEFAULT_NOTIFICATION_TEMPLATES: Record<NotificationEventKey, string> = {
-  ADMISSION: "{name} কে {class} শ্রেণীতে ভর্তি করা হয়েছে। রোল: {roll}। ধন্যবাদ।",
-  INFO_UPDATE: "{name}-এর তথ্য আপডেট করা হয়েছে। কোনো ভুল থাকলে অফিসে যোগাযোগ করুন।",
-  FEE_PAYMENT: "{name}-এর পক্ষ থেকে {amount} টাকা ফি জমা নেওয়া হয়েছে। বকেয়া: {due} টাকা। ধন্যবাদ।",
-  SALARY_PAYMENT: "{name}-এর {month} মাসের বেতন {amount} টাকা পরিশোধ করা হয়েছে। ধন্যবাদ।",
-  RESULT_PUBLISHED: "{name}-এর {class} শ্রেণির {exam} পরীক্ষার ফলাফল প্রকাশিত হয়েছে। অভিভাবক পোর্টালে লগইন করে দেখুন।",
-  EXAM_FEE_ACTIVATED: "{exam} এর পরীক্ষার ফি চালু হয়েছে। {name}-এর জন্য পরীক্ষার ফি {amount} টাকা। ধন্যবাদ।",
-  // {status} = "উপস্থিত" (on time) or "দেরিতে উপস্থিত" (late): the on-time text is
-  // exactly the old default, and saved custom templates without {status} keep working.
-  ATTENDANCE_PRESENT: "{name} আজ {time} এ মাদরাসায় {status} হয়েছে ({date})। ধন্যবাদ।",
-  ATTENDANCE_ABSENT: "{name} আজ ({date}) মাদরাসায় অনুপস্থিত। কারণ জানাতে অফিসে যোগাযোগ করুন।",
-  ATTENDANCE_CHECKOUT: "{name} আজ {time} এ মাদরাসা থেকে বের হয়েছে ({date})।",
-  // Consecutive-absence alert (attendance-leave/attendance-alerts.service.ts):
-  // {days} = streak length, {from} = first absent date of the streak, {date} = today.
-  ATTENDANCE_CONSECUTIVE_ABSENT: "{name} {from} থেকে টানা {days} দিন মাদরাসায় অনুপস্থিত ({date})। অনুগ্রহ করে অফিসে যোগাযোগ করুন।",
+  ADMISSION: "{name} {class} শ্রেণিতে ভর্তি হলো। রোল {roll}",
+  INFO_UPDATE: "{name}-এর তথ্য আপডেট হয়েছে। ভুল থাকলে জানান।",
+  FEE_PAYMENT: "{name}: ফি জমা {amount} টাকা, বকেয়া {due} টাকা।",
+  SALARY_PAYMENT: "{name}: {month} মাসের বেতন ৳{amount} দেওয়া হলো।",
+  RESULT_PUBLISHED: "{name}: {exam} ফল প্রকাশ।",
+  EXAM_FEE_ACTIVATED: "{name}: {exam} ফি ৳{amount}",
+  // {status} = "উপস্থিত" (on time) or "দেরিতে উপস্থিত" (late).
+  ATTENDANCE_PRESENT: "{name} {status}: {time}, {date}",
+  ATTENDANCE_ABSENT: "{name} আজ ({date}) অনুপস্থিত। কারণ জানান।",
+  ATTENDANCE_CHECKOUT: "{name} বের হয়েছে: {time}, {date}",
+  // {days} = streak length, {from} = first absent date of the streak.
+  ATTENDANCE_CONSECUTIVE_ABSENT: "{name} {from} থেকে টানা {days} দিন অনুপস্থিত।",
+};
+
+/** Earlier (2-SMS) defaults. Toggling an event used to copy the default into
+ * the madrasa's own row, so a stored text equal to one of these was never
+ * written by the madrasa and is replaced by the current default. */
+const OLD_DEFAULT_TEMPLATES: Partial<Record<NotificationEventKey, readonly string[]>> = {
+  ADMISSION: ["{name} কে {class} শ্রেণীতে ভর্তি করা হয়েছে। রোল: {roll}। ধন্যবাদ।"],
+  INFO_UPDATE: [
+    "{name}-এর তথ্য আপডেট করা হয়েছে। কোনো ভুল থাকলে অফিসে যোগাযোগ করুন।",
+    "{name}-এর তথ্য হালনাগাদ করা হয়েছে। কোনো ভুল থাকলে অফিসে যোগাযোগ করুন।",
+  ],
+  FEE_PAYMENT: ["{name}-এর পক্ষ থেকে {amount} টাকা ফি জমা নেওয়া হয়েছে। বকেয়া: {due} টাকা। ধন্যবাদ।"],
+  SALARY_PAYMENT: ["{name}-এর {month} মাসের বেতন {amount} টাকা পরিশোধ করা হয়েছে। ধন্যবাদ।"],
+  RESULT_PUBLISHED: ["{name}-এর {class} শ্রেণির {exam} পরীক্ষার ফলাফল প্রকাশিত হয়েছে। অভিভাবক পোর্টালে লগইন করে দেখুন।"],
+  EXAM_FEE_ACTIVATED: ["{exam} এর পরীক্ষার ফি চালু হয়েছে। {name}-এর জন্য পরীক্ষার ফি {amount} টাকা। ধন্যবাদ।"],
+  ATTENDANCE_ABSENT: ["{name} আজ ({date}) মাদরাসায় অনুপস্থিত। কারণ জানাতে অফিসে যোগাযোগ করুন।"],
+  ATTENDANCE_CHECKOUT: ["{name} আজ {time} এ মাদরাসা থেকে বের হয়েছে ({date})।"],
+  ATTENDANCE_CONSECUTIVE_ABSENT: ["{name} {from} থেকে টানা {days} দিন মাদরাসায় অনুপস্থিত ({date})। অনুগ্রহ করে অফিসে যোগাযোগ করুন।"],
+  ATTENDANCE_PRESENT: [
+    "{name} আজ {time} এ মাদরাসায় {status} হয়েছে ({date})। ধন্যবাদ।",
+    "{name} আজ {time} এ মাদরাসায় উপস্থিত হয়েছে ({date})। ধন্যবাদ।",
+  ],
+};
+
+/** The text an event really uses: the madrasa's own, else the default. */
+export const effectiveTemplate = (eventKey: NotificationEventKey, stored?: string | null): string => {
+  const own = stored?.trim();
+  if (!own || OLD_DEFAULT_TEMPLATES[eventKey]?.some((text) => text.normalize() === own.normalize())) {
+    return DEFAULT_NOTIFICATION_TEMPLATES[eventKey];
+  }
+  return stored as string;
 };
 
 export const NOTIFICATION_EVENT_LABELS: Record<NotificationEventKey, string> = {

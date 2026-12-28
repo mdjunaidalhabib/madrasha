@@ -1,3 +1,4 @@
+import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { env } from "../../shared/config/env";
 import { ConflictError, NotFoundError } from "../../shared/errors";
 import { t, tFor } from "../../shared/i18n";
@@ -194,12 +195,11 @@ export class DonorMemberClaimsService {
       const smsLang = resolveDefaultLanguage(madrasa?.institutionType ?? "MADRASA", madrasa?.defaultLanguage);
       const prefix = madrasa?.name ? `${madrasa.name}: ` : "";
       const amount = Number(claim.amount);
-      const message =
-        prefix +
-        tFor(smsLang, {
-          bn: `সম্মানিত ${claim.member.name}, আপনার ${amount} টাকার অনলাইন চাঁদা জমার আবেদন${claim.trxId ? ` (TrxID ${claim.trxId})` : ""} গ্রহণ করা যায়নি। কারণ: ${reason}। প্রয়োজনে অফিসে যোগাযোগ করুন।`,
+      const text = tFor(smsLang, {
+          bn: `${claim.member.name}, ৳${amount} চাঁদার আবেদন বাতিল। কারণ: ${reason}`,
           en: `Dear ${claim.member.name}, your online payment claim of Tk ${amount}${claim.trxId ? ` (TrxID ${claim.trxId})` : ""} could not be accepted. Reason: ${reason}. Please contact the office if needed.`,
         });
+      const message = firstOneSmsText(prefix + text, text);
       if (!this.isProduction()) {
         logger.info("[donor-member claim SMS skipped outside production]", { madrasaId, to: phone, message });
         return;

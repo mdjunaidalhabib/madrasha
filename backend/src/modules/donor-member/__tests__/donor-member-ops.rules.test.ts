@@ -128,7 +128,7 @@ describe("handover selection", () => {
 describe("reminders", () => {
   it("renders every placeholder", () => {
     const text = renderReminderTemplate(defaultReminderTemplate("bn", true), { name: "করিম", memberNo: 101, due: 600, months: 3, madrasa: "দারুল উলুম" });
-    expect(text).toBe("সম্মানিত করিম, দারুল উলুম-এ আপনার 3 মাসের চাঁদা ৳600 বকেয়া আছে। জাযাকাল্লাহ।");
+    expect(text).toBe("করিম, 3 মাসের চাঁদা ৳600 বকেয়া। জাযাকাল্লাহ।");
     expect(renderReminderTemplate("{memberNo} {due} {unknown}", { name: "", memberNo: 7, due: 12.5, months: 1, madrasa: "" })).toBe("7 12.50 {unknown}");
   });
 

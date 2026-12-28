@@ -8,6 +8,7 @@
  * every notification idempotent (a retried request or a second backend
  * instance can never queue the same SMS twice).
  */
+import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { Prisma } from "@prisma/client";
 import { env } from "../../shared/config/env";
 import { tFor } from "../../shared/i18n";
@@ -87,33 +88,27 @@ export const composeMessage = (
   const isToday = localDate(cls.startsAt) === localDate(ctx.now);
   const whenBn = isToday ? `আজ ${time}` : `${date} ${time}`;
   const whenEn = isToday ? `today at ${time}` : `on ${date} at ${time}`;
-  const prefix = `${ctx.madrasaName}: `;
-  switch (kind) {
-    case "reminder":
-      return (
-        prefix +
-        tFor(lang, {
-          bn: `${ctx.names}-এর অনলাইন ক্লাস${subjectBn} ${whenBn}-এ শুরু হবে। অভিভাবক পোর্টাল থেকে যোগ দিন।`,
-          en: `${ctx.names}'s online class${subjectBn} starts ${whenEn}. Join from the guardian portal.`,
-        })
-      );
-    case "cancel":
-      return (
-        prefix +
-        tFor(lang, {
-          bn: `${ctx.names}-এর ${date} ${time}-এর অনলাইন ক্লাস${subjectBn} বাতিল করা হয়েছে।`,
-          en: `${ctx.names}'s online class${subjectBn} on ${date} at ${time} has been cancelled.`,
-        })
-      );
-    default:
-      return (
-        prefix +
-        tFor(lang, {
-          bn: `${ctx.names} ${date} তারিখের অনলাইন ক্লাসে${subjectBn} অনুপস্থিত ছিল।`,
-          en: `${ctx.names} was absent from the online class${subjectBn} on ${date}.`,
-        })
-      );
-  }
+  const textWith = (subj: string) => {
+    switch (kind) {
+      case "reminder":
+        return tFor(lang, {
+          bn: `${ctx.names}-এর অনলাইন ক্লাস${subj} ${whenBn}`,
+          en: `${ctx.names}'s online class${subj} starts ${whenEn}. Join from the guardian portal.`,
+        });
+      case "cancel":
+        return tFor(lang, {
+          bn: `${ctx.names}-এর অনলাইন ক্লাস${subj} বাতিল: ${date} ${time}`,
+          en: `${ctx.names}'s online class${subj} on ${date} at ${time} has been cancelled.`,
+        });
+      default:
+        return tFor(lang, {
+          bn: `${ctx.names} অনলাইন ক্লাসে${subj} অনুপস্থিত: ${date}`,
+          en: `${ctx.names} was absent from the online class${subj} on ${date}.`,
+        });
+    }
+  };
+  // Institution name, then subject, are left out when they would cost a second SMS.
+  return firstOneSmsText(`${ctx.madrasaName}: ${textWith(subjectBn)}`, textWith(subjectBn), textWith(""));
 };
 
 export class OnlineClassNotifier {

@@ -37,6 +37,7 @@ const build = (claimed: any[], sendImpl: (...a: any[]) => any) => {
   const repo: any = {
     recoverStale: vi.fn().mockResolvedValue(0),
     claimBatch: vi.fn().mockResolvedValue(claimed),
+    claimOne: vi.fn().mockResolvedValueOnce(claimed[0] ?? null).mockResolvedValue(null),
     markSent: vi.fn().mockResolvedValue({ count: 1 }),
     markRetry: vi.fn().mockResolvedValue({ count: 1 }),
     markFailed: vi.fn().mockResolvedValue({ count: 1 }),
@@ -134,6 +135,22 @@ describe("SMS queue worker", () => {
     await first;
     // and it can run again afterwards
     expect(await service.runOnce()).not.toBeNull();
+  });
+
+  it("sendNow sends a claimed row once, as the admin who composed it", async () => {
+    const { repo, sender, service } = build([item({ createdById: 7, maxAttempts: 1 })], ok);
+    expect(await Promise.all([service.sendNow(1), service.sendNow(1)])).toEqual(["sent", null]);
+    expect(sender.send).toHaveBeenCalledTimes(1);
+    expect(sender.send.mock.calls[0][1]).toBe(7);
+    expect(repo.markSent).toHaveBeenCalledTimes(1);
+  });
+
+  it("sendNow never auto-retries a single-attempt SMS and never throws", async () => {
+    const { repo, service } = build([item({ maxAttempts: 1 })], fail("timeout"));
+    expect(await service.sendNow(1)).toBe("failed");
+    expect(repo.markRetry).not.toHaveBeenCalled();
+    repo.claimOne.mockRejectedValueOnce(new Error("db down"));
+    await expect(service.sendNow(1)).resolves.toBeNull();
   });
 
   it("never logs the full phone number", async () => {

@@ -85,15 +85,18 @@ export class PlatformSettingsService {
     };
   }
 
+  /** An empty api_key keeps the saved one; it is required only the first time. */
   async saveSmsConfig(dto: SaveSmsConfigRequestDto) {
-    if (!dto.api_url?.trim() || !dto.api_key?.trim()) {
+    const newKey = dto.api_key?.trim();
+    const apiKeyEnc = newKey ? encryptSecret(newKey) : (await this.repository.findSmsConfig())?.apiKeyEnc;
+    if (!dto.api_url?.trim() || !apiKeyEnc) {
       throw new BadRequestError(t({ bn: "api_url এবং api_key আবশ্যক", en: "api_url and api_key are required" }));
     }
 
     await this.repository.upsertSmsConfig({
       provider: dto.provider?.trim() || null,
       apiUrl: dto.api_url.trim(),
-      apiKeyEnc: encryptSecret(dto.api_key.trim()),
+      apiKeyEnc,
       senderId: dto.sender_id?.trim() || null,
       httpMethod: dto.http_method?.trim().toUpperCase() === "POST" ? "POST" : "GET",
       paramApiKey: dto.param_api_key?.trim() || "api_key",

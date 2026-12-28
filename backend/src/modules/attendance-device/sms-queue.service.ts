@@ -35,7 +35,7 @@ export interface WorkerRunResult {
 }
 
 /**
- * Sends queued attendance SMS. Delivery goes through NotificationService.send,
+ * Sends queued SMS (attendance and manual single sends). Delivery goes through NotificationService.send,
  * i.e. the existing billing gate (credit reserve/refund), SMS provider and
  * NotificationLog audit row - this worker only adds queueing, retry and dedupe.
  *
@@ -79,6 +79,21 @@ export class SmsQueueService {
     }
   }
 
+  /**
+   * Sends one queued row right away, outside the single-flight batch pass, so
+   * a manually composed SMS never waits for the tick or an attendance batch.
+   * Never throws: an unclaimed row is left for the regular worker.
+   */
+  async sendNow(id: number): Promise<"sent" | "retried" | "failed" | null> {
+    try {
+      const item = await this.repository.claimOne(id);
+      return item ? await this.processOne(item, this.options()) : null;
+    } catch (err) {
+      logger.error("SMS queue immediate send failed", { id, reason: (err as Error)?.message });
+      return null;
+    }
+  }
+
   private async processOne(item: ClaimedSms, opts: SmsWorkerOptions): Promise<"sent" | "retried" | "failed"> {
     const ageMs = this.now().getTime() - new Date(item.createdAt).getTime();
     if (ageMs > opts.maxAgeHours * 3_600_000) {
@@ -89,7 +104,7 @@ export class SmsQueueService {
 
     let error: string | null = null;
     try {
-      const res = await this.sender.send(item.madrasaId, undefined, {
+      const res = await this.sender.send(item.madrasaId, item.createdById ?? undefined, {
         channel: "SMS",
         recipients: [item.recipient],
         message: item.message,

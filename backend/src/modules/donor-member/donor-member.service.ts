@@ -1,3 +1,4 @@
+import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { Prisma } from "@prisma/client";
 import { env } from "../../shared/config/env";
 import { BadRequestError, ConflictError, ForbiddenError, NotFoundError } from "../../shared/errors";
@@ -1098,12 +1099,11 @@ export class DonorMemberService {
       const smsLang = resolveDefaultLanguage(madrasa?.institutionType ?? "MADRASA", madrasa?.defaultLanguage);
       const isMadrasa = (madrasa?.institutionType ?? "MADRASA") === "MADRASA";
       const prefix = madrasa?.name ? `${madrasa.name}: ` : "";
-      const message =
-        prefix +
-        tFor(smsLang, {
-          bn: `সম্মানিত ${member.name}, আপনার ${amount} টাকা চাঁদা গ্রহণ করা হয়েছে (রসিদ নং ${receiptNo})। ${isMadrasa ? "জাযাকাল্লাহু খাইরান।" : "আন্তরিক ধন্যবাদ।"}`,
+      const text = tFor(smsLang, {
+          bn: `${member.name}, চাঁদা ৳${amount} জমা হয়েছে, রসিদ ${receiptNo}। ${isMadrasa ? "জাযাকাল্লাহ।" : "ধন্যবাদ।"}`,
           en: `Dear ${member.name}, your contribution of Tk ${amount} has been received (receipt no ${receiptNo}). ${isMadrasa ? "JazakAllahu khairan." : "Thank you."}`,
         });
+      const message = firstOneSmsText(prefix + text, text);
       if (env.nodeEnv !== "production") {
         logger.info("[donor-member SMS skipped outside production]", { madrasaId, to: member.phone, message });
         return;

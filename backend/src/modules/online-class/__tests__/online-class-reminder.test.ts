@@ -92,7 +92,7 @@ describe("notifier", () => {
 
   it("composes Dhaka-time Bangla text", () => {
     const text = composeMessage("reminder", "bn", { madrasaName: "দারুল উলুম", names: "ক", cls, now: NOW });
-    expect(text).toBe("দারুল উলুম: ক-এর অনলাইন ক্লাস (নাহু) আজ 08:00 PM-এ শুরু হবে। অভিভাবক পোর্টাল থেকে যোগ দিন।");
+    expect(text).toBe("দারুল উলুম: ক-এর অনলাইন ক্লাস (নাহু) আজ 08:00 PM");
   });
 
   it("counts already-queued SMS as skipped", async () => {

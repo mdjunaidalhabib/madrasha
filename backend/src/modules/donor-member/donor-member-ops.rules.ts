@@ -221,8 +221,8 @@ export const checkHandoverPayments = (
 
 export const REMINDER_PLACEHOLDERS = ["{name}", "{memberNo}", "{due}", "{months}", "{madrasa}"] as const;
 
-export const DEFAULT_REMINDER_TEMPLATE_BN = "সম্মানিত {name}, {madrasa}-এ আপনার {months} মাসের চাঁদা ৳{due} বকেয়া আছে। জাযাকাল্লাহ।";
-export const DEFAULT_REMINDER_TEMPLATE_GENERAL_BN = "সম্মানিত {name}, {madrasa}-এ আপনার {months} মাসের চাঁদা ৳{due} বকেয়া আছে। ধন্যবাদ।";
+export const DEFAULT_REMINDER_TEMPLATE_BN = "{name}, {months} মাসের চাঁদা ৳{due} বকেয়া। জাযাকাল্লাহ।";
+export const DEFAULT_REMINDER_TEMPLATE_GENERAL_BN = "{name}, {months} মাসের চাঁদা ৳{due} বকেয়া। ধন্যবাদ।";
 export const DEFAULT_REMINDER_TEMPLATE_EN = "Dear {name}, your contribution of Tk {due} for {months} period(s) is due at {madrasa}. Thank you.";
 
 export const defaultReminderTemplate = (lang: "bn" | "en", isMadrasa: boolean): string =>

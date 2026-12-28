@@ -263,6 +263,8 @@ model Madrasa {
   refreshTokens                 RefreshToken[]
   notificationLogs              NotificationLog[]
   notificationSettings          NotificationSetting[]
+  smsTemplates                  SmsTemplate[]
+  smsContacts                   SmsContact[]
   guardians                     Guardian[]
   printableNotices              PrintableNotice[]
   questionPapers                QuestionPaper[]

@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { ApiResponse } from "../../shared/responses";
-import { TenantNotFoundInRequestError } from "../../shared/errors";
+import { BadRequestError, TenantNotFoundInRequestError } from "../../shared/errors";
 import { notificationService } from "./notification.service";
 import { t } from "../../shared/i18n";
 
@@ -14,6 +14,27 @@ const getMadrasaId = (req: Request): number => {
 export const sendNotification = asyncHandler(async (req: Request, res: Response) => {
   const data = await notificationService.send(getMadrasaId(req), req.user?.id, req.body);
   return ApiResponse.success(res, { message: t({ bn: "নোটিফিকেশন প্রক্রিয়া করা হয়েছে", en: "Notification(s) processed" }), data });
+});
+
+export const resendNotification = asyncHandler(async (req: Request, res: Response) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0 || id > 2_147_483_647) {
+    throw new BadRequestError(t({ bn: "আইডি সঠিক নয়", en: "Invalid id" }));
+  }
+  const data = await notificationService.resend(getMadrasaId(req), id);
+  return ApiResponse.success(res, { message: t({ bn: "আবার পাঠানো হয়েছে", en: "Sent again" }), data });
+});
+
+export const getFailedSmsSummary = asyncHandler(async (req: Request, res: Response) => {
+  const data = await notificationService.getFailedSmsSummary(getMadrasaId(req), req.query.days);
+  return ApiResponse.success(res, { data });
+});
+
+export const resendFailedNotifications = asyncHandler(async (req: Request, res: Response) => {
+  // One activity row per press: only the first batch carries the total.
+  if (!req.body?.batchTotal) res.locals.skipActivityLog = true;
+  const data = await notificationService.resendMany(getMadrasaId(req), req.body?.ids);
+  return ApiResponse.success(res, { data });
 });
 
 export const getNotifications = asyncHandler(async (req: Request, res: Response) => {

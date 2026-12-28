@@ -1,5 +1,5 @@
 import {
-  DEFAULT_NOTIFICATION_TEMPLATES,
+  effectiveTemplate,
   isEventEnabledByDefault,
   NotificationEventKey,
 } from "./notification.constants";
@@ -30,12 +30,11 @@ export const resolveEventConfig = async (
   madrasaId: number,
   eventKey: NotificationEventKey,
 ): Promise<{ enabled: boolean; template: string }> => {
-  const fallbackTemplate = DEFAULT_NOTIFICATION_TEMPLATES[eventKey];
-  if (!(await source.findMasterEnabled(madrasaId))) return { enabled: false, template: fallbackTemplate };
+  if (!(await source.findMasterEnabled(madrasaId))) return { enabled: false, template: effectiveTemplate(eventKey) };
 
   const setting = await source.findSetting(madrasaId, eventKey);
   return {
     enabled: setting ? !!setting.isEnabled : isEventEnabledByDefault(eventKey),
-    template: setting?.template || fallbackTemplate,
+    template: effectiveTemplate(eventKey, setting?.template),
   };
 };

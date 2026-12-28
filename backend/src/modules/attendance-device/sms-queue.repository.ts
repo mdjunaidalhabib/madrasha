@@ -9,6 +9,8 @@ export interface ClaimedSms {
   maxAttempts: number;
   createdAt: Date;
   studentId: number | null;
+  /** Admin who composed a manual SMS; null for automatic ones. */
+  createdById: number | null;
 }
 
 export class SmsQueueRepository {
@@ -54,8 +56,31 @@ export class SmsQueueRepository {
                 attempts,
                 max_attempts AS "maxAttempts",
                 created_at AS "createdAt",
-                student_id AS "studentId"
+                student_id AS "studentId",
+                created_by AS "createdById"
     `;
+  }
+
+  /** Claims one specific PENDING row; null when a worker already took it. */
+  async claimOne(id: number): Promise<ClaimedSms | null> {
+    const rows = await prisma.$queryRaw<ClaimedSms[]>`
+      UPDATE sms_queue
+      SET status = 'PROCESSING'::"SmsQueueStatus",
+          locked_at = NOW(),
+          attempts = attempts + 1,
+          updated_at = NOW()
+      WHERE id = ${id} AND status = 'PENDING'::"SmsQueueStatus"
+      RETURNING id,
+                madrasa_id AS "madrasaId",
+                recipient,
+                message,
+                attempts,
+                max_attempts AS "maxAttempts",
+                created_at AS "createdAt",
+                student_id AS "studentId",
+                created_by AS "createdById"
+    `;
+    return rows[0] ?? null;
   }
 
   /** Transitions are guarded by status = PROCESSING so a row that stale

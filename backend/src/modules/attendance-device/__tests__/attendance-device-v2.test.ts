@@ -342,15 +342,15 @@ describe("ingest rules: late / check-out / holiday / teachers", () => {
     enableEvent("ATTENDANCE_PRESENT");
     await punch("10001", "2026-09-20T08:25:00+06:00");
     expect(db.attendance[0]).toMatchObject({ status: "LATE", source: "k40" });
-    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ আজ 08:25 AM এ মাদরাসায় দেরিতে উপস্থিত হয়েছে (20/09/2026)। ধন্যবাদ।");
+    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ দেরিতে উপস্থিত: 08:25 AM, 20/09/2026");
   });
 
-  it("an on-time punch keeps the old default SMS text", async () => {
+  it("an on-time punch uses the plain default SMS text", async () => {
     setRules({ lateEnabled: true });
     enableEvent("ATTENDANCE_PRESENT");
     await punch("10001", "2026-09-20T07:55:00+06:00");
     expect(db.attendance[0].status).toBe("PRESENT");
-    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ আজ 07:55 AM এ মাদরাসায় উপস্থিত হয়েছে (20/09/2026)। ধন্যবাদ।");
+    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ উপস্থিত: 07:55 AM, 20/09/2026");
   });
 
   it("auto ABSENT is upgraded to LATE by a late punch", async () => {
@@ -377,7 +377,7 @@ describe("ingest rules: late / check-out / holiday / teachers", () => {
     expect(db.attendance[0].checkOutAt.toISOString()).toBe("2026-09-20T08:00:00.000Z");
     expect(db.smsQueue).toHaveLength(1);
     expect(db.smsQueue[0]).toMatchObject({ dedupeKey: "attn:10:501:2026-09-20:checkout" });
-    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ আজ 01:30 PM এ মাদরাসা থেকে বের হয়েছে (20/09/2026)।");
+    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ বের হয়েছে: 01:30 PM, 20/09/2026");
   });
 
   it("a first punch after checkout time is still a check-in", async () => {
@@ -570,7 +570,7 @@ describe("auto absent job", () => {
     ]);
     expect(db.smsQueue).toHaveLength(1);
     expect(db.smsQueue[0]).toMatchObject({ dedupeKey: "attn:10:502:2026-09-20:absent" });
-    expect(db.smsQueue[0].message).toBe("করিম আজ (20/09/2026) মাদরাসায় অনুপস্থিত। কারণ জানাতে অফিসে যোগাযোগ করুন।");
+    expect(db.smsQueue[0].message).toBe("করিম আজ (20/09/2026) অনুপস্থিত। কারণ জানান।");
     expect(db.attendanceDeviceSettings[0].lastAutoAbsentDate.toISOString()).toBe("2026-09-20T00:00:00.000Z");
 
     // second pass the same day: nothing
@@ -601,7 +601,7 @@ describe("offline alert job", () => {
 
     expect(await jobs.runOfflineAlerts()).toEqual({ alerted: 1 });
     expect(db.smsQueue[0]).toMatchObject({ recipient: "01811111111", source: "device_alert" });
-    expect(db.smsQueue[0].message).toBe("উপস্থিতি ডিভাইস 'Gate' 20 মিনিট ধরে অফলাইন। কানেক্টর PC ও ইন্টারনেট পরীক্ষা করুন।");
+    expect(db.smsQueue[0].message).toBe("ডিভাইস 'Gate' 20 মিনিট অফলাইন। PC ও ইন্টারনেট দেখুন।");
     expect(await jobs.runOfflineAlerts()).toEqual({ alerted: 0 });
 
     await ingest.heartbeat(db.attendanceDevice[0] as any, { device_id: "k40-a", device_status: "online" });

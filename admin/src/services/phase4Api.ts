@@ -60,17 +60,92 @@ export type NotificationEventKey =
 
 export interface NotificationSettingItem {
   eventKey: NotificationEventKey;
+  /** The built-in short text (fits one SMS). */
+  defaultTemplate?: string;
   isEnabled: boolean;
   template: string;
 }
 
+export type SmsQueueStatus = "PENDING" | "PROCESSING" | "SENT" | "FAILED";
+
+/** One SMS sent from the একক পাঠান page (background queue). */
+export interface SmsQueueItem {
+  id: number;
+  recipient: string;
+  recipientName: string | null;
+  message: string;
+  status: SmsQueueStatus;
+  lastError: string | null;
+  createdAt: string;
+  sentAt: string | null;
+}
+
+export interface SmsTemplateItem {
+  id: number;
+  title: string;
+  message: string;
+}
+
+export interface SmsContactItem {
+  id: number;
+  name: string;
+  phone: string;
+}
+
+export interface FailedSmsSummary {
+  ids: number[];
+  /** Only the newest failed rows were counted. */
+  hasMore: boolean;
+  /** Billed SMS parts (a long text costs more than one). */
+  smsCount: number;
+  pricePerSms: number;
+  totalCost: number;
+  balance: number;
+  isFrozen: boolean;
+}
+
 export const notificationApi = {
+  /** Queues one SMS and returns at once. Reusing `clientRequestId` never sends twice. */
+  queueSms: (payload: { recipient: string; recipientName?: string; message: string; clientRequestId: string }) =>
+    api.post<{ data: SmsQueueItem }>("/notifications/queue", payload),
+
+  listQueue: (limit = 10) => api.get<{ data: SmsQueueItem[] }>("/notifications/queue", { params: { limit } }),
+
+  retryQueued: (id: number) => api.post<{ data: SmsQueueItem }>(`/notifications/queue/${id}/retry`),
+
+  listTemplates: () => api.get<{ data: SmsTemplateItem[] }>("/notifications/templates"),
+  createTemplate: (payload: { title: string; message: string }) => api.post("/notifications/templates", payload),
+  updateTemplate: (id: number, payload: { title: string; message: string }) =>
+    api.put(`/notifications/templates/${id}`, payload),
+  deleteTemplate: (id: number) => api.delete(`/notifications/templates/${id}`),
+
+  listContacts: () => api.get<{ data: SmsContactItem[] }>("/notifications/contacts"),
+  createContact: (payload: { name: string; phone: string }) => api.post("/notifications/contacts", payload),
+  updateContact: (id: number, payload: { name: string; phone: string }) =>
+    api.put(`/notifications/contacts/${id}`, payload),
+  deleteContact: (id: number) => api.delete(`/notifications/contacts/${id}`),
+
   send: (payload: {
     channel: NotificationChannel;
     recipients: NotificationRecipient[];
     subject?: string;
     message: string;
   }) => api.post("/notifications/send", payload),
+
+  /** Sends a failed history message again; rejects with the reason when it fails. */
+  resend: (id: number) => api.post(`/notifications/${id}/resend`),
+
+  /** Cost preview of resending every failed SMS of the last `days` days. */
+  failedSummary: (days: number) =>
+    api.get<{ data: FailedSmsSummary }>("/notifications/failed-summary", { params: { days } }),
+
+  /** One batch (max 20). `batchTotal` only on the first: it writes the activity log row. */
+  resendFailed: (ids: number[], batchTotal?: number) =>
+    api.post<{ data: { sent: number; failed: number; skipped: number; error: string | null } }>(
+      "/notifications/resend-failed",
+      { ids, batchTotal },
+      { timeout: 120_000 },
+    ),
 
   list: (params?: { channel?: NotificationChannel; status?: NotificationStatus; limit?: number }) =>
     api.get("/notifications", { params }),

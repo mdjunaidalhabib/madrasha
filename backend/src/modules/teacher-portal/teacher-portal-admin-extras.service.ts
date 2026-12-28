@@ -1,3 +1,4 @@
+import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { prisma } from "../../shared/database/prisma";
 import { NotFoundError } from "../../shared/errors";
 import { t } from "../../shared/i18n";
@@ -121,7 +122,8 @@ export class TeacherPortalAdminExtrasService {
         skipped += 1;
         continue;
       }
-      const message = `${teacher.name}, ${exam.name} পরীক্ষার ${bnDigits(teacher.pending.length)}টি বিষয়ের নম্বর এখনো জমা হয়নি। শিক্ষক পোর্টাল থেকে নম্বর দিয়ে জমা দিন।`;
+      const text = `${exam.name}: ${bnDigits(teacher.pending.length)}টি বিষয়ের নম্বর জমা দিন।`;
+      const message = firstOneSmsText(`${teacher.name}, ${text}`, text);
       try {
         if (await this.sendSms(madrasaId, userId, phone, message)) sent += 1;
         else failed += 1;

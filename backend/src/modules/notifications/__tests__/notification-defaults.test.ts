@@ -60,7 +60,7 @@ describe("ATTENDANCE_PRESENT event definition", () => {
     expect(DEFAULT_NOTIFICATION_TEMPLATES.ATTENDANCE_ABSENT).toContain("{date}");
     expect(DEFAULT_NOTIFICATION_TEMPLATES.ATTENDANCE_CHECKOUT).toContain("{time}");
     expect(NOTIFICATION_EVENTS).toContain("ATTENDANCE_CONSECUTIVE_ABSENT");
-    for (const token of ["{name}", "{days}", "{from}", "{date}"]) {
+    for (const token of ["{name}", "{days}", "{from}"]) {
       expect(DEFAULT_NOTIFICATION_TEMPLATES.ATTENDANCE_CONSECUTIVE_ABSENT).toContain(token);
     }
     for (const key of NOTIFICATION_EVENTS) expect(key.length).toBeLessThanOrEqual(30);

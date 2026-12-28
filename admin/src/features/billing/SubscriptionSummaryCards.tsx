@@ -7,10 +7,9 @@ import { taka } from "./taka";
 interface BalanceCardProps {
   channel: BillingChannel;
   wallet?: SubscriptionSummaryDto;
-  onRechargeClick: (channel: BillingChannel) => void;
 }
 
-const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => {
+const BalanceCard = ({ channel, wallet }: BalanceCardProps) => {
   const tx = useText(billingText);
   const lang = useLang();
   const label = channel === "SMS" ? "SMS" : tx.email;
@@ -29,7 +28,7 @@ const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => 
                 : "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
             }`}
           >
-            {empty ? tx.noBalance : tx.lowBalance}
+            {wallet?.isFrozen ? tx.frozen : empty ? tx.noBalance : tx.lowBalance}
           </span>
         )}
       </div>
@@ -37,7 +36,13 @@ const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => 
       <p className="mt-1 text-3xl font-extrabold text-gray-800 dark:text-slate-100">৳{taka(wallet?.balance ?? 0, lang)}</p>
       {wallet && (
         <>
-          {wallet.approxUnits !== null && (
+          {wallet.isFrozen && (
+            <p className="mt-1 text-sm text-red-700 dark:text-red-400">
+              {tx.balanceFrozen(label)}
+              {wallet.freezeNote && ` ${tx.freezeReason(wallet.freezeNote)}`}
+            </p>
+          )}
+          {!wallet.isFrozen && wallet.approxUnits !== null && (
             <p className="mt-1 text-sm text-gray-600 dark:text-slate-300">
               {tx.approxUnits(formatNumber(wallet.approxUnits, lang), label)}
             </p>
@@ -47,14 +52,6 @@ const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => 
           </p>
         </>
       )}
-
-      <button
-        type="button"
-        onClick={() => onRechargeClick(channel)}
-        className="mt-3 h-9 self-start rounded-md bg-blue-600 px-4 text-sm font-medium text-white transition hover:bg-blue-700"
-      >
-        {tx.rechargeNow}
-      </button>
     </div>
   );
 };
@@ -62,10 +59,9 @@ const BalanceCard = ({ channel, wallet, onRechargeClick }: BalanceCardProps) => 
 interface SubscriptionSummaryCardsProps {
   subscriptions: SubscriptionSummaryDto[];
   loading: boolean;
-  onBuyClick: (channel: BillingChannel) => void;
 }
 
-const SubscriptionSummaryCards = ({ subscriptions, loading, onBuyClick }: SubscriptionSummaryCardsProps) => {
+const SubscriptionSummaryCards = ({ subscriptions, loading }: SubscriptionSummaryCardsProps) => {
   if (loading) {
     return (
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -82,7 +78,6 @@ const SubscriptionSummaryCards = ({ subscriptions, loading, onBuyClick }: Subscr
           key={channel}
           channel={channel}
           wallet={subscriptions.find((s) => s.channel === channel)}
-          onRechargeClick={onBuyClick}
         />
       ))}
     </div>

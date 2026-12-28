@@ -115,7 +115,7 @@ export default function Modal({
             <button
               type="button"
               onClick={onClose}
-              className={`rounded-lg px-2 py-1 text-sm ${closeButtonTone === "danger"
+              className={`rounded-lg px-2 py-1 text-sm max-sm:min-h-10 max-sm:min-w-10 ${closeButtonTone === "danger"
                 ? "text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300"
                 : "text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-slate-100"}`}
               aria-label={c.close}

@@ -11,9 +11,13 @@ import {
   setPricingOverrideAdmin,
   deletePricingOverrideAdmin,
   listPurchaseRequestsAdmin,
+  updatePurchaseRequestAdmin,
+  reopenPurchaseRequestAdmin,
   approvePurchaseRequestAdmin,
   rejectPurchaseRequestAdmin,
   manualAdjustCreditAdmin,
+  freezeBalanceAdmin,
+  unfreezeBalanceAdmin,
   getMadrasaSubscriptionsAdmin,
   getMadrasaUsageAdmin,
   getMadrasaTransactionsAdmin,
@@ -44,13 +48,17 @@ router.delete("/pricing/:channel/madrasas/:madrasaId", superAdminMiddleware, del
    PURCHASE REQUESTS (manual approval flow)
 ===================================================== */
 router.get("/purchase-requests", superAdminMiddleware, listPurchaseRequestsAdmin);
+router.patch("/purchase-requests/:id", superAdminMiddleware, updatePurchaseRequestAdmin);
+router.post("/purchase-requests/:id/reopen", superAdminMiddleware, reopenPurchaseRequestAdmin);
 router.post("/purchase-requests/:id/approve", superAdminMiddleware, approvePurchaseRequestAdmin);
 router.post("/purchase-requests/:id/reject", superAdminMiddleware, rejectPurchaseRequestAdmin);
 
 /* =====================================================
-   MANUAL CREDIT / DEDUCTION
+   MANUAL CREDIT / FREEZE
 ===================================================== */
 router.post("/madrasas/:madrasaId/manual-credit", superAdminMiddleware, manualAdjustCreditAdmin);
+router.post("/madrasas/:madrasaId/freeze", superAdminMiddleware, freezeBalanceAdmin);
+router.post("/madrasas/:madrasaId/unfreeze", superAdminMiddleware, unfreezeBalanceAdmin);
 
 /* =====================================================
    TENANT VIEW (support) + REPORTING

@@ -64,3 +64,33 @@ model NotificationSetting {
   @@unique([madrasaId, eventKey], map: "uniq_notification_setting_event")
   @@map("notification_settings")
 }
+
+/// Saved message texts (ডেমো টেক্সট) for the একক পাঠান page.
+model SmsTemplate {
+  id        Int      @id @default(autoincrement())
+  madrasaId Int      @map("madrasa_id")
+  title     String   @db.VarChar(100)
+  message   String   @db.Text
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@index([madrasaId], map: "idx_sms_templates_madrasa")
+  @@map("sms_templates")
+}
+
+/// Saved phone numbers for the একক পাঠান page.
+model SmsContact {
+  id        Int      @id @default(autoincrement())
+  madrasaId Int      @map("madrasa_id")
+  name      String   @db.VarChar(100)
+  phone     String   @db.VarChar(30)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at")
+
+  madrasa Madrasa @relation(fields: [madrasaId], references: [id], onDelete: Cascade)
+
+  @@unique([madrasaId, phone], map: "uniq_sms_contact_phone")
+  @@map("sms_contacts")
+}

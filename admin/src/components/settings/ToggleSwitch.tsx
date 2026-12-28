@@ -16,7 +16,9 @@ export function ToggleSwitch({
    * beside it) where the default md size crowds the row. */
   size?: "sm" | "md";
 }) {
-  const track = size === "sm" ? "h-4 w-7 p-0.5" : "h-6 w-11 p-1";
+  // md also gets an invisible larger touch area around the track.
+  const track =
+    size === "sm" ? "h-4 w-7 p-0.5" : "relative h-6 w-11 p-1 before:absolute before:-inset-2 before:content-['']";
   const thumb = size === "sm" ? "h-3 w-3" : "h-4 w-4";
   const thumbOn = size === "sm" ? "translate-x-3 rtl:-translate-x-3" : "translate-x-5 rtl:-translate-x-5";
 

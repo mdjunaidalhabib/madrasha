@@ -7,6 +7,7 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { commonText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { notificationsText } from "./notifications.text";
+import { analyzeSms, fillTemplate } from "../../utils/smsSegments";
 
 const EVENT_LABELS: Record<NotificationEventKey, { title: string; hint: string; placeholders: string }> = {
   ADMISSION: {
@@ -61,10 +62,46 @@ const EVENT_LABELS: Record<NotificationEventKey, { title: string; hint: string; 
   },
 };
 
+/** Typical values, to estimate how many SMS a text costs once filled in. */
+const SAMPLE_VARS = {
+  name: "আব্দুল্লাহ আল মামুন",
+  class: "হিফজ বিভাগ",
+  exam: "প্রথম সাময়িক পরীক্ষা",
+  roll: "125",
+  amount: "12500",
+  due: "10500",
+  month: "2026-12",
+  time: "08:15 AM",
+  date: "29/12/2026",
+  from: "20/12/2026",
+  days: "12",
+  status: "দেরিতে উপস্থিত",
+};
+
+const smsCountOf = (template: string) => analyzeSms(fillTemplate(template, SAMPLE_VARS)).segments;
+
+/** "১টি SMS" in green, or how many SMS the text costs in amber. */
+const SmsCountBadge = ({ template }: { template: string }) => {
+  const t = useText(notificationsText);
+  const lang = useLang();
+  const count = smsCountOf(template);
+  if (!count) return null;
+  return (
+    <span
+      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+        count === 1
+          ? "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400"
+          : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
+      }`}
+    >
+      {count === 1 ? t.oneSms : t.manySms(localizeDigits(count, lang))}
+    </span>
+  );
+};
+
 const AutoNotificationSettingsPage = () => {
   const t = useText(notificationsText);
   const c = useText(commonText);
-  const lang = useLang();
   const [settings, setSettings] = useState<NotificationSettingItem[]>([]);
   const [masterEnabled, setMasterEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -124,11 +161,11 @@ const AutoNotificationSettingsPage = () => {
 
   const cancelEditTemplate = () => setEditingKey(null);
 
-  const saveTemplate = async (item: NotificationSettingItem) => {
+  const saveTemplate = async (item: NotificationSettingItem, template = draftTemplate) => {
     try {
       setSavingTemplateKey(item.eventKey);
-      await notificationApi.updateSetting(item.eventKey, { template: draftTemplate });
-      patch(item.eventKey, { template: draftTemplate });
+      await notificationApi.updateSetting(item.eventKey, { template });
+      patch(item.eventKey, { template });
       setEditingKey(null);
       useToastStore.getState().show(t.messageSaved, "success");
     } catch (err: any) {
@@ -163,7 +200,7 @@ const AutoNotificationSettingsPage = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 sm:p-4 md:p-6">
       <div className="mx-auto max-w-3xl">
         <div className="mb-4">
           <h1 className="text-xl font-bold text-gray-800 dark:text-slate-100 sm:text-2xl">{t.autoTitle}</h1>
@@ -235,12 +272,13 @@ const AutoNotificationSettingsPage = () => {
                         className="w-full rounded-md border border-blue-300 p-2 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-blue-800 dark:bg-slate-800 dark:text-slate-100"
                       />
                       <p className="text-xs text-gray-400 dark:text-slate-500">{t.placeholders(meta.placeholders)}</p>
+                      <SmsCountBadge template={draftTemplate} />
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
                           disabled={savingTemplateKey === item.eventKey}
                           onClick={() => saveTemplate(item)}
-                          className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
+                          className="flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs max-sm:min-h-10 font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60"
                         >
                           <Check size={14} />
                           {savingTemplateKey === item.eventKey ? t.saving : c.save}
@@ -249,7 +287,7 @@ const AutoNotificationSettingsPage = () => {
                           type="button"
                           disabled={savingTemplateKey === item.eventKey}
                           onClick={cancelEditTemplate}
-                          className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs font-medium text-gray-500 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800"
+                          className="flex items-center gap-1 rounded-lg px-3 py-1.5 text-xs max-sm:min-h-10 font-medium text-gray-500 transition hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-60 dark:text-slate-400 dark:hover:bg-slate-800"
                         >
                           <X size={14} />
                           {c.cancel}
@@ -257,6 +295,7 @@ const AutoNotificationSettingsPage = () => {
                       </div>
                     </div>
                   ) : (
+                    <>
                     <div className="group flex items-start justify-between gap-2 rounded-md border border-gray-100 bg-gray-50/60 p-2 dark:border-slate-800 dark:bg-slate-800/40">
                       <p className="min-w-0 flex-1 whitespace-pre-wrap break-words text-sm text-gray-600 dark:text-slate-300">
                         {item.template}
@@ -266,11 +305,26 @@ const AutoNotificationSettingsPage = () => {
                         disabled={locked || !item.isEnabled}
                         title={c.edit}
                         onClick={() => startEditTemplate(item)}
-                        className="shrink-0 rounded-lg p-1.5 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 sm:opacity-0 sm:group-hover:opacity-100"
+                        className="shrink-0 rounded-lg p-1.5 max-sm:p-3 text-gray-400 opacity-100 transition hover:bg-blue-50 hover:text-blue-600 disabled:cursor-not-allowed disabled:opacity-40 dark:text-slate-500 dark:hover:bg-blue-950/40 dark:hover:text-blue-400 sm:opacity-0 sm:group-hover:opacity-100"
                       >
                         <Pencil size={14} />
                       </button>
                     </div>
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <SmsCountBadge template={item.template} />
+                      {item.defaultTemplate && smsCountOf(item.template) > 1 && (
+                        <button
+                          type="button"
+                          disabled={locked || savingTemplateKey === item.eventKey}
+                          title={item.defaultTemplate}
+                          onClick={() => saveTemplate(item, item.defaultTemplate)}
+                          className="rounded-lg px-2 py-1 text-start text-xs font-semibold text-indigo-600 max-sm:min-h-10 transition hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
+                        >
+                          {t.useShortText}
+                        </button>
+                      )}
+                    </div>
+                    </>
                   )}
                 </div>
               );

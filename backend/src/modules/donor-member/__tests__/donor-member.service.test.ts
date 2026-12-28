@@ -300,8 +300,8 @@ describe("payments", () => {
     expect(res.smsQueued).toBe(true);
     await vi.waitFor(() => expect(sms).toHaveBeenCalledTimes(1));
     expect(sms.mock.calls[0][2]).toBe("01711000000");
-    expect(sms.mock.calls[0][3]).toContain("300 টাকা");
-    expect(sms.mock.calls[0][3]).toContain("রসিদ নং 42");
+    expect(sms.mock.calls[0][3]).toContain("৳300");
+    expect(sms.mock.calls[0][3]).toContain("রসিদ 42");
   });
 
   it("requires a fund and category when the type has none", async () => {

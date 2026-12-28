@@ -1,3 +1,4 @@
+import { firstOneSmsText } from "../../../shared/utils/sms-segment.util";
 import { ApiError, BadRequestError, NotFoundError } from "../../../shared/errors";
 import { HttpStatus } from "../../../shared/constants";
 import { t } from "../../../shared/i18n";
@@ -346,13 +347,12 @@ export class QpSubmissionService {
         skipped += 1;
         continue;
       }
-      const message = [
-        `${p.name}, ${exam.name} পরীক্ষার ${p.count}টি প্রশ্নপত্র এখনো জমা হয়নি।`,
-        deadline ? `শেষ সময়: ${deadline}।` : null,
-        "শিক্ষক পোর্টাল থেকে জমা দিন।",
-      ]
-        .filter(Boolean)
-        .join(" ");
+      const due = deadline ? ` শেষ সময়: ${deadline}` : "";
+      const message = firstOneSmsText(
+        `${p.name}, ${exam.name}: ${p.count}টি প্রশ্নপত্র জমা দিন।${due}`,
+        `${exam.name}: ${p.count}টি প্রশ্নপত্র জমা দিন।${due}`,
+        `${p.count}টি প্রশ্নপত্র জমা দিন।${due}`,
+      );
       try {
         if (await this.sendSms(madrasaId, userId, p.phone, message)) sent += 1;
         else failed += 1;

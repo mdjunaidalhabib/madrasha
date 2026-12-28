@@ -279,7 +279,7 @@ describe("ingest: SMS enqueue", () => {
       studentId: 501,
       source: "attendance",
     });
-    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ আজ 08:15 AM এ মাদরাসায় উপস্থিত হয়েছে (20/09/2026)। ধন্যবাদ।");
+    expect(db.smsQueue[0].message).toBe("আব্দুল্লাহ উপস্থিত: 08:15 AM, 20/09/2026");
   });
 
   it("DEFAULT-DISABLED: with no NotificationSetting row nothing is enqueued (attendance still marked)", async () => {

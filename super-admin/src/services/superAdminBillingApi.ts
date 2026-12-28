@@ -31,17 +31,23 @@ export type PurchaseRequest = {
   channel: BillingChannel;
   status: PurchaseRequestStatus;
   amount: string;
-  paymentMethodLabel: string;
+  paymentMethodLabel: string | null;
   transactionRef?: string | null;
   note?: string | null;
   reviewNote?: string | null;
   reviewedAt?: string | null;
   createdAt: string;
-  madrasa: { id: number; name: string; slug: string };
+  madrasa: {
+    id: number;
+    name: string;
+    slug: string;
+    /** Only the frozen balances. */
+    messageSubscriptions?: { channel: BillingChannel; freezeNote: string | null }[];
+  };
   /** Taka the approval adds; null on requests from before the Taka balance. */
   balanceAmount: string | null;
   /** null = any-amount recharge. */
-  package: { id: number; name: string; channel: BillingChannel } | null;
+  package: { id: number; name: string; channel: BillingChannel; price?: string; balanceAmount?: string } | null;
 };
 
 export type BillingReport = {
@@ -148,6 +154,21 @@ export async function listPurchaseRequests(params?: {
   return res.data;
 }
 
+/** `amount` is accepted only while the request is pending; the same Taka is added to the balance. */
+export async function updatePurchaseRequest(
+  id: number,
+  payload: Partial<{ amount: number; paymentMethodLabel: string; transactionRef: string; note: string }>,
+) {
+  const res = await api.patch(`${BASE}/purchase-requests/${id}`, payload);
+  return res.data;
+}
+
+/** Rejected -> pending again. */
+export async function reopenPurchaseRequest(id: number) {
+  const res = await api.post(`${BASE}/purchase-requests/${id}/reopen`);
+  return res.data;
+}
+
 export async function approvePurchaseRequest(id: number, reviewNote?: string) {
   const res = await api.post(`${BASE}/purchase-requests/${id}/approve`, { reviewNote });
   return res.data;
@@ -162,7 +183,7 @@ export async function rejectPurchaseRequest(id: number, reviewNote?: string) {
    MADRASA BILLING (support/inspect + manual balance change)
 ========================= */
 
-/** `delta` is in Taka (negative = deduct). */
+/** `delta` is in Taka and can only add. */
 export async function manualCredit(
   madrasaId: number,
   payload: { channel: BillingChannel; delta: number; note?: string },
@@ -171,8 +192,17 @@ export async function manualCredit(
   return res.data;
 }
 
+/** Frozen: the balance stays but the institution cannot send from it. */
+export async function setBalanceFrozen(madrasaId: number, frozen: boolean, payload: { channel: BillingChannel; note?: string }) {
+  const res = await api.post(`${BASE}/madrasas/${madrasaId}/${frozen ? "freeze" : "unfreeze"}`, payload);
+  return res.data;
+}
+
+export type MessageWallet = { channel: BillingChannel; balance: string; frozenAt: string | null; freezeNote: string | null };
+
+/** Never cached: the balance falls with every message sent. */
 export async function getMadrasaBillingSubscriptions(madrasaId: number) {
-  const res = await cachedGet(`${BASE}/madrasas/${madrasaId}/subscriptions`);
+  const res = await api.get(`${BASE}/madrasas/${madrasaId}/subscriptions`);
   return res.data;
 }
 

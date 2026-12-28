@@ -33,6 +33,18 @@ export function StatusBadge({ status }: { status: "PENDING" | "APPROVED" | "REJE
   );
 }
 
+export function FrozenBadge({ channel, note }: { channel: "SMS" | "EMAIL"; note?: string | null }) {
+  const t = useText(billingText);
+  return (
+    <span
+      title={note || undefined}
+      className="inline-flex items-center whitespace-nowrap rounded-full bg-sky-100 px-2.5 py-1 text-xs font-medium text-sky-700 dark:bg-sky-950/40 dark:text-sky-300"
+    >
+      ❄️ {t.channelFrozen(channel === "SMS" ? "SMS" : "Email")}
+    </span>
+  );
+}
+
 export function BonusBadge({ price, balanceAmount }: { price: string; balanceAmount: string }) {
   const t = useText(billingText);
   const bonus = Number(balanceAmount) - Number(price);

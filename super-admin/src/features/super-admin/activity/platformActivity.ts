@@ -55,7 +55,9 @@ const titles: Record<string, string> = {
   "website/madrasas/status": "ওয়েবসাইটের অবস্থা পরিবর্তন করেছেন", "website/madrasas/theme": "ওয়েবসাইটের থিম পরিবর্তন করেছেন",
   "website/madrasas/reset": "ওয়েবসাইট নতুন করে সাজিয়েছেন", "website/madrasas/donations": "অনুদান গ্রহণের অনুমতি পরিবর্তন করেছেন",
   "message-billing/madrasas/manual-credit": "এসএমএস/ইমেইল ব্যালেন্স সমন্বয় করেছেন",
+  "message-billing/madrasas/freeze": "এসএমএস/ইমেইল ব্যালেন্স ফ্রিজ করেছেন", "message-billing/madrasas/unfreeze": "এসএমএস/ইমেইল ব্যালেন্সের ফ্রিজ খুলেছেন",
   "message-billing/purchase-requests/approve": "রিচার্জের অনুরোধ অনুমোদন করেছেন", "message-billing/purchase-requests/reject": "রিচার্জের অনুরোধ বাতিল করেছেন",
+  "message-billing/purchase-requests|PATCH": "রিচার্জের অনুরোধ এডিট করেছেন", "message-billing/purchase-requests/reopen": "বাতিল রিচার্জের অনুরোধ আবার অপেক্ষমাণ করেছেন",
   "plans|DELETE": "প্ল্যান ট্র্যাশে সরিয়েছেন", "leads/activities": "লিডে যোগাযোগের নোট যোগ করেছেন", "leads/convert": "লিডকে প্রতিষ্ঠানে রূপান্তর করেছেন",
   "leads/confirm-email/resend": "লিডকে নিশ্চিতকরণ ইমেইল আবার পাঠিয়েছেন",
 };
@@ -75,7 +77,7 @@ const operations: Record<string, string> = {
   "role-status": "রোল ও সক্রিয়তা পরিবর্তন করেছেন", reorder: "ক্রম পরিবর্তন করেছেন", toggle: "সক্রিয়তা পরিবর্তন করেছেন",
   draft: "খসড়া সংরক্ষণ করেছেন", publish: "প্রকাশ করেছেন", "set-system-default": "ডিফল্ট নির্ধারণ করেছেন",
   "upload-background": "পটভূমির ছবি আপলোড করেছেন", preview: "প্রিভিউ করেছেন", test: "সংযোগ পরীক্ষা করেছেন",
-  approve: "অনুমোদন করেছেন", reject: "বাতিল করেছেন", "manual-credit": "ব্যালেন্স সমন্বয় করেছেন", login: "লগইন করেছেন",
+  approve: "অনুমোদন করেছেন", reject: "বাতিল করেছেন", reopen: "আবার অপেক্ষমাণ করেছেন", freeze: "ফ্রিজ করেছেন", unfreeze: "ফ্রিজ খুলেছেন", "manual-credit": "ব্যালেন্স সমন্বয় করেছেন", login: "লগইন করেছেন",
   reset: "ওয়েবসাইট নতুন করে সাজিয়েছেন", theme: "থিম পরিবর্তন করেছেন", status: "অবস্থা পরিবর্তন করেছেন", balance: "ব্যালেন্স পরীক্ষা করেছেন",
 };
 const verbs: Record<string, string> = { POST: "তৈরি করেছেন", CREATE: "তৈরি করেছেন", PUT: "আপডেট করেছেন", PATCH: "আপডেট করেছেন", UPDATE: "আপডেট করেছেন", DELETE: "মুছে ফেলেছেন", LOGIN: "লগইন করেছেন", GET: "পরীক্ষা করেছেন" };

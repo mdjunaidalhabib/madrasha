@@ -66,7 +66,7 @@ export const unsettledDevices = (devices: GateDevice[], cutoffAt: Date, now: Dat
     return !(readAfterCutoff && queueEmpty);
   });
 
-const OFFLINE_ALERT_TEMPLATE = "উপস্থিতি ডিভাইস '{name}' {minutes} মিনিট ধরে অফলাইন। কানেক্টর PC ও ইন্টারনেট পরীক্ষা করুন।";
+const OFFLINE_ALERT_TEMPLATE = "ডিভাইস '{name}' {minutes} মিনিট অফলাইন। PC ও ইন্টারনেট দেখুন।";
 
 /**
  * In-process schedulers (setInterval + unref, same pattern as core/bootstrap.ts):

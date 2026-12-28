@@ -51,6 +51,13 @@ export class BillingRepository {
     });
   }
 
+  setFrozen(madrasaId: number, channel: BillingChannel, frozen: boolean, note: string | null) {
+    return prisma.messageSubscription.updateMany({
+      where: { madrasaId, channel, frozenAt: frozen ? null : { not: null } },
+      data: frozen ? { frozenAt: new Date(), freezeNote: note } : { frozenAt: null, freezeNote: null },
+    });
+  }
+
   /* ================= USAGE LOG ================= */
 
   createUsageLog(data: Prisma.MessageUsageLogUncheckedCreateInput, tx: Prisma.TransactionClient = prisma) {
@@ -153,8 +160,16 @@ export class BillingRepository {
     return prisma.messagePurchaseRequest.findMany({
       where: status ? { status } : {},
       include: {
-        package: { select: { id: true, name: true, channel: true, type: true } },
-        madrasa: { select: { id: true, name: true, slug: true } },
+        package: { select: { id: true, name: true, channel: true, type: true, price: true, balanceAmount: true } },
+        madrasa: {
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+            // Only the frozen wallets, for the status badge.
+            messageSubscriptions: { where: { frozenAt: { not: null } }, select: { channel: true, freezeNote: true } },
+          },
+        },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
@@ -174,6 +189,16 @@ export class BillingRepository {
       where: { id, status: "PENDING" },
       data: { status, reviewedById, reviewNote, reviewedAt: new Date() },
     });
+  }
+
+  /** Edits a request only while it still has the status the caller checked, so
+   * an edit can never slip in after an approve/reject. */
+  updatePurchaseRequestIn(
+    id: number,
+    status: "PENDING" | "APPROVED" | "REJECTED",
+    data: Prisma.MessagePurchaseRequestUncheckedUpdateManyInput,
+  ) {
+    return prisma.messagePurchaseRequest.updateMany({ where: { id, status }, data });
   }
 
   /* ================= REPORTING ================= */

@@ -108,6 +108,9 @@ model MessageSubscription {
   balance         Decimal                   @default(0) @db.Decimal(14, 4)
   totalAdded      Decimal                   @default(0) @map("total_added") @db.Decimal(14, 4)
   totalSpent      Decimal                   @default(0) @map("total_spent") @db.Decimal(14, 4)
+  /// Set = frozen by Super Admin: the balance stays but nothing can be sent.
+  frozenAt        DateTime?                 @map("frozen_at")
+  freezeNote      String?                   @map("freeze_note") @db.VarChar(300)
   /// Pre-Taka columns below: frozen history.
   expiryDate      DateTime?                 @map("expiry_date")
   status          MessageSubscriptionStatus @default(ACTIVE)

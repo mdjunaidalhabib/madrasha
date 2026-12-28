@@ -1,6 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { notificationApi, type NotificationLogItem, type NotificationStatus } from "../../services/phase4Api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
+import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { useAuthStore } from "../../store/authStore";
+import { hasPermission } from "../../utils/permissions";
+import { RotateCcw } from "lucide-react";
+import ResendFailedModal from "./ResendFailedModal";
 import NotificationHistoryList from "./NotificationHistoryList";
 import { commonText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { notificationsText } from "./notifications.text";
@@ -18,9 +23,16 @@ const NotificationHistoryPage = () => {
   const [loading, setLoading] = useState(false);
   const [statusFilter, setStatusFilter] = useState("");
 
-  const loadLogs = useCallback(async () => {
+  const user = useAuthStore((s) => s.user);
+  const permissions = useAuthStore((s) => s.permissions);
+  const canSend = hasPermission(user, permissions, "notifications.send");
+  const [resendingId, setResendingId] = useState<number | null>(null);
+  const [bulkOpen, setBulkOpen] = useState(false);
+  const resendLock = useRef(false);
+
+  const loadLogs = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const res = await notificationApi.list({ status: (statusFilter as NotificationStatus) || undefined });
       setLogs(normalizeArray(res));
     } catch (err) {
@@ -35,20 +47,48 @@ const NotificationHistoryPage = () => {
     loadLogs();
   }, [loadLogs]);
 
+  const resend = async (id: number) => {
+    if (resendLock.current) return;
+    resendLock.current = true;
+    setResendingId(id);
+    try {
+      await notificationApi.resend(id);
+      useToastStore.getState().show(t.resent, "success");
+    } catch (err: any) {
+      useToastStore.getState().show(err?.response?.data?.message || t.sendFailed, "error");
+    }
+    await loadLogs(true);
+    resendLock.current = false;
+    setResendingId(null);
+  };
+
   return (
     <div>
-      <div className="mb-4">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
         <h1 className="text-xl font-bold text-gray-800 dark:text-slate-100 sm:text-2xl">{t.sendHistory}</h1>
         <p className="mt-1 text-sm text-gray-500 dark:text-slate-400">{t.historySubtitle}</p>
+        </div>
+        {canSend && (
+          <button
+            type="button"
+            disabled={resendingId !== null}
+            onClick={() => setBulkOpen(true)}
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60 max-sm:w-full sm:h-10"
+          >
+            <RotateCcw size={16} aria-hidden />
+            {t.resendAll}
+          </button>
+        )}
       </div>
 
       <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900 sm:p-4">
-        <div className="mb-3 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-sm font-semibold text-gray-700 dark:text-slate-300">{t.allRecords}</h2>
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
-            className="h-8 rounded-md border border-gray-300 px-2 text-xs outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+            className="h-10 min-w-0 rounded-lg border border-gray-300 px-2 text-sm outline-none sm:h-9 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
           >
             <option value="">{t.allStatuses}</option>
             <option value="SENT">{t.statusSent}</option>
@@ -56,8 +96,17 @@ const NotificationHistoryPage = () => {
           </select>
         </div>
 
-        <NotificationHistoryList logs={logs} loading={loading} />
+        <NotificationHistoryList logs={logs} loading={loading} onResend={canSend ? resend : undefined} resendingId={resendingId} />
       </div>
+
+      {bulkOpen && (
+        <ResendFailedModal
+          onClose={(changed) => {
+            setBulkOpen(false);
+            if (changed) void loadLogs(true);
+          }}
+        />
+      )}
     </div>
   );
 };

@@ -18,7 +18,8 @@ const fields: Record<string, string> = {
   roleId: "রোল আইডি", role_id: "রোল আইডি", customDomain: "কাস্টম ডোমেইন", custom_domain: "কাস্টম ডোমেইন",
   admin_domain: "অ্যাডমিন ডোমেইন", adminDomain: "অ্যাডমিন ডোমেইন", amount: "পরিমাণ", price: "মূল্য",
   durationDays: "মেয়াদ (দিন)", duration_days: "মেয়াদ (দিন)", start_date: "শুরুর তারিখ", end_date: "শেষ তারিখ",
-  reason: "কারণ", note: "মন্তব্য", suspensionReason: "স্থগিতের কারণ", suspensionNote: "স্থগিতের নোট", suspendedAt: "স্থগিতের সময়", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য",
+  reason: "কারণ", note: "মন্তব্য", suspensionReason: "স্থগিতের কারণ", suspensionNote: "স্থগিতের নোট", suspendedAt: "স্থগিতের সময়", notes: "মন্তব্য", review_note: "পর্যালোচনার মন্তব্য", reviewNote: "পর্যালোচনার মন্তব্য",
+  delta: "ব্যালেন্সের পরিবর্তন (৳)", paymentMethodLabel: "পরিশোধের মাধ্যম", transactionRef: "লেনদেন নম্বর",
   channel: "মাধ্যম", quantity: "পরিমাণ", credits: "ক্রেডিট", credit: "ক্রেডিট", unit_price: "একক মূল্য",
   sortOrder: "ক্রম", sort_order: "ক্রম", url: "লিংক", type: "ধরন", mode: "ক্লিনের ধরন",
   enabled: "চালু", pixelId: "মেটা পিক্সেল আইডি", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
@@ -105,6 +106,7 @@ async function snapshot(path: string, id: number | null) {
   if (entity === "super/tutorial-videos") return prisma.tutorialVideo.findUnique({ where: { id }, select: { id: true, title: true, youtubeId: true, module: true, pageKeys: true, isActive: true, sortOrder: true } });
   if (entity === "super/default-fee-structures") return prisma.defaultFeeStructure.findUnique({ where: { id }, select: { id: true, name: true, amount: true, frequency: true, feeType: true, isActive: true } });
   if (/^super\/message-billing\/packages(?:\/toggle)?$/.test(entity)) return prisma.messagePackage.findUnique({ where: { id }, select: { id: true, name: true, channel: true, price: true, balanceAmount: true, isActive: true } });
+  if (/^super\/message-billing\/purchase-requests(?:\/(approve|reject|reopen))?$/.test(entity)) return prisma.messagePurchaseRequest.findUnique({ where: { id }, select: { id: true, channel: true, amount: true, balanceAmount: true, paymentMethodLabel: true, transactionRef: true, note: true, status: true, reviewNote: true } });
   return null;
 }
 

@@ -351,6 +351,8 @@ export class MadrasaCleanRepository {
       // Settings & notification preferences
       await tx.setting.deleteMany({ where: { madrasaId: id } });
       await tx.notificationSetting.deleteMany({ where: { madrasaId: id } });
+      await tx.smsTemplate.deleteMany({ where: { madrasaId: id } });
+      await tx.smsContact.deleteMany({ where: { madrasaId: id } });
 
       // Logins & roles - last, since nothing above still references them
       await tx.passwordResetToken.deleteMany({ where: { madrasaId: id } });

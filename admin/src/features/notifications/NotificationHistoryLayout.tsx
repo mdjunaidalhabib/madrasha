@@ -26,10 +26,10 @@ export default function NotificationHistoryLayout() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 p-3 dark:bg-slate-950 sm:p-4 md:p-6">
+    <div className="min-h-screen bg-gray-50 dark:bg-slate-950 sm:p-4 md:p-6">
       <div className="mx-auto max-w-3xl">
         {tabs.length > 1 && (
-          <nav aria-label={t.sendHistory} className="mb-4 flex flex-wrap gap-x-1 border-b border-slate-200 dark:border-slate-700">
+          <nav aria-label={t.sendHistory} className="mb-4 flex gap-x-1 border-b border-slate-200 dark:border-slate-700">
             {tabs.map((tab) => (
               <NavLink
                 key={tab.path}
@@ -37,7 +37,7 @@ export default function NotificationHistoryLayout() {
                 onMouseEnter={() => prefetchAdminRoute(tab.path)}
                 onFocus={() => prefetchAdminRoute(tab.path)}
                 className={({ isActive }) =>
-                  `whitespace-nowrap border-b-2 px-4 py-2.5 text-sm font-medium transition ${
+                  `border-b-2 px-3 py-2.5 text-center max-sm:flex-1 sm:whitespace-nowrap sm:px-4 text-sm font-medium transition ${
                     isActive
                       ? "border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-300"
                       : "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"

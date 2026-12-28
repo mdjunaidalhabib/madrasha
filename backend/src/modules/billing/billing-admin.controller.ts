@@ -123,6 +123,24 @@ export const listPurchaseRequestsAdmin = async (req: Request, res: Response) => 
   }
 };
 
+export const updatePurchaseRequestAdmin = async (req: Request, res: Response) => {
+  try {
+    await billingService.updatePurchaseRequest(Number(req.params.id), req.body ?? {});
+    res.json({ message: t({ bn: "অনুরোধ আপডেট হয়েছে", en: "Request updated" }) });
+  } catch (error) {
+    respondError(res, error, "updatePurchaseRequestAdmin ERROR:");
+  }
+};
+
+export const reopenPurchaseRequestAdmin = async (req: Request, res: Response) => {
+  try {
+    await billingService.reopenPurchaseRequest(Number(req.params.id));
+    res.json({ message: t({ bn: "অনুরোধ আবার অপেক্ষমাণ করা হয়েছে", en: "Request moved back to pending" }) });
+  } catch (error) {
+    respondError(res, error, "reopenPurchaseRequestAdmin ERROR:");
+  }
+};
+
 export const approvePurchaseRequestAdmin = async (req: Request, res: Response) => {
   try {
     await billingService.approvePurchaseRequest(Number(req.params.id), req.user?.id, req.body?.reviewNote);
@@ -149,13 +167,28 @@ export const manualAdjustCreditAdmin = async (req: Request, res: Response) => {
     const madrasaId = Number(req.params.madrasaId);
     const delta = Number(req.body.delta);
     const data = await billingService.manualAdjustCredit(madrasaId, channel, delta, req.body.note, req.user?.id);
-    res.json({ message: t({ bn: "ব্যালেন্স সমন্বয় হয়েছে", en: "Balance adjusted" }), data });
+    res.json({ message: t({ bn: "ব্যালেন্স যোগ হয়েছে", en: "Balance added" }), data });
   } catch (error) {
     respondError(res, error, "manualAdjustCreditAdmin ERROR:");
   }
 };
 
 /* ================= TENANT VIEW (support) ================= */
+
+const setFrozenHandler = (frozen: boolean) => async (req: Request, res: Response) => {
+  try {
+    await billingService.setBalanceFrozen(Number(req.params.madrasaId), channelParam(req.body?.channel), frozen, req.body?.note);
+    res.json({
+      message: frozen
+        ? t({ bn: "ব্যালেন্স ফ্রিজ করা হয়েছে", en: "Balance frozen" })
+        : t({ bn: "ব্যালেন্সের ফ্রিজ খোলা হয়েছে", en: "Balance unfrozen" }),
+    });
+  } catch (error) {
+    respondError(res, error, "setBalanceFrozenAdmin ERROR:");
+  }
+};
+export const freezeBalanceAdmin = setFrozenHandler(true);
+export const unfreezeBalanceAdmin = setFrozenHandler(false);
 
 export const getMadrasaSubscriptionsAdmin = async (req: Request, res: Response) => {
   try {

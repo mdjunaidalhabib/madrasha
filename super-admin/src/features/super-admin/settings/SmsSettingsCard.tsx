@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   MessageSquare,
   RefreshCw,
   Eye,
   EyeOff,
+  Pencil,
 } from "lucide-react";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import {
   type PlatformSmsConfig,
   getPlatformSmsConfig,
   savePlatformSmsConfig,
-  deletePlatformSmsConfig,
   checkPlatformSmsBalance,
 } from "../../../services/superAdminApi";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
-import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 
 /**
@@ -22,43 +21,228 @@ import { logger } from "@madrasha/shared-ui/src/utils/logger";
  * out through this single account. Kept generic (URL + param names both
  * for sending and for balance-check) because Bangladeshi SMS gateways
  * (SSLWireless, Alpha SMS, BulkSMSBD, ...) all differ on exact param
- * names - the "অ্যাডভান্সড" fields let this adapt to whichever gateway is
+ * names - the param-name fields let this adapt to whichever gateway is
  * in use without a code change.
  *
- * RTCOM has its own short form (account code, API key, sender ID); its URLs
- * and param names are fixed by rtcomConfig below.
+ * RTCOM has its own form: account code, API key and sender ID, plus every
+ * other value from its API docs, prefilled from RTCOM_DEFAULTS and editable.
  */
 type SmsGatewayKind = "RTCOM" | "OTHER";
 
 const RTCOM_API_BASE = "https://api.rtcom.xyz";
 
-/** `type=auto` is resolved to text/unicode per message by the backend. */
-const rtcomConfig = (accountCode: string) => ({
+/** Values from RTCOM's API docs; a field left empty is saved as its default. */
+const RTCOM_DEFAULTS = {
+  sendUrl: `${RTCOM_API_BASE}/onetomany`,
+  sendMethod: "POST",
+  paramApiKey: "api_key",
+  paramSenderId: "senderid",
+  paramNumber: "contacts",
+  paramMessage: "msg",
+  /** "auto" is resolved to text/unicode per message by the backend. */
+  type: "auto",
+  transactionType: "T",
+  contentId: "",
+  balanceUrl: `${RTCOM_API_BASE}/balance`,
+  balanceMethod: "POST",
+  balanceParamApiKey: "api_key",
+  balancePath: "info.balance",
+};
+type RtcomFields = typeof RTCOM_DEFAULTS;
+
+type RtcomFieldInfo = { key: keyof RtcomFields; label: string; hint?: string; method?: boolean; wide?: boolean };
+
+const RTCOM_SEND_FIELDS: RtcomFieldInfo[] = [
+  { key: "sendUrl", label: "SMS পাঠানোর URL", wide: true },
+  { key: "sendMethod", label: "Request Method", method: true },
+  { key: "type", label: "type", hint: "auto = বাংলা হলে unicode, ইংরেজি হলে text" },
+  { key: "transactionType", label: "transactionType" },
+  { key: "contentId", label: "contentID", hint: "না থাকলে খালি রাখুন" },
+  { key: "paramApiKey", label: "API Key-এর প্যারামিটার নাম" },
+  { key: "paramSenderId", label: "Sender ID-র প্যারামিটার নাম" },
+  { key: "paramNumber", label: "মোবাইল নম্বরের প্যারামিটার নাম" },
+  { key: "paramMessage", label: "মেসেজের প্যারামিটার নাম" },
+];
+
+const RTCOM_BALANCE_FIELDS: RtcomFieldInfo[] = [
+  { key: "balanceUrl", label: "ব্যালেন্স চেকের URL", wide: true },
+  { key: "balanceMethod", label: "Request Method", method: true },
+  { key: "balanceParamApiKey", label: "API Key-এর প্যারামিটার নাম" },
+  { key: "balancePath", label: "রেসপন্সে ব্যালেন্সের জায়গা", hint: "যেমন info.balance" },
+];
+
+const isHttpUrl = (value: string) => {
+  try {
+    return /^https?:$/.test(new URL(value).protocol);
+  } catch {
+    return false;
+  }
+};
+
+const withQuery = (base: string, params: Record<string, string>) => {
+  const url = new URL(base);
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+  return url.toString();
+};
+
+const withoutQuery = (full: string, keys: string[]) => {
+  const url = new URL(full);
+  keys.forEach((key) => url.searchParams.delete(key));
+  return url.toString();
+};
+
+/** Trims every field and puts the default back where it was left empty. */
+const completeRtcomFields = (fields: RtcomFields): RtcomFields => {
+  const result = { ...fields };
+  (Object.keys(result) as (keyof RtcomFields)[]).forEach((key) => {
+    result[key] = result[key].trim() || RTCOM_DEFAULTS[key];
+  });
+  return result;
+};
+
+/** The fixed params (acode, type, ...) are stored in the URLs' query string. */
+const rtcomConfig = (accountCode: string, f: RtcomFields) => ({
   provider: "RTCOM",
-  api_url: `${RTCOM_API_BASE}/onetomany?acode=${accountCode}&type=auto&transactionType=T&contentID=`,
-  http_method: "POST",
-  param_api_key: "api_key",
-  param_sender_id: "senderid",
-  param_number: "contacts",
-  param_message: "msg",
-  balance_url: `${RTCOM_API_BASE}/balance?acode=${accountCode}`,
-  balance_http_method: "POST",
-  balance_param_api_key: "api_key",
-  balance_response_path: "info.balance",
+  api_url: withQuery(f.sendUrl, {
+    acode: accountCode,
+    type: f.type,
+    transactionType: f.transactionType,
+    contentID: f.contentId,
+  }),
+  http_method: f.sendMethod,
+  param_api_key: f.paramApiKey,
+  param_sender_id: f.paramSenderId,
+  param_number: f.paramNumber,
+  param_message: f.paramMessage,
+  balance_url: withQuery(f.balanceUrl, { acode: accountCode }),
+  balance_http_method: f.balanceMethod,
+  balance_param_api_key: f.balanceParamApiKey,
+  balance_response_path: f.balancePath,
 });
 
-const isRtcomUrl = (url: string) => url.startsWith(`${RTCOM_API_BASE}/`);
+/** Reverse of rtcomConfig, for showing a saved config in the form. */
+const rtcomFieldsFrom = (data: Partial<PlatformSmsConfig>): RtcomFields => {
+  const url = data.api_url || "";
+  const balanceUrl = data.balance_url || "";
+  const query = isHttpUrl(url) ? new URL(url).searchParams : new URLSearchParams();
+  return completeRtcomFields({
+    sendUrl: isHttpUrl(url) ? withoutQuery(url, ["acode", "type", "transactionType", "contentID"]) : "",
+    sendMethod: data.http_method || "",
+    paramApiKey: data.param_api_key || "",
+    paramSenderId: data.param_sender_id || "",
+    paramNumber: data.param_number || "",
+    paramMessage: data.param_message || "",
+    type: query.get("type") || "",
+    transactionType: query.get("transactionType") || "",
+    contentId: query.get("contentID") || "",
+    balanceUrl: isHttpUrl(balanceUrl) ? withoutQuery(balanceUrl, ["acode"]) : "",
+    balanceMethod: data.balance_http_method || "",
+    balanceParamApiKey: data.balance_param_api_key || "",
+    balancePath: data.balance_response_path || "",
+  });
+};
+
+/** The provider check keeps RTCOM selected after its URL has been edited. */
+const isRtcomConfig = (data: Partial<PlatformSmsConfig>) =>
+  data.provider === "RTCOM" || (data.api_url || "").startsWith(`${RTCOM_API_BASE}/`);
 
 /** Account code inside a saved RTCOM URL ("" when it isn't a real number). */
 const rtcomAccountCode = (url: string) => /[?&]acode=(\d+)(?:&|$)/.exec(url)?.[1] ?? "";
+
+/** "1.4000" -> "1.40". Whole numbers (may be an SMS count) and text stay as sent. */
+const formatBalance = (balance: number | string) =>
+  /^-?\d+\.\d+$/.test(String(balance).trim()) ? Number(balance).toFixed(2) : String(balance);
+
+type SectionKey = "account" | "send" | "balance";
+
+const INPUT_CLASS =
+  "w-full rounded border px-3 py-2 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-900 dark:disabled:text-slate-300";
+
+function SectionActions({ saving, onCancel, onSave }: { saving: boolean; onCancel?: () => void; onSave: () => void }) {
+  return (
+    <div className="flex justify-end gap-2">
+      {onCancel && (
+        <button
+          type="button"
+          onClick={onCancel}
+          disabled={saving}
+          className="h-9 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+        >
+          বাতিল
+        </button>
+      )}
+      <Button onClick={onSave} disabled={saving}>
+        {saving ? "সেভ হচ্ছে..." : "সেভ করুন"}
+      </Button>
+    </div>
+  );
+}
+
+/** One group of fields: read-only until its pencil is pressed. */
+function SettingsSection({
+  title,
+  locked,
+  canEdit,
+  showActions,
+  saving,
+  onEdit,
+  onCancel,
+  onSave,
+  children,
+}: {
+  title: string;
+  locked: boolean;
+  canEdit: boolean;
+  showActions: boolean;
+  saving: boolean;
+  onEdit: () => void;
+  onCancel: () => void;
+  onSave: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <section className={`rounded-xl border p-4 ${showActions ? "border-indigo-400 dark:border-indigo-500" : "dark:border-slate-700"}`}>
+      <div className="mb-3 flex min-h-9 items-center justify-between gap-2">
+        <h3 className="font-bold text-slate-900 dark:text-slate-100">{title}</h3>
+        {canEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            title={`${title} এডিট করুন`}
+            aria-label={`${title} এডিট করুন`}
+            className="rounded-lg p-2 text-slate-500 transition hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+          >
+            <Pencil size={18} />
+          </button>
+        )}
+      </div>
+      <fieldset disabled={locked || saving} className="grid min-w-0 gap-3 sm:grid-cols-2">
+        {children}
+      </fieldset>
+      {showActions && (
+        <div className="mt-4">
+          <SectionActions saving={saving} onCancel={onCancel} onSave={onSave} />
+        </div>
+      )}
+    </section>
+  );
+}
 
 export default function SmsSettingsCard() {
   const toast = useToastStore((s) => s.show);
 
   const [loading, setLoading] = useState(true);
-  const [configured, setConfigured] = useState(false);
+  /** Last loaded/saved config - what "বাতিল" goes back to. */
+  const [savedConfig, setSavedConfig] = useState<PlatformSmsConfig>({ configured: false });
+  const [editing, setEditing] = useState<SectionKey | null>(null);
+  const { configured } = savedConfig;
   const [kind, setKind] = useState<SmsGatewayKind>("RTCOM");
+  /** Another gateway needs its own key and URLs, so every section opens. */
+  const kindChanged = configured && kind !== (isRtcomConfig(savedConfig) ? "RTCOM" : "OTHER");
+  const allOpen = !configured || kindChanged;
+  const needsKey = allOpen;
   const [accountCode, setAccountCode] = useState("");
+  const [rtcomFields, setRtcomFields] = useState<RtcomFields>(RTCOM_DEFAULTS);
   const [showKey, setShowKey] = useState(false);
   const [provider, setProvider] = useState("");
   const [apiUrl, setApiUrl] = useState("");
@@ -73,7 +257,6 @@ export default function SmsSettingsCard() {
   const [balanceHttpMethod, setBalanceHttpMethod] = useState("GET");
   const [balanceParamApiKey, setBalanceParamApiKey] = useState("api_key");
   const [balanceResponsePath, setBalanceResponsePath] = useState("balance");
-  const [showAdvanced, setShowAdvanced] = useState(false);
   const [saving, setSaving] = useState(false);
   const [checking, setChecking] = useState(false);
   const [balanceResult, setBalanceResult] = useState<{
@@ -97,20 +280,27 @@ export default function SmsSettingsCard() {
     setBalanceResponsePath(data.balance_response_path || "balance");
   };
 
+  const showConfig = (data: PlatformSmsConfig) => {
+    const isRtcom = !data.configured || isRtcomConfig(data);
+    setSavedConfig(data);
+    setKind(isRtcom ? "RTCOM" : "OTHER");
+    setAccountCode(isRtcom ? rtcomAccountCode(data.api_url || "") : "");
+    setRtcomFields(isRtcom ? rtcomFieldsFrom(data) : RTCOM_DEFAULTS);
+    setSenderId(data.sender_id || "");
+    setApiKey("");
+    setShowKey(false);
+    fillGenericFields(data);
+    setEditing(null);
+  };
+
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
     getPlatformSmsConfig()
       .then((data) => {
         if (cancelled) return;
-        setConfigured(data.configured);
-        setSenderId(data.sender_id || "");
-        if (data.configured) {
-          const url = data.api_url || "";
-          setKind(isRtcomUrl(url) ? "RTCOM" : "OTHER");
-          setAccountCode(isRtcomUrl(url) ? rtcomAccountCode(url) : "");
-        }
-        fillGenericFields(data);
+        showConfig(data);
+        if (data.configured) checkBalance();
       })
       .catch((err) => {
         logger.error("LOAD PLATFORM SMS CONFIG ERROR:", err);
@@ -125,6 +315,7 @@ export default function SmsSettingsCard() {
 
   const save = async () => {
     const isRtcom = kind === "RTCOM";
+    const fields = completeRtcomFields(rtcomFields);
     if (isRtcom) {
       if (!/^\d+$/.test(accountCode.trim())) {
         toast("সঠিক Account Code দিন (শুধু সংখ্যা)", "error");
@@ -134,21 +325,24 @@ export default function SmsSettingsCard() {
         toast("RTCOM-এর জন্য Sender ID আবশ্যক", "error");
         return;
       }
-      if (!apiKey.trim()) {
-        toast("সেভ করতে API Key লিখুন", "error");
+      if (needsKey && !apiKey.trim()) {
+        toast("API Key লিখুন", "error");
         return;
       }
-    } else if (!apiUrl.trim() || !apiKey.trim()) {
+      if (!isHttpUrl(fields.sendUrl) || !isHttpUrl(fields.balanceUrl)) {
+        toast("সঠিক URL দিন (https:// সহ)", "error");
+        return;
+      }
+    } else if (!apiUrl.trim() || (needsKey && !apiKey.trim())) {
       toast("API URL ও API Key আবশ্যক", "error");
       return;
     }
-    const rtcom = rtcomConfig(accountCode.trim());
+    const rtcom = isRtcom ? rtcomConfig(accountCode.trim(), fields) : null;
     setSaving(true);
     try {
-      await savePlatformSmsConfig({
-        api_key: apiKey.trim(),
+      const config = {
         sender_id: senderId.trim() || undefined,
-        ...(isRtcom
+        ...(rtcom
           ? rtcom
           : {
               provider: provider.trim() || undefined,
@@ -163,11 +357,10 @@ export default function SmsSettingsCard() {
               balance_param_api_key: balanceParamApiKey.trim() || undefined,
               balance_response_path: balanceResponsePath.trim() || undefined,
             }),
-      });
-      if (isRtcom) fillGenericFields(rtcom);
-      setConfigured(true);
-      setApiKey("");
-      setBalanceResult(null);
+      };
+      await savePlatformSmsConfig({ ...config, api_key: apiKey.trim() || undefined });
+      showConfig({ configured: true, ...config });
+      checkBalance();
       toast("SMS গেটওয়ে কনফিগারেশন সেভ হয়েছে", "success");
     } catch (err) {
       logger.error("SAVE PLATFORM SMS CONFIG ERROR:", err);
@@ -177,44 +370,87 @@ export default function SmsSettingsCard() {
     }
   };
 
-  const remove = () => {
-    useConfirmStore.getState().show({
-      title: "SMS গেটওয়ে কনফিগারেশন মুছুন",
-      message: "প্ল্যাটফর্ম SMS অ্যাকাউন্ট সরিয়ে ফেলতে চান? এরপর কোনো মাদ্রাসা থেকেই SMS পাঠানো যাবে না।",
-      confirmText: "মুছুন",
-      danger: true,
-      onConfirm: async () => {
-        try {
-          await deletePlatformSmsConfig();
-          setConfigured(false);
-          setApiUrl("");
-          setAccountCode("");
-          setApiKey("");
-          setBalanceResult(null);
-          toast("কনফিগারেশন মুছে ফেলা হয়েছে", "success");
-        } catch (err) {
-          logger.error("DELETE PLATFORM SMS CONFIG ERROR:", err);
-          toast("মুছে ফেলা যায়নি", "error");
-        }
-      },
-    });
-  };
-
   const checkBalance = async () => {
     setChecking(true);
+    setBalanceResult(null);
     try {
       const result = await checkPlatformSmsBalance();
       setBalanceResult(result);
-      if (!result.success) toast(result.errorMessage || "ব্যালেন্স চেক করা যায়নি", "error");
     } catch (err: any) {
       const msg = err?.response?.data?.message || "ব্যালেন্স চেক করা যায়নি";
       logger.error("CHECK PLATFORM SMS BALANCE ERROR:", err);
       setBalanceResult({ success: false, errorMessage: msg });
-      toast(msg, "error");
     } finally {
       setChecking(false);
     }
   };
+
+  const renderField = (field: {
+    id: string;
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    hint?: string;
+    method?: boolean;
+    wide?: boolean;
+  }) => {
+    const props = {
+      id: field.id,
+      className: INPUT_CLASS,
+      value: field.value,
+      onChange: (e: { target: { value: string } }) => field.onChange(e.target.value),
+    };
+    return (
+      <div key={field.id} className={field.wide ? "sm:col-span-2" : undefined}>
+        <label htmlFor={field.id} className="mb-1 block text-sm font-semibold dark:text-slate-200">{field.label}</label>
+        {field.method ? (
+          <select {...props}>
+            <option value="POST">POST</option>
+            <option value="GET">GET</option>
+          </select>
+        ) : (
+          <input {...props} autoComplete="off" spellCheck={false} placeholder={field.placeholder} />
+        )}
+        {field.hint && <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">{field.hint}</p>}
+      </div>
+    );
+  };
+
+  const renderRtcomField = ({ key, ...info }: RtcomFieldInfo) =>
+    renderField({
+      ...info,
+      id: `rtcom-${key}`,
+      value: rtcomFields[key],
+      placeholder: RTCOM_DEFAULTS[key],
+      onChange: (value) => setRtcomFields((prev) => ({ ...prev, [key]: value })),
+    });
+
+  const resetButton = (fields: RtcomFieldInfo[]) => (
+    <button
+      type="button"
+      onClick={() =>
+        setRtcomFields((prev) => ({
+          ...prev,
+          ...Object.fromEntries(fields.map(({ key }) => [key, RTCOM_DEFAULTS[key]])),
+        }))
+      }
+      className="text-sm font-medium text-blue-600 underline dark:text-blue-400"
+    >
+      ডিফল্ট মান ফিরিয়ে আনুন
+    </button>
+  );
+
+  const isLocked = (section: SectionKey) => !allOpen && editing !== section;
+  const sectionProps = (section: SectionKey) => ({
+    locked: isLocked(section),
+    canEdit: !allOpen && editing === null,
+    showActions: !allOpen && editing === section,
+    saving,
+    onEdit: () => setEditing(section),
+    onCancel: () => showConfig(savedConfig),
+    onSave: save,
+  });
 
   return (
     <div className="rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
@@ -242,62 +478,99 @@ export default function SmsSettingsCard() {
       {loading ? (
         <p className="text-sm text-gray-500 dark:text-slate-400">লোড হচ্ছে...</p>
       ) : (
-        <>
-          <div className="mb-4 inline-flex rounded-lg border p-1 dark:border-slate-700" role="group" aria-label="SMS গেটওয়ে বাছাই">
-            {(["RTCOM", "OTHER"] as const).map((k) => (
+        <div className="space-y-4">
+          {configured && (
+            <div
+              className={`flex items-center justify-between gap-3 rounded-xl border px-4 py-3 ${
+                balanceResult && !balanceResult.success
+                  ? "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
+                  : "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300"
+              }`}
+            >
+              <div className="min-w-0" aria-live="polite">
+                <p className="text-sm font-semibold">ব্যালেন্স</p>
+                {balanceResult?.success && balanceResult.balance !== undefined ? (
+                  <p className="text-2xl font-bold">{formatBalance(balanceResult.balance)}</p>
+                ) : (
+                  <p className="break-words text-sm">
+                    {!balanceResult
+                      ? "চেক হচ্ছে..."
+                      : balanceResult.success
+                        ? balanceResult.raw
+                          ? `গেটওয়ে সাড়া: ${balanceResult.raw}`
+                          : "গেটওয়ে সংযুক্ত আছে"
+                        : balanceResult.errorMessage || "চেক করা যায়নি"}
+                  </p>
+                )}
+              </div>
               <button
-                key={k}
                 type="button"
-                aria-pressed={kind === k}
-                onClick={() => setKind(k)}
-                className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
-                  kind === k
-                    ? "bg-indigo-600 text-white"
-                    : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800"
-                }`}
+                onClick={checkBalance}
+                disabled={checking}
+                title="ব্যালেন্স রিফ্রেশ করুন"
+                aria-label="ব্যালেন্স রিফ্রেশ করুন"
+                className="shrink-0 rounded-lg p-2 transition hover:bg-black/5 disabled:opacity-60 dark:hover:bg-white/10"
               >
-                {k === "RTCOM" ? "RTCOM" : "অন্যান্য"}
+                <RefreshCw size={18} className={checking ? "animate-spin" : ""} />
               </button>
-            ))}
-          </div>
+            </div>
+          )}
 
-          {kind === "RTCOM" ? (
-            <div className="grid gap-3 sm:grid-cols-2">
-              <div>
-                <label htmlFor="rtcom-acode" className="mb-1 block text-sm font-semibold dark:text-slate-200">Account Code</label>
-                <input
-                  id="rtcom-acode"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  value={accountCode}
-                  onChange={(e) => setAccountCode(e.target.value)}
-                  placeholder="RTCOM প্যানেলের উপরে লেখা থাকে"
-                />
+          <SettingsSection title="অ্যাকাউন্ট" {...sectionProps("account")}>
+            <div className="sm:col-span-2">
+              <div className="inline-flex rounded-lg border p-1 dark:border-slate-700" role="group" aria-label="SMS গেটওয়ে বাছাই">
+                {(["RTCOM", "OTHER"] as const).map((k) => (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={kind === k}
+                    onClick={() => setKind(k)}
+                    className={`rounded-md px-4 py-1.5 text-sm font-semibold transition ${
+                      kind === k
+                        ? "bg-indigo-600 text-white"
+                        : "text-slate-600 enabled:hover:bg-slate-50 disabled:opacity-60 dark:text-slate-300 dark:enabled:hover:bg-slate-800"
+                    }`}
+                  >
+                    {k === "RTCOM" ? "RTCOM" : "অন্যান্য"}
+                  </button>
+                ))}
               </div>
-              <div>
-                <label htmlFor="rtcom-sender" className="mb-1 block text-sm font-semibold dark:text-slate-200">Sender ID</label>
+            </div>
+            {kind === "RTCOM"
+              ? renderField({
+                  id: "sms-acode",
+                  label: "Account Code",
+                  value: accountCode,
+                  onChange: setAccountCode,
+                  placeholder: "RTCOM প্যানেলের উপরে লেখা থাকে",
+                })
+              : renderField({
+                  id: "sms-provider",
+                  label: "গেটওয়ে (ঐচ্ছিক লেবেল)",
+                  value: provider,
+                  onChange: setProvider,
+                  placeholder: "e.g. BulkSMSBD",
+                })}
+            {renderField({
+              id: "sms-sender",
+              label: "Sender ID",
+              value: senderId,
+              onChange: setSenderId,
+              placeholder: kind === "RTCOM" ? "অনুমোদিত নম্বর, যেমন 8809XXXXXXXXX" : "ঐচ্ছিক",
+            })}
+            <div className="sm:col-span-2">
+              <label htmlFor="sms-key" className="mb-1 block text-sm font-semibold dark:text-slate-200">API Key</label>
+              <div className="relative">
                 <input
-                  id="rtcom-sender"
-                  autoComplete="off"
-                  className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                  value={senderId}
-                  onChange={(e) => setSenderId(e.target.value)}
-                  placeholder="অনুমোদিত নম্বর, যেমন 8809XXXXXXXXX"
+                  id="sms-key"
+                  type={showKey ? "text" : "password"}
+                  autoComplete="new-password"
+                  className={`${INPUT_CLASS} pr-11`}
+                  value={apiKey}
+                  onChange={(e) => setApiKey(e.target.value)}
+                  placeholder={needsKey ? "গেটওয়ের প্যানেল থেকে কপি করুন" : "•••••••••• সেভ করা আছে"}
                 />
-              </div>
-              <div className="sm:col-span-2">
-                <label htmlFor="rtcom-key" className="mb-1 block text-sm font-semibold dark:text-slate-200">API Key</label>
-                <div className="relative">
-                  <input
-                    id="rtcom-key"
-                    type={showKey ? "text" : "password"}
-                    autoComplete="new-password"
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 pr-11"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder={configured ? "সেভ করা আছে — কিছু বদলাতে চাইলে আবার লিখুন" : "RTCOM প্যানেল থেকে কপি করুন"}
-                  />
+                {!isLocked("account") && (
                   <button
                     type="button"
                     onClick={() => setShowKey((v) => !v)}
@@ -306,174 +579,61 @@ export default function SmsSettingsCard() {
                   >
                     {showKey ? <EyeOff size={18} /> : <Eye size={18} />}
                   </button>
-                </div>
+                )}
               </div>
-            </div>
-          ) : (
-            <>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1 block text-sm font-semibold dark:text-slate-200">গেটওয়ে (ঐচ্ছিক লেবেল)</label>
-                  <input
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    value={provider}
-                    onChange={(e) => setProvider(e.target.value)}
-                    placeholder="e.g. BulkSMSBD"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold dark:text-slate-200">Sender ID</label>
-                  <input
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    value={senderId}
-                    onChange={(e) => setSenderId(e.target.value)}
-                    placeholder="ঐচ্ছিক"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-semibold dark:text-slate-200">API URL</label>
-                  <input
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    value={apiUrl}
-                    onChange={(e) => setApiUrl(e.target.value)}
-                    placeholder="https://..."
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold dark:text-slate-200">API Key</label>
-                  <input
-                    type="password"
-                    autoComplete="new-password"
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    value={apiKey}
-                    onChange={(e) => setApiKey(e.target.value)}
-                    placeholder={configured ? "•••••••••• (পরিবর্তনে নতুন মান দিন)" : ""}
-                  />
-                </div>
-                <div>
-                  <label className="mb-1 block text-sm font-semibold dark:text-slate-200">HTTP Method</label>
-                  <select
-                    className="w-full rounded border px-3 py-2 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-                    value={httpMethod}
-                    onChange={(e) => setHttpMethod(e.target.value)}
-                  >
-                    <option value="GET">GET</option>
-                    <option value="POST">POST</option>
-                  </select>
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => setShowAdvanced((v) => !v)}
-                className="mt-3 text-xs font-medium text-blue-600 underline dark:text-blue-400"
-              >
-                {showAdvanced ? "অ্যাডভান্সড সেটিংস লুকান" : "অ্যাডভান্সড সেটিংস (প্যারামিটার নাম, ব্যালেন্স চেক)"}
-              </button>
-
-              {showAdvanced && (
-                <div className="mt-3 space-y-3 rounded-md border border-dashed border-gray-300 p-3 dark:border-slate-700">
-                  <p className="text-xs text-gray-500 dark:text-slate-400">
-                    গেটওয়ে যে প্যারামিটার নাম প্রত্যাশা করে, সেগুলো এখানে মিলিয়ে দিন (ডিফল্টে না মিললে SMS পাঠানো ব্যর্থ হবে)।
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">param: api key</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={paramApiKey} onChange={(e) => setParamApiKey(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">param: sender id</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={paramSenderId} onChange={(e) => setParamSenderId(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">param: number</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={paramNumber} onChange={(e) => setParamNumber(e.target.value)} />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">param: message</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={paramMessage} onChange={(e) => setParamMessage(e.target.value)} />
-                    </div>
-                  </div>
-
-                  <p className="text-xs text-gray-500 dark:text-slate-400">
-                    ব্যালেন্স চেক করার এন্ডপয়েন্ট (না দিলে ব্যালেন্স চেক ফিচার কাজ করবে না):
-                  </p>
-                  <div className="grid gap-3 sm:grid-cols-4">
-                    <div className="sm:col-span-2">
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">Balance URL</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={balanceUrl} onChange={(e) => setBalanceUrl(e.target.value)} placeholder="https://..." />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">Method</label>
-                      <select className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={balanceHttpMethod} onChange={(e) => setBalanceHttpMethod(e.target.value)}>
-                        <option value="GET">GET</option>
-                        <option value="POST">POST</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">param: api key</label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={balanceParamApiKey} onChange={(e) => setBalanceParamApiKey(e.target.value)} />
-                    </div>
-                    <div className="sm:col-span-4">
-                      <label className="mb-1 block text-xs font-semibold dark:text-slate-200">
-                        Response এ ব্যালেন্স ফিল্ডের path (dot-path, যেমন "balance" বা "data.balance")
-                      </label>
-                      <input className="w-full rounded border px-2 py-1.5 text-sm dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100" value={balanceResponsePath} onChange={(e) => setBalanceResponsePath(e.target.value)} />
-                    </div>
-                  </div>
-                </div>
+              {!isLocked("account") && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">
+                  {needsKey
+                    ? "API Key একবার সেভ করলেই থাকবে, নিরাপত্তার জন্য পরে আর দেখানো হবে না।"
+                    : "শুধু Key বদলাতে চাইলে নতুনটি লিখুন, না হলে খালি রাখুন।"}
+                </p>
               )}
+            </div>
+          </SettingsSection>
 
-            </>
-          )}
+          <SettingsSection title="SMS পাঠানোর API" {...sectionProps("send")}>
+            {kind === "RTCOM" ? (
+              <>
+                {RTCOM_SEND_FIELDS.map(renderRtcomField)}
+                {!isLocked("send") && <div className="sm:col-span-2">{resetButton(RTCOM_SEND_FIELDS)}</div>}
+              </>
+            ) : (
+              <>
+                {renderField({ id: "sms-url", label: "API URL", value: apiUrl, onChange: setApiUrl, placeholder: "https://...", wide: true })}
+                {renderField({ id: "sms-method", label: "HTTP Method", value: httpMethod, onChange: setHttpMethod, method: true })}
+                {renderField({ id: "sms-p-key", label: "API Key-এর প্যারামিটার নাম", value: paramApiKey, onChange: setParamApiKey })}
+                {renderField({ id: "sms-p-sender", label: "Sender ID-র প্যারামিটার নাম", value: paramSenderId, onChange: setParamSenderId })}
+                {renderField({ id: "sms-p-number", label: "মোবাইল নম্বরের প্যারামিটার নাম", value: paramNumber, onChange: setParamNumber })}
+                {renderField({ id: "sms-p-message", label: "মেসেজের প্যারামিটার নাম", value: paramMessage, onChange: setParamMessage })}
+              </>
+            )}
+          </SettingsSection>
 
-          <p className="mt-2 text-xs text-gray-500 dark:text-slate-400">
-            সেভ করার পর API Key আর কখনো দেখানো হয় না — পরিবর্তন করতে হলে আবার নতুন করে লিখুন।
-          </p>
-        </>
-      )}
+          <SettingsSection title="ব্যালেন্স চেকের API" {...sectionProps("balance")}>
+            {kind === "RTCOM" ? (
+              <>
+                {RTCOM_BALANCE_FIELDS.map(renderRtcomField)}
+                {!isLocked("balance") && <div className="sm:col-span-2">{resetButton(RTCOM_BALANCE_FIELDS)}</div>}
+              </>
+            ) : (
+              <>
+                {renderField({ id: "sms-b-url", label: "ব্যালেন্স চেকের URL", value: balanceUrl, onChange: setBalanceUrl, placeholder: "https://...", hint: "না দিলে ব্যালেন্স দেখা যাবে না", wide: true })}
+                {renderField({ id: "sms-b-method", label: "HTTP Method", value: balanceHttpMethod, onChange: setBalanceHttpMethod, method: true })}
+                {renderField({ id: "sms-b-key", label: "API Key-এর প্যারামিটার নাম", value: balanceParamApiKey, onChange: setBalanceParamApiKey })}
+                {renderField({ id: "sms-b-path", label: "রেসপন্সে ব্যালেন্সের জায়গা", value: balanceResponsePath, onChange: setBalanceResponsePath, hint: "যেমন balance বা data.balance" })}
+              </>
+            )}
+          </SettingsSection>
 
-      {configured && balanceResult && (
-        <div
-          className={`mt-4 rounded-md border px-3 py-2 text-sm ${
-            balanceResult.success
-              ? "border-green-200 bg-green-50 text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-300"
-              : "border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/30 dark:text-red-300"
-          }`}
-        >
-          {balanceResult.success
-            ? balanceResult.balance !== undefined
-              ? `ব্যালেন্স: ${balanceResult.balance}`
-              : balanceResult.raw
-                ? `গেটওয়ে সাড়া: ${balanceResult.raw}`
-                : "গেটওয়ে সংযুক্ত আছে"
-            : balanceResult.errorMessage || "চেক করা যায়নি"}
-        </div>
-      )}
-
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex gap-2">
-          {configured && (
-            <Button variant="danger" onClick={remove} disabled={loading || saving}>
-              মুছুন
-            </Button>
-          )}
-          {configured && (
-            <button
-              type="button"
-              onClick={checkBalance}
-              disabled={checking}
-              className="flex h-9 items-center gap-2 rounded-md border border-gray-300 px-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-60 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
-            >
-              <RefreshCw size={14} className={checking ? "animate-spin" : ""} />
-              {checking ? "চেক হচ্ছে..." : "ব্যালেন্স চেক করুন"}
-            </button>
+          {allOpen && (
+            <SectionActions
+              saving={saving}
+              onCancel={configured ? () => showConfig(savedConfig) : undefined}
+              onSave={save}
+            />
           )}
         </div>
-        <Button onClick={save} disabled={loading || saving}>
-          {saving ? "সেভ হচ্ছে..." : "সেভ করুন"}
-        </Button>
-      </div>
+      )}
     </div>
   );
 }

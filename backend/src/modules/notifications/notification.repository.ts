@@ -13,7 +13,7 @@ export class NotificationRepository {
     });
   }
 
-  markFailed(id: number, provider: string, errorMessage: string) {
+  markFailed(id: number, provider: string | null, errorMessage: string) {
     return prisma.notificationLog.update({
       where: { id },
       data: { status: "FAILED", provider, errorMessage },
@@ -25,6 +25,86 @@ export class NotificationRepository {
       where: { madrasaId, ...where },
       orderBy: { id: "desc" },
       take: limit,
+    });
+  }
+
+  /**
+   * Atomically takes a FAILED row for a manual resend (FAILED -> PENDING), so
+   * a double click or two admins never send it twice. "ALREADY_SENT" when the
+   * same text reached the same recipient after this failure, or the SMS queue
+   * is still going to send it by itself.
+   */
+  claimFailedForResend(madrasaId: number, id: number) {
+    return prisma.$transaction(async (tx) => {
+      const log = await tx.notificationLog.findFirst({ where: { id, madrasaId } });
+      if (!log) return "NOT_FOUND" as const;
+      const { channel, recipient, message } = log;
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`sms:${madrasaId}:${recipient}:${message}`}))`;
+
+      const sent = await tx.notificationLog.findFirst({
+        where: { madrasaId, channel, recipient, message, status: "SENT", sentAt: { gte: log.createdAt } },
+        select: { id: true },
+      });
+      if (sent) return "ALREADY_SENT" as const;
+      if (channel === "SMS") {
+        const queued = await tx.smsQueue.findFirst({
+          where: { madrasaId, recipient, message, status: { in: ["PENDING", "PROCESSING"] } },
+          select: { id: true },
+        });
+        if (queued) return "ALREADY_SENT" as const;
+      }
+
+      const { count } = await tx.notificationLog.updateMany({
+        where: { id, madrasaId, status: "FAILED" },
+        data: { status: "PENDING", errorMessage: null },
+      });
+      return count ? log : ("NOT_FAILED" as const);
+    });
+  }
+
+  /** Failed SMS since `since` (newest first) that a resend would still accept:
+   * same rules as claimFailedForResend, and one row per number + text (a
+   * retried SMS leaves a FAILED row per attempt). */
+  async findResendableSms(madrasaId: number, since: Date, limit: number) {
+    const failed = await prisma.notificationLog.findMany({
+      where: { madrasaId, channel: "SMS", status: "FAILED", createdAt: { gte: since } },
+      orderBy: { id: "desc" },
+      take: limit,
+      select: { id: true, recipient: true, message: true, createdAt: true },
+    });
+    if (!failed.length) return { rows: [], hasMore: false };
+
+    const recipients = [...new Set(failed.map((row) => row.recipient))];
+    const [sent, queued] = await Promise.all([
+      prisma.notificationLog.findMany({
+        where: { madrasaId, channel: "SMS", status: "SENT", recipient: { in: recipients }, sentAt: { gte: since } },
+        select: { recipient: true, message: true, sentAt: true },
+      }),
+      prisma.smsQueue.findMany({
+        where: { madrasaId, recipient: { in: recipients }, status: { in: ["PENDING", "PROCESSING"] } },
+        select: { recipient: true, message: true },
+      }),
+    ]);
+    const key = (row: { recipient: string; message: string }) => `${row.recipient}\n${row.message}`;
+    const lastSent = new Map<string, number>();
+    for (const row of sent) lastSent.set(key(row), Math.max(lastSent.get(key(row)) ?? 0, row.sentAt!.getTime()));
+    const taken = new Set(queued.map(key));
+
+    const rows = failed.filter((row) => {
+      const k = key(row);
+      if (taken.has(k) || (lastSent.get(k) ?? -1) >= row.createdAt.getTime()) return false;
+      taken.add(k);
+      return true;
+    });
+    return { rows, hasMore: failed.length === limit };
+  }
+
+  /** After a resend from the history: the failed queue row of the same SMS is
+   * done too, so it can't be sent once more from the একক পাঠান page. */
+  settleFailedQueueRows(madrasaId: number, recipient: string, message: string) {
+    return prisma.smsQueue.updateMany({
+      where: { madrasaId, recipient, message, status: "FAILED" },
+      data: { status: "SENT", sentAt: new Date(), lastError: null },
     });
   }
 

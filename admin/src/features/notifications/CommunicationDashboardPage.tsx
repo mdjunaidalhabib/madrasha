@@ -67,7 +67,7 @@ const PremiumStat = ({
   const t = STAT_TONES[tone];
   return (
     <div
-      className={`group relative overflow-hidden rounded-2xl border ${t.border} bg-gradient-to-br ${t.bg} via-white to-white p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-xl ${t.glow} dark:via-slate-900 dark:to-slate-900`}
+      className={`group relative overflow-hidden rounded-2xl border ${t.border} bg-gradient-to-br ${t.bg} via-white to-white p-3.5 shadow-sm transition-all sm:p-5 duration-300 hover:-translate-y-1 hover:shadow-xl ${t.glow} dark:via-slate-900 dark:to-slate-900`}
     >
       <div className={`pointer-events-none absolute -end-8 -top-8 h-28 w-28 rounded-full ${t.blob} blur-2xl transition-transform duration-300 group-hover:scale-110`} />
       <span className={`relative inline-flex rounded-2xl bg-gradient-to-br ${t.icon} p-3 text-white shadow-lg`}>{icon}</span>
@@ -128,7 +128,7 @@ export default function CommunicationDashboardPage() {
   return (
     <div className="space-y-6">
       <div className="grid gap-4 xl:grid-cols-5">
-        <div className="grid gap-4 sm:grid-cols-2 xl:col-span-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:col-span-4 xl:grid-cols-4">
           {loading ? (
             Array.from({ length: 4 }).map((_, i) => <PremiumStatSkeleton key={i} />)
           ) : (
