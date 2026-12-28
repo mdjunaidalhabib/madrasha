@@ -1,5 +1,6 @@
 import { env } from "../config/env";
 import { logger } from "../logger/logger";
+import { analyzeSmsContent } from "../utils/sms-segment.util";
 import type { SendResult } from "./email.service";
 
 export interface SendSmsInput {
@@ -61,6 +62,58 @@ const getByPath = (obj: unknown, path: string): unknown =>
     return (acc as Record<string, unknown>)[key];
   }, obj);
 
+/** 01XXXXXXXXX (however it was typed) -> 8801XXXXXXXXX, the format gateways
+ * expect. Anything that isn't a Bangladeshi mobile number is left untouched. */
+const toGatewayNumber = (raw: string): string => {
+  const digits = raw.replace(/[\s+-]/g, "");
+  const match = /^(?:88)?(01[3-9]\d{8})$/.exec(digits);
+  return match ? `88${match[1]}` : raw;
+};
+
+/**
+ * Calls a gateway endpoint. Fixed extra params a gateway needs (e.g. RTCOM's
+ * acode/transactionType) are written in the configured URL's query string;
+ * for POST they are also copied into the JSON body. `type=auto` in the URL
+ * becomes "text" or "unicode" depending on the message.
+ */
+const callGateway = (
+  endpoint: string,
+  method: "GET" | "POST",
+  params: Record<string, string>,
+  message?: string,
+): Promise<Response> => {
+  const url = new URL(endpoint);
+  if (message !== undefined && url.searchParams.get("type") === "auto") {
+    url.searchParams.set("type", analyzeSmsContent(message).encoding === "UNICODE" ? "unicode" : "text");
+  }
+
+  if (method === "POST") {
+    return fetch(url.toString(), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...Object.fromEntries(url.searchParams), ...params }),
+    });
+  }
+  Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
+  return fetch(url.toString(), { method: "GET" });
+};
+
+/** RTCOM reports failures inside the body: { response: { code: 301,
+ * message: "Failed for low balance" } }. Returns the error text, or null
+ * when the body has no such code or the code is 200. A malformed request
+ * comes back with `code: null`, which is a failure too. */
+const bodyError = (bodyText: string): string | null => {
+  let json: unknown;
+  try {
+    json = JSON.parse(bodyText);
+  } catch {
+    return null;
+  }
+  const code = getByPath(json, "response.code");
+  if (code === undefined || Number(code) === 200) return null;
+  return `Gateway error${code === null ? "" : ` ${code}`}: ${getByPath(json, "response.message") ?? "unknown"}`;
+};
+
 /**
  * Sends an SMS through whichever gateway is configured (Super Admin's
  * platform-wide config, passed in as `config`; falls back to the SMS_*
@@ -84,26 +137,13 @@ export const smsService = {
 
     const params: Record<string, string> = {
       [resolved.paramApiKey]: resolved.apiKey,
-      [resolved.paramNumber]: input.to,
+      [resolved.paramNumber]: toGatewayNumber(input.to),
       [resolved.paramMessage]: input.message,
     };
     if (resolved.senderId) params[resolved.paramSenderId] = resolved.senderId;
 
     try {
-      let response: Response;
-
-      if (resolved.httpMethod === "POST") {
-        response = await fetch(resolved.apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params),
-        });
-      } else {
-        const url = new URL(resolved.apiUrl);
-        Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
-        response = await fetch(url.toString(), { method: "GET" });
-      }
-
+      const response = await callGateway(resolved.apiUrl, resolved.httpMethod, params, input.message);
       const bodyText = await response.text();
       logger.info("[SMS:gateway] response", {
         status: response.status,
@@ -117,6 +157,9 @@ export const smsService = {
           errorMessage: `Gateway responded ${response.status}: ${bodyText.slice(0, 200)}`,
         };
       }
+
+      const rejected = bodyError(bodyText);
+      if (rejected) return { success: false, provider: "sms-gateway", errorMessage: rejected };
 
       return { success: true, provider: "sms-gateway" };
     } catch (err) {
@@ -139,20 +182,7 @@ export const smsService = {
 
     try {
       const params: Record<string, string> = { [config.balanceParamApiKey]: config.apiKey };
-      let response: Response;
-
-      if (config.balanceHttpMethod === "POST") {
-        response = await fetch(config.balanceUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(params),
-        });
-      } else {
-        const url = new URL(config.balanceUrl);
-        Object.entries(params).forEach(([key, value]) => url.searchParams.set(key, value));
-        response = await fetch(url.toString(), { method: "GET" });
-      }
-
+      const response = await callGateway(config.balanceUrl, config.balanceHttpMethod, params);
       const bodyText = await response.text();
       if (!response.ok) {
         return {
@@ -160,6 +190,9 @@ export const smsService = {
           errorMessage: `Gateway responded ${response.status}: ${bodyText.slice(0, 200)}`,
         };
       }
+
+      const rejected = bodyError(bodyText);
+      if (rejected) return { success: false, errorMessage: rejected };
 
       try {
         const json = JSON.parse(bodyText);

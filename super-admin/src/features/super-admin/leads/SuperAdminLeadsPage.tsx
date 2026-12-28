@@ -71,6 +71,14 @@ export default function SuperAdminLeadsPage() {
     logActivity(lead.id, type).then(bump).catch(() => { /* toast shown by adminApi */ });
   }, [list.patchRow, bump]);
 
+  // Note written on the card itself: show it at once, then refresh. Rejects on failure so the card keeps the draft.
+  const addNote = useCallback(async (lead: Lead, body: string) => {
+    const lastNote = await logActivity(lead.id, "NOTE", body);
+    list.patchRow(lead.id, { lastNote });
+    pipeline.setBoard((b) => ({ ...b, data: { ...b.data, [lead.status]: b.data[lead.status].map((l) => l.id === lead.id ? { ...l, lastNote } : l) } }));
+    bump();
+  }, [list.patchRow, pipeline.setBoard, bump]);
+
   async function exportCsv() {
     setExporting(true);
     try { await downloadLeadsCsv(filters); } catch { /* toast shown by adminApi */ } finally { setExporting(false); }
@@ -122,8 +130,8 @@ export default function SuperAdminLeadsPage() {
       <LeadsToolbar filters={filters} update={update} reset={reset} assignees={assignees.data} bn={bn} />
       <div className="border-t border-slate-100 dark:border-slate-800">
         {board
-          ? pipeline.error ? <ErrorState bn={bn} onRetry={pipeline.reload} /> : pipeline.loading && !leadStatuses.some((s) => pipeline.board.data[s].length) ? <BoardSkeleton /> : <LeadBoard board={pipeline.board} bn={bn} onOpen={openLead} onMove={boardFlow.request} onContact={logContact} />
-          : list.error ? <ErrorState bn={bn} onRetry={list.reload} /> : list.loading && !list.rows.length ? <TableSkeleton /> : !list.rows.length ? <EmptyState bn={bn} filtered={filtered} onAdd={() => setAdding(true)} /> : <LeadTable rows={list.rows} total={list.total} page={filters.page} loading={list.loading} bn={bn} onOpen={openLead} onPage={(p) => update({ page: String(p) })} onStage={listFlow.request} onContact={logContact} />}
+          ? pipeline.error ? <ErrorState bn={bn} onRetry={pipeline.reload} /> : pipeline.loading && !leadStatuses.some((s) => pipeline.board.data[s].length) ? <BoardSkeleton /> : <LeadBoard board={pipeline.board} bn={bn} onOpen={openLead} onMove={boardFlow.request} onContact={logContact} onAddNote={addNote} />
+          : list.error ? <ErrorState bn={bn} onRetry={list.reload} /> : list.loading && !list.rows.length ? <TableSkeleton /> : !list.rows.length ? <EmptyState bn={bn} filtered={filtered} onAdd={() => setAdding(true)} /> : <LeadTable rows={list.rows} total={list.total} page={filters.page} loading={list.loading} bn={bn} onOpen={openLead} onPage={(p) => update({ page: String(p) })} onStage={listFlow.request} onContact={logContact} onAddNote={addNote} />}
       </div>
     </div>
   </div>

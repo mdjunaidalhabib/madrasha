@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
-import { Phone, Mail, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock, MessageCircle, ArrowRight, MapPin } from "lucide-react";
+import { Phone, Mail, Inbox, ChevronLeft, ChevronRight, Building2, UserX, CalendarClock, MessageCircle, ArrowRight, MapPin, Clock, Megaphone, UserCheck } from "lucide-react";
 import { type Lead, type LeadStatus, districtLabel, formatNumber, isFollowUpOverdue, leadDate, leadSourceText, nextStage, pick, relativeTime, stageOptions, statusAccent, statusColors, statusLabels } from "./lead.types";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
 import { PAGE_SIZE } from "./useLeads";
 import { whatsappChatUrl } from "./leadTemplates";
 import CopyPhoneButton from "./CopyPhoneButton";
+import LeadNote, { type AddNote } from "./LeadNote";
 
 export function TableSkeleton() {
   return <div role="status" aria-label="Loading" className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -61,38 +62,42 @@ function StageControl({ lead, bn, onStage, block = false }: { lead: Lead; bn: bo
 }
 
 /** Phone layout: one card per lead with big tap targets instead of a wide table. */
-function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
-  rows: Lead[]; bn: boolean; now: number; onOpen: (lead: Lead) => void; onStage: (lead: Lead, to: LeadStatus) => void; onContact: (lead: Lead, type: "CALL" | "WHATSAPP") => void;
+function LeadCards({ rows, bn, now, onOpen, onStage, onContact, onAddNote }: {
+  rows: Lead[]; bn: boolean; now: number; onOpen: (lead: Lead) => void; onStage: (lead: Lead, to: LeadStatus) => void; onContact: (lead: Lead, type: "CALL" | "WHATSAPP") => void; onAddNote: AddNote;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
-  const tap = "flex items-center justify-center gap-2 rounded-lg py-1.5 text-sm font-semibold";
+  const round = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full";
+  const metaItem = "inline-flex min-w-0 max-w-full items-center gap-1";
   // Each lead is its own raised card on a tinted background, with a stage-coloured stripe.
   return <ul className="space-y-3 bg-slate-100/70 p-3 dark:bg-slate-950/60">
     {rows.map((lead) => {
       const overdue = isFollowUpOverdue(lead, now);
-      return <li key={lead.id} className="relative space-y-2.5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">        <button type="button" onClick={() => onOpen(lead)} className="flex w-full items-start justify-between gap-3 text-left">
-          <span className="min-w-0">
-            <span className="block break-words font-semibold text-slate-900 dark:text-white">{lead.institution}</span>
-            <span className="mt-0.5 block text-xs text-slate-500">{lead.name}{lead.district && <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={11} aria-hidden="true" />{districtLabel(lead.district, bn)}</span>}</span>
-          </span>
-          <ChevronRight size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400 rtl:rotate-180" />
-        </button>
-        <p className="-my-1 flex items-center text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} size={15} /></p>
-        {lead.email && <a href={`mailto:${lead.email}`} title={lead.email} className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 active:text-indigo-700 dark:text-slate-300"><Mail size={13} className="shrink-0 text-slate-400" /><span className="truncate">{lead.email}</span></a>}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="inline-flex items-center gap-1 text-[11px] tabular-nums text-slate-500 dark:text-slate-400"><CalendarClock size={12} aria-hidden="true" className="text-slate-400" />{leadDate(lead.createdAt, bn)}</span>
-          <AgeChip date={lead.createdAt} bn={bn} now={now} />
-          <LeadFlags lead={lead} bn={bn} now={now} inline />
+      return <li key={lead.id} className="relative space-y-2.5 overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 pl-5 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+        {/* Name gets the full width; call / WhatsApp sit level with the number, email right under it. */}
+        <div>
+          <button type="button" onClick={() => onOpen(lead)} className="flex w-full items-start justify-between gap-2 text-left">
+            <span className="min-w-0">
+              <span className="block break-words font-semibold text-slate-900 dark:text-white">{lead.institution}</span>
+              <span className="mt-0.5 block text-xs text-slate-500">{lead.name}{lead.district && <span className="ml-1.5 inline-flex items-center gap-0.5 font-medium text-slate-600 dark:text-slate-300"><MapPin size={11} aria-hidden="true" />{districtLabel(lead.district, bn)}</span>}</span>
+            </span>
+            <ChevronRight size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-slate-400 rtl:rotate-180" />
+          </button>
+          <div className="mt-1 flex items-center gap-2.5">
+            <p className="flex min-w-0 flex-1 items-center text-sm font-semibold tabular-nums text-slate-700 dark:text-slate-200">{lead.phone}<CopyPhoneButton phone={lead.phone} bn={bn} size={15} /></p>
+            <a href={`tel:${lead.phone}`} onClick={() => onContact(lead, "CALL")} aria-label={say(`${lead.phone} নম্বরে কল করুন`, `Call ${lead.phone}`)} className={`${round} bg-indigo-600 text-white active:bg-indigo-700`}><Phone size={15} aria-hidden="true" /></a>
+            <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={() => onContact(lead, "WHATSAPP")} aria-label={say(`${lead.phone} নম্বরে WhatsApp করুন`, `WhatsApp ${lead.phone}`)} className={`${round} bg-emerald-600 text-white active:bg-emerald-700`}><MessageCircle size={15} aria-hidden="true" /></a>
+          </div>
+          {lead.email && <a href={`mailto:${lead.email}`} title={lead.email} className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs font-medium text-slate-600 active:text-indigo-700 dark:text-slate-300"><Mail size={13} aria-hidden="true" className="shrink-0 text-slate-400" /><span className="truncate">{lead.email}</span></a>}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <a href={`tel:${lead.phone}`} onClick={() => onContact(lead, "CALL")} className={`${tap} bg-indigo-600 text-white active:bg-indigo-700`}><Phone size={16} />{say("কল", "Call")}</a>
-          <a href={whatsappChatUrl(lead.phone)} target="_blank" rel="noopener noreferrer" onClick={() => onContact(lead, "WHATSAPP")} className={`${tap} bg-emerald-50 text-emerald-700 active:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-300`}><MessageCircle size={16} />WhatsApp</a>
-        </div>
+        <LeadNote lead={lead} bn={bn} now={now} onAddNote={onAddNote} />
         <StageControl lead={lead} bn={bn} onStage={onStage} block />
-        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-xs">
-          {lead.assignedTo ? <span className="inline-flex items-center gap-1.5 text-slate-600 dark:text-slate-300"><Avatar name={lead.assignedTo.name} />{lead.assignedTo.name}</span> : <span className="inline-flex items-center gap-1 text-slate-400"><UserX size={13} />{say("দায়িত্বহীন", "Unassigned")}</span>}
-          {lead.followUpAt && <span className={`inline-flex items-center gap-1 ${overdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-500"}`}><CalendarClock size={13} />{overdue ? say("ফলোআপ পেরিয়েছে · ", "Overdue · ") : say("ফলোআপ · ", "Follow-up · ")}{leadDate(lead.followUpAt, bn)} ({relativeTime(lead.followUpAt, bn, now)})</span>}
-          <span className="w-full truncate text-[11px] text-slate-400">{leadSourceText(lead, bn)}{lead.utmCampaign ? ` · ${lead.utmCampaign}` : ""}</span>
+        {/* Everything else flows in one wrapping line instead of a row each. */}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <LeadFlags lead={lead} bn={bn} now={now} inline />
+          {lead.followUpAt && <span className={`${metaItem} text-xs ${overdue ? "font-semibold text-rose-600 dark:text-rose-400" : ""}`}><CalendarClock size={13} aria-hidden="true" className="shrink-0" />{overdue ? say("ফলোআপ পেরিয়েছে · ", "Overdue · ") : say("ফলোআপ · ", "Follow-up · ")}{leadDate(lead.followUpAt, bn)} ({relativeTime(lead.followUpAt, bn, now)})</span>}
+          <span className={`${metaItem} tabular-nums`}><Clock size={12} aria-hidden="true" className="shrink-0" />{leadDate(lead.createdAt, bn)} · {relativeTime(lead.createdAt, bn, now)}</span>
+          {lead.assignedTo ? <span className={metaItem}><UserCheck size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{lead.assignedTo.name}</span></span> : <span className={metaItem}><UserX size={12} aria-hidden="true" className="shrink-0" />{say("দায়িত্বহীন", "Unassigned")}</span>}
+          <span className={metaItem}><Megaphone size={12} aria-hidden="true" className="shrink-0" /><span className="truncate">{leadSourceText(lead, bn)}{lead.utmCampaign ? ` · ${lead.utmCampaign}` : ""}</span></span>
         </div>
         {lead.status === "CONVERTED" && lead.convertedMadrasa && <Link to={`/madrasas/${lead.convertedMadrasa.id}`} className="flex items-center gap-1 truncate text-xs font-semibold text-emerald-700 dark:text-emerald-300"><Building2 size={13} className="shrink-0" /><span className="truncate">{lead.convertedMadrasa.name}</span></Link>}
         <span aria-hidden="true" className={`absolute inset-y-0 left-0 !mt-0 w-1.5 ${statusAccent[lead.status]}`} />
@@ -101,16 +106,16 @@ function LeadCards({ rows, bn, now, onOpen, onStage, onContact }: {
   </ul>;
 }
 
-export default function LeadTable({ rows, total, page, loading, bn, onOpen, onPage, onStage, onContact }: {
+export default function LeadTable({ rows, total, page, loading, bn, onOpen, onPage, onStage, onContact, onAddNote }: {
   rows: Lead[]; total: number; page: number; loading: boolean; bn: boolean; onOpen: (lead: Lead) => void; onPage: (page: number) => void;
-  onStage: (lead: Lead, to: LeadStatus) => void; onContact: (lead: Lead, type: "CALL" | "WHATSAPP") => void;
+  onStage: (lead: Lead, to: LeadStatus) => void; onContact: (lead: Lead, type: "CALL" | "WHATSAPP") => void; onAddNote: AddNote;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const now = useNow();
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const heads = [say("প্রতিষ্ঠান ও যোগাযোগ", "Institution & contact"), say("উৎস / ক্যাম্পেইন", "Source / campaign"), say("ধাপ", "Stage"), say("দায়িত্বে", "Owner"), say("পরবর্তী ফলোআপ", "Next follow-up")];
   return <>
-    <div className="md:hidden"><LeadCards rows={rows} bn={bn} now={now} onOpen={onOpen} onStage={onStage} onContact={onContact} /></div>
+    <div className="md:hidden"><LeadCards rows={rows} bn={bn} now={now} onOpen={onOpen} onStage={onStage} onContact={onContact} onAddNote={onAddNote} /></div>
     <div className="hidden overflow-x-auto md:block">
       <table className="w-full text-left text-sm">
         <thead className="bg-slate-50 text-xs text-slate-500 dark:bg-slate-800/60 dark:text-slate-400"><tr>{heads.map((h) => <th scope="col" className="whitespace-nowrap px-5 py-3 font-medium" key={h}>{h}</th>)}</tr></thead>
@@ -127,6 +132,7 @@ export default function LeadTable({ rows, total, page, loading, bn, onOpen, onPa
                 <AgeChip date={lead.createdAt} bn={bn} now={now} />
               </div>
               <div className="mt-1.5"><LeadFlags lead={lead} bn={bn} now={now} /></div>
+              <div className="mt-2 max-w-md"><LeadNote lead={lead} bn={bn} now={now} onAddNote={onAddNote} /></div>
             </td>
             <td className="max-w-56 px-5 py-4">
               <p className="truncate font-medium text-slate-700 dark:text-slate-300">{leadSourceText(lead, bn)}</p>

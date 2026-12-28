@@ -49,6 +49,8 @@ export type Lead = {
   assignedTo: PersonRef | null;
   convertedMadrasa: { id: number; name: string; slug: string } | null;
   hot: boolean;
+  /** Newest hand-written entry (note, or a call / meeting with a summary). */
+  lastNote?: Activity | null;
   createdAt: string; updatedAt: string;
 };
 

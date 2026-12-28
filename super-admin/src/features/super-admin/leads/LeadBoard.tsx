@@ -3,6 +3,7 @@ import { CalendarClock, GripVertical } from "lucide-react";
 import { type Lead, type LeadBoardData, type LeadStatus, activeLeadStatuses, formatNumber, isFollowUpOverdue, leadStatuses, pick, relativeTime, stageOptions, statusAccent, statusLabels } from "./lead.types";
 import { ContactButtons } from "./LeadTable";
 import CopyPhoneButton from "./CopyPhoneButton";
+import LeadNote, { type AddNote } from "./LeadNote";
 import { AgeChip, Avatar, LeadFlags, useNow } from "./LeadBadges";
 
 const DRAG_TYPE = "application/x-lead-id";
@@ -16,8 +17,8 @@ export function BoardSkeleton() {
   </div>;
 }
 
-function LeadCard({ lead, bn, now, onOpen, onMove, onContact, dragging, setDragging }: {
-  lead: Lead; bn: boolean; now: number; onOpen: () => void; onMove: (to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; dragging: boolean; setDragging: (id: number | null) => void;
+function LeadCard({ lead, bn, now, onOpen, onMove, onContact, onAddNote, dragging, setDragging }: {
+  lead: Lead; bn: boolean; now: number; onOpen: () => void; onMove: (to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; onAddNote: AddNote; dragging: boolean; setDragging: (id: number | null) => void;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const overdue = isFollowUpOverdue(lead, now);
@@ -39,6 +40,7 @@ function LeadCard({ lead, bn, now, onOpen, onMove, onContact, dragging, setDragg
       <AgeChip date={lead.createdAt} bn={bn} now={now} />
     </div>
     <div className="mt-2"><LeadFlags lead={lead} bn={bn} now={now} /></div>
+    <div className="mt-2"><LeadNote lead={lead} bn={bn} now={now} onAddNote={onAddNote} /></div>
     {lead.followUpAt && lead.status !== "CONVERTED" && lead.status !== "LOST" && <p className={`mt-2 inline-flex items-center gap-1 text-[11px] ${overdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-slate-500"}`}><CalendarClock size={12} />{relativeTime(lead.followUpAt, bn, now)}</p>}
     {/* Keyboard / touch fallback for drag and drop. */}
     <label className="mt-2 block">
@@ -50,8 +52,8 @@ function LeadCard({ lead, bn, now, onOpen, onMove, onContact, dragging, setDragg
   </li>;
 }
 
-export default function LeadBoard({ board, bn, onOpen, onMove, onContact }: {
-  board: LeadBoardData; bn: boolean; onOpen: (lead: Lead) => void; onMove: (lead: Lead, to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void;
+export default function LeadBoard({ board, bn, onOpen, onMove, onContact, onAddNote }: {
+  board: LeadBoardData; bn: boolean; onOpen: (lead: Lead) => void; onMove: (lead: Lead, to: LeadStatus) => void; onContact?: (lead: Lead, type: "CALL" | "WHATSAPP") => void; onAddNote: AddNote;
 }) {
   const say = (b: string, e: string) => bn ? b : e;
   const now = useNow();
@@ -85,7 +87,7 @@ export default function LeadBoard({ board, bn, onOpen, onMove, onContact }: {
           <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-900 dark:text-slate-300">{formatNumber(count, bn)}</span>
         </header>
         <ul className="flex min-h-[8rem] flex-1 flex-col gap-2.5 overflow-y-auto p-3 lg:max-h-[65vh]">
-          {cards.map((lead) => <LeadCard key={lead.id} lead={lead} bn={bn} now={now} dragging={dragging === lead.id} setDragging={setDragging} onOpen={() => onOpen(lead)} onMove={(to) => onMove(lead, to)} onContact={onContact} />)}
+          {cards.map((lead) => <LeadCard key={lead.id} lead={lead} bn={bn} now={now} dragging={dragging === lead.id} setDragging={setDragging} onOpen={() => onOpen(lead)} onMove={(to) => onMove(lead, to)} onContact={onContact} onAddNote={onAddNote} />)}
           {!cards.length && <li className="rounded-xl border border-dashed border-slate-300 p-4 text-center text-xs text-slate-400 dark:border-slate-700">{say("এখানে টেনে আনুন", "Drop leads here")}</li>}
         </ul>
         {count > cards.length && <p className="border-t border-slate-200 px-3 py-2 text-center text-[11px] text-slate-500 dark:border-slate-700">{say(`আরও ${formatNumber(count - cards.length, bn)}টি — টেবিল ভিউতে দেখুন`, `${formatNumber(count - cards.length, bn)} more — see table view`)}</p>}

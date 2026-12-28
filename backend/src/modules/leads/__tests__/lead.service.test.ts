@@ -24,7 +24,7 @@ const lead = (over: Partial<LeadRecord> = {}): LeadRecord => ({
   utmSource: null, utmMedium: null, utmCampaign: null, utmContent: null, utmTerm: null, fbclid: null, landingPath: null,
   consentAt: NOW, source: "WEBSITE", lostReason: null, lostNote: null, enquiryCount: 1,
   lastEnquiryAt: new Date(NOW.getTime() - 60 * 60 * 1000), firstContactedAt: null, convertedAt: null,
-  assignedToId: null, assignedTo: null, convertedMadrasaId: null, convertedMadrasa: null,
+  assignedToId: null, assignedTo: null, convertedMadrasaId: null, convertedMadrasa: null, activities: [],
   createdAt: new Date("2026-12-19T10:00:00Z"), updatedAt: new Date("2026-12-19T10:00:00Z"),
   ...over,
 } as LeadRecord);
@@ -75,6 +75,20 @@ describe("public form submission", () => {
     expect(tx.platformLead.update.mock.calls[0][0].data).toMatchObject({ status: "NEW", lostReason: null, lostNote: null });
     expect(tx.platformLeadActivity.createMany.mock.calls[0][0].data[1]).toMatchObject({ type: "STATUS_CHANGE", meta: { from: "LOST", to: "NEW", auto: true } });
   });
+});
+
+describe("last note on the lead card", () => {
+  const activity = (over: object) => ({ id: 1, leadId: 7, type: "NOTE", body: null, meta: null, actorId: 1, actor: { id: 1, name: "Karim" }, createdAt: NOW, ...over });
+
+  it("is the newest written entry, skipping stage changes, bare calls and SMS template names", () => {
+    const activities = [
+      activity({ id: 5, type: "STATUS_CHANGE" }), activity({ id: 4, type: "CALL" }), activity({ id: 3, type: "SMS", body: "Intro" }),
+      activity({ id: 2, body: "Call after Eid" }), activity({ id: 1, body: "older" }),
+    ] as unknown as LeadRecord["activities"];
+    expect(toLeadJson(lead({ activities })).lastNote).toMatchObject({ id: 2, body: "Call after Eid", actor: { name: "Karim" } });
+  });
+
+  it("is null when nothing was written", () => expect(toLeadJson(lead()).lastNote).toBeNull());
 });
 
 describe("lead update (PATCH)", () => {

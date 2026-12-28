@@ -29,13 +29,20 @@ export const UNCONTACTED_OVERDUE_MS = 15 * 60 * 1000;
 export const HOT_STUDENT_COUNT = 300;
 const HOT_BANDS = ["301-500", "501-1000", "1000+"];
 
+const activityInclude = { actor: { select: { id: true, name: true } } } satisfies Prisma.PlatformLeadActivityInclude;
+const newestFirst = [{ createdAt: "desc" }, { id: "desc" }] satisfies Prisma.PlatformLeadActivityOrderByWithRelationInput[];
+
+/** Entries whose body is something the team wrote (an SMS body is only the template name). */
+const noteTypes: LeadActivityType[] = ["NOTE", "CALL", "MEETING", "DEMO"];
+
 export const leadInclude = {
   assignedTo: { select: { id: true, name: true } },
   convertedMadrasa: { select: { id: true, name: true, slug: true } },
+  // Only the latest note, shown on the lead card.
+  activities: { where: { type: { in: noteTypes }, body: { not: null } }, orderBy: newestFirst, take: 1, include: activityInclude },
 } satisfies Prisma.PlatformLeadInclude;
 export type LeadRecord = Prisma.PlatformLeadGetPayload<{ include: typeof leadInclude }>;
 
-const activityInclude = { actor: { select: { id: true, name: true } } } satisfies Prisma.PlatformLeadActivityInclude;
 type ActivityRecord = PlatformLeadActivity & { actor?: { id: number; name: string } | null };
 
 /* ======================= hot + serializers ======================= */
@@ -62,6 +69,8 @@ const HOT_SQL = Prisma.sql`"status" NOT IN ('CONVERTED', 'LOST') AND (
 const iso = (value: Date | null | undefined) => (value ? value.toISOString() : null);
 
 export function toLeadJson(lead: LeadRecord) {
+  // Filtered again because the detail view loads the whole timeline.
+  const lastNote = lead.activities.find((a) => a.body && noteTypes.includes(a.type));
   return {
     id: lead.id,
     name: lead.name,
@@ -92,6 +101,7 @@ export function toLeadJson(lead: LeadRecord) {
     assignedTo: lead.assignedTo ? { id: lead.assignedTo.id, name: lead.assignedTo.name } : null,
     convertedMadrasa: lead.convertedMadrasa ? { id: lead.convertedMadrasa.id, name: lead.convertedMadrasa.name, slug: lead.convertedMadrasa.slug } : null,
     hot: isHotLead(lead),
+    lastNote: lastNote ? toActivityJson(lastNote) : null,
     createdAt: iso(lead.createdAt),
     updatedAt: iso(lead.updatedAt),
   };
@@ -285,7 +295,7 @@ export async function listAssignees() {
 export async function getLeadDetail(id: number) {
   const lead = await prisma.platformLead.findUnique({
     where: { id },
-    include: { ...leadInclude, activities: { orderBy: [{ createdAt: "desc" }, { id: "desc" }], include: activityInclude } },
+    include: { ...leadInclude, activities: { orderBy: newestFirst, include: activityInclude } },
   });
   if (!lead) throw leadNotFound();
   return { ...toLeadJson(lead), activities: lead.activities.map(toActivityJson) };
