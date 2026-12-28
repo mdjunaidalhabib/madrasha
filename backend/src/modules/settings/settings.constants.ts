@@ -93,9 +93,19 @@ export const BRAND_LAYOUT_DEFAULTS = {
   header_height: null as number | null,
   footer_text: null as string | null,
   signature_text: null as string | null,
+  admission_form_design: null as number | null,
   footer_font_size: 10,
   footer_color: "#334155",
   footer_height: 12,
+};
+
+// ভর্তি ফরমের রেডিমেড ডিজাইন - mirrors shared-ui DocumentDesigner/builtin/admissionFormDesigns.ts.
+export const ADMISSION_FORM_DESIGN_LABELS_BN: Record<number, string> = {
+  [-801]: "নীল লেটারহেড",
+  [-802]: "সাদাকালো",
+  [-804]: "আধুনিক",
+  [-805]: "ছক (টেবিল)",
+  [-806]: "নেভি ক্লাসিক",
 };
 
 export const BRAND_LOGO_POSITIONS = ["left", "center", "right"] as const;

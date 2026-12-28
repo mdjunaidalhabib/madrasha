@@ -21,6 +21,11 @@ import {
   listBuiltinBackDesigns,
   listBuiltinDesigns,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
+import {
+  ADMISSION_FORM_BLUE_ID,
+  ADMISSION_FORM_DESIGNS,
+} from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admissionFormDesigns";
+import { useBrandingStore } from "../../store/brandingStore";
 import type { CardsPerPage } from "../../store/selectedTemplateOverrideStore";
 import { MarksheetSettingsToggleButton } from "./student/MarksheetSignatureControls";
 import { AdmitCardSettingsToggleButton } from "./documents/AdmitCardFieldControls";
@@ -163,9 +168,19 @@ const ReportFilterBar = ({
   onExtraFilterChange,
 }: ReportFilterBarProps) => {
   const ui = useText(reportUiText);
-  const builtinDesigns = activeReport.documentType ? listBuiltinDesigns(activeReport.documentType) : [];
+  // ভর্তি ফরমের ডিফল্ট প্রতিষ্ঠান নিজে বাছে (সেটিংস → রিপোর্ট ডিজাইন); বাকি সব ডিজাইন তালিকায় থাকে।
+  const isAdmissionForm = activeReport.documentType === "ADMISSION_FORM";
+  const admissionDefaultId =
+    useBrandingStore((s) => s.branding?.report_brand_layout?.admission_form_design) ?? ADMISSION_FORM_BLUE_ID;
+  const builtinDesigns = isAdmissionForm
+    ? ADMISSION_FORM_DESIGNS.filter((design) => design.id !== admissionDefaultId)
+    : activeReport.documentType
+      ? listBuiltinDesigns(activeReport.documentType)
+      : [];
   // ID_CARD/ADMIT_CARD/MARKSHEET-এ ডিফল্টটা কোন ডিজাইন তা ড্রপডাউনেই দেখায় (যেমন "ডিফল্ট ডিজাইন (ডিপ ব্লু ক্লাসিক)")।
-  const defaultDesignName = activeReport.documentType
+  const defaultDesignName = isAdmissionForm
+    ? ADMISSION_FORM_DESIGNS.find((design) => design.id === admissionDefaultId)?.name
+    : activeReport.documentType
     ? getDefaultBuiltinDesign(activeReport.documentType)?.name
     : undefined;
   const cardLayoutOptions = activeReport.printable ? CARD_LAYOUT_OPTIONS[activeReport.printable] : undefined;

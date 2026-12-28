@@ -95,7 +95,7 @@ export default function SuperAdminLeadsPage() {
       <h1 className="min-w-0 flex-1 truncate text-xl font-bold text-slate-900 dark:text-white">{say("লিড", "Leads")}</h1>
       <Link to="/leads/analytics" aria-label={say("বিশ্লেষণ", "Analytics")} title={say("বিশ্লেষণ", "Analytics")} className={iconBtn}><BarChart3 size={17} /></Link>
       <button type="button" disabled={exporting} onClick={() => void exportCsv()} aria-label={say("CSV এক্সপোর্ট", "Export CSV")} title={say("CSV এক্সপোর্ট", "Export CSV")} className={iconBtn}><Download size={17} /></button>
-      <Link to="/settings#lead-alerts" aria-label={say("সতর্কতা সেটিংস", "Alert settings")} title={say("সতর্কতা সেটিংস", "Alert settings")} className={iconBtn}><BellRing size={17} /></Link>
+      <Link to="/settings/lead-alerts" aria-label={say("সতর্কতা সেটিংস", "Alert settings")} title={say("সতর্কতা সেটিংস", "Alert settings")} className={iconBtn}><BellRing size={17} /></Link>
       <button type="button" onClick={() => setAdding(true)} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-xl bg-indigo-600 px-3 text-sm font-semibold text-white hover:bg-indigo-700"><UserPlus size={16} />{say("নতুন", "Add")}</button>
     </div>
     <div className="relative hidden overflow-hidden rounded-3xl bg-[#151c39] p-8 text-white sm:block">
@@ -111,7 +111,7 @@ export default function SuperAdminLeadsPage() {
           <button type="button" onClick={() => setAdding(true)} className={`${headerBtn} bg-white text-indigo-700 hover:bg-indigo-50`}><UserPlus size={15} />{say("নতুন লিড যোগ", "Add lead")}</button>
           <button type="button" disabled={exporting} onClick={() => void exportCsv()} className={`${headerBtn} bg-white/10 text-white hover:bg-white/15`}><Download size={15} />{exporting ? say("ডাউনলোড হচ্ছে…", "Downloading…") : say("CSV এক্সপোর্ট", "Export CSV")}</button>
           <Link to="/leads/analytics" className={`${headerBtn} bg-white/10 text-white hover:bg-white/15`}><BarChart3 size={15} />{say("বিশ্লেষণ", "Analytics")}</Link>
-          <Link to="/settings#lead-alerts" className={`${headerBtn} bg-white/10 text-white hover:bg-white/15`}><BellRing size={15} />{say("সতর্কতা সেটিংস", "Alert settings")}</Link>
+          <Link to="/settings/lead-alerts" className={`${headerBtn} bg-white/10 text-white hover:bg-white/15`}><BellRing size={15} />{say("সতর্কতা সেটিংস", "Alert settings")}</Link>
         </div>
       </div>
     </div>

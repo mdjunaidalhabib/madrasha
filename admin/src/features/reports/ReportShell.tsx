@@ -225,7 +225,8 @@ const ReportShell = ({
   // মার্কশিটের তথ্য-ফিল্ড ও স্বাক্ষর নিজস্ব "মার্কশিট সেটিং" প্যানেল থেকে চলে - তাই সেখানে টুলবারের
   // সাধারণ "কলাম" ও "নিচে স্বাক্ষর" বোতাম দেখানো হয় না (দুই জায়গায় একই সেটিং বিভ্রান্তিকর)।
   const isMarksheetReport = activeReport.printable === "marksheet";
-  const supportsSignatureToggle = !isMarksheetReport;
+  // ভর্তি ফরমের (পূরণকৃত + ফাঁকা) স্বাক্ষর ফরমেরই অংশ, এই বোতামে বদলায় না - তাই সেখানেও দেখানো হয় না।
+  const supportsSignatureToggle = !isMarksheetReport && activeReport.documentType !== "ADMISSION_FORM";
   const [hideSignaturePref, setHideSignaturePref] = useState<boolean>(() =>
     printMode ? searchParams.get("hide_signature") !== "0" : readHideSignaturePref(madrasaSlug),
   );
@@ -552,6 +553,8 @@ const ReportShell = ({
     const design = getBuiltinDesign(id);
     // প্রবেশপত্র সবসময় শিটে (২টি উপর-নিচ) বসে - ডিজাইনের ল্যান্ডস্কেপ মাপে কাগজ ঘোরানো হয় না।
     if (activeReport.printable === "admit-card" || activeReport.printable === "book-label") return;
+    // ভর্তি ফরমের সব ডিজাইন খাড়া-আড়াআড়ি দুই পাতাতেই বসে - ইউজারের বাছা দিক থাকে।
+    if (activeReport.documentType === "ADMISSION_FORM") return;
     if (design) setOrientation(design.width > design.height ? "landscape" : "portrait");
     else if (id === null) setOrientation(activeReport.defaultOrientation || "portrait");
   };

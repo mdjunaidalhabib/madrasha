@@ -15,8 +15,8 @@ type Props = {
 
 /**
  * Drops a "প্রিন্ট ভর্তি ফরম" button next to a student record. The document
- * itself is kept in the DOM at all times but hidden on screen (`hidden
- * print:block`) - on print, index.css's `.print-area` rule makes it the only
+ * itself is kept in the DOM at all times but invisible on screen (zero-size
+ * box) - on print, index.css's `.print-area` rule makes it the only
  * visible content, so window.print() alone is enough to produce a clean page 
  */
 const AdmissionFormPrintButton = ({ row, madrasaName, className, icon, disabled, labelClassName, label }: Props) => {
@@ -37,7 +37,9 @@ const AdmissionFormPrintButton = ({ row, madrasaName, className, icon, disabled,
       {icon}<span className={labelClassName}>{label || t.printAdmissionForm}</span>
     </button>
 
-    <div className="hidden print:block print-area">
+    {/* display:none নয় - অদৃশ্য কিন্তু layout-এ আছে, যাতে ফরম নিজের মাপ নিয়ে লম্বা লেখা ঘরে আঁটাতে পারে।
+        প্রিন্টে index.css-এর .print-area নিয়ম এটাকে দৃশ্যমান ও পাতাজোড়া করে। */}
+    <div className="print-area pointer-events-none invisible fixed left-0 top-0 h-0 w-0 overflow-hidden print:h-auto">
       {/* পুরো A4, মার্জিন ছাড়া - রিপোর্ট পেজ খোলা থাকলে তার আগের @page সাইজ/মার্জিনও এটা ওভাররাইড করে। */}
       <style>{"@media print { @page { size: A4 portrait; margin: 0; } }"}</style>
       <AdmissionFormProfilePrint row={row} madrasaName={madrasaName} />

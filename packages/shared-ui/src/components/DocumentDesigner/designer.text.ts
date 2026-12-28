@@ -16,6 +16,7 @@ export const designerText = defineText({
       FEE_RECEIPT: "ফি রশিদ",
       SALARY_SLIP: "বেতন স্লিপ",
       BOOK_LABEL: "পুরস্কার বই-লেবেল",
+      ADMISSION_FORM: "ভর্তি ফরম",
     } as Record<string, string>,
     // Field-binding labels (binding keys never change)
     fields: {
@@ -143,6 +144,7 @@ export const designerText = defineText({
       FEE_RECEIPT: "Fee Receipt",
       SALARY_SLIP: "Salary Slip",
       BOOK_LABEL: "Prize Book Label",
+      ADMISSION_FORM: "Admission Form",
     },
     fields: {
       student_name: "{{student}} Name",

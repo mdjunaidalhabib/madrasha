@@ -62,6 +62,7 @@ import {
   REPORT_PRINT_MODES,
   DEFAULT_REPORT_PRINT_MODE,
   SETTINGS_SECTION_KEYS,
+  ADMISSION_FORM_DESIGN_LABELS_BN,
   BRAND_LAYOUT_DEFAULTS,
   BRAND_LOGO_POSITIONS,
   BRAND_LAYOUT_LIMITS,
@@ -190,6 +191,14 @@ function mergeBrandLayoutPatch(
       throw new BadRequestError(t({ bn: "স্বাক্ষরের লেখা সর্বোচ্চ ১৫০ অক্ষরের হতে পারবে", en: "signature_text must be at most 150 characters" }));
     }
     next.signature_text = patch.signature_text?.trim() || null;
+  }
+
+  if (patch.admission_form_design !== undefined) {
+    const design = patch.admission_form_design;
+    if (design !== null && (typeof design !== "number" || !(design in ADMISSION_FORM_DESIGN_LABELS_BN))) {
+      throw new BadRequestError(t({ bn: "ভর্তি ফরমের ডিজাইন সঠিক নয়", en: "Invalid admission_form_design" }));
+    }
+    next.admission_form_design = design;
   }
 
   const footerFontSize = parseBoundedNumber(
@@ -359,6 +368,7 @@ const BRAND_LAYOUT_LABELS_BN: Record<keyof BrandLayoutData, { label: string; uni
   header_height: { label: "হেডারের উচ্চতা", unit: "mm" },
   footer_text: { label: "ফুটারের লেখা" },
   signature_text: { label: "স্বাক্ষরের লেখা" },
+  admission_form_design: { label: "ভর্তি ফরমের ডিজাইন" },
   footer_font_size: { label: "ফুটারের ফন্ট সাইজ", unit: "px" },
   footer_color: { label: "ফুটারের রং" },
   footer_height: { label: "ফুটারের উচ্চতা", unit: "mm" },
@@ -390,6 +400,7 @@ const ADMIT_CARD_FIELD_LABELS_BN: Record<string, string> = {
 };
 
 function formatBrandLayoutValue(key: keyof BrandLayoutData, value: unknown): string {
+  if (key === "admission_form_design") return ADMISSION_FORM_DESIGN_LABELS_BN[Number(value ?? -801)] ?? String(value);
   if (value === null || value === undefined || value === "") {
     if (key === "header_height") return "স্বয়ংক্রিয়";
     if (key === "footer_text") return "বন্ধ";

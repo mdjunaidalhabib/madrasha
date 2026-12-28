@@ -16,6 +16,7 @@ export interface BrandLayoutData {
   header_height: number | null; // mm, null = auto (content-driven, old behaviour)
   footer_text: string | null; // default text footer, null/empty = off
   signature_text: string | null;
+  admission_form_design: number | null; // builtin design id, null = default (blue)
   footer_font_size: number; // px
   footer_color: string; // hex
   footer_height: number; // mm

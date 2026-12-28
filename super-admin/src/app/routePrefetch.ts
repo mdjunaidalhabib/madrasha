@@ -36,7 +36,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   "billing/reports": () =>
     import("../features/super-admin/billing/SuperAdminBillingReportsPage"),
   settings: () =>
-    import("../features/super-admin/settings/SuperAdminSettingsPage"),
+    import("../features/super-admin/settings/SuperAdminSettingsLayout"),
 };
 const loaded = new Set<string>();
 export function prefetchSuperAdminRoute(path: string) {

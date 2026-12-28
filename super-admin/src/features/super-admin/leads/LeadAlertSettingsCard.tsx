@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
 import { BellRing, MessageSquare, Mail, Plus, Pencil, Trash2, Send, CheckCircle2, XCircle, X, AlertTriangle } from "lucide-react";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
@@ -23,8 +22,6 @@ const apiMessage = (err: unknown, fallback: string) =>
 /** Super Admin → Settings → লিড সতর্কতা: who gets new-lead alerts, and by SMS / email / both. */
 export default function LeadAlertSettingsCard() {
   const toast = useToastStore((s) => s.show);
-  const location = useLocation();
-  const cardRef = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<AlertSettings | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,9 +34,6 @@ export default function LeadAlertSettingsCard() {
     adminApi.get(API).then((res) => setData(res.data.data)).catch(() => setLoadError(true));
   };
   useEffect(load, []);
-  useEffect(() => {
-    if (location.hash === "#lead-alerts" && data) cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [location.hash, Boolean(data)]);
 
   async function saveSetting(patch: Partial<Pick<AlertSettings, "enabled" | "channel">>) {
     if (!data) return;
@@ -113,7 +107,7 @@ export default function LeadAlertSettingsCard() {
   ].filter(Boolean) as string[] : [];
 
   return (
-    <div id="lead-alerts" ref={cardRef} className="scroll-mt-24 rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
+    <div className="rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">
           <span className="rounded-xl bg-indigo-50 p-2 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400"><BellRing size={20} /></span>

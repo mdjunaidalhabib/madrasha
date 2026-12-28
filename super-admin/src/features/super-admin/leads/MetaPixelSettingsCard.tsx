@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useLocation } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Loader2, Save } from "lucide-react";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import adminApi from "../../../services/adminApi";
@@ -23,8 +22,6 @@ function idError(pixelId: string, enabled: boolean) {
  * marketing site (PageView on every page, Lead after a demo request). */
 export default function MetaPixelSettingsCard() {
   const toast = useToastStore((s) => s.show);
-  const location = useLocation();
-  const cardRef = useRef<HTMLFormElement>(null);
   const [saved, setSaved] = useState<PixelSettings | null>(null);
   const [pixelId, setPixelId] = useState("");
   const [enabled, setEnabled] = useState(false);
@@ -43,9 +40,6 @@ export default function MetaPixelSettingsCard() {
     adminApi.get(API).then((res) => apply(res.data.data)).catch(() => setLoadError(true));
   };
   useEffect(load, []);
-  useEffect(() => {
-    if (location.hash === "#meta-pixel" && saved) cardRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [location.hash, Boolean(saved)]);
 
   const error = idError(pixelId, enabled);
   const dirty = !!saved && (pixelId !== (saved.pixelId ?? "") || enabled !== saved.enabled);
@@ -69,8 +63,8 @@ export default function MetaPixelSettingsCard() {
 
   return (
     <form
-      id="meta-pixel" ref={cardRef} onSubmit={save} noValidate
-      className="scroll-mt-24 rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900"
+      onSubmit={save} noValidate
+      className="rounded-2xl border bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-900"
     >
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-start gap-3">

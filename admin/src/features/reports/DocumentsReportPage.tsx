@@ -142,6 +142,7 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     ...t.r["student-admission-forms"],
     endpoint: "/reports/student/admission-forms",
     printable: "admission-form",
+    documentType: "ADMISSION_FORM",
     requiresDivision: true,
     columns: [
       { header: col.rollNo, key: "roll" },
@@ -161,6 +162,7 @@ const buildReports: ReportBuilder = (t, col, isMadrasa): ReportMenuItem[] => [
     ...t.r["blank-admission-form"],
     endpoint: "/reports/student/admission-form-blank",
     printable: "admission-form-blank",
+    documentType: "ADMISSION_FORM",
     columns: [
       { header: col.rollNo, key: "roll" },
       { header: col.studentName, key: "student_name" },

@@ -6,6 +6,9 @@ import { useBrandingStore } from "../../../store/brandingStore";
 import { admissionFormSheetText } from "./admissionFormSheet.text";
 import "./admission-form.css";
 import { useAllClassGroups } from "@madrasha/shared-ui/src/components/admission/useAllClassGroups";
+import { AdmissionFormFrame, AdmissionFormLetterhead } from "./AdmissionFormLetterhead";
+import { AdmissionFormThemeContext, getAdmissionFormTheme, useAdmissionFormTheme } from "./admissionFormThemes";
+import { ReportWatermark } from "../ReportBranding";
 import SignatureImage, { useSignatureCaption, type SignatureSource } from "../SignatureImage";
 
 type Row = Record<string, any>;
@@ -26,6 +29,8 @@ export type AdmissionFormSheetProps = {
    * "a4" = নিজেই ২১০×২৯৭মিমি (শিক্ষার্থী প্রোফাইলের সরাসরি প্রিন্ট)।
    */
   size?: "fill" | "a4";
+  /** রেডিমেড ডিজাইনের id (admissionFormDesigns.ts); না দিলে সেটিংসে বাছা ডিফল্ট, সেটাও না থাকলে নীল। */
+  designId?: number | null;
 };
 
 /** রিপোর্ট রো ও প্রোফাইল রেকর্ডের ভিন্ন ফিল্ড-নাম এক জায়গায় মিলিয়ে নেওয়া। */
@@ -40,16 +45,25 @@ const normalizeRow = (row: Row): Row => ({
   address_division: row.admin_division ?? row.division,
 });
 
-// Palette sampled from the madrasa's approved paper form.
-const BLUE = "#17709c";
-const BLUE_DARK = "#1b5d86";
-const PAGE_BG = "#d4e8f4";
-const PANEL_BG = "#e6f2fa";
-const LINE = "#3b4a57";
-/** Soft border for the fill-in boxes (form no., fees) - no stark white. */
-const BOX_BORDER = "#9cc3dc";
-
 const MM = 96 / 25.4;
+const MIN_TEXT_FIT = 0.6;
+
+/**
+ * ঘরে না ধরা লেখা (লম্বা নাম, ১৭ সংখ্যার জন্ম নিবন্ধন) "..." দিয়ে না কেটে শুধু সেই লেখাটুকু
+ * ঘরের মাপে ছোট করে। সর্বনিম্ন ৬০%; তাতেও না ধরলে তবেই "..."।
+ */
+const fitFieldTexts = (sheet: HTMLElement) => {
+  const nodes = Array.from(sheet.querySelectorAll<HTMLElement>("[data-fit-text]"));
+  nodes.forEach((node) => { node.style.fontSize = ""; });
+  // আগে সব মাপা, পরে সব লেখা - প্রতি ঘরে আলাদা reflow এড়াতে।
+  const sizes = nodes.map((node) =>
+    node.scrollWidth > node.clientWidth && node.clientWidth > 0
+      ? parseFloat(getComputedStyle(node).fontSize) * Math.max(MIN_TEXT_FIT, (node.clientWidth - 9) / (node.scrollWidth - 8))
+      : 0,
+  );
+  nodes.forEach((node, i) => { if (sizes[i]) node.style.fontSize = `${sizes[i]}px`; });
+};
+
 /**
  * ফরমটা সবসময় একটা নির্দিষ্ট "ডিজাইন-চওড়া"-য় আঁকা হয় - খাড়া পাতায় ২১০মিমি, আড়াআড়ি
  * পাতায় ২৯৭মিমি (আলাদা ২-কলামের লেআউট) - তারপর আসল পাতার মাপে স্কেল করে বসানো হয়।
@@ -79,94 +93,134 @@ const ageOf = (row: Row) => {
   return years >= 0 ? toBanglaDigits(years) : "";
 };
 
-const Check = ({ on, label }: { on?: boolean; label: string }) => (
+const Check = ({ on, label }: { on?: boolean; label: string }) => {
+  const th = useAdmissionFormTheme();
+  return (
   <span className="inline-flex items-center gap-1.5">
     <span
       className="inline-flex h-[17px] w-[17px] items-center justify-center border-[1.5px] text-[13px] font-bold leading-none"
-      style={{ borderColor: LINE }}
+      style={{ borderColor: th.line }}
     >
       {on ? "✓" : ""}
     </span>
     {label}
   </span>
-);
+  );
+};
 
-/** One "label ........ value" slot; the dotted line stretches to fill. */
 /**
  * One "label ........ value" slot; the dotted line stretches to fill.
  * Label = dark blue, value = plain black, so the two never blend. `lang`
  * gives English/Arabic values their own font (Inter / Noto Naskh) instead
- * of the Bangla face's mismatched Latin/Arabic glyphs.
+ * of the Bangla face's mismatched Latin/Arabic glyphs. In the "cell" theme
+ * the slot is a bordered box instead (`inline` keeps the dotted line).
  */
-const Field = ({ label, value, className = "", lang }: { label: ReactNode; value?: ReactNode; className?: string; lang?: "en" | "ar" }) => (
-  <div className={`flex min-w-0 items-end gap-1.5 ${className}`}>
-    <span className="shrink-0 font-semibold" style={{ color: BLUE_DARK }}>{label}</span>
+const Field = ({ label, value, className = "", lang, inline }: { label: ReactNode; value?: ReactNode; className?: string; lang?: "en" | "ar"; inline?: boolean }) => {
+  const th = useAdmissionFormTheme();
+  const cell = th.field === "cell" && !inline;
+  return (
+  <div
+    className={`flex min-w-0 gap-1.5 ${cell ? "admission-cell items-center" : "items-end"} ${className}`}
+    style={cell ? { borderColor: th.boxBorder } : undefined}
+  >
+    <span className="shrink-0 font-semibold" style={{ color: th.dark }}>{label}</span>
     <span
+      data-fit-text
       lang={lang}
       dir={lang === "ar" ? "rtl" : undefined}
-      className={`min-h-[1.2em] flex-1 truncate border-b-[1.5px] border-dotted px-1 font-normal leading-tight ${lang === "en" ? "text-[0.9em]" : ""} ${lang === "ar" ? "text-left text-[1.05em]" : ""}`}
-      style={{ borderColor: LINE }}
+      className={`min-h-[1.2em] flex-1 truncate px-1 ${cell ? "" : "border-b-[1.5px] border-dotted"} font-normal leading-tight ${lang === "en" ? "text-[0.9em]" : ""} ${lang === "ar" ? "text-left text-[1.05em]" : ""}`}
+      style={{ borderColor: th.line }}
     >
       {value}
     </span>
   </div>
-);
+  );
+};
 
-const Pair = ({ children }: { children: ReactNode }) => (
-  <div className="grid gap-x-6" style={{ gridTemplateColumns: "1.35fr 1fr" }}>
-    {children}
-  </div>
-);
+const Cols = ({ template, children }: { template: string; children: ReactNode }) => {
+  const th = useAdmissionFormTheme();
+  return (
+    <div className={`grid ${th.field === "cell" ? "" : "gap-x-6"}`} style={{ gridTemplateColumns: template }}>
+      {children}
+    </div>
+  );
+};
 
-const Cols = ({ template, children }: { template: string; children: ReactNode }) => (
-  <div className="grid gap-x-6" style={{ gridTemplateColumns: template }}>
-    {children}
-  </div>
-);
+const Pair = ({ children }: { children: ReactNode }) => <Cols template="1.35fr 1fr">{children}</Cols>;
 
-/** A titled group of fields - shows at a glance whose information it is. */
 /**
+ * A titled group of fields - shows at a glance whose information it is.
+ *
  * `lines` (শুধু আড়াআড়ি পাতায়) = শিরোনামসহ এই অংশের সারি-সংখ্যা: কলামের বাড়তি জায়গা
  * সেই অনুপাতে প্রতিটি অংশের সারিগুলোর মাঝে সমান ভাগ হয় - কোনো এক ফাঁকে জমে না।
+ * `rows` = খাড়া পাতার সারি-সংখ্যা: ছক ডিজাইনে বাড়তি উচ্চতা সেই অনুপাতে ঘরগুলোয় ভাগ হয়।
  */
-const Section = ({ title, children, lines }: { title: string; children: ReactNode; lines?: number }) => (
-  <div
-    className={`flex flex-col gap-y-[0.8mm] ${lines ? "justify-around" : ""}`}
-    style={lines ? { flex: `${lines} 1 auto` } : undefined}
-  >
-    <div className="flex items-center gap-2">
-      <span className="shrink-0 rounded px-2 text-[16px] font-bold leading-[1.45] text-white" style={{ background: BLUE, ...EXACT }}>
-        {title}
-      </span>
-      <span className="h-px flex-1" style={{ background: BLUE, opacity: 0.45, ...EXACT }} />
+const Section = ({ title, children, lines, rows }: { title: string; children: ReactNode; lines?: number; rows: number }) => {
+  const th = useAdmissionFormTheme();
+  if (th.section === "bar") {
+    return (
+      <div className="admission-cells flex flex-col" style={{ flex: `${lines ?? rows} 1 auto` }}>
+        <div className="admission-cells__title px-2 text-[16px] font-bold leading-[1.45] text-white" style={{ background: th.primary, ...EXACT }}>
+          {title}
+        </div>
+        {children}
+      </div>
+    );
+  }
+  return (
+    <div
+      className={`flex flex-col gap-y-[0.8mm] ${lines ? "justify-around" : ""} ${th.section === "side" ? "border-s-[1.2mm] ps-[3mm]" : ""}`}
+      style={{ ...(lines ? { flex: `${lines} 1 auto` } : {}), ...(th.section === "side" ? { borderColor: th.primary, ...EXACT } : {}) }}
+    >
+      {th.section === "pill" ? (
+        <div className="flex items-center gap-2">
+          <span className="shrink-0 rounded px-2 text-[16px] font-bold leading-[1.45] text-white" style={{ background: th.primary, ...EXACT }}>
+            {title}
+          </span>
+          <span className="h-px flex-1" style={{ background: th.primary, opacity: 0.45, ...EXACT }} />
+        </div>
+      ) : (
+        <div
+          className={`text-[18.5px] font-bold leading-[1.35] ${th.section === "underline" ? "border-b-[1.5px]" : ""}`}
+          style={{ color: th.primary, borderColor: th.accent, WebkitTextStroke: "0.035em currentColor" }}
+        >
+          {title}
+        </div>
+      )}
+      {children}
     </div>
-    {children}
-  </div>
-);
+  );
+};
 
 /** ফিল্ড প্যানেলের একটি কলাম: খাড়া পাতায় পুরো প্যানেলই এক কলাম (তাই এটি স্বচ্ছ), আড়াআড়িতে দুই কলাম। */
 const PanelColumn = ({ wide, children }: { wide: boolean; children: ReactNode }) =>
   wide ? <div className="flex min-w-0 flex-col gap-y-[1.5mm]">{children}</div> : <>{children}</>;
 
-const Dots = ({ className = "" }: { className?: string }) => (
-  <span className={`inline-block h-[1.1em] border-b border-dotted ${className}`} style={{ borderColor: LINE }} />
-);
+const Dots = ({ className = "" }: { className?: string }) => {
+  const th = useAdmissionFormTheme();
+  return <span className={`inline-block h-[1.1em] border-b border-dotted ${className}`} style={{ borderColor: th.line }} />;
+};
 
-const SignLine = ({ label, className = "" }: { label: string; className?: string }) => (
+/** স্বাক্ষরের দাগ নিচের লেখার সমান চওড়া (w-fit)। */
+const SignLine = ({ label, className = "" }: { label: string; className?: string }) => {
+  const th = useAdmissionFormTheme();
+  return (
   <div className={`text-center ${className}`}>
-    <div className="border-t border-dotted pt-0.5" style={{ borderColor: LINE }}>
+    <div className="mx-auto w-fit border-t border-dotted pt-0.5" style={{ borderColor: th.line }}>
       {label}
     </div>
   </div>
-);
+  );
+};
 
-/** অফিসের স্বাক্ষর: আপলোড করা ছবি + সেটিংসের কাস্টম লেখা। */
-const OfficeSignLine = ({ label, className = "", source }: { label: string; className?: string; source: SignatureSource }) => {
+/** অফিসের স্বাক্ষর: আপলোড করা ছবি + সেটিংসের কাস্টম লেখা। ফাঁকা ফরমে ছবি বসে না - হাতে স্বাক্ষরের জন্য শুধু দাগ। */
+const OfficeSignLine = ({ label, className = "", source, blank }: { label: string; className?: string; source: SignatureSource; blank: boolean }) => {
+  const th = useAdmissionFormTheme();
   const caption = useSignatureCaption(source, label);
   return (
     <div className={`text-center ${className}`}>
-      <SignatureImage source={source} height="9mm" />
-      <div className="border-t border-dotted pt-0.5" style={{ borderColor: LINE }}>
+      {!blank && <SignatureImage source={source} height="9mm" />}
+      <div className="mx-auto w-fit border-t border-dotted pt-0.5" style={{ borderColor: th.line }}>
         {caption}
       </div>
     </div>
@@ -174,24 +228,29 @@ const OfficeSignLine = ({ label, className = "", source }: { label: string; clas
 };
 
 /** অফিস অংশের একটি ফি-ঘর; value থাকলে (শিক্ষার্থীর নিজের ফি) ঘরেই টাকা ছাপা হয়। */
-const FeeBox = ({ label, value }: { label: string; value?: number | null }) => (
+const FeeBox = ({ label, value }: { label: string; value?: number | null }) => {
+  const th = useAdmissionFormTheme();
+  return (
   <span className="inline-flex items-center gap-1">
     <span>{label}</span>
     <span
       className="inline-flex h-[18px] min-w-[40px] items-center justify-center rounded-sm border px-1 text-[13px] font-semibold leading-none"
-      style={{ background: PANEL_BG, borderColor: BOX_BORDER, ...EXACT }}
+      style={{ background: th.panelBg, borderColor: th.boxBorder, ...EXACT }}
     >
       {value != null ? `${toBanglaDigits(value)}/-` : ""}
     </span>
   </span>
-);
+  );
+};
 
 type FormFees = { admission: number | null; monthly: { name: string; amount: number }[] };
 
-const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size = "fill" }: AdmissionFormSheetProps) => {
+const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size = "fill", designId }: AdmissionFormSheetProps) => {
   const row = normalizeRow(rawRow);
   const t = usePrintText(admissionFormSheetText);
   const branding = useBrandingStore((s) => s.branding);
+  const th = getAdmissionFormTheme(designId ?? branding?.report_brand_layout?.admission_form_design);
+  const cell = th.field === "cell";
   const fetchBranding = useBrandingStore((s) => s.fetchBranding);
   useEffect(() => {
     fetchBranding();
@@ -295,6 +354,7 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
       if (sheet.offsetHeight * scale <= boxH + 0.5 || scale <= 0.3) break;
       scale = Math.max(0.3, scale * 0.98);
     }
+    fitFieldTexts(sheet);
     setFit((prev) => (prev.wide === nextWide && Math.abs(prev.scale - scale) < 0.0005 ? prev : { wide: nextWide, scale }));
   }, [wide]);
 
@@ -313,58 +373,51 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
   // ডেটা/ব্র্যান্ডিং/নাম লোড হলে লেখার উচ্চতা বদলাতে পারে - আবার মাপা।
   useLayoutEffect(() => {
     refit();
-  }, [refit, branding, names, rawRow, blank, t]);
+  }, [refit, branding, names, fees, rawRow, blank, t, designId]);
 
   return (
-    <div ref={boxRef} className={`admission-sheet admission-sheet--${size}`} style={{ background: PAGE_BG, ...EXACT }}>
+    <AdmissionFormThemeContext.Provider value={th}>
+    <div ref={boxRef} className={`admission-sheet admission-sheet--${size}`} style={{ background: th.pageBg, ...EXACT }}>
     <div
       ref={sheetRef}
-      className="admission-sheet__inner flex flex-col text-[17.5px] leading-snug text-slate-900"
-      style={{ background: PAGE_BG, transform: `scale(${fit.scale})`, ...EXACT }}
+      className={`admission-sheet__inner flex flex-col text-[17.5px] leading-snug text-slate-900 ${th.frame ? "p-[5mm]" : ""}`}
+      style={{ background: th.pageBg, transform: `scale(${fit.scale})`, ...EXACT }}
     >
+      <AdmissionFormFrame />
       {/* ===== Letterhead ===== */}
-      <div className="relative shrink-0 text-white" style={{ background: BLUE, height: wide ? "30mm" : "40mm", ...EXACT }}>
-        <div className="flex h-full items-center gap-4 px-[8mm]">
-          <div
-            className={`flex ${wide ? "h-[22mm] w-[22mm]" : "h-[26mm] w-[26mm]"} shrink-0 items-center justify-center overflow-hidden rounded-full bg-white`}
-            style={EXACT}
-          >
-            {branding?.report_logo && <img src={branding.report_logo} alt="" className="h-full w-full object-contain p-1" />}
-          </div>
-          <div className="min-w-0 flex-1 text-center">
-            <div className="text-[27px] font-bold leading-tight">{madrasaName || branding?.name}</div>
-            {branding?.address && <div className="mt-1 text-[13.5px] leading-tight">{branding.address}</div>}
-            {phones && <div className="text-[13px] leading-tight">{toBanglaDigits(phones)}</div>}
-          </div>
-          {/* Photo slot: a soft frame on the letterhead, not a stark white block. */}
-          <div
-            className={`flex ${wide ? "h-[26mm] w-[22mm]" : "h-[30mm] w-[26mm]"} shrink-0 items-center justify-center overflow-hidden rounded-md border-[1.5px] border-dashed text-[13px]`}
-            style={{ background: "rgba(255,255,255,0.14)", borderColor: "rgba(255,255,255,0.75)", ...EXACT }}
-          >
-            {photo ? <img src={photo} alt="" className="h-full w-full object-cover" /> : <span style={{ opacity: 0.85 }}>{t.photo}</span>}
-          </div>
-        </div>
-      </div>
+      <AdmissionFormLetterhead
+        wide={wide}
+        name={madrasaName || branding?.name}
+        address={branding?.address}
+        phones={phones ? toBanglaDigits(phones) : ""}
+        logo={branding?.report_logo}
+        photo={photo}
+        photoLabel={t.photo}
+      />
 
       {/* ===== Body ===== */}
-      <div className="flex flex-1 flex-col px-[8mm] pb-[5mm]">
+      <div className="relative flex flex-1 flex-col px-[8mm] pb-[5mm]">
         {/* Form no. | title ribbon | admission no. - one row */}
         <div className="flex shrink-0 items-center justify-between gap-3 pt-[2.5mm]">
-          <div className="flex h-[8mm] w-[50mm] items-center rounded-md border px-2" style={{ background: PANEL_BG, borderColor: BOX_BORDER, borderLeft: `4px solid ${BLUE}`, ...EXACT }}>
-            <span className="font-semibold" style={{ color: BLUE_DARK }}>{t.formNo}</span>
+          <div className="flex h-[8mm] w-[50mm] items-center rounded-md border px-2" style={{ background: th.panelBg, borderColor: th.boxBorder, borderLeft: `4px solid ${th.primary}`, ...EXACT }}>
+            <span className="font-semibold" style={{ color: th.dark }}>{t.formNo}</span>
           </div>
           <div
-            className="px-12 py-1 text-center text-[19px] font-bold text-white"
-            style={{
-              background: BLUE_DARK,
-              clipPath: "polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%)",
-              ...EXACT,
-            }}
+            className={`px-12 py-1 text-center text-[19px] font-bold ${th.title === "outline" ? "rounded border-2" : "text-white"} ${th.title === "pill" ? "rounded-full" : ""}`}
+            style={
+              th.title === "outline"
+                ? { color: th.dark, borderColor: th.dark }
+                : {
+                    background: th.dark,
+                    clipPath: th.title === "ribbon" ? "polygon(0 0, 100% 0, 94% 50%, 100% 100%, 0 100%, 6% 50%)" : undefined,
+                    ...EXACT,
+                  }
+            }
           >
             {t.ribbon}
           </div>
-          <div className="flex h-[8mm] w-[50mm] items-center rounded-md border px-2" style={{ background: PANEL_BG, borderColor: BOX_BORDER, borderLeft: `4px solid ${BLUE}`, ...EXACT }}>
-            <span className="font-semibold" style={{ color: BLUE_DARK }}>{t.admissionNo}</span>
+          <div className="flex h-[8mm] w-[50mm] items-center rounded-md border px-2" style={{ background: th.panelBg, borderColor: th.boxBorder, borderLeft: `4px solid ${th.primary}`, ...EXACT }}>
+            <span className="font-semibold" style={{ color: th.dark }}>{t.admissionNo}</span>
             {!blank && row.registration_no && <span className="ms-1 font-medium">{toBanglaDigits(row.registration_no)}</span>}
           </div>
         </div>
@@ -372,28 +425,55 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
         {/* ভর্তির মূল তথ্য - শিরোনামের ঠিক নিচে এক ফিতায়: শিক্ষাবর্ষ | ভর্তির ধরন | ভর্তির তারিখ */}
         <div
           className="mt-[2.5mm] grid h-[8.5mm] shrink-0 items-center overflow-hidden rounded-md border"
-          style={{ gridTemplateColumns: "1fr 1.35fr 1.15fr", background: PANEL_BG, borderColor: BOX_BORDER, borderLeft: `4px solid ${BLUE}`, ...EXACT }}
+          style={{ gridTemplateColumns: "1fr 1.35fr 1.15fr", background: th.panelBg, borderColor: th.boxBorder, borderLeft: `4px solid ${th.primary}`, ...EXACT }}
         >
           <div className="flex h-full items-center px-3">
-            <Field label={t.session} value={num("academic_year")} className="flex-1" />
+            <Field label={t.session} value={num("academic_year")} className="flex-1" inline />
           </div>
-          <div className="flex h-full items-center gap-3 border-s px-3" style={{ borderColor: BOX_BORDER }}>
-            <span className="shrink-0 font-semibold" style={{ color: BLUE_DARK }}>{t.admissionType}</span>
+          <div className="flex h-full items-center gap-3 border-s px-3" style={{ borderColor: th.boxBorder }}>
+            <span className="shrink-0 font-semibold" style={{ color: th.dark }}>{t.admissionType}</span>
             <Check on={!blank && row.admission_type === "NEW"} label={t.newStudent} />
             <Check on={!blank && row.admission_type === "RE_ADMISSION"} label={t.oldStudent} />
           </div>
-          <div className="flex h-full items-center border-s px-3" style={{ borderColor: BOX_BORDER }}>
-            <Field label={t.admissionDate} value={dateText(blank ? "" : row.admission_date)} className="flex-1" />
+          <div className="flex h-full items-center border-s px-3" style={{ borderColor: th.boxBorder }}>
+            <Field label={t.admissionDate} value={dateText(blank ? "" : row.admission_date)} className="flex-1" inline />
           </div>
         </div>
 
         {/* ===== Fields panel - the student record, grouped by whose info it is ===== */}
         <div
-          className={`mt-[2.5mm] flex-1 rounded-2xl px-[4mm] py-[2mm] ${wide ? "grid grid-cols-2 gap-x-[8mm]" : "flex flex-col justify-between"}`}
-          style={{ background: PANEL_BG, ...EXACT }}
+          className={`relative isolate mt-[2.5mm] flex-1 ${th.panelBg === th.pageBg ? "" : "rounded-2xl px-[4mm] py-[2mm]"} ${wide ? "grid grid-cols-2 gap-x-[8mm]" : `flex flex-col justify-between ${cell ? "gap-y-[1mm]" : ""}`}`}
+          style={{ background: th.panelBg, ...EXACT }}
         >
+          {/* ওয়াটারমার্ক (লোগো + সেটিংসের স্বচ্ছতা): প্যানেলের জমিনের উপরে, লেখার পিছনে। multiply = লোগোর সাদা জমিন দাগ ফেলে না */}
+          <div className="pointer-events-none absolute inset-0 -z-10 mix-blend-multiply">
+            <ReportWatermark />
+          </div>
           <PanelColumn wide={wide}>
-          <Section title={t.secStudent} lines={wide ? 5 : undefined}>
+          <Section rows={4} title={t.secStudent} lines={wide ? 7 : undefined}>
+            {wide ? (
+              // আড়াআড়ি পাতায় কলাম সরু - প্রতি সারিতে কম ঘর, যাতে পুরো লেখা ধরে
+              <>
+                <Field label={t.studentName} value={d("student_name")} />
+                {isMadrasa ? (
+                  <Cols template="1.05fr 1fr">
+                    <Field label={t.nameAr} value={d("arabic_name")} lang="ar" />
+                    <Field label={t.dob} value={dateText(blank ? "" : row.date_of_birth)} />
+                  </Cols>
+                ) : (
+                  <Field label={t.dob} value={dateText(blank ? "" : row.date_of_birth)} />
+                )}
+                <Cols template="1.45fr 0.6fr">
+                  <Field label={t.nameEn} value={d("name_en")} lang="en" />
+                  <Field label={t.bloodGroup} value={d("blood_group")} lang="en" />
+                </Cols>
+                <Cols template="1.45fr 0.6fr">
+                  <Field label={t.birthReg} value={num("nid")} />
+                  <Field label={t.age} value={blank ? "" : ageOf(row)} />
+                </Cols>
+              </>
+            ) : (
+              <>
             {isMadrasa ? (
               <Cols template="1.3fr 1fr">
                 <Field label={t.studentName} value={d("student_name")} />
@@ -411,46 +491,84 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
               <Field label={t.dob} value={dateText(blank ? "" : row.date_of_birth)} />
               <Field label={t.age} value={blank ? "" : ageOf(row)} />
             </Cols>
+              </>
+            )}
             {/* লিঙ্গ · এতিম · আবাসিক/অনাবাসিক - one compact row of ticks */}
-            <div className={`flex flex-wrap items-center ${wide ? "gap-x-4" : "gap-x-6"} gap-y-1`}>
+            <div
+              className={`flex flex-wrap items-center ${wide ? "gap-x-4" : "gap-x-6"} gap-y-1 ${cell ? "admission-cell" : ""}`}
+              style={cell ? { borderColor: th.boxBorder } : undefined}
+            >
               <span className="inline-flex items-center gap-3">
-                <span className="font-semibold" style={{ color: BLUE_DARK }}>{t.gender}</span>
+                <span className="font-semibold" style={{ color: th.dark }}>{t.gender}</span>
                 <Check on={!blank && Number(row.gender) === 1} label={t.male} />
                 <Check on={!blank && Number(row.gender) === 2} label={t.female} />
               </span>
               <span className="inline-flex items-center gap-3">
-                <span className="font-semibold" style={{ color: BLUE_DARK }}>{t.orphan}</span>
+                <span className="font-semibold" style={{ color: th.dark }}>{t.orphan}</span>
                 <Check on={!blank && Number(row.is_orphan) === 1} label={t.yes} />
                 <Check on={!blank && Number(row.is_orphan) !== 1} label={t.no} />
               </span>
               <span className="inline-flex items-center gap-3">
-                <span className="font-semibold" style={{ color: BLUE_DARK }}>{t.residency}</span>
+                <span className="font-semibold" style={{ color: th.dark }}>{t.residency}</span>
                 <Check on={!blank && Number(row.residency_type) === 1} label={t.residential} />
                 <Check on={!blank && Number(row.residency_type) === 2} label={t.nonResidential} />
               </span>
             </div>
           </Section>
 
-          <Section title={t.secParents} lines={wide ? 4 : undefined}>
-            <Cols template="1.5fr 1fr 1fr">
+          <Section rows={3} title={t.secParents} lines={wide ? 5 : undefined}>
+            {wide ? (
+              <>
+                <Cols template="1fr 1fr">
+                  <Field label={t.fatherName} value={d("father_name")} />
+                  <Field label={t.nid} value={num("father_nid")} />
+                </Cols>
+                <Cols template="1fr 1fr">
+                  <Field label={t.motherName} value={d("mother_name")} />
+                  <Field label={t.nid} value={num("mother_nid")} />
+                </Cols>
+                <Cols template="1fr 1fr">
+                  <Field label={t.fatherOccupation} value={d("father_occupation")} />
+                  <Field label={t.motherOccupation} value={d("mother_occupation")} />
+                </Cols>
+              </>
+            ) : (
+              <>
+            <Cols template="1.3fr 1.3fr 1fr">
               <Field label={t.fatherName} value={d("father_name")} />
               <Field label={t.nid} value={num("father_nid")} />
               <Field label={t.occupation} value={d("father_occupation")} />
             </Cols>
-            <Cols template="1.5fr 1fr 1fr">
+            <Cols template="1.3fr 1.3fr 1fr">
               <Field label={t.motherName} value={d("mother_name")} />
               <Field label={t.nid} value={num("mother_nid")} />
               <Field label={t.occupation} value={d("mother_occupation")} />
             </Cols>
-            <Pair>
+              </>
+            )}
+            <Cols template={wide ? "1.12fr 1fr" : "1.35fr 1fr"}>
               <Field label={t.guardianMobile} value={num("guardian_phone")} />
               <Field label={t.altMobile} value={num("guardian_phone_2")} />
-            </Pair>
+            </Cols>
           </Section>
           </PanelColumn>
 
           <PanelColumn wide={wide}>
-          <Section title={t.secAltGuardian} lines={wide ? 3 : undefined}>
+          <Section rows={2} title={t.secAltGuardian} lines={wide ? 4 : undefined}>
+            {wide ? (
+              <>
+                <Cols template="1.4fr 0.8fr">
+                  <Field label={t.name} value={d("alt_guardian_name")} />
+                  <Field label={t.relation} value={d("alt_guardian_relation")} />
+                </Cols>
+                <Cols template="1.25fr 1fr">
+                  <Field label={t.nid} value={num("alt_guardian_nid")} />
+                  <Field label={t.mobile} value={num("alt_guardian_phone")} />
+                </Cols>
+                <Field label={t.address} value={d("alt_guardian_address")} />
+              </>
+            ) : (
+              <>
             {/* সম্পর্ক ছোট করে NID-কে বেশি জায়গা (হাতে লেখার মতো); মোবাইল সবার শেষে */}
             <Cols template="1.4fr 0.75fr 1.25fr">
               <Field label={t.name} value={d("alt_guardian_name")} />
@@ -461,39 +579,31 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
               <Field label={t.address} value={d("alt_guardian_address")} />
               <Field label={t.mobile} value={num("alt_guardian_phone")} />
             </Cols>
-          </Section>
-
-          <Section title={t.secAddress} lines={wide ? 3 : undefined}>
-            {wide ? (
-              <>
-                <Pair>
-                  <Field label={t.village} value={d("village")} />
-                  <Field label={t.thana} value={d("thana")} />
-                </Pair>
-                <Pair>
-                  <Field label={t.district} value={d("district")} />
-                  <Field label={t.addrDivision} value={d("address_division")} />
-                </Pair>
               </>
-            ) : (
-              <Cols template="1fr 1fr 1fr 1fr">
-                <Field label={t.village} value={d("village")} />
-                <Field label={t.thana} value={d("thana")} />
-                <Field label={t.district} value={d("district")} />
-                <Field label={t.addrDivision} value={d("address_division")} />
-              </Cols>
             )}
           </Section>
 
+          <Section rows={2} title={t.secAddress} lines={wide ? 3 : undefined}>
+            {/* দুই সারি: "থানা/উপজেলা" লেবেল লম্বা - এক সারিতে চারটি দিলে নাম লেখার জায়গা থাকে না */}
+            <Cols template="1fr 1fr">
+              <Field label={t.village} value={d("village")} />
+              <Field label={t.thana} value={d("thana")} />
+            </Cols>
+            <Cols template="1fr 1fr">
+              <Field label={t.district} value={d("district")} />
+              <Field label={t.addrDivision} value={d("address_division")} />
+            </Cols>
+          </Section>
+
           {/* তা'লীমী মুরুব্বী (মাদ্রাসা) / রেফারেন্স (অন্যান্য) */}
-          <Section title={isMadrasa ? t.secTalimiMurubbi : t.secReference} lines={wide ? 2 : undefined}>
+          <Section rows={1} title={isMadrasa ? t.secTalimiMurubbi : t.secReference} lines={wide ? 2 : undefined}>
             <Pair>
               <Field label={t.name} value={d("reference_name")} />
               <Field label={t.mobile} value={num("reference_phone")} />
             </Pair>
           </Section>
 
-          <Section title={t.secAdmission} lines={wide ? 3 : undefined}>
+          <Section rows={2} title={t.secAdmission} lines={wide ? 3 : undefined}>
             {wide ? (
               <>
                 <Cols template="1.3fr 1fr">
@@ -542,11 +652,14 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
         {/* ===== Office section - two lines + signatures ===== */}
         <div className="mt-[2.5mm] shrink-0 text-[15px] leading-[1.45]">
           <div className="flex items-center gap-2">
-            <div className="h-px flex-1" style={{ background: BLUE, ...EXACT }} />
-            <span className="rounded-md px-4 py-0.5 text-[16px] font-bold text-white" style={{ background: BLUE, ...EXACT }}>
+            <div className="h-px flex-1" style={{ background: th.primary, ...EXACT }} />
+            <span
+              className={`rounded-md px-4 py-0.5 text-[16px] font-bold ${th.title === "outline" ? "border-[1.5px]" : "text-white"}`}
+              style={th.title === "outline" ? { color: th.dark, borderColor: th.dark } : { background: th.primary, ...EXACT }}
+            >
               {t.officeRibbon}
             </span>
-            <div className="h-px flex-1" style={{ background: BLUE, ...EXACT }} />
+            <div className="h-px flex-1" style={{ background: th.primary, ...EXACT }} />
           </div>
           {/* আড়াআড়ি পাতায়: বাঁয়ে অফিসের দুই লাইন, ডানে দুই স্বাক্ষর - একই সারিতে */}
           <div className={wide ? "flex items-end gap-[8mm]" : ""}>
@@ -574,20 +687,23 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
             <FeeBox label={t.others} />
           </div>
           </div>
-          <div className={wide ? "flex shrink-0 gap-[6mm]" : "mt-[6mm] flex justify-between gap-6"}>
-            <OfficeSignLine source="education_secretary" label={t.educationSecretarySign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
-            <OfficeSignLine source="head" label={t.headSign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
+          {/* items-baseline: একজনের ছবি না থাকলে বা মাপ আলাদা হলেও দুই স্বাক্ষরের দাগ এক রেখায় থাকে */}
+          <div className={`flex items-baseline ${wide ? "shrink-0 gap-[6mm]" : "mt-[6mm] justify-between gap-6"}`}>
+            <OfficeSignLine blank={blank} source="education_secretary" label={t.educationSecretarySign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
+            <OfficeSignLine blank={blank} source="head" label={t.headSign} className={wide ? "w-[42mm]" : "w-[45mm]"} />
           </div>
           </div>
         </div>
       </div>
     </div>
     </div>
+    </AdmissionFormThemeContext.Provider>
   );
 };
 
 /**
- * "ভর্তি ফরম" - the madrasa's printed admission form (blue letterhead design).
+ * "ভর্তি ফরম" - the madrasa's printed admission form. Colours/letterhead/field
+ * style come from the chosen design (admissionFormThemes.ts, default = blue).
  *
  * THE single source of the form's look: the "ডকুমেন্ট সমূহ" report
  * (AdmissionFormList, filled + blank) and the student-profile print button

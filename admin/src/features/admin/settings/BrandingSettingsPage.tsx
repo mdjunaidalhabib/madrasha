@@ -43,6 +43,7 @@ import { getText, useText } from "@madrasha/shared-ui/src/i18n";
 import { brandingText } from "./branding.text";
 import WebsiteContactSettings from "./WebsiteContactSettings";
 import ReportDesignPreview from "./ReportDesignPreview";
+import AdmissionFormDesignPicker from "./AdmissionFormDesignPicker";
 import ReportSignatureSettings from "./ReportSignatureSettings";
 import NumberStepper from "../../../components/settings/NumberStepper";
 
@@ -261,7 +262,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
   const isLayoutDefault = useMemo(
     () =>
       (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
-        .filter((k) => k !== "signature_text")
+        .filter((k) => k !== "signature_text" && k !== "admission_form_design")
         .every((k) => normLayoutValue(brandLayout[k]) === normLayoutValue(BRAND_LAYOUT_DEFAULTS[k])),
     [brandLayout],
   );
@@ -404,11 +405,13 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
 
   // Resets every knob in "ডিফল্ট হেডার-ফুটার ডিজাইন" back to the defaults -
   // in the draft only, so no confirm needed: "বাতিল" undoes it.
-  // signature_text lives in its own section, so this reset never touches it.
+  // signature_text and the admission form design live in their own sections,
+  // so this reset never touches them.
   const resetBrandLayoutToDefault = () => {
     if (isLayoutDefault) return;
     const defaults: BrandLayoutPatch = { ...BRAND_LAYOUT_DEFAULTS };
     delete defaults.signature_text;
+    delete defaults.admission_form_design;
     patchLayoutDraft(defaults);
   };
 
@@ -833,6 +836,11 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
           </div>
         </div>
       </SectionCard>
+
+      <AdmissionFormDesignPicker
+        value={brandLayout.admission_form_design}
+        onChange={(id) => setLayoutDraft("admission_form_design", id)}
+      />
 
       <ReportSignatureSettings
         headCaption={brandLayout.signature_text}

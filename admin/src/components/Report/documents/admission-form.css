@@ -36,6 +36,28 @@ section[data-report^="admission-form"] > .report-content-body > div {
   height: 296.5mm;
 }
 
+/* "ছক" ডিজাইন: প্রতিটি তথ্য আলাদা ঘরে; পাশাপাশি ঘরের বর্ডার একটার উপর আরেকটা বসে এক রেখা হয়। */
+.admission-cell {
+  min-height: 6.4mm;
+  margin: -1px 0 0 -1px;
+  padding: 0 1.8mm;
+  border: 1px solid;
+}
+
+.admission-cells {
+  padding-inline-start: 1px;
+}
+
+.admission-cells > * {
+  flex: 1 1 auto;
+}
+
+.admission-cells > .admission-cells__title {
+  flex: none;
+  margin-inline-start: -1px;
+  position: relative;
+}
+
 @media print {
   .admission-sheet,
   .admission-sheet__inner {

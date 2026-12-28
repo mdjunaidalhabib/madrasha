@@ -17,7 +17,8 @@ export type BackendDocumentType =
   | "MARKSHEET"
   | "FEE_RECEIPT"
   | "SALARY_SLIP"
-  | "BOOK_LABEL";
+  | "BOOK_LABEL"
+  | "ADMISSION_FORM";
 
 export const DOCUMENT_TYPE_TO_KIND: Record<BackendDocumentType, DocumentKind> = {
   ID_CARD: "id-card",
@@ -29,6 +30,7 @@ export const DOCUMENT_TYPE_TO_KIND: Record<BackendDocumentType, DocumentKind> = 
   FEE_RECEIPT: "fee-receipt",
   SALARY_SLIP: "salary-slip",
   BOOK_LABEL: "book-label",
+  ADMISSION_FORM: "admission-form",
 };
 
 /** @deprecated Bangla-only - use getDocumentTypeLabel(type) (current UI
@@ -43,6 +45,7 @@ export const DOCUMENT_TYPE_LABELS_BN: Record<BackendDocumentType, string> = {
   FEE_RECEIPT: "ফি রশিদ",
   SALARY_SLIP: "বেতন স্লিপ",
   BOOK_LABEL: "পুরস্কার বই-লেবেল",
+  ADMISSION_FORM: "ভর্তি ফরম",
 };
 
 /** Document type label in the current UI language. */
@@ -61,6 +64,7 @@ export const FULLY_WIRED_DOCUMENT_TYPES: BackendDocumentType[] = [
   "TESTIMONIAL",
   "MARKSHEET",
   "BOOK_LABEL",
+  "ADMISSION_FORM",
 ];
 
 const ALL_BACKEND_TYPES: BackendDocumentType[] = [
@@ -73,6 +77,7 @@ const ALL_BACKEND_TYPES: BackendDocumentType[] = [
   "FEE_RECEIPT",
   "SALARY_SLIP",
   "BOOK_LABEL",
+  "ADMISSION_FORM",
 ];
 
 /** URL-friendly slug for a BackendDocumentType, e.g. "ID_CARD" -> "id-card".

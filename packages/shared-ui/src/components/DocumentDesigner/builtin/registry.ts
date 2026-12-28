@@ -2,6 +2,7 @@ import type { DocumentLayer } from "../types";
 import type { BackendDocumentType } from "../documentTypeMap";
 import { DEFAULT_ID_CARD_BACK_ID, ID_CARD_BACK_DESIGNS, ID_CARD_DESIGNS } from "./idCardDesigns";
 import { ADMIT_CARD_DESIGNS } from "./admitCardDesigns";
+import { ADMISSION_FORM_DESIGNS } from "./admissionFormDesigns";
 import { BOOK_LABEL_DESIGNS } from "./bookLabelDesigns";
 import { MARKSHEET_DESIGNS, PLAIN_MARKSHEET_ID, TRANSCRIPT_MARKSHEET_ID } from "./marksheetDesigns";
 import { CERTIFICATE_DESIGNS, TESTIMONIAL_DESIGNS, TRANSFER_LETTER_DESIGNS } from "./letterDesigns";
@@ -21,6 +22,7 @@ const ALL_DESIGNS: BuiltinDesign[] = [
   ...TRANSFER_LETTER_DESIGNS,
   ...BOOK_LABEL_DESIGNS,
   ...MARKSHEET_DESIGNS,
+  ...ADMISSION_FORM_DESIGNS,
 ];
 
 const BY_ID = new Map(ALL_DESIGNS.map((design) => [design.id, design]));

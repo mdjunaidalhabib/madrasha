@@ -36,9 +36,17 @@ const SuperAdminPlansPage = lazy(
 const SuperAdminWebsiteControlPage = lazy(
   () => import("../features/super-admin/website-control/SuperAdminWebsiteControlPage"),
 );
-const SuperAdminSettingsPage = lazy(
-  () => import("../features/super-admin/settings/SuperAdminSettingsPage"),
+const SuperAdminSettingsLayout = lazy(
+  () => import("../features/super-admin/settings/SuperAdminSettingsLayout"),
 );
+const AdminLogoSettingsCard = lazy(() => import("../features/super-admin/settings/AdminLogoSettingsCard"));
+const StorageSettingsCard = lazy(() => import("../features/super-admin/settings/StorageSettingsCard"));
+const SmsSettingsCard = lazy(() => import("../features/super-admin/settings/SmsSettingsCard"));
+const EmailSettingsCard = lazy(() => import("../features/super-admin/settings/EmailSettingsCard"));
+const LeadAlertSettingsCard = lazy(() => import("../features/super-admin/leads/LeadAlertSettingsCard"));
+const LeadConfirmEmailCard = lazy(() => import("../features/super-admin/leads/LeadConfirmEmailCard"));
+const MetaPixelSettingsCard = lazy(() => import("../features/super-admin/leads/MetaPixelSettingsCard"));
+const SuperAdminAccountsCard = lazy(() => import("../features/super-admin/settings/SuperAdminAccountsCard"));
 const SuperAdminCatalogPage = lazy(
   () => import("../features/super-admin/catalog/SuperAdminCatalogPage"),
 );
@@ -109,7 +117,23 @@ export const router = createBrowserRouter([
       { path: "billing/requests", element: withSuspense(<SuperAdminBillingRequestsPage />) },
       { path: "billing/pricing", element: withSuspense(<SuperAdminBillingPricingPage />) },
       { path: "billing/reports", element: withSuspense(<SuperAdminBillingReportsPage />) },
-      { path: "settings", element: withSuspense(<SuperAdminSettingsPage />) },
+      {
+        // One page per setting; SuperAdminSettingsLayout renders the inner menu.
+        path: "settings",
+        element: withSuspense(<SuperAdminSettingsLayout />),
+        children: [
+          { index: true, element: <Navigate to="logo" replace /> },
+          { path: "logo", element: withSuspense(<AdminLogoSettingsCard />) },
+          { path: "storage", element: withSuspense(<StorageSettingsCard />) },
+          { path: "sms", element: withSuspense(<SmsSettingsCard />) },
+          { path: "email", element: withSuspense(<EmailSettingsCard />) },
+          { path: "lead-alerts", element: withSuspense(<LeadAlertSettingsCard />) },
+          { path: "lead-email", element: withSuspense(<LeadConfirmEmailCard />) },
+          { path: "meta-pixel", element: withSuspense(<MetaPixelSettingsCard />) },
+          { path: "accounts", element: withSuspense(<SuperAdminAccountsCard />) },
+          { path: "*", element: <Navigate to="/settings" replace /> },
+        ],
+      },
       { path: "*", element: withSuspense(<NotFoundPage />) },
     ],
   },

@@ -140,8 +140,8 @@ const ReportBody = ({
   if (report.printable === "admit-card") {
     return <AdmitCardGrid rows={rows} templateId={templateId} cardsPerSheet={cardsPerSheet} />;
   }
-  if (report.printable === "admission-form") return <AdmissionFormList rows={rows} />;
-  if (report.printable === "admission-form-blank") return <AdmissionFormList rows={rows} blank />;
+  if (report.printable === "admission-form") return <AdmissionFormList rows={rows} designId={templateId} />;
+  if (report.printable === "admission-form-blank") return <AdmissionFormList rows={rows} blank designId={templateId} />;
   if (report.printable === "admit-card-with-rules") return <AdmitCardRulesPage rows={rows} />;
   if (report.printable === "notice-board") return <NoticeBoardReportView rows={rows} />;
   if (report.printable === "book-label") {

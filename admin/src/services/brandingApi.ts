@@ -19,6 +19,8 @@ export type BrandLayout = {
   header_height: number | null;
   footer_text: string | null;
   signature_text: string | null;
+  /** ভর্তি ফরমের ডিফল্ট ডিজাইন (admissionFormDesigns.ts-এর id); null = নীল। */
+  admission_form_design: number | null;
   footer_font_size: number;
   footer_color: string;
   footer_height: number;
@@ -41,6 +43,7 @@ export const BRAND_LAYOUT_DEFAULTS: BrandLayout = {
   header_height: null,
   footer_text: null,
   signature_text: null,
+  admission_form_design: null,
   footer_font_size: 10,
   footer_color: "#334155",
   footer_height: 12,

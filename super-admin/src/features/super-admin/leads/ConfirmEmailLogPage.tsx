@@ -126,7 +126,7 @@ export default function ConfirmEmailLogPage() {
         actions={
           <>
             <Link
-              to="/settings"
+              to="/settings/lead-email"
               className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-sm font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
               <Settings size={16} /> {say("ইমেইল সেটিংস", "Email settings")}
