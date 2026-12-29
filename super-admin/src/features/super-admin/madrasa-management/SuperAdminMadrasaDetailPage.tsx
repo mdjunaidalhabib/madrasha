@@ -15,6 +15,7 @@ import {
   GraduationCap,
   KeyRound,
   Pencil,
+  Send,
   ShieldCheck,
   Trash2,
   UserCog,
@@ -66,6 +67,7 @@ import { billingText } from "../billing/billing.text";
 import { FrozenBadge } from "../billing/billingHelpers";
 import { getMadrasaBillingSubscriptions, type MessageWallet } from "../../../services/superAdminBillingApi";
 import EditMadrasaModal, { type EditSection } from "./EditMadrasaModal";
+import InstitutionQuickNav from "./InstitutionQuickNav";
 import StudentLimitPanel from "./StudentLimitPanel";
 import { madrasasText } from "./madrasas.text";
 import { madrasasProgressText } from "./madrasas.progress.text";
@@ -87,10 +89,20 @@ const sectionLinkCls =
 
 const card = "rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900 sm:p-5";
 
-/** One institution: people counts, info, website/domains and every action. */
+/** Quick search + previous/next stay in place while the institution below changes. */
 export default function SuperAdminMadrasaDetailPage() {
-  const { id: idParam } = useParams();
-  const id = Number(idParam);
+  const id = Number(useParams().id);
+  return (
+    <div className="space-y-4">
+      <InstitutionQuickNav currentId={id} />
+      {/* Remounted per institution: no open dialog or old data can carry over. */}
+      <InstitutionDetail key={id} id={id} />
+    </div>
+  );
+}
+
+/** One institution: people counts, info, website/domains and every action. */
+function InstitutionDetail({ id }: { id: number }) {
   const navigate = useNavigate();
   const t = useText(madrasasText);
   const ts = useText(superAdminText);
@@ -380,6 +392,7 @@ export default function SuperAdminMadrasaDetailPage() {
             <ToolButton tone="primary" icon={Pencil} label={c.edit} onClick={() => setEditing("all")} disabled={busy} />
             <ToolButton icon={ShieldCheck} label={ts.staffPermissions} onClick={() => navigate(`/madrasas/${m.id}/staff`)} disabled={busy} />
             <ToolButton icon={Globe2} label={t.openDomainSettings} onClick={() => navigate(`/madrasas/${m.id}/domain`)} disabled={busy} />
+            {!websiteOnly && <ToolButton icon={Send} label={t.openSms} onClick={() => navigate(`/madrasas/${m.id}/sms`)} disabled={busy} />}
             <ToolButton icon={Wallet} label={tb.adjustBalance} onClick={() => setAdjusting(true)} disabled={busy} />
           </div>
           <div className="grid grid-cols-3 gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800 sm:flex sm:flex-wrap lg:border-0 lg:pt-0">

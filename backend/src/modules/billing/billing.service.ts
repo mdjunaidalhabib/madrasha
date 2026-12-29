@@ -567,6 +567,27 @@ export class BillingService {
     return this.repository.upsertPricingOverride(madrasaId, channel, num(sellingPrice));
   }
 
+  /** The price everyone pays and this institution's own one, if it has any. */
+  async getMadrasaPricing(madrasaId: number, channel: BillingChannel) {
+    const [custom, standard] = await Promise.all([
+      this.repository.findPricingOverride(madrasaId, channel),
+      this.repository.findGlobalPricing(channel),
+    ]);
+    return {
+      standard: Number(standard?.sellingPrice ?? DEFAULT_SELLING_PRICE),
+      custom: custom ? custom.sellingPrice.toNumber() : null,
+    };
+  }
+
+  countPendingRequests(madrasaId: number, channel: BillingChannel) {
+    return this.repository.countPendingRequests(madrasaId, channel);
+  }
+
+  /** Money that went into a balance, newest first (no per-message rows). */
+  listTopUps(madrasaId: number, channel: BillingChannel, limit = 100) {
+    return this.repository.findTopUps(madrasaId, channel, limit);
+  }
+
   deletePricingOverrideAdmin(madrasaId: number, channel: BillingChannel) {
     return this.repository.deletePricingOverride(madrasaId, channel);
   }

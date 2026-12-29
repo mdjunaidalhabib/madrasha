@@ -7,7 +7,6 @@ import DataExportPrintActions, {
   ServerPdfExportConfig,
 } from "../common/DataExportPrintActions";
 import FilterSelect from "../common/FilterSelect";
-import { getReportDefaultMargins } from "./pagination/pageGeometry";
 import {
   ClassItem,
   Division,
@@ -70,6 +69,9 @@ type ReportFilterBarProps = {
   onOrientationChange: (value: Orientation) => void;
   margins: PageMargins;
   onMarginsChange: (value: PageMargins) => void;
+  /** "ডিফল্ট সেট" চাপলে যে মার্জিন বসে। */
+  defaultMargins: PageMargins;
+  marginBottomLabel?: string;
   selectedTemplateId: number | null;
   onTemplateChange: (value: number | null) => void;
   cardsPerPage: CardsPerPage;
@@ -145,6 +147,8 @@ const ReportFilterBar = ({
   onOrientationChange,
   margins,
   onMarginsChange,
+  defaultMargins,
+  marginBottomLabel,
   selectedTemplateId,
   onTemplateChange,
   cardsPerPage,
@@ -437,7 +441,8 @@ const ReportFilterBar = ({
           onOrientationChange={onOrientationChange}
           margins={margins}
           onMarginsChange={onMarginsChange}
-          defaultMargins={getReportDefaultMargins(paperSize, activeReport.printable, selectedTemplateId)}
+          defaultMargins={defaultMargins}
+          marginBottomLabel={marginBottomLabel}
           serverPdfExport={serverPdfExport}
           hideExcel
         />

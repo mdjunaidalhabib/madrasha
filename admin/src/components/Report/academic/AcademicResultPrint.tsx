@@ -1,5 +1,5 @@
 import { useReportText } from "../useReportText";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import type { ReportColumn } from "../../../features/reports/types";
 import { cachedGet } from "../../../services/api";
 import { pickGradeScale, type ScaleGrade } from "../../ResultPanel/useClassGrading";
@@ -196,6 +196,8 @@ const COLUMN_WEIGHTS: Record<string, number> = {
   rank_no: 1.35,
   place_no: 1.35 };
 
+const LONG_GRADE_WEIGHT = 1.85;
+
 const NUMERIC_COLUMN_KEYS = new Set(["roll", "registration_no", "total", "average", "rank_no", "place_no"]);
 
 const getColumnWeight = (column: PrintableColumn) =>
@@ -313,7 +315,14 @@ const AcademicResultPrint = ({
 
   const printableColumns = withSubjectColumns<PrintableColumn>(configuredColumns, subjectColumns);
 
-  const totalWeight = printableColumns.reduce((sum, column) => sum + getColumnWeight(column), 0);
+  // দুই শব্দের বড় গ্রেড (জায়্যিদ জিদ্দান) থাকলে গ্রেডের কলাম একটু চওড়া - A4-এ এক লাইনেই
+  // ধরে, সারি উঁচু হয়ে পাতা বাড়ে না। পুরো শ্রেণির সারি দেখে ঠিক হয়, তাই সব পাতায় একই মাপ।
+  const hasLongGrade = (subjectSourceRows ?? rows).some(
+    (row) => String(row?.madrasa_grade ?? "").trim().length > 10,
+  );
+  const columnWeight = (column: PrintableColumn) =>
+    column.key === "madrasa_grade" && hasLongGrade ? LONG_GRADE_WEIGHT : getColumnWeight(column);
+  const totalWeight = printableColumns.reduce((sum, column) => sum + columnWeight(column), 0);
   const subjectSerialMap = new Map(
     subjectColumns.map((column, index) => [column.key, toBanglaDigits(index + 1)]),
   );
@@ -366,7 +375,12 @@ const AcademicResultPrint = ({
     <div className="academic-result-report mx-auto w-full bg-white text-black">
       <div>
         {isFirstPage && (
-          <div className="academic-result-heading report-block-heading my-6 text-center">
+          <div
+            className={`academic-result-heading report-block-heading my-6 text-center ${
+              visibleMadrasaGrades.length > 4 ? "academic-result-heading--tall-info" : ""
+            }`}
+            style={{ "--result-info-rows": visibleMadrasaGrades.length } as CSSProperties}
+          >
             {/* `position: absolute` on purpose - this group must never
                 compete with the centered madrasa name/address for
                 horizontal room (a flex layout stealing width from that text
@@ -464,7 +478,7 @@ const AcademicResultPrint = ({
             {printableColumns.map((column) => (
               <col
                 key={`academic-col-${column.key}`}
-                style={{ width: `${(getColumnWeight(column) / totalWeight) * 100}%` }}
+                style={{ width: `${(columnWeight(column) / totalWeight) * 100}%` }}
               />
             ))}
           </colgroup>
@@ -573,7 +587,15 @@ const AcademicResultPrint = ({
                             {getValue(row, column)}
                           </span>
                         ) : column.key === "madrasa_grade" || column.key === "status" ? (
-                          <span className="academic-result-grade-value whitespace-nowrap text-base font-semibold text-black">
+                          <span
+                            className={`academic-result-grade-value text-base font-semibold text-black ${
+                              // "জায়্যিদ জিদ্দান" অনেক কিতাবের খাড়া পাতায় ঘরে ধরে না - nowrap থাকলে
+                              // পাশের মেধাস্থানের ঘরে ঢুকে যেত; তাই শব্দের ফাঁকে ভেঙে দুই লাইনে বসে।
+                              column.key === "madrasa_grade"
+                                ? "![line-height:1.15] [overflow-wrap:break-word] [word-break:normal]"
+                                : "whitespace-nowrap"
+                            }`}
+                          >
                             {getValue(row, column)}
                           </span>
                         ) : (

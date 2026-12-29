@@ -110,7 +110,7 @@ const LetterDocument = ({
             পুরো প্রস্থে দাগ - -mx-12 দিয়ে লেখার পাশের মার্জিন ছাড়ানো। */}
         {letterhead && isFirstPage && (
           <div className="-mx-12">
-            <ReportBrandHeader />
+            <ReportBrandHeader forDocument />
             <div className="mb-3 border-b-2 border-black" />
           </div>
         )}

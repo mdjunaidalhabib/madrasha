@@ -98,6 +98,40 @@ export function findInkBounds(px: Pixels): CropRect | null {
   return clampRect({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 });
 }
 
+/**
+ * ব্যানারের (হেডার/ফুটার) চারপাশের বাড়তি সাদা বা স্বচ্ছ অংশ বাদ দিয়ে বাকি আয়তক্ষেত্র।
+ * চার কোণার সবগুলো সাদা/স্বচ্ছ না হলে null - রঙিন জমিনের ব্যানারে জমিনটা ডিজাইনেরই অংশ।
+ */
+export function findBannerBounds({ data, width, height }: Pixels): CropRect | null {
+  if (!width || !height) return null;
+  const blank = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    return data[i + 3] < 24 || Math.min(data[i], data[i + 1], data[i + 2]) > 235;
+  };
+  const corners = [blank(0, 0), blank(width - 1, 0), blank(0, height - 1), blank(width - 1, height - 1)];
+  if (corners.includes(false)) return null;
+  let left = width;
+  let right = -1;
+  let top = height;
+  let bottom = -1;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (blank(x, y)) continue;
+      if (x < left) left = x;
+      if (x > right) right = x;
+      if (y < top) top = y;
+      bottom = y;
+    }
+  }
+  if (right < 0) return null;
+  const pad = 1; // কিনারার নরম পিক্সেলটুকু; বেশি দিলে ব্যানার টেবিলের কিনারার সাথে মেলে না
+  const x0 = Math.max(0, left - pad);
+  const y0 = Math.max(0, top - pad);
+  const x1 = Math.min(width, right + 1 + pad);
+  const y1 = Math.min(height, bottom + 1 + pad);
+  return clampRect({ x: x0 / width, y: y0 / height, w: (x1 - x0) / width, h: (y1 - y0) / height });
+}
+
 export type BgStrength = "light" | "normal" | "strong";
 
 /** কাগজের উজ্জ্বলতা থেকে কতটা নিচে স্বচ্ছ শুরু (hi) আর কোথায় পুরো অস্বচ্ছ (lo)। */
@@ -194,6 +228,43 @@ export function removePaperBackground(px: Pixels, strength: BgStrength = "normal
   }
 }
 
+/** ছাঁটার পর কিনারায় থেকে যাওয়া সরু সাদা/নরম রেখার মাপ (পিক্সেল)। */
+const edgeInset = (width: number) => Math.ceil(width * 0.002) + 1;
+
+/** ছবির কিনারার (সরু রেখাটুকু বাদে) বেশিরভাগ সাদা/হালকা ধূসর/স্বচ্ছ - অর্থাৎ রঙিন জমিনের ব্যানার নয়। */
+function hasLightEdge({ data, width, height }: Pixels): boolean {
+  const inset = Math.min(edgeInset(width), Math.floor((Math.min(width, height) - 1) / 2));
+  let edge = 0;
+  let light = 0;
+  const visit = (x: number, y: number) => {
+    const i = (y * width + x) * 4;
+    edge++;
+    if (data[i + 3] < 24 || Math.min(data[i], data[i + 1], data[i + 2]) > 225) light++;
+  };
+  for (let x = inset; x < width - inset; x++) {
+    visit(x, inset);
+    visit(x, height - 1 - inset);
+  }
+  for (let y = inset; y < height - inset; y++) {
+    visit(inset, y);
+    visit(width - 1 - inset, y);
+  }
+  return light / edge >= 0.6;
+}
+
+/**
+ * ব্যানারের হালকা ধূসর/সাদা জমিন স্বচ্ছ করে (in place) - স্ক্রিনশট বা স্ক্যানের ধূসর আয়তক্ষেত্র
+ * আর লোগোর সাদা বাক্স যেন কাগজে না দেখায়। শুধু রংহীন ও খুব উজ্জ্বল পিক্সেল মোছে, তাই লোগোর
+ * হালকা রং থাকে।
+ */
+function removeLightBackground({ data }: Pixels): void {
+  for (let i = 0; i < data.length; i += 4) {
+    const low = Math.min(data[i], data[i + 1], data[i + 2]);
+    if (Math.max(data[i], data[i + 1], data[i + 2]) - low > 18) continue;
+    data[i + 3] = Math.round(data[i + 3] * (1 - clamp((low - 212) / 22, 0, 1)));
+  }
+}
+
 export function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -203,9 +274,9 @@ export function loadImage(src: string): Promise<HTMLImageElement> {
   });
 }
 
-/** ছবির ছোট কপি থেকে স্বাক্ষরের জায়গা খোঁজে (দ্রুত; অনুপাতে ফল, তাই মাপে কিছু যায় আসে না)। */
-export function detectInk(img: HTMLImageElement): CropRect | null {
-  const scale = Math.min(1, 600 / Math.max(img.naturalWidth, img.naturalHeight));
+/** ছবির ছোট কপি থেকে দরকারি অংশ খোঁজে (দ্রুত; অনুপাতে ফল, তাই মাপে কিছু যায় আসে না)। */
+export function detectArea(img: HTMLImageElement, find: (px: Pixels) => CropRect | null, side = 600): CropRect | null {
+  const scale = Math.min(1, side / Math.max(img.naturalWidth, img.naturalHeight));
   const width = Math.max(1, Math.round(img.naturalWidth * scale));
   const height = Math.max(1, Math.round(img.naturalHeight * scale));
   const canvas = document.createElement("canvas");
@@ -214,7 +285,7 @@ export function detectInk(img: HTMLImageElement): CropRect | null {
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return null;
   ctx.drawImage(img, 0, 0, width, height);
-  return findInkBounds(ctx.getImageData(0, 0, width, height));
+  return find(ctx.getImageData(0, 0, width, height));
 }
 
 /** আসল পিক্সেলে কাটা অংশের মাপ। */
@@ -226,13 +297,42 @@ export function cropPixelSize(img: HTMLImageElement, r: CropRect) {
 }
 
 /**
+ * ব্যানার কাগজের কিনারা পর্যন্ত ছাপা হয়। সাদা/স্বচ্ছ জমিনের ব্যানারে তাই লোগো-লেখা কিনারায়
+ * লেগে প্রিন্টারে কেটে যেত - A4-এ পাশে ~৫ মিমি ও কাগজের কিনারার দিকে ~৪ মিমি স্বচ্ছ ফাঁক যোগ হয়।
+ * রঙিন জমিনের ব্যানার কিনারা পর্যন্ত যায়, শুধু ধারের সরু সাদা রেখাটুকু বাদ।
+ */
+function addSafeEdge(canvas: HTMLCanvasElement, ctx: CanvasRenderingContext2D, band: "header" | "footer") {
+  const { width, height } = canvas;
+  if (!hasLightEdge(ctx.getImageData(0, 0, width, height))) {
+    const inset = edgeInset(width);
+    if (height <= inset * 4) return canvas;
+    const clean = document.createElement("canvas");
+    clean.width = width - inset * 2;
+    clean.height = height - inset * 2;
+    clean.getContext("2d")?.drawImage(canvas, -inset, -inset);
+    return clean;
+  }
+  const side = Math.round(width * 0.026);
+  const outer = Math.round(width * 0.02);
+  const padded = document.createElement("canvas");
+  padded.width = width + side * 2;
+  padded.height = height + outer;
+  padded.getContext("2d")?.drawImage(canvas, side, band === "header" ? outer : 0);
+  return padded;
+}
+
+/**
  * কাটা অংশ PNG data URL হিসেবে, পূর্ণ রেজোলিউশনে (লম্বা দিক সর্বোচ্চ `maxSide`)।
- * `background` = কতটা জোরে কাগজের পটভূমি মুছবে; null = মুছবে না।
+ * `background` = কতটা জোরে কাগজের পটভূমি মুছবে ("banner" = হেডার/ফুটারের হালকা জমিন); null = মুছবে না।
  */
 export function renderCrop(
   img: HTMLImageElement,
   rect: CropRect,
-  { background, maxSide = MAX_SIDE }: { background: BgStrength | null; maxSide?: number },
+  {
+    background,
+    band,
+    maxSide = MAX_SIDE,
+  }: { background: BgStrength | "banner" | null; band?: "header" | "footer" | null; maxSide?: number },
 ): string {
   const sx = rect.x * img.naturalWidth;
   const sy = rect.y * img.naturalHeight;
@@ -248,10 +348,13 @@ export function renderCrop(
   ctx.drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
   if (background) {
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    removePaperBackground(data, background);
+    if (background === "banner") {
+      if (hasLightEdge(data)) removeLightBackground(data);
+    } else removePaperBackground(data, background);
     ctx.putImageData(data, 0, 0);
   }
-  const png = canvas.toDataURL("image/png");
+  const out = band ? addSafeEdge(canvas, ctx, band) : canvas;
+  const png = out.toDataURL("image/png");
   // সার্ভারের সীমা ১০ MB (base64-এ ~১৩.৩M অক্ষর)। ঝিরঝিরে ছবির বড় PNG তা ছাড়ালে প্রায়-lossless WebP।
-  return png.length < 12_500_000 ? png : canvas.toDataURL("image/webp", 0.95);
+  return png.length < 12_500_000 ? png : out.toDataURL("image/webp", 0.95);
 }

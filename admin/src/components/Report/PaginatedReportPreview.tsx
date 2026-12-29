@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { ReportMenuItem } from "../../features/reports/types";
 import { PaperSize, Orientation, PageMargins } from "../common/DataExportPrintActions";
 import {
+  getCustomHeaderImage,
+  getDocumentBranding,
   getFooterBandReserveMm,
   ReportBackground,
   ReportBrandFooter,
@@ -13,7 +15,7 @@ import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { getPrintText, usePrintLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportText } from "./report.text";
 import { reportUiText } from "./reportUi.text";
-import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins } from "./pagination/pageGeometry";
+import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins, isAdmitCardSheet } from "./pagination/pageGeometry";
 import { paginateBlocks, type MeasuredBlock } from "./pagination/paginateBlocks";
 import { splitTextToFit } from "./pagination/splitTextToFit";
 import { getPrintableConfig, isPerSubjectExamSheet } from "./pagination/printableConfig";
@@ -26,6 +28,8 @@ import {
   TRANSCRIPT_MARKSHEET_ID,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
+import { bottomMarginIsHeaderGap, isDocumentPrintable, usesImageBleed } from "./pagination/imageBleed";
+import { useImageAspect } from "../../store/imageAspectStore";
 import { useNoticeBoardReportStore } from "../../store/noticeBoardReportStore";
 import { isMarksheetWatermarkVisible } from "./student/marksheetSignatures";
 
@@ -636,8 +640,7 @@ const PaginatedReportPreview = ({
     sheetOrientation === "landscape" &&
     (report.printable === "marksheet" ||
       (sheetPaperSize === "a4" &&
-        (report.printable === "admit-card" ||
-          report.printable === "admit-card-with-rules" ||
+        (isAdmitCardSheet(report.printable) ||
           (report.printable === "id-card" && idCardSingleMode))));
   const twoUpTile = sheetPaperSize === "a4" ? TWO_UP_TILE_A4 : TWO_UP_TILE_A5;
   const paperSize: PaperSize = marksheetTwoUp ? "a5" : sheetPaperSize;
@@ -658,16 +661,34 @@ const PaginatedReportPreview = ({
     report.printable === "marksheet" && (selectedDesignId == null || selectedDesignId === TRANSCRIPT_MARKSHEET_ID);
   // প্রবেশপত্র ২-আপেও ইউজার/ডিজাইনের মার্জিন মানে (রেডিমেড ডিজাইনে ০ = প্রতিটি অর্ধেকের কিনারা পর্যন্ত কার্ড) -
   // অর্ধেকের জোর-করা ১২/১০ মিমি প্যাডিং CSS-এ .report-own-margins দিয়ে বাতিল হয়।
-  const twoUpOwnMargins = marksheetTwoUp && report.printable === "admit-card";
-  const margins = useMemo(
-    () =>
-      fullBleedMarksheet
-        ? { top: 0, right: 0, bottom: 0, left: 0 }
-        : marksheetTwoUp && !twoUpOwnMargins
-          ? getDefaultPageMargins("a5")
-          : marginsProp ?? getDefaultPageMargins(paperSize),
-    [fullBleedMarksheet, marksheetTwoUp, twoUpOwnMargins, marginsProp, paperSize],
-  );
+  const twoUpOwnMargins = marksheetTwoUp && isAdmitCardSheet(report.printable);
+  // কাস্টম হেডার/ফুটারের ছবি থাকলে ইউজারের মার্জিন ছবিসহ পুরো পাতাকে সরায়, আর লেখার চারপাশে তার
+  // ভেতরে স্বাভাবিক মার্জিনটুকু যোগ হয় (ছবি শুধু সেই ভেতরের অংশটুকু পেরিয়ে যায় - --report-bleed-*)।
+  const imageBleed = useBrandingStore((s) => usesImageBleed(report, s.branding)) && !fullBleedMarksheet;
+  // হেডারের ছবি থাকলে "নিচ" মার্জিন পাতার নিচে নয়, হেডারের ঠিক নিচে ফাঁক দেয় (--report-header-gap)।
+  const bottomIsHeaderGap = useBrandingStore((s) => bottomMarginIsHeaderGap(report, s.branding));
+  const headerGapMm = bottomIsHeaderGap ? marginsProp?.bottom ?? 0 : 0;
+  const { margins, userMargins } = useMemo(() => {
+    const zero: PageMargins = { top: 0, right: 0, bottom: 0, left: 0 };
+    const same = (m: PageMargins) => ({ margins: m, userMargins: m });
+    if (fullBleedMarksheet) return same(zero);
+    const forced = marksheetTwoUp && !twoUpOwnMargins;
+    const base = getDefaultPageMargins(forced ? "a5" : paperSize);
+    if (!imageBleed) return same(forced ? base : marginsProp ?? base);
+    const asked = forced ? zero : marginsProp ?? zero;
+    const user = bottomIsHeaderGap ? { ...asked, bottom: 0 } : asked;
+    return {
+      userMargins: user,
+      margins: {
+        top: user.top + base.top,
+        right: user.right + base.right,
+        bottom: user.bottom + base.bottom,
+        left: user.left + base.left,
+      },
+    };
+  }, [fullBleedMarksheet, marksheetTwoUp, twoUpOwnMargins, marginsProp, paperSize, imageBleed, bottomIsHeaderGap]);
+  // ফুটারের ছবি সবসময় কাগজের নিচেই থাকে।
+  const footerBottomMm = imageBleed ? 0 : userMargins.bottom;
   const viewportRef = useRef<HTMLDivElement>(null);
   const measureRefs = useRef<Map<string, HTMLDivElement>>(new Map());
   const [previewScale, setPreviewScale] = useState(1);
@@ -719,13 +740,21 @@ const PaginatedReportPreview = ({
   // আইডি কার্ডের পিছনের পাতা বাছা থাকলে গ্রিডের ঘর/শিটের বিন্যাস বদলায় - পুনঃমাপের জন্য নিচের deps-এ আছে।
   const idCardBackId = useSelectedTemplateOverrideStore((s) => s.idCardBackId);
 
-  const branding = useBrandingStore((s) => s.branding);
+  const savedBranding = useBrandingStore((s) => s.branding);
+  // ডকুমেন্টের নিজের ডিজাইন আছে - রিপোর্টের কাস্টম হেডার/ফুটার (ও তার জায়গা) সেখানে বাদ।
+  const isDocument = isDocumentPrintable(report.printable);
+  const branding = useMemo(
+    () => (isDocument ? getDocumentBranding(savedBranding) : savedBranding),
+    [isDocument, savedBranding],
+  );
+  // কাস্টম হেডার ছবির উচ্চতা তার অনুপাত থেকে আসে - জানা হলে পাতা আবার ভাগ হয় (নিচের deps)।
+  const { aspect: headerAspect, settled: headerSettled } = useImageAspect(getCustomHeaderImage(branding));
   // মার্কশিট সেটিং-এ "ওয়াটারমার্ক দেখাবে" বন্ধ থাকলে সাধারণ মার্কশিটেও ওয়াটারমার্ক নয়।
   // প্রবেশপত্র/আইডি কার্ড: পাতার মাঝে একটি ওয়াটারমার্ক নয় (একাধিক কার্ডের পাতায় সেটা কার্ডগুলোর মাঝে পড়ে) -
   // প্রতিটি কার্ডের মাঝে আলাদা ওয়াটারমার্ক CardSheet নিজেই আঁকে।
   const hideMarksheetWatermark =
     (report.printable === "marksheet" && !isMarksheetWatermarkVisible(branding?.marksheet_fields)) ||
-    report.printable === "admit-card" ||
+    isAdmitCardSheet(report.printable) ||
     report.printable === "id-card";
   // "লেটারহেড" print mode: the physical paper is already pre-printed at a
   // press, so nothing decorative (logo/background/watermark/header/footer)
@@ -1153,6 +1182,7 @@ const PaginatedReportPreview = ({
     cardsPerSheet,
     idCardBackId,
     branding,
+    headerAspect,
     repeatTableHeader,
     hideSignature,
   ]);
@@ -1200,17 +1230,20 @@ const PaginatedReportPreview = ({
   const scaleStyle = { "--report-preview-scale": previewScale } as CSSProperties;
   // প্রবেশপত্র ২-আপ: প্রতিটি অর্ধেকের আসল মাপ টাইলের (A4 ল্যান্ডস্কেপে ১৪৮.৫ × ২১০), A5-এর ১৪৮ নয় - কার্ড
   // যাতে অর্ধেকের কিনারা পর্যন্ত ভরে।
+  // প্রবেশপত্র নিজেই পুরো পাতা জুড়ে - প্রেস পেপার মোডেও ফুটারের জায়গা কেটে কার্ড ছোট করা হয় না।
+  const footerReserveMm =
+    fullBleedMarksheet || isAdmitCardSheet(report.printable) ? 0 : getFooterBandReserveMm(branding);
   const pageGeometry = useMemo(
     () => ({
       paperSize,
       orientation,
       margins,
-      fullBleed: fullBleedMarksheet,
+      footerReserveMm,
       ...(twoUpOwnMargins
         ? { paperWidthMm: twoUpTile.widthMm / twoUpTile.scale, paperHeightMm: twoUpTile.heightMm / twoUpTile.scale }
         : {}),
     }),
-    [paperSize, orientation, margins, fullBleedMarksheet, twoUpOwnMargins, twoUpTile],
+    [paperSize, orientation, margins, footerReserveMm, twoUpOwnMargins, twoUpTile],
   );
 
   const statusPage: ResolvedPage = {
@@ -1250,7 +1283,7 @@ const PaginatedReportPreview = ({
   // resolvedPages starts null and is filled in asynchronously after
   // `document.fonts.ready` (see the useLayoutEffect above).
   const isReportReady =
-    !loading && fontReady && (rows.length === 0 || (resolvedPages !== null && pagesSettled));
+    !loading && fontReady && headerSettled && (rows.length === 0 || (resolvedPages !== null && pagesSettled));
 
   // columnsPerPage:2 only: fold the flat chunk sequence back into columns
   // (a column can hold several stacked chunks when classes packed together -
@@ -1280,7 +1313,8 @@ const PaginatedReportPreview = ({
         className={
           fullBleedMarksheet
             ? `${className} report-full-bleed`
-            : twoUpOwnMargins
+            : // imageBleed: প্রিন্টের সময় DataExportPrintActions শুধু ইউজারের মার্জিন বসায় - আসল প্যাডিং যেন জেতে।
+              twoUpOwnMargins || (imageBleed && !marksheetTwoUp)
               ? `${className} report-own-margins`
               : className
         }
@@ -1291,6 +1325,15 @@ const PaginatedReportPreview = ({
         style={
           {
             padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+            "--report-margin-top": `${userMargins.top}mm`,
+            "--report-bleed-top": `${margins.top - userMargins.top}mm`,
+            "--report-margin-bottom": `${footerBottomMm}mm`,
+            "--report-header-gap": `${headerGapMm}mm`,
+            "--report-bleed-bottom": `${margins.bottom - userMargins.bottom}mm`,
+            "--report-margin-left": `${userMargins.left}mm`,
+            "--report-bleed-left": `${margins.left - userMargins.left}mm`,
+            "--report-margin-right": `${userMargins.right}mm`,
+            "--report-bleed-right": `${margins.right - userMargins.right}mm`,
             "--report-page-padding": `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
             // ব্র্যান্ড ফুটারের জায়গা - নিচে-বসা স্বাক্ষর (সাধারণ মার্কশিট) যেন ফুটারের ওপর না পড়ে।
             "--report-footer-reserve": `${usesNoticePad || fullBleedMarksheet ? 0 : getFooterBandReserveMm(branding)}mm`,
@@ -1303,8 +1346,8 @@ const PaginatedReportPreview = ({
             {!hideMarksheetWatermark && <ReportWatermark />}
           </>
         )}
-        {!usesNoticePad && !fullBleedMarksheet && <ReportBrandFooter />}
-        {showsBrandHeader && <ReportBrandHeader />}
+        {!usesNoticePad && !fullBleedMarksheet && <ReportBrandFooter brandingOverride={branding} />}
+        {showsBrandHeader && <ReportBrandHeader brandingOverride={branding} />}
         <div className="report-content-body">
           <ReportContent
             loading={loading}
@@ -1350,15 +1393,27 @@ const PaginatedReportPreview = ({
               data-paper-size={typePaperSize}
               data-orientation={typeOrientation}
               data-density={target.density}
-              style={{
-                width: `${measurementWidthPx}px`,
-                padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
-                height: "auto",
-                overflow: "visible",
-              }}
+              style={
+                {
+                  width: `${measurementWidthPx}px`,
+                  padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+                  "--report-margin-top": `${userMargins.top}mm`,
+                  "--report-bleed-top": `${margins.top - userMargins.top}mm`,
+                  "--report-margin-bottom": `${footerBottomMm}mm`,
+            "--report-header-gap": `${headerGapMm}mm`,
+                  "--report-bleed-bottom": `${margins.bottom - userMargins.bottom}mm`,
+                  "--report-margin-left": `${userMargins.left}mm`,
+                  "--report-bleed-left": `${margins.left - userMargins.left}mm`,
+                  "--report-margin-right": `${userMargins.right}mm`,
+                  "--report-bleed-right": `${margins.right - userMargins.right}mm`,
+                  height: "auto",
+                  overflow: "visible",
+                } as CSSProperties
+              }
             >
               {target.showBrand && (
                 <ReportBrandHeader
+                  brandingOverride={branding}
                   compactMaxWidthPx={columnsPerPage === 2 ? columnContentWidthPx ?? undefined : undefined}
                   hideLogo={columnsPerPage === 2}
                 />
@@ -1412,7 +1467,20 @@ const PaginatedReportPreview = ({
                     data-paper-size={typePaperSize}
                     data-orientation={typeOrientation}
                     data-density={left?.[0]?.density ?? right?.[0]?.density ?? "comfortable"}
-                    style={{ padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm` }}
+                    style={
+                      {
+                        padding: `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`,
+                        "--report-margin-top": `${userMargins.top}mm`,
+                        "--report-bleed-top": `${margins.top - userMargins.top}mm`,
+                        "--report-margin-bottom": `${footerBottomMm}mm`,
+            "--report-header-gap": `${headerGapMm}mm`,
+                        "--report-bleed-bottom": `${margins.bottom - userMargins.bottom}mm`,
+                        "--report-margin-left": `${userMargins.left}mm`,
+                        "--report-bleed-left": `${margins.left - userMargins.left}mm`,
+                        "--report-margin-right": `${userMargins.right}mm`,
+                        "--report-bleed-right": `${margins.right - userMargins.right}mm`,
+                      } as CSSProperties
+                    }
                   >
                     {!isLetterhead && (
                       <>

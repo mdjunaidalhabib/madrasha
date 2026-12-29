@@ -98,6 +98,20 @@ export class BillingRepository {
     });
   }
 
+  /** Every ledger row except the per-message charges and their refunds. */
+  findTopUps(madrasaId: number, channel: BillingChannel, limit: number) {
+    return prisma.billingTransaction.findMany({
+      where: { madrasaId, channel, type: { notIn: ["USAGE", "REFUND"] } },
+      include: { package: { select: { id: true, name: true } } },
+      orderBy: { id: "desc" },
+      take: limit,
+    });
+  }
+
+  countPendingRequests(madrasaId: number, channel: BillingChannel) {
+    return prisma.messagePurchaseRequest.count({ where: { madrasaId, channel, status: "PENDING" } });
+  }
+
   /* ================= PRICING ================= */
 
   findGlobalPricing(channel: BillingChannel) {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } f
 import { Crop, Loader2, Maximize, Sparkles, TriangleAlert } from "lucide-react";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
+import { FOOTER_BAND_MM, FOOTER_IMAGE_GAP_MM, MIN_HEADER_ASPECT } from "../Report/ReportBranding";
 import { commonText, getLang, localizeDigits, useText } from "@madrasha/shared-ui/src/i18n";
 import {
   FULL_RECT,
@@ -9,13 +10,28 @@ import {
   MIN_CROP,
   clampRect,
   cropPixelSize,
-  detectInk,
+  detectArea,
+  findBannerBounds,
+  findInkBounds,
   loadImage,
   renderCrop,
   type BgStrength,
   type CropRect,
 } from "./signatureCrop";
-import { signatureCropText } from "./signatureCrop.text";
+import { bannerCropText, signatureCropText } from "./signatureCrop.text";
+
+/** "header"/"footer": রিপোর্টের চওড়া ব্যানার - হালকা জমিন মোছা, প্রিভিউ কাগজের পাতায়। */
+export type ImageCropMode = "signature" | "header" | "footer";
+
+// A4 পোর্ট্রেটের মাপ (mm), ReportBranding-এর ব্যান্ডের সাথে মিলিয়ে।
+const PAGE_MM = 210;
+const MARGIN_MM = 10;
+const BANNER_MAX_MM = {
+  header: PAGE_MM / MIN_HEADER_ASPECT,
+  footer: FOOTER_BAND_MM - FOOTER_IMAGE_GAP_MM + MARGIN_MM,
+};
+/** ২১০ মিমি চওড়ায় ~১৪৫ dpi - এর কমে লেখা ঝাপসা লাগে। */
+const BANNER_LOW_RES_WIDTH = 1200;
 
 type Handle = "move" | "draw" | "n" | "s" | "e" | "w" | "ne" | "nw" | "se" | "sw";
 const HANDLES: Exclude<Handle, "move" | "draw">[] = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -62,24 +78,32 @@ function dragRect(handle: Handle, start: CropRect, from: { x: number; y: number 
 
 /**
  * স্বাক্ষরের ছবি আপলোডের আগে: কোন অংশ রিপোর্টে দেখাবে তা মার্ক করা (অটো-খোঁজা সহ) ও
- * কাগজের পটভূমি মোছা। ফল আসল রেজোলিউশনের PNG - তাই বড় করে ছাপলেও মান নষ্ট হয় না।
+ * কাগজের পটভূমি মোছা। হেডার/ফুটার ব্যানারেও একই ডায়ালগ (mode)। ফল আসল রেজোলিউশনের PNG - তাই বড় করে ছাপলেও মান নষ্ট হয় না।
  */
 export default function SignatureCropDialog({
   src,
+  mode = "signature",
   onCancel,
   onConfirm,
 }: {
   /** বাছাই করা ফাইলের data URL। */
   src: string;
+  mode?: ImageCropMode;
   onCancel: () => void;
   onConfirm: (dataUrl: string) => void;
 }) {
-  const t = useText(signatureCropText);
+  const signatureT = useText(signatureCropText);
+  const bannerT = useText(bannerCropText);
+  const banner = mode === "signature" ? null : mode;
+  const t = banner ? { ...signatureT, ...bannerT } : signatureT;
+  const findArea = banner ? findBannerBounds : findInkBounds;
+  // সরু ব্যানারের কিনারা যেন ছোট কপিতে হারিয়ে না যায়।
+  const findSide = banner ? 1200 : 600;
   const c = useText(commonText);
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [rect, setRect] = useState<CropRect>(FULL_RECT);
-  const [bg, setBg] = useState<BgStrength | null>("normal");
+  const [bg, setBg] = useState<BgStrength | "banner" | null>(mode === "signature" ? "normal" : "banner");
   const [checker, setChecker] = useState(false);
   const [preview, setPreview] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
@@ -93,26 +117,26 @@ export default function SignatureCropDialog({
       .then((loaded) => {
         if (!alive) return;
         setImg(loaded);
-        setRect(detectInk(loaded) ?? FULL_RECT);
+        setRect(detectArea(loaded, findArea, findSide) ?? FULL_RECT);
       })
       .catch(() => alive && setFailed(true));
     return () => {
       alive = false;
     };
-  }, [src]);
+  }, [src, findArea, findSide]);
 
   // ছোট প্রিভিউ - টানাটানির সময় প্রতি ফ্রেমে নয়, একটু থামলে।
   useEffect(() => {
     if (!img) return;
     const timer = window.setTimeout(() => {
       try {
-        setPreview(renderCrop(img, rect, { background: bg, maxSide: 700 }));
+        setPreview(renderCrop(img, rect, { background: bg, band: banner, maxSide: 900 }));
       } catch {
         setPreview(null);
       }
     }, 120);
     return () => window.clearTimeout(timer);
-  }, [img, rect, bg]);
+  }, [img, rect, bg, banner]);
 
   const pointAt = (e: ReactPointerEvent) => {
     const box = stageRef.current!.getBoundingClientRect();
@@ -148,7 +172,7 @@ export default function SignatureCropDialog({
 
   const autoDetect = () => {
     if (!img) return;
-    const found = detectInk(img);
+    const found = detectArea(img, findArea, findSide);
     setNotFound(!found);
     if (found) setRect(found);
   };
@@ -159,7 +183,7 @@ export default function SignatureCropDialog({
     // বড় ছবিতে কয়েকশো মিলিসেকেন্ড লাগতে পারে - আগে স্পিনার আঁকতে দিই।
     window.setTimeout(() => {
       try {
-        onConfirm(renderCrop(img, rect, { background: bg }));
+        onConfirm(renderCrop(img, rect, { background: bg, band: banner }));
       } catch {
         setFailed(true);
         setBusy(false);
@@ -169,6 +193,9 @@ export default function SignatureCropDialog({
 
   const lang = getLang();
   const size = img ? cropPixelSize(img, rect) : null;
+  const cropAspect = size ? size.width / size.height : 1;
+  // ব্যানার এত উঁচু যে সর্বোচ্চ উচ্চতায় আটকে গিয়ে পাশে ফাঁকা থাকবে (৫% পর্যন্ত চোখে পড়ে না)।
+  const tooTall = !!banner && !!size && cropAspect * BANNER_MAX_MM[banner] < PAGE_MM * 0.95;
   const aspect = img ? img.naturalWidth / img.naturalHeight : 1;
   const chip =
     "inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700 disabled:opacity-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800";
@@ -237,7 +264,22 @@ export default function SignatureCropDialog({
               </div>
             </div>
 
-            <div className="rounded-lg border border-gray-100 p-3 dark:border-slate-800">
+            {banner && (
+              <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-100 p-3 dark:border-slate-800">
+                <input
+                  type="checkbox"
+                  checked={bg === "banner"}
+                  onChange={(e) => setBg(e.target.checked ? "banner" : null)}
+                  className="mt-0.5 h-4 w-4 accent-blue-600"
+                />
+                <span>
+                  <span className="block text-sm font-medium text-gray-800 dark:text-slate-100">{bannerT.removeLight}</span>
+                  <span className="block text-xs text-gray-500 dark:text-slate-400">{bannerT.removeLightHint}</span>
+                </span>
+              </label>
+            )}
+
+            {!banner && <div className="rounded-lg border border-gray-100 p-3 dark:border-slate-800">
               <p className="text-sm font-medium text-gray-800 dark:text-slate-100">{t.removeBg}</p>
               <p className="mb-2 text-xs text-gray-500 dark:text-slate-400">{t.removeBgHint}</p>
               <div role="radiogroup" aria-label={t.removeBg} className="inline-flex flex-wrap overflow-hidden rounded-lg border border-gray-200 dark:border-slate-700">
@@ -262,13 +304,13 @@ export default function SignatureCropDialog({
                 })}
               </div>
               {bg === "strong" && <p className="mt-1.5 text-xs text-gray-500 dark:text-slate-400">{t.bgStrongHint}</p>}
-            </div>
+            </div>}
 
             <div className="grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
               <div>
                 <div className="mb-1.5 flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-gray-500 dark:text-slate-400">{t.preview}</p>
-                  <label className="flex cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-slate-300">
+                  {!banner && <label className="flex cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-slate-300">
                     <input
                       type="checkbox"
                       checked={checker}
@@ -276,10 +318,12 @@ export default function SignatureCropDialog({
                       className="h-3.5 w-3.5 accent-blue-600"
                     />
                     {t.showTransparency}
-                  </label>
+                  </label>}
                 </div>
                 {/* রিপোর্টের কাগজের মতো সাদা জমিনে, দাগ ও লেখাসহ; চাইলে চেক-নকশায় - স্বচ্ছ অংশ দেখা যায়। */}
-                <div
+                {banner ? (
+                  <BannerPagePreview src={preview} band={banner} />
+                ) : <div
                   className={`flex h-28 flex-col items-center justify-end rounded-lg border border-gray-200 px-4 pb-2 pt-3 ${
                     checker
                       ? "bg-[repeating-conic-gradient(#d1d5db_0%_25%,#ffffff_0%_50%)] bg-[length:14px_14px]"
@@ -290,7 +334,7 @@ export default function SignatureCropDialog({
                   <span className="mt-0.5 w-44 border-t border-gray-800 pt-0.5 text-center text-xs text-gray-800">
                     {t.sampleCaption}
                   </span>
-                </div>
+                </div>}
               </div>
               {size && (
                 <p className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-slate-400 sm:max-w-[14rem]">
@@ -300,7 +344,13 @@ export default function SignatureCropDialog({
               )}
             </div>
 
-            {size && size.width < LOW_RES_WIDTH && (
+            {tooTall && (
+              <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+                <TriangleAlert size={14} className="mt-0.5 shrink-0" /> {bannerT.tooTall}
+              </p>
+            )}
+
+            {size && size.width < (banner ? BANNER_LOW_RES_WIDTH : LOW_RES_WIDTH) && (
               <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
                 <TriangleAlert size={14} className="mt-0.5 shrink-0" /> {t.lowRes}
               </p>
@@ -319,5 +369,36 @@ export default function SignatureCropDialog({
         </div>
       </div>
     </Modal>
+  );
+}
+
+/** A4 পাতার উপরের (হেডার) বা নিচের (ফুটার) অংশ - ছাপায় যে মাপে বসবে ঠিক সেই অনুপাতে। */
+function BannerPagePreview({ src, band }: { src: string | null; band: "header" | "footer" }) {
+  // আসল ফলের অনুপাত (নিরাপদ ফাঁকসহ), মার্ক করা বক্সের নয়।
+  const [aspect, setAspect] = useState(PAGE_MM / 40);
+  const pct = (mm: number) => `${(mm / PAGE_MM) * 100}%`;
+  const heightMm = Math.min(BANNER_MAX_MM[band], PAGE_MM / aspect);
+  const lines = (
+    <div className="space-y-1.5" style={{ padding: `2% ${pct(MARGIN_MM)}` }}>
+      {[45, 100, 100].map((w, i) => (
+        <div key={i} className="mx-auto h-1.5 rounded bg-slate-200" style={{ width: `${w}%` }} />
+      ))}
+    </div>
+  );
+  return (
+    <div className="overflow-hidden rounded-sm border border-gray-200 bg-white shadow-sm">
+      {band === "footer" && lines}
+      <div className="relative" style={{ width: "100%", aspectRatio: String(PAGE_MM / heightMm) }}>
+        {src && (
+          <img
+            src={src}
+            alt=""
+            onLoad={(e) => setAspect(e.currentTarget.naturalWidth / e.currentTarget.naturalHeight)}
+            className="absolute inset-0 h-full w-full object-contain"
+          />
+        )}
+      </div>
+      {band === "header" && lines}
+    </div>
   );
 }

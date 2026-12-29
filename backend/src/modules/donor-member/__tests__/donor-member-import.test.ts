@@ -96,7 +96,9 @@ describe("grouping + matching", () => {
   it("search matches name or phone digits", () => {
     const [karim, rahim] = groupImportRows(rows, members);
     expect(groupMatchesSearch(karim, "karim")).toBe(true);
-    expect(groupMatchesSearch(karim, "1711")).toBe(true);
+    expect(groupMatchesSearch(karim, "01711")).toBe(true);
+    expect(groupMatchesSearch(karim, "1711")).toBe(false);
+    expect(groupMatchesSearch(karim, "0171")).toBe(false);
     expect(groupMatchesSearch(rahim, "karim")).toBe(false);
     expect(groupMatchesSearch(rahim, "")).toBe(true);
   });

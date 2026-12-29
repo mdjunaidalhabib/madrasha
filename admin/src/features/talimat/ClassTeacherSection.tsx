@@ -6,6 +6,7 @@ import Card from "@madrasha/shared-ui/src/components/ui/Card";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import api from "../../services/api";
 import SearchInput from "../../components/common/SearchInput";
+import { searchPeople } from "../../utils/personSearch";
 
 const text = defineText({
   bn: {
@@ -106,15 +107,13 @@ function TeacherPicker({
     };
   }, [open]);
 
-  const q = query.trim().toLocaleLowerCase();
   // Only active teachers can be class teachers (the API rejects others);
   // the /teachers list may still carry inactive / নিষ্ক্রিয় rows.
-  const matches = teachers.filter(
-    (teacher) =>
-      ![0, 2, false, "0", "2"].includes((teacher.is_active ?? teacher.isActive ?? 1) as never) &&
-      (!q ||
-      teacher.name_bn?.toLocaleLowerCase().includes(q) ||
-      String(teacher.phone || "").includes(q)),
+  const matches = searchPeople(
+    teachers.filter(
+      (teacher) => ![0, 2, false, "0", "2"].includes((teacher.is_active ?? teacher.isActive ?? 1) as never),
+    ),
+    query,
   );
 
   return (

@@ -9,6 +9,7 @@ import { superAdminMiddleware } from "../../shared/middleware/superAdmin.middlew
 ========================= */
 import {
   listMadrasas,
+  listMadrasaNav,
   createMadrasa,
   getNextInstitutionCode,
   checkInstitutionCode,
@@ -167,6 +168,17 @@ import {
 import { getPlatformSmsLimits, savePlatformSmsLimits } from "./sms-limits.controller";
 import { getPlatformAdminLogo, savePlatformAdminLogo, deletePlatformAdminLogo, previewPlatformAdminLogo } from "./platform-brand.controller";
 import { getMadrasaActivity, getMadrasaAdminOverview } from "./madrasa-overview.controller";
+import {
+  getMadrasaFailedSms,
+  getMadrasaSmsAccount,
+  getMadrasaSmsHistory,
+  getMadrasaSmsOverview,
+  getMadrasaSmsSettings,
+  resendMadrasaFailedSms,
+  resendMadrasaSms,
+  updateMadrasaSmsMaster,
+  updateMadrasaSmsSetting,
+} from "./madrasa-sms.controller";
 
 const router = Router();
 router.get("/activity", superAdminMiddleware, getPlatformActivities);
@@ -191,6 +203,7 @@ router.post("/madrasas/:id/domain-setup/:kind/verify", superAdminMiddleware, ver
 router.delete("/madrasas/:id/domain-setup/:kind", superAdminMiddleware, disconnectDomainSetup);
 router.post("/madrasas/:id/domain-setup/:kind/redeploy", superAdminMiddleware, redeployDomainApp);
 router.get("/madrasas", superAdminMiddleware, listMadrasas);
+router.get("/madrasas/nav", superAdminMiddleware, listMadrasaNav);
 router.get("/madrasas/next-code", superAdminMiddleware, getNextInstitutionCode);
 router.get("/madrasas/check-code", superAdminMiddleware, checkInstitutionCode);
 router.post("/madrasas", superAdminMiddleware, createMadrasa);
@@ -206,6 +219,17 @@ router.post("/madrasas/:id/restore", superAdminMiddleware, restoreMadrasa);
 router.get("/madrasas/:id", superAdminMiddleware, getMadrasaDetail);
 router.get("/madrasas/:id/admin-overview", superAdminMiddleware, getMadrasaAdminOverview);
 router.get("/madrasas/:id/activity", superAdminMiddleware, getMadrasaActivity);
+
+// SMS management of one institution (balance and price: /super/message-billing)
+router.get("/madrasas/:id/sms/overview", superAdminMiddleware, getMadrasaSmsOverview);
+router.get("/madrasas/:id/sms/settings", superAdminMiddleware, getMadrasaSmsSettings);
+router.put("/madrasas/:id/sms/settings", superAdminMiddleware, updateMadrasaSmsSetting);
+router.put("/madrasas/:id/sms/master", superAdminMiddleware, updateMadrasaSmsMaster);
+router.get("/madrasas/:id/sms/history", superAdminMiddleware, getMadrasaSmsHistory);
+router.post("/madrasas/:id/sms/history/:logId/resend", superAdminMiddleware, resendMadrasaSms);
+router.get("/madrasas/:id/sms/failed", superAdminMiddleware, getMadrasaFailedSms);
+router.post("/madrasas/:id/sms/resend-failed", superAdminMiddleware, resendMadrasaFailedSms);
+router.get("/madrasas/:id/sms/account", superAdminMiddleware, getMadrasaSmsAccount);
 
 router.delete("/madrasas/:id/permanent", superAdminMiddleware, permanentDeleteMadrasa);
 

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { Eye } from "lucide-react";
 import { useText } from "@madrasha/shared-ui/src/i18n";
 import {
@@ -63,6 +63,10 @@ export default function ReportDesignPreview({ branding }: { branding: BrandingPa
             data-orientation="portrait"
             aria-hidden="true"
             style={{
+              "--report-bleed-top": "14mm",
+              "--report-bleed-bottom": "10mm",
+              "--report-bleed-left": "10mm",
+              "--report-bleed-right": "10mm",
               width: PAGE_W_PX,
               height: PAGE_H_PX,
               transform: `scale(${scale})`,
@@ -72,7 +76,7 @@ export default function ReportDesignPreview({ branding }: { branding: BrandingPa
               left: 0,
               boxShadow: "none",
               pointerEvents: "none",
-            }}
+            } as CSSProperties}
           >
             {!isLetterhead && (
               <>

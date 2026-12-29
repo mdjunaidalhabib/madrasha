@@ -9,6 +9,7 @@
 import { z } from "zod";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
+import { phoneSearchDigits } from "../../shared/utils/person-search.util";
 import { CONFIRM_LOG_KEY, type ConfirmLogStatus } from "./lead.confirm";
 
 export const CONFIRM_LOG_PAGE_SIZE = 25;
@@ -44,6 +45,7 @@ export function errorOf(meta: Meta | null, body: string | null): string | null {
 }
 
 export async function listConfirmLog(query: ConfirmLogQuery) {
+  const phone = phoneSearchDigits(query.search);
   const leadFilter: Prisma.PlatformLeadActivityWhereInput | null = query.search
     ? {
         lead: {
@@ -51,7 +53,7 @@ export async function listConfirmLog(query: ConfirmLogQuery) {
             { name: { contains: query.search, mode: "insensitive" } },
             { institution: { contains: query.search, mode: "insensitive" } },
             { email: { contains: query.search, mode: "insensitive" } },
-            { phone: { contains: query.search } },
+            ...(phone ? [{ phone: { contains: phone } }] : []),
           ],
         },
       }

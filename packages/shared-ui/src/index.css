@@ -525,6 +525,12 @@ input[type="number"]::-webkit-inner-spin-button {
   margin-bottom: var(--report-brand-gap);
 }
 
+/* কাস্টম হেডার ছবির নিচের ফাঁক শুধু ছবির নিজের margin-bottom - শিরোনামের বাড়তি
+   উপরের margin (যেমন ফলাফলে ২৪px) যোগ হলে মাঝে বড় ফাঁকা জায়গা দেখাত। */
+.report-brand-header--image + .report-content-body .report-block-heading {
+  margin-top: 0 !important;
+}
+
 /* Logo size and the gap under a logo header live in variables so the logo can
    size itself against the real gap (see .report-brand-logo). Paper-size/
    orientation variants below only change these; ReportBrandHeader overrides
@@ -1279,6 +1285,16 @@ html[data-print-size][data-print-orientation] .print-page-preview.report-own-mar
   .academic-result-info-box-group {
   top: -20px;
   right: 24px;
+}
+
+/* গ্রেড স্কেলে ৪টির বেশি গ্রেড থাকলে বক্সটা (absolute) শিরোনামের চেয়ে লম্বা হয়ে টেবিলের
+   মাথা ঢেকে দিত - তাই তখন শিরোনামের ব্লক অন্তত বক্সের সমান উঁচু (সারি × উচ্চতা + বক্সের মাথা)। */
+.print-page-preview[data-report="academic-result"] .academic-result-heading--tall-info {
+  min-height: calc(var(--result-info-rows) * 17.2px + 12px);
+}
+
+.print-page-preview[data-report="academic-result"][data-paper-size="a5"] .academic-result-heading--tall-info {
+  min-height: calc(var(--result-info-rows) * 13.3px + 13px);
 }
 
 /* Divider between the two sections - reads as ONE box with a middle line,

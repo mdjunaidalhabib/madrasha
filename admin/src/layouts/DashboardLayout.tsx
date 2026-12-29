@@ -138,7 +138,10 @@ function DashboardShell() {
       <div className="flex flex-col flex-1 min-w-0">
         <Topbar openSidebar={() => setMobileSidebar(true)} />
 
-        <main className="flex flex-1 flex-col overflow-y-auto bg-gradient-to-br from-slate-50 via-slate-50 to-indigo-50/30 px-4 pb-4 pt-2 text-slate-900 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:text-slate-100 md:px-6 md:pb-6 md:pt-4">
+        {/* relative: ভেতরের absolute এলিমেন্ট (যেমন sr-only লেখা) যেন main-এর স্ক্রলেই থাকে,
+            নাহলে body লম্বা হয়ে বাইরে দ্বিতীয় স্ক্রলবার আসে। প্রিন্টে static, কারণ
+            .print-area পুরো পেজ ধরে absolute বসে। */}
+        <main className="relative flex flex-1 flex-col overflow-y-auto bg-gradient-to-br from-slate-50 via-slate-50 to-indigo-50/30 px-4 pb-4 pt-2 text-slate-900 dark:from-slate-950 dark:via-slate-950 dark:to-slate-950 dark:text-slate-100 md:px-6 md:pb-6 md:pt-4 print:static">
           <PageNavBar
             breadcrumbs={breadcrumbs}
             afterBreadcrumbs={<PageNavSlot />}

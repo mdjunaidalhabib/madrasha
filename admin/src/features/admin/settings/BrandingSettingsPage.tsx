@@ -118,8 +118,6 @@ function savedOf(branding: BrandingPayload | null | undefined) {
       branding?.report_watermark_opacity !== undefined && branding?.report_watermark_opacity !== null
         ? Number(branding.report_watermark_opacity)
         : DEFAULT_WATERMARK_OPACITY,
-    headerFooterEnabled: !!branding?.report_header_footer_enabled,
-    printMode: (branding?.report_print_mode ?? "normal") as ReportPrintMode,
   };
 }
 
@@ -204,6 +202,8 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     setWatermark(branding.report_watermark ?? null);
     setHeaderImage(branding.report_header_image ?? null);
     setFooterImage(branding.report_footer_image ?? null);
+    setHeaderFooterEnabled(!!branding.report_header_footer_enabled);
+    setPrintMode(branding.report_print_mode ?? "normal");
     const saved = savedOf(branding);
     // Design knobs are a draft until "সংরক্ষণ করুন": an image upload or a
     // signature-caption save refreshes the store, but must not wipe edits
@@ -213,8 +213,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       return;
     }
     setOpacity(saved.opacity);
-    setHeaderFooterEnabled(saved.headerFooterEnabled);
-    setPrintMode(saved.printMode);
     setBrandLayout(saved.layout);
   }, [branding]);
 
@@ -235,15 +233,11 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
   }, [brandLayout, saved]);
 
   const opacityChanged = Math.round(opacity * 100) !== Math.round(saved.opacity * 100);
-  const headerFooterChanged = headerFooterEnabled !== saved.headerFooterEnabled;
-  const printModeChanged = printMode !== saved.printMode;
   // Logo X+Y nudges count as one change, like the user thinks of it.
   const layoutKeys = Object.keys(layoutChanges);
   const changeCount =
     layoutKeys.filter((k) => k !== "logo_offset_y" || !("logo_offset_x" in layoutChanges)).length +
-    (opacityChanged ? 1 : 0) +
-    (headerFooterChanged ? 1 : 0) +
-    (printModeChanged ? 1 : 0);
+    (opacityChanged ? 1 : 0);
   const isDirty = isReport && changeCount > 0;
   const dirtyRef = useRef(isDirty);
   dirtyRef.current = isDirty;
@@ -253,8 +247,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
   const discardDraft = useCallback(() => {
     setBrandLayout(saved.layout);
     setOpacity(saved.opacity);
-    setHeaderFooterEnabled(saved.headerFooterEnabled);
-    setPrintMode(saved.printMode);
   }, [saved]);
 
   // True while every knob of "ডিফল্ট হেডার-ফুটার ডিজাইন" still equals its
@@ -306,7 +298,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       if (patch.report_footer_image !== undefined) setFooterImage(patch.report_footer_image);
       if (patch.report_print_mode !== undefined) setPrintMode(patch.report_print_mode);
       // The store holds SAVED values only: unsaved design-draft knobs
-      // (layout/opacity/print mode/custom header) are never written here.
+      // (layout/opacity) are never written here.
       const current = useBrandingStore.getState().branding;
       const savedLayout = savedOf(current).layout;
       if (patch.report_brand_layout !== undefined) {
@@ -378,10 +370,30 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     await patchBranding({ [field]: value });
   };
 
+  // Custom header-footer section: the switch and print mode save at once, like
+  // the image uploads beside them. As drafts they were lost on refresh, since
+  // the upload's own "saved" toast looked like it covered the switch too.
+  const [savingHeaderFooter, setSavingHeaderFooter] = useState(false);
+  const saveHeaderFooter = async (
+    patch: Pick<BrandingPayload, "report_header_footer_enabled" | "report_print_mode">,
+  ) => {
+    if (savingHeaderFooter) return;
+    setSavingHeaderFooter(true);
+    try {
+      await patchBranding(patch);
+    } catch {
+      /* toast already shown; the control still shows the saved value */
+    } finally {
+      setSavingHeaderFooter(false);
+    }
+  };
+  const toggleHeaderFooterEnabled = (checked: boolean) => saveHeaderFooter({ report_header_footer_enabled: checked });
+  const changePrintMode = (mode: ReportPrintMode) => {
+    if (mode !== printMode) void saveHeaderFooter({ report_print_mode: mode });
+  };
+
   // ---- Every design control below only edits the draft. Nothing reaches
   // the server until "সংরক্ষণ করুন" in the bottom bar (or Ctrl+S). ----
-  const toggleHeaderFooterEnabled = (checked: boolean) => setHeaderFooterEnabled(checked);
-  const changePrintMode = (mode: ReportPrintMode) => setPrintMode(mode);
 
   const setLayoutDraft = <K extends keyof BrandLayout>(key: K, value: BrandLayout[K]) => {
     setBrandLayout((prev) => ({ ...prev, [key]: value }));
@@ -426,8 +438,6 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
     const patch: BrandingPayload = {};
     if (Object.keys(layoutChanges).length) patch.report_brand_layout = layoutChanges;
     if (opacityChanged) patch.report_watermark_opacity = Math.round(opacity * 100) / 100;
-    if (headerFooterChanged) patch.report_header_footer_enabled = headerFooterEnabled;
-    if (printModeChanged) patch.report_print_mode = printMode;
     setSavingDraft(true);
     try {
       await patchBranding(patch);
@@ -437,7 +447,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
       setSavingDraft(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savingDraft, layoutChanges, opacityChanged, opacity, headerFooterChanged, headerFooterEnabled, printModeChanged, printMode]);
+  }, [savingDraft, layoutChanges, opacityChanged, opacity]);
 
   // Ctrl+S / ⌘S saves the draft instead of the browser's "save page".
   useEffect(() => {
@@ -921,7 +931,12 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
               {t.enableCustomHeaderFooter}
             </span>
           </div>
-          <ToggleSwitch checked={headerFooterEnabled} onChange={toggleHeaderFooterEnabled} />
+          <ToggleSwitch
+            checked={headerFooterEnabled}
+            onChange={toggleHeaderFooterEnabled}
+            disabled={savingHeaderFooter}
+            title={t.enableCustomHeaderFooter}
+          />
         </div>
 
         {headerFooterEnabled && (
@@ -975,6 +990,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                 folder="branding"
                 shape="wide"
                 ratioLabel={t.headerRatio}
+                cropMode="header"
                 onSave={(v) => saveImageField("report_header_image", v)}
               />
               <InlineImageField
@@ -984,6 +1000,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
                 folder="branding"
                 shape="wide"
                 ratioLabel={t.footerRatio}
+                cropMode="footer"
                 onSave={(v) => saveImageField("report_footer_image", v)}
               />
             </>

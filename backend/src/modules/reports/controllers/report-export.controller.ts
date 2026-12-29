@@ -1,12 +1,12 @@
 import { Request, Response } from "express";
 import { requireTenant } from "../reports.response";
-import { reportExportService } from "./report-export.service";
+import { reportExportService, type PaperSize } from "./report-export.service";
 import { storePdf, takePdf, markDownloaded, isDownloaded } from "./report-export.store";
 import { BadRequestError, NotFoundError } from "../../../shared/errors";
 import { t } from "../../../shared/i18n";
 
 const ALLOWED_REPORTS_PAGES = ["academic", "student", "exam", "teacher", "documents"];
-const ALLOWED_PAPER_SIZES = ["a4", "a5"];
+const ALLOWED_PAPER_SIZES = ["a4", "a5", "cr80", "cr80-bleed"];
 const ALLOWED_ORIENTATIONS = ["portrait", "landscape"];
 
 // Whatever extra filter keys a report might carry (exam_id, division_id,
@@ -62,7 +62,7 @@ export const exportReportPdf = async (req: Request, res: Response) => {
     reportsPage,
     reportKey,
     filters: getFilters(req.body || {}),
-    paperSize: paperSize as "a4" | "a5",
+    paperSize: paperSize as PaperSize,
     orientation: orientation as "portrait" | "landscape",
   });
 

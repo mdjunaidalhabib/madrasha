@@ -3,7 +3,9 @@ import { Link, useSearchParams } from "react-router-dom";
 import api, { cachedGet } from "../../services/api";
 import PaginatedReportPreview from "../../components/Report/PaginatedReportPreview";
 import { Orientation, PaperSize, PageMargins } from "../../components/common/DataExportPrintActions";
-import { getReportDefaultMargins } from "../../components/Report/pagination/pageGeometry";
+import { getReportDefaultMargins, isAdmitCardSheet } from "../../components/Report/pagination/pageGeometry";
+import { bottomMarginIsHeaderGap, usesImageBleed } from "../../components/Report/pagination/imageBleed";
+import { useBrandingStore } from "../../store/brandingStore";
 import ReportFilterBar from "../../components/Report/ReportFilterBar";
 import { MarksheetSettingsPanel } from "../../components/Report/student/MarksheetSignatureControls";
 import { AdmitCardSettingsPanel } from "../../components/Report/documents/AdmitCardFieldControls";
@@ -27,7 +29,12 @@ import {
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { getText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportsText } from "./reports.text";
+import { commonUiText } from "../../components/common/commonUi.text";
 import { reportText } from "../../components/Report/report.text";
+import AttendanceQrDownloadButton from "./AttendanceQrDownloadButton";
+import PvcCardPdfButton from "./PvcCardPdfButton";
+import PvcCardDocument from "../../components/Report/documents/PvcCardDocument";
+import { isPvcPaperSize } from "../../components/Report/documents/engine/pvcCard";
 
 export type { ReportColumn, ReportMenuItem } from "./types";
 
@@ -552,7 +559,7 @@ const ReportShell = ({
     }
     const design = getBuiltinDesign(id);
     // প্রবেশপত্র সবসময় শিটে (২টি উপর-নিচ) বসে - ডিজাইনের ল্যান্ডস্কেপ মাপে কাগজ ঘোরানো হয় না।
-    if (activeReport.printable === "admit-card" || activeReport.printable === "book-label") return;
+    if (isAdmitCardSheet(activeReport.printable) || activeReport.printable === "book-label") return;
     // ভর্তি ফরমের সব ডিজাইন খাড়া-আড়াআড়ি দুই পাতাতেই বসে - ইউজারের বাছা দিক থাকে।
     if (activeReport.documentType === "ADMISSION_FORM") return;
     if (design) setOrientation(design.width > design.height ? "landscape" : "portrait");
@@ -580,11 +587,15 @@ const ReportShell = ({
 
   // প্রবেশপত্রে ডিফল্ট মার্জিন ডিজাইন অনুযায়ী (সাধারণ = অল্প, অন্যগুলো = ০) - তাই সেখানে ডিজাইন বদলালেও
   // মার্জিন রিসেট হয়; অন্য রিপোর্টে ডিজাইন বদলালে ইউজারের দেওয়া মার্জিন থাকে।
-  const marginDesignKey = activeReport.printable === "admit-card" ? selectedTemplateId : null;
+  const marginDesignKey = isAdmitCardSheet(activeReport.printable) ? selectedTemplateId : null;
+  // কাস্টম হেডার/ফুটারের ছবি থাকলে ডিফল্ট মার্জিন ০ (ব্র্যান্ডিং পরে লোড হলেও ঠিক হয়)।
+  const imageBleed = useBrandingStore((s) => usesImageBleed(effectiveReport, s.branding));
+  const bottomIsHeaderGap = useBrandingStore((s) => bottomMarginIsHeaderGap(effectiveReport, s.branding));
+  const defaultMargins = getReportDefaultMargins(paperSize, activeReport.printable, marginDesignKey, imageBleed);
   useEffect(() => {
-    setMargins(printMargins ?? getReportDefaultMargins(paperSize, activeReport.printable, marginDesignKey));
+    setMargins(printMargins ?? defaultMargins);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paperSize, activeReport.printable, marginDesignKey]);
+  }, [paperSize, activeReport.printable, marginDesignKey, imageBleed]);
 
   // Print-mode only, runs once on mount: hydrates the filter state a headless
   // browser can't set by clicking through the UI, straight from the URL
@@ -865,6 +876,19 @@ const ReportShell = ({
         </div>
       );
     }
+    // PVC কার্ড PDF: A4/A5 পাতার বদলে প্রতি কার্ড-পাশে এক পাতা, কার্ডের আসল মাপে।
+    const pvcSize = searchParams.get("paper_size");
+    if (activeReport.printable === "id-card" && isPvcPaperSize(pvcSize)) {
+      return (
+        <PvcCardDocument
+          rows={displayRows}
+          loading={loading}
+          size={pvcSize}
+          templateId={selectedTemplateId}
+          backOnly={activeReport.backOnly}
+        />
+      );
+    }
     return (
       <PaginatedReportPreview
         loading={loading}
@@ -950,6 +974,26 @@ const ReportShell = ({
                     </button>
                   </div>
                 )}
+                {activeReport.printable === "id-card" && (
+                  <>
+                    <PvcCardPdfButton
+                      count={filteredRows.length}
+                      exportConfig={serverPdfExport}
+                      backId={
+                        activeReport.backOnly
+                          ? undefined
+                          : (idCardPairBackId ?? getMatchingBackDesignId(selectedTemplateId) ?? tenantBackDefault)
+                      }
+                      disabled={loading}
+                    />
+                    <AttendanceQrDownloadButton
+                      rows={filteredRows}
+                      columns={activeReport.columns}
+                      scopeName={selectedClassName || selectedDivisionName || activeReport.title}
+                      disabled={loading}
+                    />
+                  </>
+                )}
                 <div className="w-fit rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 sm:text-[13px]">
                   {ui.totalRecords(localizeDigits(totalRecords, lang))}
                 </div>
@@ -1004,6 +1048,8 @@ const ReportShell = ({
               onOrientationChange={setOrientation}
               margins={margins}
               onMarginsChange={setMargins}
+              defaultMargins={defaultMargins}
+              marginBottomLabel={bottomIsHeaderGap ? getText(commonUiText).marginBelowHeader : undefined}
               selectedTemplateId={selectedTemplateId}
               onTemplateChange={handleTemplateChange}
               cardsPerPage={cardsPerPage}

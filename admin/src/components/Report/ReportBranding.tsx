@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useBrandingStore } from "../../store/brandingStore";
+import { useImageAspect } from "../../store/imageAspectStore";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { BRAND_LAYOUT_DEFAULTS, type BrandingPayload, type BrandLayout } from "../../services/brandingApi";
 
@@ -7,8 +8,36 @@ import { BRAND_LAYOUT_DEFAULTS, type BrandingPayload, type BrandLayout } from ".
 // by PaginatedReportPreview.tsx to reserve the matching amount of page
 // height for the footer band (see the comment on FOOTER_BAND_MM there for
 // why the header band needs no such separate reservation).
+// The header image prints edge to edge at its own ratio; this is only the
+// blank letterhead band / not-yet-loaded fallback.
 export const HEADER_BAND_MM = 40;
 export const FOOTER_BAND_MM = 20;
+/** Header/footer images span the full paper width. Squarer than this and they
+ * are centred instead, so they can't eat the page's height. */
+export const MIN_HEADER_ASPECT = 4;
+/** Kept clear between the page content and the footer image. */
+export const FOOTER_IMAGE_GAP_MM = 2;
+
+/** The uploaded header image when it is what actually prints, else null. */
+export function getCustomHeaderImage(branding: BrandingPayload | null | undefined): string | null {
+  if (!branding?.report_header_footer_enabled || branding.report_print_mode === "letterhead") return null;
+  return branding.report_header_image || null;
+}
+
+/**
+ * Branding as the "ডকুমেন্ট সমূহ" (marksheet, ID card, sanad...) see it: each has
+ * its own design, so the report header/footer (custom images, footer text) never
+ * applies - the ones that show the institution's name keep the default
+ * logo+name+address. Letterhead mode is untouched: that paper is pre-printed.
+ */
+export function getDocumentBranding<T extends BrandingPayload | null | undefined>(branding: T): T {
+  if (!branding || (branding.report_header_footer_enabled && branding.report_print_mode === "letterhead")) return branding;
+  return {
+    ...branding,
+    report_header_footer_enabled: false,
+    report_brand_layout: { ...resolveBrandLayout(branding), footer_text: "" },
+  };
+}
 
 function resolveBrandLayout(branding: BrandingPayload | null | undefined): BrandLayout {
   return { ...BRAND_LAYOUT_DEFAULTS, ...(branding?.report_brand_layout ?? {}) };
@@ -108,6 +137,7 @@ export function ReportBrandHeader({
   compactMaxWidthPx,
   hideLogo = false,
   brandingOverride,
+  forDocument = false,
 }: {
   // Set only where this header renders twice per physical page at roughly
   // half the normal page width (two-column layout - each
@@ -123,9 +153,12 @@ export function ReportBrandHeader({
   // Settings-page live preview only: render from unsaved draft values
   // instead of the saved branding in the store.
   brandingOverride?: BrandingPayload | null;
+  // Inside a document's own design: never the custom header image (see getDocumentBranding).
+  forDocument?: boolean;
 } = {}) {
   const storeBranding = useBrandingStore((s) => s.branding);
-  const branding = brandingOverride ?? storeBranding;
+  const reportBranding = brandingOverride ?? storeBranding;
+  const branding = forDocument ? getDocumentBranding(reportBranding) : reportBranding;
   const fetchBranding = useBrandingStore((s) => s.fetchBranding);
   const nameRef = useRef<HTMLDivElement>(null);
   const [compactNameFontPx, setCompactNameFontPx] = useState<number | null>(null);
@@ -133,6 +166,8 @@ export function ReportBrandHeader({
   useEffect(() => {
     fetchBranding();
   }, [fetchBranding]);
+
+  const { aspect: headerAspect } = useImageAspect(getCustomHeaderImage(branding));
 
   const nameText = branding?.name ? toBanglaDigits(branding.name) : "";
 
@@ -181,16 +216,39 @@ export function ReportBrandHeader({
     }
     if (!branding?.report_header_image) return null;
     return (
-      <div className="report-brand-header relative flex flex-col items-center text-center">
-        {/* Fixed-size band (not just max-height on the <img> itself) so
-            object-contain has both dimensions to fit within - guarantees the
-            uploaded image is only ever letterboxed to fit, never stretched/
-            distorted, regardless of its own aspect ratio. */}
-        <div style={{ width: "100%", height: `${HEADER_BAND_MM}mm` }}>
+      // Full bleed, like the admission form: negative margins cancel the page's
+      // inner spacing (--report-bleed-*, set by PaginatedReportPreview), so only
+      // the user's own margin remains around it. Where those aren't set, or in
+      // a cut-apart column, the image stays in normal flow.
+      <div
+        className="report-brand-header report-brand-header--image relative flex flex-col items-center text-center"
+        style={{
+          marginBottom: "calc(12px + var(--report-header-gap, 0mm))",
+          ...(compactMaxWidthPx
+            ? {}
+            : {
+                marginTop: "calc(-1 * var(--report-bleed-top, 0mm))",
+                marginLeft: "calc(-1 * var(--report-bleed-left, 0mm))",
+                marginRight: "calc(-1 * var(--report-bleed-right, 0mm))",
+              }),
+        }}
+      >
+        {/* Full width at the image's own ratio, so no blank strips above/below a
+            thin banner. The height comes from the ratio (not from the loaded
+            <img>), so the pagination measurement is right before it paints. */}
+        <div
+          className="relative"
+          style={
+            headerAspect
+              ? { width: "100%", aspectRatio: String(Math.max(headerAspect, MIN_HEADER_ASPECT)) }
+              : { width: "100%", height: `${HEADER_BAND_MM}mm` }
+          }
+        >
           <img
             src={branding.report_header_image}
             alt=""
-            className="h-full w-full object-contain"
+            // Out of flow: a tall image would otherwise stretch the ratio box.
+            className="absolute inset-0 h-full w-full object-contain"
           />
         </div>
       </div>
@@ -329,8 +387,18 @@ export function ReportBrandFooter({ brandingOverride }: { brandingOverride?: Bra
   if (enabled) {
     if (!branding?.report_footer_image) return null;
     return (
-      <div className="report-brand-footer" style={{ height: `${FOOTER_BAND_MM}mm` }}>
-        <img src={branding.report_footer_image} alt="" className="h-full w-full object-contain" />
+      // Side margins as the header image; it stays at the paper's bottom, so
+      // the user's bottom margin opens up space between it and the content.
+      <div
+        className="report-brand-footer"
+        style={{
+          height: `calc(${FOOTER_BAND_MM - FOOTER_IMAGE_GAP_MM}mm + var(--report-bleed-bottom, 0mm))`,
+          left: "var(--report-margin-left, 0mm)",
+          right: "var(--report-margin-right, 0mm)",
+          bottom: "var(--report-margin-bottom, 0mm)",
+        }}
+      >
+        <img src={branding.report_footer_image} alt="" className="block h-full w-full object-contain object-bottom" />
       </div>
     );
   }

@@ -125,7 +125,7 @@ export const brandingText = defineText({
     reportHeaderFooter: "রিপোর্ট হেডার-ফুটার",
     reportHeaderFooterHint: "চালু না থাকলে রিপোর্টে আগের মতোই প্রতিষ্ঠানের নাম-ঠিকানা দিয়ে ডিফল্ট হেডার দেখাবে",
     enableCustomHeaderFooter: "কাস্টম হেডার-ফুটার চালু করুন",
-    customEnabledWarning: "চালু থাকায় ডিফল্ট লোগো-নাম-ঠিকানা হেডার আর দেখাবে না — নিচে ছবি না দিলে ওই জায়গা ফাঁকা থাকবে।",
+    customEnabledWarning: "চালু থাকায় ডিফল্ট লোগো-নাম-ঠিকানা হেডার আর দেখাবে না — নিচে ছবি না দিলে ওই জায়গা ফাঁকা থাকবে। ডকুমেন্ট সমূহে (মার্কশিট, আইডি কার্ড, সনদ ইত্যাদি) এটি বসবে না — সেগুলোর নিজস্ব ডিজাইন আছে।",
     printMode: "প্রিন্ট মোড",
     normalPage: "সাধারণ পেজ",
     pressPaper: "প্রেস পেপার (লেটারহেড)",
@@ -133,7 +133,7 @@ export const brandingText = defineText({
       "প্রেস পেপার মোডে লোগো, ব্যাকগ্রাউন্ড, ওয়াটারমার্ক ও হেডার-ফুটার ছবি — কিছুই প্রিন্ট হবে না, শুধু মূল লেখাগুলো প্রিন্ট হবে (আগে থেকে ছাপানো লেটারহেড কাগজে প্রিন্টের জন্য)। উপরে-নিচে হেডার-ফুটার ছবির সমান জায়গা তবুও ফাঁকা রাখা হবে, যাতে লেখা গিয়ে ছাপানো লেটারহেডের উপর না পড়ে।",
     headerImage: "হেডার ছবি",
     headerImageHint:
-      "প্রস্তাবিত সাইজ: ১৬০০×৩২০ পিক্সেল (৫:১ অনুপাত) — এই সাইজে দিলে A4 ও A5, দুই পেজেই ঠিকভাবে বসবে। অন্য অনুপাতেও দেওয়া যাবে (ছবি কখনো বিকৃত/কাটা হবে না), শুধু আশেপাশে কিছুটা ফাঁকা জায়গা থাকতে পারে।",
+      "প্রস্তাবিত সাইজ: ১৬০০×৩২০ পিক্সেল (৫:১ অনুপাত) বা আরও চওড়া। ভর্তি ফরমের মতো কাগজের এক কিনারা থেকে আরেক কিনারা পর্যন্ত বসবে। আপলোডের আগে বাড়তি অংশ বাদ দিয়ে A4 পাতায় কেমন দেখাবে তা দেখে নিতে পারবেন।",
     headerRatio: "৫:১ (১৬০০×৩২০px)",
     footerImage: "ফুটার ছবি",
     footerImageHint: "প্রস্তাবিত সাইজ: ১৬০০×১৬০ পিক্সেল (১০:১ অনুপাত) — এই সাইজে দিলে A4 ও A5, দুই পেজেই ঠিকভাবে বসবে।",
@@ -265,7 +265,7 @@ export const brandingText = defineText({
     reportHeaderFooterHint: "When off, reports show the default header with the {{institution}}'s name and address as before",
     enableCustomHeaderFooter: "Enable custom header & footer",
     customEnabledWarning:
-      "While enabled, the default logo-name-address header is hidden — if no image is added below, that space stays empty.",
+      "While enabled, the default logo-name-address header is hidden — if no image is added below, that space stays empty. Documents (marksheets, ID cards, certificates etc.) are not affected — they have their own designs.",
     printMode: "Print mode",
     normalPage: "Normal page",
     pressPaper: "Press paper (letterhead)",
@@ -273,7 +273,7 @@ export const brandingText = defineText({
       "In press paper mode, the logo, background, watermark and header/footer images are not printed — only the main text is (for pre-printed letterhead paper). Space equal to the header/footer images is still left blank so the text does not overlap the printed letterhead.",
     headerImage: "Header image",
     headerImageHint:
-      "Recommended size: 1600×320 pixels (5:1 ratio) — fits both A4 and A5 pages. Other ratios also work (the image is never stretched or cropped), there may just be some empty space around it.",
+      "Recommended size: 1600×320 pixels (5:1 ratio) or wider. It prints across the full width of the paper, like the admission form. Before uploading you can trim extra space and see how it will look on an A4 page.",
     headerRatio: "5:1 (1600×320px)",
     footerImage: "Footer image",
     footerImageHint: "Recommended size: 1600×160 pixels (10:1 ratio) — fits both A4 and A5 pages.",

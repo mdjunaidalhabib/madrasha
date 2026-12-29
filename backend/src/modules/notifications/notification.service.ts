@@ -27,12 +27,15 @@ import {
   NotificationEventKey,
 } from "./notification.constants";
 import { t } from "../../shared/i18n";
+import { phoneSearchDigits } from "../../shared/utils/person-search.util";
 
 /** Most SMS one "resend failed" request takes; the admin sends in such batches. */
 export const MAX_RESEND_BATCH = 20;
 /** Sent side by side inside a batch, so it ends well before a proxy timeout. */
 const RESEND_CONCURRENCY = 4;
 const MAX_FAILED_ROWS = 1000;
+/** Rows per page of the super admin's SMS history. */
+const SUPPORT_PAGE_SIZE = 30;
 const DAY_MS = 86_400_000;
 const DHAKA_OFFSET_MS = 6 * 3_600_000;
 
@@ -318,6 +321,35 @@ export class NotificationService {
     } catch (err) {
       return friendlyFailure("listNotifications error:", err, t({ bn: "নোটিফিকেশনের ইতিহাস লোড করা যায়নি", en: "Failed to load notification history" }));
     }
+  }
+
+  /** One page of an institution's SMS history for the super admin, who sees
+   * the raw gateway error the institution itself never does. */
+  async listSmsForSupport(
+    madrasaId: number,
+    query: { status?: "SENT" | "FAILED" | "PENDING"; search?: string; beforeId?: number },
+  ) {
+    const phone = phoneSearchDigits(query.search);
+    const rows = await this.repository.findMany(
+      madrasaId,
+      {
+        channel: "SMS",
+        ...(query.status && { status: query.status }),
+        ...(query.beforeId && { id: { lt: query.beforeId } }),
+        ...(query.search && {
+          OR: [...(phone ? [{ recipient: { contains: phone } }] : []), { message: { contains: query.search, mode: "insensitive" } }],
+        }),
+      },
+      SUPPORT_PAGE_SIZE + 1,
+    );
+    return {
+      rows: rows
+        .slice(0, SUPPORT_PAGE_SIZE)
+        .map(({ id, recipient, message, status, errorMessage, createdAt, sentAt }) => ({
+          id, recipient, message, status, errorMessage, createdAt, sentAt,
+        })),
+      hasMore: rows.length > SUPPORT_PAGE_SIZE,
+    };
   }
 
   /* ================= AUDIENCE RESOLUTION (Bulk Send) ================= */

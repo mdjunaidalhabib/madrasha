@@ -8,10 +8,11 @@
 import { Prisma, PrismaClient, PlatformLeadActivity, LeadActivityType, LeadStatus } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import {
-  closedLeadStatuses, leadStatuses, normalizeLeadPhone, outboundActivityTypes,
+  closedLeadStatuses, leadStatuses, outboundActivityTypes,
   type AddActivityInput, type LeadFilters, type ManualLeadInput, type PublicLeadInput, type UpdateLeadInput,
 } from "./lead.validation";
 import { dhakaMidnight } from "./lead.analytics";
+import { phoneSearchDigits } from "../../shared/utils/person-search.util";
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -146,10 +147,10 @@ export async function buildLeadWhere(filters: Partial<LeadFilters>, currentAdmin
   else if (filters.assigned === "none") and.push({ assignedToId: null });
   else if (filters.assigned) and.push({ assignedToId: Number(filters.assigned) });
   if (filters.search) {
-    const fields = ["name", "phone", "email", "institution", "district", "utmCampaign", "utmSource"] as const;
+    const fields = ["name", "email", "institution", "district", "utmCampaign", "utmSource"] as const;
     const or: Prisma.PlatformLeadWhereInput[] = fields.map((field) => ({ [field]: { contains: filters.search, mode: "insensitive" } }));
-    const phone = normalizeLeadPhone(filters.search);
-    if (phone && phone !== filters.search && /^\d+$/.test(phone)) or.push({ phone: { contains: phone } });
+    const phone = phoneSearchDigits(filters.search);
+    if (phone) or.push({ phone: { contains: phone } });
     and.push({ OR: or });
   }
   if (filters.hot) and.push({ id: { in: await hotLeadIds(db) } });

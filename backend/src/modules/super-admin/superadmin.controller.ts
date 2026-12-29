@@ -23,6 +23,14 @@ export const listMadrasas = async (req: Request, res: Response) => {
   }
 };
 
+export const listMadrasaNav = async (_req: Request, res: Response) => {
+  try {
+    res.json({ data: await superAdminService.listMadrasaNav() });
+  } catch (error) {
+    respondError(res, error, "listMadrasaNav ERROR:");
+  }
+};
+
 /* ================= MADRASA DETAIL (for edit prefill) ================= */
 export const getMadrasaDetail = async (req: Request, res: Response) => {
   try {

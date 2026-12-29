@@ -5,7 +5,7 @@ import { uploadApi, type UploadFolder } from "../../services/phase4Api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { commonText, getText, localizeDigits, getLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { settingsUiText } from "./settingsUi.text";
-import SignatureCropDialog from "./SignatureCropDialog";
+import SignatureCropDialog, { type ImageCropMode } from "./SignatureCropDialog";
 
 type Props = {
   label: string;
@@ -31,8 +31,8 @@ type Props = {
    * public site expects. */
   resizeTo?: { width: number; height: number };
   /** "signature": ফাইল বাছাইয়ের পর আপলোডের আগে কোন অংশ দেখাবে মার্ক করার ডায়ালগ
-   * (অটো-খোঁজা + কাগজের পটভূমি মোছা), পূর্ণ রেজোলিউশনে কাটা। */
-  cropMode?: "signature";
+   * (অটো-খোঁজা + কাগজের পটভূমি মোছা), পূর্ণ রেজোলিউশনে কাটা। "header"/"footer": রিপোর্টের ব্যানার। */
+  cropMode?: ImageCropMode;
 };
 
 const MAX_SIZE = 10 * 1024 * 1024;
@@ -252,6 +252,7 @@ export default function BrandImageBox({
       {cropSource && (
         <SignatureCropDialog
           src={cropSource}
+          mode={cropMode}
           onCancel={() => setCropSource(null)}
           onConfirm={(cropped) => {
             setCropSource(null);

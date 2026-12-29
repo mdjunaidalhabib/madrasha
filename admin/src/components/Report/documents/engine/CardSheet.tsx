@@ -37,6 +37,9 @@ export const ScaledCanvas = ({
       width: layout.width * scale,
       height: layout.height * scaleY,
       overflow: "hidden",
+      // ভেতরের ক্যানভাস আসল মাপেই লেআউট নেয় (transform শুধু দেখায় ছোট)। Chrome প্রিন্টে overflow:hidden থাকলেও
+      // সেই চওড়া মাপ গুনে পুরো পাতা ছোট করে ফেলে (A5-এ ~৮৩%) - contain দিলে গোনে না।
+      contain: "strict",
       flex: "none",
     }}
   >

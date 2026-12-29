@@ -43,3 +43,29 @@ export const signatureCropText = defineText({
     cropArea: "Marked area",
   },
 });
+
+/** একই ডায়ালগ, রিপোর্টের হেডার/ফুটার ছবির জন্য - এখানে না থাকা লেখা signatureCropText থেকে আসে। */
+export const bannerCropText = defineText({
+  bn: {
+    title: "ছবির কোন অংশ ছাপা হবে",
+    help: "চারপাশের বাড়তি সাদা অংশ নিজে থেকেই বাদ দেওয়া হয়েছে। দরকার হলে বক্সের কোণা বা কিনারা টেনে ঠিক করুন।",
+    auto: "বাড়তি সাদা অংশ বাদ দিন",
+    autoNotFound: "বাদ দেওয়ার মতো সাদা অংশ নেই।",
+    removeLight: "হালকা ধূসর বা সাদা পটভূমি মুছুন",
+    removeLightHint: "ছবির পেছনের ধূসর ছোপ ও লোগোর চারপাশের সাদা বাক্স কাগজে দেখাবে না।",
+    preview: "A4 পাতায় যেমন দেখাবে",
+    lowRes: "ছবিটি ছোট, ছাপলে লেখা ঝাপসা দেখাতে পারে। অন্তত ১৬০০ পিক্সেল চওড়া ছবি দিলে ভালো হবে।",
+    tooTall: "ছবিটি চওড়ার তুলনায় বেশি উঁচু, তাই পাতার পুরো চওড়া জুড়ে বসবে না, দুই পাশে ফাঁকা থাকবে। উপর-নিচ থেকে কমিয়ে নিন অথবা আরও চওড়া ছবি দিন।",
+  },
+  en: {
+    title: "Which part of the image to print",
+    help: "Extra white space around the image is already trimmed. Drag the box's corners or edges to adjust it.",
+    auto: "Trim extra white space",
+    autoNotFound: "There is no white space to trim.",
+    removeLight: "Remove light grey or white background",
+    removeLightHint: "The grey patch behind the image and the white box around the logo will not show on paper.",
+    preview: "How it will look on an A4 page",
+    lowRes: "This image is small, so text may print blurry. An image at least 1600 pixels wide works better.",
+    tooTall: "The image is too tall for its width, so it will not span the page and will leave space on both sides. Trim the top and bottom or use a wider image.",
+  },
+});

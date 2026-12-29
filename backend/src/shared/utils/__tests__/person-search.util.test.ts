@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parsePersonQuery, studentSearchOr, teacherSearchOr } from "../person-search.util";
+import { parsePersonQuery, phoneSearchDigits, studentSearchOr, teacherSearchOr } from "../person-search.util";
 
 describe("person search (name / reg no / phone only)", () => {
   it("empty query -> no filter", () => {
@@ -17,6 +17,11 @@ describe("person search (name / reg no / phone only)", () => {
   it("short digits -> registration no only (Bangla digits ok), never roll", () => {
     expect(studentSearchOr("১২")).toEqual([{ registrationNo: 12 }]);
     expect(teacherSearchOr("7")).toEqual([{ registrationNo: 7 }]);
+  });
+
+  it("phones match only from 01… with 5+ digits", () => {
+    for (const q of ["171", "0171", "17123", "01212", "abc", ""]) expect(phoneSearchDigits(q)).toBeNull();
+    for (const q of ["01712", "০১৭১২", "+8801712"]) expect(phoneSearchDigits(q)).toBe("01712");
   });
 
   it("mobile-looking digits -> phones too, +880 prefix stripped", () => {

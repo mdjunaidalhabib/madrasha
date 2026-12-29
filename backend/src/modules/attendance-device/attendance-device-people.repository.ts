@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { tenantClassName, tenantClassNameSelect } from "../../shared/utils/tenant-name.util";
+import { phoneSearchDigits } from "../../shared/utils/person-search.util";
 import { PersonType } from "./attendance-device.constants";
 
 /**
@@ -298,9 +299,10 @@ export class AttendanceDevicePeopleRepository {
       const or: Prisma.TeacherWhereInput[] = [
         { nameBn: { contains: q.search, mode: "insensitive" } },
         { nameEn: { contains: q.search, mode: "insensitive" } },
-        { phone: { contains: q.search } },
         { attendanceDeviceMaps: { some: { OR: [{ deviceUserId: q.search }, { cardNumber: q.search }] } } },
       ];
+      const phone = phoneSearchDigits(q.search);
+      if (phone) or.push({ phone: { contains: phone } });
       if (numeric !== null) or.push({ registrationNo: numeric });
       and.push({ OR: or });
     }

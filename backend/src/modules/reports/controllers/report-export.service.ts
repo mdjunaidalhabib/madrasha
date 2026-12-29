@@ -5,7 +5,7 @@ import { logger } from "../../../shared/logger/logger";
 import { ApiError } from "../../../shared/errors";
 import { t } from "../../../shared/i18n";
 
-type PaperSize = "a4" | "a5";
+export type PaperSize = "a4" | "a5" | "cr80" | "cr80-bleed";
 type Orientation = "portrait" | "landscape";
 
 // Caps how many PDF exports render at once. Each one drives a real Chromium
@@ -65,11 +65,16 @@ class Semaphore {
   }
 }
 
-// Matches PAPER_SIZE_MM in frontend/src/components/common/DataExportPrintActions.tsx -
+// a4/a5 match PAPER_SIZE_MM in frontend/src/components/common/DataExportPrintActions.tsx -
 // keep the two in sync if either changes.
-const PAPER_SIZE_MM: Record<PaperSize, { width: number; height: number }> = {
-  a4: { width: 210, height: 297 },
-  a5: { width: 148, height: 210 },
+const PAPER_SIZE: Record<PaperSize, { width: string; height: string }> = {
+  a4: { width: "210mm", height: "297mm" },
+  a5: { width: "148mm", height: "210mm" },
+  // PVC ID card, one card side per page: 204×324 px, and 228×348 px with bleed.
+  // In px, not mm: Chromium rounds a mm size up by ~0.4mm, a visible white edge.
+  // Matches admin/src/components/Report/documents/engine/pvcCard.ts.
+  cr80: { width: "204px", height: "324px" },
+  "cr80-bleed": { width: "228px", height: "348px" },
 };
 
 // Second line of defence behind installApiBridge(): switches off Chromium's
@@ -359,10 +364,10 @@ export class ReportExportService {
       const imagesReadyAt = Date.now();
 
       stage = "pdf";
-      const size = PAPER_SIZE_MM[params.paperSize];
+      const size = PAPER_SIZE[params.paperSize];
       const pdfBuffer = await page.pdf({
-        width: `${params.orientation === "landscape" ? size.height : size.width}mm`,
-        height: `${params.orientation === "landscape" ? size.width : size.height}mm`,
+        width: params.orientation === "landscape" ? size.height : size.width,
+        height: params.orientation === "landscape" ? size.width : size.height,
         printBackground: true,
         margin: { top: 0, right: 0, bottom: 0, left: 0 },
       });

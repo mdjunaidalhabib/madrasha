@@ -1,6 +1,10 @@
 import { PaperSize, Orientation, PageMargins } from "../../common/DataExportPrintActions";
 import { isPlainAdmitCardDesign } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
 
+/** প্রবেশপত্র ও পরীক্ষার নিয়মাবলী - একই ডিজাইন, মাপ, মার্জিন ও শিট-বিন্যাস। */
+export const isAdmitCardSheet = (printable?: string) =>
+  printable === "admit-card" || printable === "admit-card-with-rules";
+
 export const MM_TO_CSS_PX = 96 / 25.4;
 
 // Used only for the preview-scale-to-fit calculation (how much to zoom the
@@ -35,12 +39,15 @@ export const getReportDefaultMargins = (
   paperSize: PaperSize,
   printable?: string,
   templateId?: number | null,
+  /** কাস্টম হেডার/ফুটারের ছবি কিনারা পর্যন্ত (usesImageBleed) - ডিফল্ট মার্জিন ০। */
+  imageBleed = false,
 ): PageMargins => {
+  if (imageBleed) return { top: 0, right: 0, bottom: 0, left: 0 };
   // ভর্তি ফরমের নিজস্ব ডিজাইন পুরো পাতা জুড়ে (হেডার ব্যান্ডসহ) - তাই ডিফল্ট মার্জিন ০।
   // সনদ (certificate) - একই কারণে পূর্ণ-পাতা ডিজাইন, মার্জিন ০।
   if (printable?.startsWith("admission-form") || printable === "certificate") return { top: 0, right: 0, bottom: 0, left: 0 };
   // প্রবেশপত্র: সাধারণ ডিজাইনে চার পাশে অল্প মার্জিন, বাকি (রঙিন) ডিজাইনগুলোতে কোনো মার্জিন নেই।
-  if (printable === "admit-card") {
+  if (isAdmitCardSheet(printable)) {
     const m = isPlainAdmitCardDesign(templateId) ? ADMIT_CARD_PLAIN_MARGIN_MM : 0;
     return { top: m, right: m, bottom: m, left: m };
   }

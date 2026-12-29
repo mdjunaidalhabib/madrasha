@@ -1,15 +1,13 @@
 import { createContext, useContext } from "react";
 import type { PaperSize, Orientation, PageMargins } from "../../common/DataExportPrintActions";
 import { getPaperHeightMm, getPaperWidthMm } from "./pageGeometry";
-import { getFooterBandReserveMm } from "../ReportBranding";
-import { useBrandingStore } from "../../../store/brandingStore";
 
 export type PageGeometry = {
   paperSize: PaperSize;
   orientation: Orientation;
   margins: PageMargins;
-  /** পূর্ণ-পাতা ডিজাইন (যেমন মার্কশিট ট্রান্সক্রিপ্ট): ব্র্যান্ড ফুটার আঁকা হয় না, তাই তার জায়গা রাখা হয় না। */
-  fullBleed?: boolean;
+  /** পাতার নিচে ব্র্যান্ড ফুটারের জন্য রাখা জায়গা (mm) - ফুটার না বসলে ০। */
+  footerReserveMm: number;
   /** আসল পাতার মাপ paperSize-এর মাপ থেকে আলাদা হলে (A4 ল্যান্ডস্কেপ ২-আপের অর্ধেক = ১৪৮.৫ × ২১০, A5 নয়
    * ১৪৮) - প্রবেশপত্র কার্ড যাতে অর্ধেকের কিনারা পর্যন্ত ভরে, ডানে ০.৫ মিমি সাদা না থাকে। */
   paperWidthMm?: number;
@@ -28,10 +26,9 @@ export type ContentBoxMm = { width: number; height: number };
 /** পাতার ব্যবহারযোগ্য কনটেন্ট-বক্স (mm) - কাগজ − মার্জিন − ফুটার-ব্যান্ড। Provider না থাকলে null। */
 export const usePageContentBoxMm = (): ContentBoxMm | null => {
   const geometry = useContext(PageGeometryContext);
-  const branding = useBrandingStore((s) => s.branding);
   if (!geometry) return null;
 
-  const { paperSize, orientation, margins, fullBleed } = geometry;
+  const { paperSize, orientation, margins, footerReserveMm } = geometry;
   return {
     width: (geometry.paperWidthMm ?? getPaperWidthMm(paperSize, orientation)) - margins.left - margins.right,
     // 0.5mm সেফটি: পূর্ণ উচ্চতার বক্স কখনো পাতা ছাপিয়ে বাড়তি ফাঁকা পাতা না বানায়।
@@ -39,7 +36,7 @@ export const usePageContentBoxMm = (): ContentBoxMm | null => {
       (geometry.paperHeightMm ?? getPaperHeightMm(paperSize, orientation)) -
       margins.top -
       margins.bottom -
-      (fullBleed ? 0 : getFooterBandReserveMm(branding)) -
+      footerReserveMm -
       0.5,
   };
 };
@@ -61,11 +58,10 @@ export type PageSheetMm = {
 /** কাগজ-ভিত্তিক মাপ (কার্ড শিটের ভাগ করা টুকরোর জন্য)। Provider না থাকলে null। */
 export const usePageSheetMm = (): PageSheetMm | null => {
   const geometry = useContext(PageGeometryContext);
-  const branding = useBrandingStore((s) => s.branding);
   if (!geometry) return null;
 
   const { paperSize, orientation, margins } = geometry;
-  const exactBottom = margins.bottom + getFooterBandReserveMm(branding);
+  const exactBottom = margins.bottom + geometry.footerReserveMm;
   const bottom = exactBottom + 0.5;
   return {
     paperWidth: geometry.paperWidthMm ?? getPaperWidthMm(paperSize, orientation),

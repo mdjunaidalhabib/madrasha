@@ -9,6 +9,8 @@
  * else the same exact normalised name.
  */
 
+import { phoneSearchDigits } from "../../shared/utils/person-search.util";
+
 const BN_DIGITS = "০১২৩৪৫৬৭৮৯";
 
 /** Bangla digits → ASCII. */
@@ -162,13 +164,13 @@ export const groupImportRows = (rows: ImportSourceRow[], members: ImportMemberLi
   return out.sort((a, b) => b.count - a.count || b.total - a.total || a.name.localeCompare(b.name));
 };
 
-/** `search` over a group: name contains (case-folded) or phone digits contain. */
+/** `search` over a group: name contains (case-folded), or phone once the query looks like a mobile (01…, 5+ digits). */
 export const groupMatchesSearch = (group: CandidateGroup, search: string | undefined): boolean => {
   const q = normaliseName(search);
   if (!q) return true;
   if (normaliseName(group.name).includes(q)) return true;
-  const digits = asciiDigits(q).replace(/[^\d]/g, "");
-  return digits.length >= 3 && !!group.phone && group.phone.includes(digits);
+  const digits = phoneSearchDigits(search);
+  return !!digits && !!group.phone && group.phone.includes(digits);
 };
 
 /** "I-<accountId>" - receipt no of an imported (legacy) payment, unique per madrasa. */

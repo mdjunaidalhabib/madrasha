@@ -22,6 +22,7 @@ const fields: Record<string, string> = {
   delta: "ব্যালেন্সের পরিবর্তন (৳)", paymentMethodLabel: "পরিশোধের মাধ্যম", transactionRef: "লেনদেন নম্বর",
   channel: "মাধ্যম", quantity: "পরিমাণ", credits: "ক্রেডিট", credit: "ক্রেডিট", unit_price: "একক মূল্য",
   sortOrder: "ক্রম", sort_order: "ক্রম", url: "লিংক", type: "ধরন", mode: "ক্লিনের ধরন",
+  sellingPrice: "প্রতি SMS/ইমেইলের দর (৳)", isEnabled: "চালু",
   enabled: "চালু", pixelId: "মেটা পিক্সেল আইডি", deletedAt: "ট্র্যাশে পাঠানোর সময়", next_follow_up_at: "পরবর্তী যোগাযোগের সময়",
   sections: "নির্বাচিত অংশ", modules: "মডিউল", divisions: "বিভাগ", classes: "শ্রেণি", books: "বই",
   permission_ids: "পারমিশন", permissions: "পারমিশন", ids: "নির্বাচিত রেকর্ড", items: "এন্ট্রি",

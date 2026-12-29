@@ -93,6 +93,12 @@ const changeOf = (from: string | null | undefined, to: string | null | undefined
 export class SuperAdminService {
   constructor(private readonly repository: SuperAdminRepository = superAdminRepository) {}
 
+  /** For the detail page's quick search and previous/next buttons. */
+  async listMadrasaNav() {
+    const rows = await this.repository.findMadrasaNav();
+    return rows.map((m) => ({ id: m.id, madrasa_no: m.madrasaNo, name: m.name, slug: m.slug, phone: m.phone, is_active: m.isActive }));
+  }
+
   async listMadrasas(query: { q?: string; page?: unknown; limit?: unknown; service_package?: unknown }) {
     const q = String(query.q || "");
     const page = Math.max(1, Number(query.page || 1));

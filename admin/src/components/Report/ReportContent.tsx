@@ -142,7 +142,7 @@ const ReportBody = ({
   }
   if (report.printable === "admission-form") return <AdmissionFormList rows={rows} designId={templateId} />;
   if (report.printable === "admission-form-blank") return <AdmissionFormList rows={rows} blank designId={templateId} />;
-  if (report.printable === "admit-card-with-rules") return <AdmitCardRulesPage rows={rows} />;
+  if (report.printable === "admit-card-with-rules") return <AdmitCardRulesPage rows={rows} templateId={templateId} />;
   if (report.printable === "notice-board") return <NoticeBoardReportView rows={rows} />;
   if (report.printable === "book-label") {
     return <BookLabelGrid rows={rows} templateId={templateId} cardsPerSheet={cardsPerSheet} />;
@@ -386,7 +386,8 @@ const ReportBody = ({
 
   return (
     <div className="bg-white">
-      <div className="overflow-x-auto">
+      {/* overflow মোড়ক শিরোনামের উপরের মাত্রা/রেফ কেটে দিত - জায়গা না বদলে ৬px ফাঁক। */}
+      <div className="-mt-1.5 overflow-x-auto pt-1.5">
         <ReportTable report={report} rows={rows} startIndex={startIndex} isFirstPage={isFirstPage} />
       </div>
     </div>

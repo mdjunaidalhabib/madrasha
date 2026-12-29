@@ -46,6 +46,21 @@ export async function listMadrasas(params?: {
   return res.data;
 }
 
+export type MadrasaNavItem = {
+  id: number;
+  madrasa_no: string | number | null;
+  name: string;
+  slug: string;
+  phone: string | null;
+  is_active: number;
+};
+
+/** Every institution (names only), in the order of the list page. */
+export async function listMadrasaNav(): Promise<MadrasaNavItem[]> {
+  const res = await cachedGet<{ data: MadrasaNavItem[] }>("/super/madrasas/nav");
+  return res.data.data;
+}
+
 export async function getMadrasa(id: number) {
   const res = await cachedGet(`/super/madrasas/${id}`);
   return res.data;

@@ -1,5 +1,6 @@
 import { createKit, type Kit } from "./kit";
 import type { BuiltinDesign } from "./types";
+import type { DocumentLayer, WatermarkBox } from "../types";
 import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, titleRibbon } from "./heritage";
 
 /**
@@ -104,6 +105,79 @@ const buildFieldRows = (
   });
 };
 
+/* প্রতিটি ডিজাইনের স্থির অংশ (হেডার, ফ্রেম, শিরোনাম, জমিন) - প্রবেশপত্র ও "পরীক্ষার নিয়মাবলী"
+ * (buildAdmitRulesDesign) একই ফাংশন ব্যবহার করে, তাই একটা বদলালে দুটোই একসাথে বদলায়।
+ * `titleW` = শিরোনাম-বক্সের প্রস্থ (নিয়মাবলীর শিরোনাম লম্বা)। */
+const plainChrome = (k: Kit, title: string, titleW = 230) => [
+  k.rect(4, 4, W - 8, H - 8, "transparent", { stroke: "#111827", strokeWidth: 2 }),
+  k.logo(34, 8, 80),
+  k.text("{{madrasa_name}}", 124, 12, W - 216, 38, { size: 28, bold: true }),
+  k.text("{{madrasa_address}}", 124, 52, W - 216, 22, { size: 18, color: "#374151" }),
+  k.rect(W / 2 - titleW / 2, 80, titleW, 42, "transparent", { stroke: "#111827", strokeWidth: 1.5, radius: 4 }),
+  k.text(title, W / 2 - titleW / 2, 80, titleW, 42, { size: 26, bold: true }),
+];
+
+const formalBlueChrome = (k: Kit, title: string, titleW = 250) => [
+  k.rect(0, 0, W, 116, "linear-gradient(120deg,#0b2a5b 0%,#1d4ed8 100%)"),
+  k.circle(20, 12, 92, "#ffffff", { stroke: "#93c5fd", strokeWidth: 2 }),
+  k.logo(28, 20, 76),
+  k.text("{{madrasa_name}}", 138, 18, W - 268, 44, { size: 30, bold: true, color: "#ffffff" }),
+  k.text("{{madrasa_address}}", 138, 64, W - 268, 24, { size: 16, color: "#c7dcff" }),
+  k.rect(W / 2 - titleW / 2, 92, titleW, 44, "#ffffff", { stroke: "#1d4ed8", strokeWidth: 2, radius: 22 }),
+  k.text(title, W / 2 - titleW / 2, 92, titleW, 44, { size: 25, bold: true, color: "#0b2a5b", spacing: 1 }),
+  k.rect(0, H - 8, W, 8, "#0b2a5b"),
+];
+
+const SIDEBAR_W = 230;
+const modernSidebarChrome = (k: Kit, title: string) => [
+  k.rect(0, 0, SIDEBAR_W, H, "linear-gradient(180deg,#0f766e 0%,#115e59 100%)"),
+  k.circle(45, 36, 140, "#ffffff"),
+  k.logo(57, 48, 116),
+  k.text("{{madrasa_name}}", 12, 200, SIDEBAR_W - 24, 72, {
+    size: 19,
+    bold: true,
+    color: "#ffffff",
+    wrap: true,
+    lineHeight: 1.3,
+  }),
+  k.text("{{madrasa_address}}", 16, 356, SIDEBAR_W - 32, 100, {
+    size: 12,
+    color: "#99f6e4",
+    wrap: true,
+    lineHeight: 1.3,
+    valign: "top",
+  }),
+  k.text(title, SIDEBAR_W + 26, 26, W - SIDEBAR_W - 56, 48, { size: 36, bold: true, color: "#134e4a", align: "left" }),
+];
+
+const TEAL = "#0e6b86";
+const TEAL_INK = "#0b3a4a";
+const tealSemesterChrome = (k: Kit, title: string, titleW = 216) => {
+  // ছেঁড়া কিনারা - নিচের দিকে এলোমেলো ধাঁচের জিগজ্যাগ।
+  const tear = [128, 136, 129, 138, 127, 135, 130, 139, 128, 134, 131, 137];
+  const pts: string[] = ["0 0", "100% 0"];
+  const steps = 48;
+  for (let i = steps; i >= 0; i--) {
+    pts.push(`${((i / steps) * 100).toFixed(2)}% ${tear[i % tear.length]}px`);
+  }
+  return [
+    k.rect(0, 0, W, H, "linear-gradient(180deg,#ffffff 0%,#e3f3fb 55%,#c9e6f4 100%)"),
+    // ওয়াটারমার্ক ডিজাইনে আঁকা নয় - প্রিন্টে CardSheet প্রতিটি কার্ডের watermarkBox-এ প্রতিষ্ঠানের ওয়াটারমার্ক বসায়।
+    k.rect(0, 0, W, 140, TEAL, { style: { clipPath: `polygon(${pts.join(",")})` } }),
+    k.rect(16, 0, 94, 108, "#ffffff", { style: { borderRadius: "0 0 8px 8px" } }),
+    k.logo(24, 10, 78),
+    k.text("{{madrasa_name}}", 126, 14, W - 146, 50, { size: 30, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.1 }),
+    k.rect(126, 74, W - 150, 32, "#ffffff", { radius: 16 }),
+    k.text("{{madrasa_address}}", 140, 74, W - 178, 32, { size: 15, bold: true, color: TEAL_INK, align: "left" }),
+    k.rect(W / 2 - titleW / 2 - 26, 150, titleW + 52, 52, "#f5b21b", { radius: 26 }),
+    k.rect(W / 2 - titleW / 2 - 16, 152, titleW + 32, 48, "#f28a1b", { radius: 24 }),
+    k.rect(W / 2 - titleW / 2, 154, titleW, 44, TEAL, { radius: 22 }),
+    k.text(title, W / 2 - titleW / 2, 154, titleW, 44, { size: 28, bold: true, color: "#ffffff", spacing: 1 }),
+    k.rect(0, H - 34, W, 34, TEAL),
+    k.text("প্রবেশপত্র ব্যতীত পরীক্ষা কক্ষে প্রবেশ নিষেধ।", 0, H - 34, W, 34, { size: 19, bold: true, color: "#ffffff" }),
+  ];
+};
+
 /** সাধারণ (রেডিমেড তালিকায়; ডিফল্ট = আধুনিক) - সাদামাটা কালো-সাদা, বর্ডারসহ। QR ও ছবি নেই (আগে ছিল, বাদ দেওয়া হয়েছে) -
  * তথ্য-ফিল্ড তাই পুরো প্রস্থ জুড়ে বসে। নিচে শুধু মুহতামিমের স্বাক্ষর (আগে
  * পরীক্ষার্থী + পরীক্ষা নিয়ন্ত্রক দুটো ছিল)। */
@@ -122,12 +196,7 @@ const plain = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): Bui
     watermarkBox: { x: 36, y: 174, width: 646, height: 272 },
     background: { color: "#ffffff" },
     layers: [
-      k.rect(4, 4, W - 8, H - 8, "transparent", { stroke: "#111827", strokeWidth: 2 }),
-      k.logo(34, 8, 80),
-      k.text("{{madrasa_name}}", 124, 12, W - 216, 38, { size: 28, bold: true }),
-      k.text("{{madrasa_address}}", 124, 52, W - 216, 22, { size: 18, color: "#374151" }),
-      k.rect(W / 2 - 115, 80, 230, 42, "transparent", { stroke: "#111827", strokeWidth: 1.5, radius: 4 }),
-      k.text("প্রবেশপত্র", W / 2 - 115, 80, 230, 42, { size: 26, bold: true }),
+      ...plainChrome(k, "প্রবেশপত্র"),
       k.text("{{exam_name}} — {{exam_year}}", 60, 130, W - 120, 26, { size: 20, bold: true }),
       k.line(24, 160, W - 48, "#111827", 1.5),
       ...rows,
@@ -165,19 +234,12 @@ const formalBlue = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS)
     watermarkBox: { x: 24, y: 190, width: 670, height: 270 },
     background: { color: "#ffffff" },
     layers: [
-      k.rect(0, 0, W, 116, "linear-gradient(120deg,#0b2a5b 0%,#1d4ed8 100%)"),
-      k.circle(20, 12, 92, "#ffffff", { stroke: "#93c5fd", strokeWidth: 2 }),
-      k.logo(28, 20, 76),
-      k.text("{{madrasa_name}}", 138, 18, W - 268, 44, { size: 30, bold: true, color: "#ffffff" }),
-      k.text("{{madrasa_address}}", 138, 64, W - 268, 24, { size: 16, color: "#c7dcff" }),
-      k.rect(W / 2 - 125, 92, 250, 44, "#ffffff", { stroke: "#1d4ed8", strokeWidth: 2, radius: 22 }),
-      k.text("প্রবেশপত্র", W / 2 - 125, 92, 250, 44, { size: 25, bold: true, color: "#0b2a5b", spacing: 1 }),
+      ...formalBlueChrome(k, "প্রবেশপত্র"),
       k.text("{{exam_name}}  —  {{exam_year}}", 60, 150, W - 120, 28, { size: 19, bold: true, color: "#1d4ed8" }),
       k.rect(24, 190, 670, 270, "#f1f6ff", { stroke: "#cfe0ff", strokeWidth: 1, radius: 10 }),
       ...rows,
       k.line(W - 180, 450, 140, "#1d4ed8", 1),
       k.text("মুহতামিমের স্বাক্ষর", W - 180, 454, 140, 20, { size: 18, color: "#0b2a5b" }),
-      k.rect(0, H - 8, W, 8, "#0b2a5b"),
     ],
   };
 };
@@ -238,7 +300,6 @@ const islamicGreen = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
  * শুধু মুহতামিমের স্বাক্ষর - plain()-এর মতোই। */
 const modernSidebar = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): BuiltinDesign => {
   const k = createKit();
-  const SIDEBAR_W = 230;
   const rows = buildFieldRows(k, fields, {
     x: SIDEBAR_W + 26,
     width: W - SIDEBAR_W - 56,
@@ -260,25 +321,8 @@ const modernSidebar = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIEL
     watermarkBox: { x: SIDEBAR_W + 26, y: 132, width: W - SIDEBAR_W - 56, height: 308 },
     background: { color: "#ffffff" },
     layers: [
-      k.rect(0, 0, SIDEBAR_W, H, "linear-gradient(180deg,#0f766e 0%,#115e59 100%)"),
-      k.circle(45, 36, 140, "#ffffff"),
-      k.logo(57, 48, 116),
-      k.text("{{madrasa_name}}", 12, 200, SIDEBAR_W - 24, 72, {
-        size: 19,
-        bold: true,
-        color: "#ffffff",
-        wrap: true,
-        lineHeight: 1.3,
-      }),
+      ...modernSidebarChrome(k, "প্রবেশপত্র"),
       k.text("শিক্ষাবর্ষ {{academic_year}}", 12, 320, SIDEBAR_W - 24, 26, { size: 15, color: "#ccfbf1" }),
-      k.text("{{madrasa_address}}", 16, 356, SIDEBAR_W - 32, 100, {
-        size: 12,
-        color: "#99f6e4",
-        wrap: true,
-        lineHeight: 1.3,
-        valign: "top",
-      }),
-      k.text("প্রবেশপত্র", SIDEBAR_W + 26, 26, 300, 48, { size: 36, bold: true, color: "#134e4a", align: "left" }),
       k.text("{{exam_name}}  —  {{exam_year}}", SIDEBAR_W + 26, 80, W - SIDEBAR_W - 56, 26, {
         size: 18,
         color: "#4b5563",
@@ -340,17 +384,7 @@ const heritage = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): 
  * প্রস্থে, বাকিগুলো এক সারিতে তিনটা করে। */
 const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELDS): BuiltinDesign => {
   const k = createKit();
-  const TEAL = "#0e6b86";
-  const INK = "#0b3a4a";
-
-  // ছেঁড়া কিনারা - নিচের দিকে এলোমেলো ধাঁচের জিগজ্যাগ।
-  const tear = [128, 136, 129, 138, 127, 135, 130, 139, 128, 134, 131, 137];
-  const pts: string[] = ["0 0", "100% 0"];
-  const steps = 48;
-  for (let i = steps; i >= 0; i--) {
-    pts.push(`${((i / steps) * 100).toFixed(2)}% ${tear[i % tear.length]}px`);
-  }
-  const header = k.rect(0, 0, W, 140, TEAL, { style: { clipPath: `polygon(${pts.join(",")})` } });
+  const INK = TEAL_INK;
 
   const visible = fields.filter((f) => f.visible && FIELD_ROW_DEFS[f.key]).map((f) => f.key);
   const wide: string[] = visible.filter((key) => key === "student_name" || key === "father_name");
@@ -394,18 +428,7 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
     isDefault: true,
     background: { color: "#ffffff" },
     layers: [
-      k.rect(0, 0, W, H, "linear-gradient(180deg,#ffffff 0%,#e3f3fb 55%,#c9e6f4 100%)"),
-      // ওয়াটারমার্ক ডিজাইনে আঁকা নয় - প্রিন্টে CardSheet প্রতিটি কার্ডের watermarkBox-এ প্রতিষ্ঠানের ওয়াটারমার্ক বসায়।
-      header,
-      k.rect(16, 0, 94, 108, "#ffffff", { style: { borderRadius: "0 0 8px 8px" } }),
-      k.logo(24, 10, 78),
-      k.text("{{madrasa_name}}", 126, 14, W - 146, 50, { size: 30, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.1 }),
-      k.rect(126, 74, W - 150, 32, "#ffffff", { radius: 16 }),
-      k.text("{{madrasa_address}}", 140, 74, W - 178, 32, { size: 15, bold: true, color: INK, align: "left" }),
-      k.rect(W / 2 - 134, 150, 268, 52, "#f5b21b", { radius: 26 }),
-      k.rect(W / 2 - 124, 152, 248, 48, "#f28a1b", { radius: 24 }),
-      k.rect(W / 2 - 108, 154, 216, 44, TEAL, { radius: 22 }),
-      k.text("প্রবেশপত্র", W / 2 - 108, 154, 216, 44, { size: 28, bold: true, color: "#ffffff", spacing: 1 }),
+      ...tealSemesterChrome(k, "প্রবেশপত্র"),
       ...chip("১ম সেমিস্টার", 34, 118, "#a3239a"),
       ...chip("২য় সেমিস্টার", 214, 118, "#2b2f8f"),
       ...chip("বার্ষিক", 394, 76, "#f28a1b"),
@@ -420,8 +443,6 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
       k.text("শ্রেণি শিক্ষকের স্বাক্ষর", 38, 440, 190, 22, { size: 15, color: INK }),
       k.line(W - 210, 436, 150, "#4b7f90", 1),
       k.text("মুহতামিমের স্বাক্ষর", W - 230, 440, 190, 22, { size: 15, color: INK }),
-      k.rect(0, H - 34, W, 34, TEAL),
-      k.text("প্রবেশপত্র ব্যতীত পরীক্ষা কক্ষে প্রবেশ নিষেধ।", 0, H - 34, W, 34, { size: 19, bold: true, color: "#ffffff" }),
     ],
   };
 };
@@ -454,3 +475,117 @@ export const buildAdmitCardDesign = (
   );
 
 export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), tealSemester(), formalBlue(), modernSidebar()];
+
+/* ------------------------------ পরীক্ষার নিয়মাবলী ------------------------------ */
+
+export type AdmitRulesSignature = {
+  label: string;
+  /** স্বাক্ষরের ছবি - না থাকলে শুধু দাগ ও লেখা। */
+  image?: string | null;
+  /** ছবির উচ্চতা (কার্ডের px)। */
+  imageHeight?: number;
+};
+
+export type AdmitRulesContent = {
+  title: string;
+  /** নিয়মগুলোর টেমপ্লেট ({{token}} ও লাইন-ভাঙা সহ)। */
+  body: string;
+  /** লেখার মাপ (px) - কলার মেপে ঠিক করে যাতে bodyBox-এ আঁটে। */
+  bodySize: number;
+  /** বাঁয়ে ও ডানে। */
+  signatures: [AdmitRulesSignature, AdmitRulesSignature];
+};
+
+export const ADMIT_RULES_LINE_HEIGHT = 1.5;
+
+type RulesSpec = {
+  chrome: (k: Kit, title: string) => DocumentLayer[];
+  x: number;
+  width: number;
+  top: number;
+  /** স্বাক্ষরের দাগের y। */
+  signY: number;
+  ink: string;
+  accent: string;
+  /** লেখার পেছনের প্যানেল (ফরমাল ব্লু)। */
+  panel?: { fill: string; stroke: string };
+};
+
+const RULES_SPECS: Record<number, RulesSpec> = {
+  [-201]: {
+    chrome: (k, title) => [...plainChrome(k, title, 300), k.line(24, 132, W - 48, "#111827", 1.5)],
+    x: 36, width: W - 72, top: 142, signY: 460, ink: "#111827", accent: "#111827",
+  },
+  [-202]: {
+    chrome: (k, title) => formalBlueChrome(k, title, 310),
+    x: 42, width: W - 84, top: 160, signY: 460, ink: "#0b2a5b", accent: "#1d4ed8",
+    panel: { fill: "#f1f6ff", stroke: "#cfe0ff" },
+  },
+  [-204]: {
+    chrome: (k, title) => [...modernSidebarChrome(k, title), k.rect(SIDEBAR_W + 26, 84, 64, 4, "#14b8a6", { radius: 2 })],
+    x: SIDEBAR_W + 26, width: W - SIDEBAR_W - 52, top: 102, signY: 460, ink: "#134e4a", accent: "#134e4a",
+  },
+  [-206]: {
+    chrome: (k, title) => tealSemesterChrome(k, title, 290),
+    x: 36, width: W - 72, top: 212, signY: 436, ink: TEAL_INK, accent: "#4b7f90",
+  },
+};
+
+const SIGN_W = 190;
+
+/**
+ * "পরীক্ষার নিয়মাবলী" - প্রবেশপত্রের হুবহু একই ডিজাইন ও মাপ (একই id), শুধু তথ্য-ফিল্ডের জায়গায়
+ * নিয়মগুলো। `bodyBox` = নিয়মের লেখার জায়গা; কলার এতে আঁটে এমন bodySize মেপে দেয়।
+ */
+export const buildAdmitRulesDesign = (
+  id: number | null | undefined,
+  content: AdmitRulesContent,
+): BuiltinDesign & { bodyBox: WatermarkBox } => {
+  const designId = id != null && RULES_SPECS[id] ? id : DEFAULT_ADMIT_CARD_ID;
+  const spec = RULES_SPECS[designId];
+  const k = createKit();
+  const imageH = Math.max(0, ...content.signatures.map((s) => (s.image ? (s.imageHeight ?? 30) : 0)));
+  const bodyBox = {
+    x: spec.x,
+    y: spec.top,
+    width: spec.width,
+    height: spec.signY - imageH - (spec.panel ? 18 : 8) - spec.top,
+  };
+  const signXs = [spec.x, spec.x + spec.width - SIGN_W];
+
+  return {
+    id: designId,
+    key: `admit-rules${designId}`,
+    type: "ADMIT_CARD",
+    name: content.title,
+    description: "",
+    width: W,
+    height: H,
+    background: { color: "#ffffff" },
+    watermarkBox: bodyBox,
+    bodyBox,
+    layers: [
+      ...spec.chrome(k, content.title),
+      ...(spec.panel
+        ? [k.rect(24, spec.top - 10, W - 48, bodyBox.height + 20, spec.panel.fill, { stroke: spec.panel.stroke, strokeWidth: 1, radius: 10 })]
+        : []),
+      k.text(content.body, bodyBox.x, bodyBox.y, bodyBox.width, bodyBox.height, {
+        size: content.bodySize,
+        color: spec.ink,
+        align: "left",
+        wrap: true,
+        block: true,
+        lineHeight: ADMIT_RULES_LINE_HEIGHT,
+      }),
+      ...content.signatures.flatMap((sign, i) => [
+        ...(sign.image
+          ? [k.image(sign.image, signXs[i], spec.signY - (sign.imageHeight ?? 30) - 1, SIGN_W, sign.imageHeight ?? 30, {})].map(
+              (layer) => ({ ...layer, content: { src: sign.image, fit: "contain", alt: "" } }),
+            )
+          : []),
+        k.line(signXs[i] + 15, spec.signY, SIGN_W - 30, spec.accent, 1),
+        k.text(sign.label, signXs[i], spec.signY + 4, SIGN_W, 22, { size: 15, color: spec.ink }),
+      ]),
+    ],
+  };
+};

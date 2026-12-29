@@ -18,7 +18,7 @@ export const AUDIT_KIND_SQL = Prisma.sql`CASE
     OR a.entity ~ '/(permanent|clean|cancel-refund|reset)$' THEN 'delete'
   WHEN a.entity ~ '/(suspend|deactivate|reject|freeze)$' THEN 'restrict'
   WHEN a.action ~* '(CREATED?|PURCHASED)$' OR (${METHOD} = 'POST'
-    AND a.entity !~ '/(activate|restore|renew|assign-plan|student-limit-exemption|verify|redeploy|test|approve|resend|convert|manual-credit|unfreeze|reopen)$')
+    AND a.entity !~ '/(activate|restore|renew|assign-plan|student-limit-exemption|verify|redeploy|test|approve|resend|resend-failed|convert|manual-credit|unfreeze|reopen)$')
     THEN 'create'
   ELSE 'update' END`;
 
@@ -30,7 +30,7 @@ export const AUDIT_MODULE_SQL = Prisma.sql`CASE
   WHEN a.entity ~ '(domain-subscriptions|domain-setup)' OR a.action = 'SUPER_ADMIN_DOMAIN_UPDATED' THEN 'domains'
   WHEN a.entity ~ '(subscriptions|/renew$|/assign-plan$)' THEN 'subscriptions'
   WHEN a.entity ~ '(^user$|/users|role-permissions)' THEN 'users'
-  WHEN a.entity ~ 'message-billing' THEN 'messaging'
+  WHEN a.entity ~ '(message-billing|madrasas/sms)' THEN 'messaging'
   WHEN a.entity ~ '^super/website' THEN 'websites'
   WHEN a.entity ~ '(^madrasa$|/madrasas)' THEN 'institutions'
   WHEN a.entity ~ 'plan' THEN 'plans'

@@ -95,10 +95,11 @@ export const TONE_CLASSES: Record<NavTone, { tile: string; soft: string; ring: s
 };
 
 /** Extra (non-menu) routes that still deserve a page identity. */
-export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "newInstitution" | "institutionDetail" | "domainSettings"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
+export const EXTRA_ROUTES: { test: RegExp; label: "staff" | "newInstitution" | "institutionDetail" | "domainSettings" | "smsManagement"; icon: LucideIcon; group: NavGroupKey; parent: string }[] = [
   { test: /^\/madrasas\/new$/, label: "newInstitution", icon: Plus, group: "institutions", parent: "/madrasas" },
   { test: /^\/madrasas\/[^/]+\/staff$/, label: "staff", icon: Users, group: "institutions", parent: "/madrasas" },
   { test: /^\/madrasas\/\d+\/domain$/, label: "domainSettings", icon: Globe2, group: "institutions", parent: "/madrasas" },
+  { test: /^\/madrasas\/\d+\/sms(\/|$)/, label: "smsManagement", icon: Send, group: "institutions", parent: "/madrasas" },
   { test: /^\/madrasas\/\d+$/, label: "institutionDetail", icon: Building2, group: "institutions", parent: "/madrasas" },
 ];
 

@@ -100,6 +100,15 @@ export class SuperAdminRepository {
     return { students, teachers: split(teacherRows), staff: split(staffRows), users: split(userRows) };
   }
 
+  /** Every institution, names only, in the same order as the list page. */
+  findMadrasaNav() {
+    return prisma.madrasa.findMany({
+      where: { deletedAt: null },
+      select: { id: true, madrasaNo: true, name: true, slug: true, phone: true, isActive: true },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+  }
+
   findMadrasas(where: Prisma.MadrasaWhereInput, offset: number, limit: number) {
     return prisma.madrasa.findMany({
       where,

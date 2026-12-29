@@ -63,7 +63,7 @@ function NoticeLetter({ title, body }: { title: string; body: string }) {
       <div lang={lang} dir={dir} className="print-area relative">
         <ReportBackground />
         <ReportWatermark />
-        <ReportBrandHeader />
+        <ReportBrandHeader forDocument />
         <div className="report-content-body relative">
           <LetterDocument
             row={{}}

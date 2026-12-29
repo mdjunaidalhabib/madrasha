@@ -86,6 +86,8 @@ type Props<T> = {
   onMarginsChange?: (value: PageMargins) => void;
   /** "ডিফল্ট সেট" বাটনে যে মার্জিনে ফিরবে - না দিলে paperSize অনুযায়ী সাধারণ ডিফল্ট। */
   defaultMargins?: PageMargins;
+  /** "নিচ" মার্জিন অন্য কিছু বোঝালে (যেমন হেডারের নিচের ফাঁক) তার লেখা। */
+  marginBottomLabel?: string;
   /** A4/A5, Portrait/Landscape ও প্রিন্ট বাটন লুকিয়ে শুধু Excel এক্সপোর্ট দেখাতে চাইলে true। */
   hidePrintOptions?: boolean;
   hidePageSetupOptions?: boolean;
@@ -114,6 +116,7 @@ const DataExportPrintActions = <T extends Record<string, any>>({
   margins: controlledMargins,
   onMarginsChange,
   defaultMargins,
+  marginBottomLabel,
   hidePrintOptions = false,
   hidePageSetupOptions = false,
   hideExcel = false,
@@ -667,8 +670,8 @@ const DataExportPrintActions = <T extends Record<string, any>>({
             <div className="flex flex-col gap-2.5 p-3">
               {(["top", "right", "bottom", "left"] as MarginSide[]).map((side) => (
                 <div key={side} className="flex items-center justify-between">
-                  <span className="w-9 text-xs text-slate-500 dark:text-slate-400">
-                    {t[MARGIN_SIDE_LABEL_KEYS[side]]}
+                  <span className="min-w-9 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                    {(side === "bottom" && marginBottomLabel) || t[MARGIN_SIDE_LABEL_KEYS[side]]}
                   </span>
                   <div className="flex items-center gap-1">
                     <button

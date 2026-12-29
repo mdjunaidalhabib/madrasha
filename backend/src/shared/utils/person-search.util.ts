@@ -38,6 +38,12 @@ export function parsePersonQuery(raw: string | null | undefined): ParsedQuery | 
   };
 }
 
+/** Digits to look for in a phone column, or null when the query must not match phones (not 01…, or under 5 digits). */
+export function phoneSearchDigits(raw: string | null | undefined): string | null {
+  const q = parsePersonQuery(raw);
+  return q?.kind === "digits" ? q.phone : null;
+}
+
 /** `OR` conditions for a student search, or null when the query is empty. */
 export function studentSearchOr(raw: string | null | undefined): Prisma.StudentWhereInput[] | null {
   const q = parsePersonQuery(raw);
