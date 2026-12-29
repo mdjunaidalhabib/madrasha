@@ -11,6 +11,7 @@ import { attendanceDeviceJobsService } from "../modules/attendance-device/attend
 import { attendanceAlertsService } from "../modules/attendance-leave/attendance-alerts.service";
 import { onlineClassReminderJob } from "../modules/online-class/online-class-reminder.job";
 import { donorMemberReminderJob } from "../modules/donor-member/donor-member-reminder.job";
+import { smsLimitsService } from "../modules/super-admin/sms-limits.service";
 import { createDatabaseMaintenanceJob } from "../shared/database/maintenance-job";
 
 /**
@@ -132,6 +133,15 @@ const runCurrentMonthInvoiceGeneration = async (): Promise<void> => {
 export const startCurrentMonthInvoiceScheduler = (): void => {
   setTimeout(runCurrentMonthInvoiceGeneration, CURRENT_MONTH_INVOICE_INITIAL_DELAY_MS).unref();
   setInterval(runCurrentMonthInvoiceGeneration, CURRENT_MONTH_INVOICE_INTERVAL_MS).unref();
+};
+
+const SMS_LIMITS_REFRESH_MS = 60 * 1000;
+
+/** Loads the characters-per-SMS setting before anything is sent, then re-reads
+ * it every minute so other backend instances follow a change too. */
+export const startSmsLimitsSync = async (): Promise<void> => {
+  await smsLimitsService.refresh();
+  setInterval(() => void smsLimitsService.refresh(), SMS_LIMITS_REFRESH_MS).unref();
 };
 
 /**

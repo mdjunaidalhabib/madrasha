@@ -164,6 +164,7 @@ import {
   deletePlatformEmailConfig,
   checkPlatformEmailConnection,
 } from "./platform-settings.controller";
+import { getPlatformSmsLimits, savePlatformSmsLimits } from "./sms-limits.controller";
 import { getPlatformAdminLogo, savePlatformAdminLogo, deletePlatformAdminLogo, previewPlatformAdminLogo } from "./platform-brand.controller";
 import { getMadrasaActivity, getMadrasaAdminOverview } from "./madrasa-overview.controller";
 
@@ -389,6 +390,8 @@ router.get("/platform-settings/sms", superAdminMiddleware, getPlatformSmsConfig)
 router.put("/platform-settings/sms", superAdminMiddleware, savePlatformSmsConfig);
 router.delete("/platform-settings/sms", superAdminMiddleware, deletePlatformSmsConfig);
 router.get("/platform-settings/sms/balance", superAdminMiddleware, checkPlatformSmsBalance);
+router.get("/platform-settings/sms/limits", superAdminMiddleware, getPlatformSmsLimits);
+router.put("/platform-settings/sms/limits", superAdminMiddleware, savePlatformSmsLimits);
 
 router.get("/platform-settings/email", superAdminMiddleware, getPlatformEmailConfig);
 router.put("/platform-settings/email", superAdminMiddleware, savePlatformEmailConfig);

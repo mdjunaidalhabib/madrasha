@@ -2,7 +2,7 @@ import { RotateCcw } from "lucide-react";
 import { type NotificationLogItem, type NotificationStatus } from "../../services/phase4Api";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { formatDateTime, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
-import { analyzeSms } from "../../utils/smsSegments";
+import { analyzeSms, useSmsLimits } from "@madrasha/shared-ui/src/utils/smsLength";
 import { notificationsText } from "./notifications.text";
 
 const STATUS_LABELS: Record<NotificationStatus, { label: string; className: string }> = {
@@ -22,6 +22,7 @@ interface NotificationHistoryListProps {
 const NotificationHistoryList = ({ logs, loading, onResend, resendingId = null }: NotificationHistoryListProps) => {
   const t = useText(notificationsText);
   const lang = useLang();
+  const smsLimits = useSmsLimits();
   if (loading) return <SkeletonList items={6} />;
   if (logs.length === 0) {
     return <div className="py-8 text-center text-sm text-gray-500 dark:text-slate-400">{t.noHistory}</div>;
@@ -61,8 +62,8 @@ const NotificationHistoryList = ({ logs, loading, onResend, resendingId = null }
             <span className="flex shrink-0 items-center gap-2">
             {log.channel === "SMS" && (
               <span className="text-xs text-slate-500 dark:text-slate-400">
-                {analyzeSms(log.message).segments > 1
-                  ? t.manySms(localizeDigits(analyzeSms(log.message).segments, lang))
+                {analyzeSms(log.message, smsLimits).segments > 1
+                  ? t.manySms(localizeDigits(analyzeSms(log.message, smsLimits).segments, lang))
                   : t.oneSms}
               </span>
             )}

@@ -216,7 +216,9 @@ const SignLine = ({ label, className = "" }: { label: string; className?: string
 /** অফিসের স্বাক্ষর: আপলোড করা ছবি + সেটিংসের কাস্টম লেখা। ফাঁকা ফরমে ছবি বসে না - হাতে স্বাক্ষরের জন্য শুধু দাগ। */
 const OfficeSignLine = ({ label, className = "", source, blank }: { label: string; className?: string; source: SignatureSource; blank: boolean }) => {
   const th = useAdmissionFormTheme();
-  const caption = useSignatureCaption(source, label);
+  const custom = useSignatureCaption(source, label);
+  // সেটিংসে শুধু পদবি ("মুহতামিম") দেওয়া থাকলে পুরো লেখা ("মুহতামিমের স্বাক্ষর") ছাপে।
+  const caption = label.startsWith(custom) ? label : custom;
   return (
     <div className={`text-center ${className}`}>
       {!blank && <SignatureImage source={source} height="9mm" />}
@@ -243,7 +245,7 @@ const FeeBox = ({ label, value }: { label: string; value?: number | null }) => {
   );
 };
 
-type FormFees = { admission: number | null; monthly: { name: string; amount: number }[] };
+type FormFees = { admissionForm: number | null; admission: number | null; monthly: { name: string; amount: number }[] };
 
 const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size = "fill", designId }: AdmissionFormSheetProps) => {
   const row = normalizeRow(rawRow);
@@ -258,7 +260,7 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
 
   const isMadrasa = useIsMadrasa();
 
-  // শিক্ষার্থীর নিজের ভর্তি ফি ও মাসিক ফি (ফি কাঠামো + ছাড়) - অফিস অংশের ঘরে বসে।
+  // শিক্ষার্থীর নিজের ভর্তি ফরমের ফি, ভর্তি ফি ও মাসিক ফি (ফি কাঠামো + ছাড়) - অফিস অংশের ঘরে বসে।
   // না পেলে (ফাঁকা ফরম / অনুমতি নেই / নেটওয়ার্ক) ঘরগুলো হাতে লেখার জন্য ফাঁকা থাকে।
   const studentId = blank ? 0 : Number(row.id) || 0;
   const [fees, setFees] = useState<FormFees | null>(null);
@@ -269,7 +271,7 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
     cachedGet(`/students/${studentId}/admission-form-fees`)
       .then((res: any) => {
         const data = res?.data?.data;
-        if (alive && data) setFees({ admission: data.admission ?? null, monthly: Array.isArray(data.monthly) ? data.monthly : [] });
+        if (alive && data) setFees({ admissionForm: data.admission_form ?? null, admission: data.admission ?? null, monthly: Array.isArray(data.monthly) ? data.monthly : [] });
       })
       .catch(() => {});
     return () => {
@@ -674,6 +676,7 @@ const AdmissionFormSheet = ({ row: rawRow = {}, blank = false, madrasaName, size
           </div>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 whitespace-nowrap">
             <span className="font-semibold">{t.officeFees}</span>
+            <FeeBox label={t.admissionFormFee} value={fees?.admissionForm} />
             <FeeBox label={t.admissionFee} value={fees?.admission} />
             {fees?.monthly.length ? (
               // শিক্ষার্থীর নিজের মাসিক ফিগুলো - নাম ফি ধরণ সেটিংস থেকে (মাসিক বেতন, বোর্ডিং ফি ...)

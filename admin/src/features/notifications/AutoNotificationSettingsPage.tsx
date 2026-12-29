@@ -5,9 +5,10 @@ import { ToggleSwitch } from "../../components/settings/ToggleSwitch";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { SkeletonList } from "@madrasha/shared-ui/src/components/ui/Skeleton";
-import { commonText, localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { commonText, useText } from "@madrasha/shared-ui/src/i18n";
 import { notificationsText } from "./notifications.text";
-import { analyzeSms, fillTemplate } from "../../utils/smsSegments";
+import { analyzeSms, fillTemplate, useSmsLimits } from "@madrasha/shared-ui/src/utils/smsLength";
+import SmsLengthInfo from "../billing/SmsLengthInfo";
 
 const EVENT_LABELS: Record<NotificationEventKey, { title: string; hint: string; placeholders: string }> = {
   ADMISSION: {
@@ -78,30 +79,13 @@ const SAMPLE_VARS = {
   status: "দেরিতে উপস্থিত",
 };
 
-const smsCountOf = (template: string) => analyzeSms(fillTemplate(template, SAMPLE_VARS)).segments;
-
-/** "১টি SMS" in green, or how many SMS the text costs in amber. */
-const SmsCountBadge = ({ template }: { template: string }) => {
-  const t = useText(notificationsText);
-  const lang = useLang();
-  const count = smsCountOf(template);
-  if (!count) return null;
-  return (
-    <span
-      className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-        count === 1
-          ? "bg-green-100 text-green-700 dark:bg-green-950/40 dark:text-green-400"
-          : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
-      }`}
-    >
-      {count === 1 ? t.oneSms : t.manySms(localizeDigits(count, lang))}
-    </span>
-  );
-};
+/** Typed text -> as the guardian gets it, with the typical values above. */
+const filled = (template: string) => fillTemplate(template, SAMPLE_VARS);
 
 const AutoNotificationSettingsPage = () => {
   const t = useText(notificationsText);
   const c = useText(commonText);
+  const smsLimits = useSmsLimits();
   const [settings, setSettings] = useState<NotificationSettingItem[]>([]);
   const [masterEnabled, setMasterEnabled] = useState(true);
   const [loading, setLoading] = useState(true);
@@ -272,7 +256,7 @@ const AutoNotificationSettingsPage = () => {
                         className="w-full rounded-md border border-blue-300 p-2 text-sm outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-100 dark:border-blue-800 dark:bg-slate-800 dark:text-slate-100"
                       />
                       <p className="text-xs text-gray-400 dark:text-slate-500">{t.placeholders(meta.placeholders)}</p>
-                      <SmsCountBadge template={draftTemplate} />
+                      <SmsLengthInfo text={filled(draftTemplate)} />
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
@@ -311,8 +295,8 @@ const AutoNotificationSettingsPage = () => {
                       </button>
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <SmsCountBadge template={item.template} />
-                      {item.defaultTemplate && smsCountOf(item.template) > 1 && (
+                      <SmsLengthInfo text={filled(item.template)} />
+                      {item.defaultTemplate && analyzeSms(filled(item.template), smsLimits).segments > 1 && (
                         <button
                           type="button"
                           disabled={locked || savingTemplateKey === item.eventKey}

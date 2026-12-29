@@ -3,6 +3,7 @@ import { AlertTriangle, MessageSquareText, Search } from "lucide-react";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import Button from "@madrasha/shared-ui/src/components/ui/Button";
 import { localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
+import { analyzeSms, useSmsLimits } from "@madrasha/shared-ui/src/utils/smsLength";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import teacherPortalApi, { unwrap } from "../../services/teacherPortalApi";
 import { teacherOnlineMsgText } from "./teacherOnlineMsg.text";
@@ -11,7 +12,6 @@ import {
   errorData,
   errorMessage,
   MESSAGE_MAX,
-  smsSegments,
   type MessageAudience,
   type MessageOptions,
   type MessageStudent,
@@ -81,7 +81,7 @@ export default function TeacherMessageCompose({
   const smsEnabled = !!options?.smsEnabled;
   const limit = Number(options?.smsDailyLimit || 0);
   const smsLeft = limit > 0 ? Math.max(0, limit - Number(options?.smsUsedToday || 0)) : null;
-  const seg = smsSegments(body);
+  const seg = analyzeSms(body.trim(), useSmsLimits());
   const smsCount = sendSms ? recipientCount * Math.max(1, seg.segments) : 0;
   const overLimit = sendSms && smsLeft != null && recipientCount > smsLeft;
   const filtered = useMemo(() => {
@@ -357,7 +357,7 @@ export default function TeacherMessageCompose({
               {sendSms && (
                 <>
                   <p className="text-xs text-slate-600">
-                    {t.smsHint(n(seg.length), n(Math.max(1, seg.segments)), n(seg.perSegment))}
+                    {t.smsHint(n(seg.length), n(seg.capacity), n(Math.max(1, seg.segments)))}
                   </p>
                   <p className="text-xs text-slate-500">{t.smsPrefixNote}</p>
                   {overLimit && <p className="text-xs font-medium text-rose-600">{t.smsOverLimit}</p>}

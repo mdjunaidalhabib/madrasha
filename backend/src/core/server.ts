@@ -11,6 +11,7 @@ import {
   startActivityLogPurgeScheduler,
   startRefreshTokenPurgeScheduler,
   startCurrentMonthInvoiceScheduler,
+  startSmsLimitsSync,
   startSmsQueueWorker,
   startAttendanceDeviceJobs,
   startOnlineClassReminderJob,
@@ -22,6 +23,7 @@ async function start() {
   registerProcessSafetyNets();
   await verifyDatabaseConnection();
   await syncStartupSuperAdmin();
+  await startSmsLimitsSync();
 
   const server = app.listen(config.app.port, () => {
     logger.info(`Server running on port ${config.app.port}`);

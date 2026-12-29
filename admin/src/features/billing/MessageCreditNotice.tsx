@@ -4,7 +4,7 @@ import { billingApi, type SubscriptionSummaryDto } from "../../services/billingA
 import { type NotificationChannel } from "../../services/phase4Api";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useLang, useText, formatNumber } from "@madrasha/shared-ui/src/i18n";
-import { analyzeSms, fillTemplate } from "../../utils/smsSegments";
+import { analyzeSms, fillTemplate, useSmsLimits } from "@madrasha/shared-ui/src/utils/smsLength";
 import { billingText } from "./billing.text";
 import { taka } from "./taka";
 
@@ -64,7 +64,8 @@ const MessageCreditNotice = ({
   }, [blocked, onDisabledChange]);
 
   const text = message.trim();
-  const draft = useMemo(() => analyzeSms(text), [text]);
+  const limits = useSmsLimits();
+  const draft = useMemo(() => analyzeSms(text, limits), [text, limits]);
   // Names make each person's text a different length, so count one by one.
   const { units, longCount } = useMemo(() => {
     if (!text) return { units: 0, longCount: 0 };
@@ -72,12 +73,12 @@ const MessageCreditNotice = ({
     let total = 0;
     let long = 0;
     for (const recipient of recipients) {
-      const { segments } = analyzeSms(fillTemplate(text, recipient.vars));
+      const { segments } = analyzeSms(fillTemplate(text, recipient.vars), limits);
       total += segments;
       if (segments > 1) long += 1;
     }
     return { units: total, longCount: long };
-  }, [text, isSms, recipients]);
+  }, [text, isSms, recipients, limits]);
 
   if (!current) return null;
 
@@ -140,13 +141,14 @@ const MessageCreditNotice = ({
                 draft.segments > 1 || longCount > 0 ? "text-amber-700 dark:text-amber-400" : "text-green-700 dark:text-green-400"
               }`}
             >
-              {tx.lengthLine(num(draft.length), num(draft.singleLimit), num(draft.segments))}
+              {tx.charsUsed(num(draft.length), num(draft.capacity))} ·{" "}
+              {tx.smsPerPerson(num(draft.segments))}
               {draft.segments > 1
                 ? ` · ${tx.trimToOne(num(draft.length - draft.singleLimit))}`
                 : longCount > 0 && ` · ${tx.longForSome(num(longCount))}`}
             </p>
           )}
-          {tx.smsRules}
+          {tx.smsRules(num(limits.gsmSingle), num(limits.gsmMulti), num(limits.unicodeSingle), num(limits.unicodeMulti))}
         </div>
       )}
     </div>

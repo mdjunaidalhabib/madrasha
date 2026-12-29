@@ -4,6 +4,7 @@ import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 import { useConfirmStore } from "@madrasha/shared-ui/src/store/confirmStore";
 import { localizeDigits, useLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { donorMemberApi } from "../../services/donorMemberApi";
+import SmsLengthInfo from "../billing/SmsLengthInfo";
 import { donorMemberText } from "./donorMember.text";
 import { donorOpsText } from "./donorOps.text";
 import type {
@@ -15,7 +16,7 @@ import type {
   DonorReminderSendResult,
   DonorReminderSettings,
 } from "./donorMember.types";
-import { currentMonthDhaka, monthLabel, smsSegments, taka } from "./donorMemberFormat";
+import { currentMonthDhaka, monthLabel, taka } from "./donorMemberFormat";
 import { btn, EmptyPanel, field, MetricTile, PageHeading, panel, SelectField, Spinner, ToggleSwitch } from "./components/DonorBits";
 
 const PLACEHOLDERS = ["name", "memberNo", "due", "months", "madrasa"] as const;
@@ -135,8 +136,6 @@ function SettingsCard() {
     );
   }
 
-  const segments = smsSegments(preview);
-
   return (
     <section className={`${panel} p-4 sm:p-5`}>
       <h2 className="mb-4 flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-slate-100">
@@ -236,9 +235,9 @@ function SettingsCard() {
             <div className="ms-auto max-w-[360px] rounded-2xl rounded-ee-md bg-teal-600 px-4 py-3 text-[15px] leading-relaxed text-white shadow-sm dark:bg-teal-700">
               {preview || "…"}
             </div>
-            <p className="mt-2 text-end text-xs tabular-nums text-slate-500 dark:text-slate-400">
-              {r.charCount(localizeDigits([...preview].length, lang), localizeDigits(segments, lang))}
-            </p>
+            <div className="mt-2 text-end">
+              <SmsLengthInfo text={preview} />
+            </div>
           </div>
           <div className="mt-auto flex justify-end">
             <button type="button" className={btn.primary} onClick={() => void save()} disabled={saving}>

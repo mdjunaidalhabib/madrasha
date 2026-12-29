@@ -114,6 +114,26 @@ describe("FeeService.previewStudentFees (billing-now fields)", () => {
   });
 });
 
+describe("FeeService.admissionFormFees", () => {
+  it("keeps the ভর্তি ফরম fee apart from the ভর্তি ফি, net of discounts", async () => {
+    const { service, repository } = setup();
+    Object.assign(repository, {
+      findAdmissionFormCategoryNames: vi.fn(async () => ["ভর্তি ফরম"]),
+      findSessionChargeCategoryNames: vi.fn(async () => ["সেশন চার্জ"]),
+    });
+    repository.findAdmissionCategoryNames.mockResolvedValue(["ভর্তি ফরম", "ভর্তি ফি"]);
+    repository.findActiveStructuresForBilling.mockResolvedValue([fee(10, "ভর্তি ফরম", "ভর্তি ফরম", "ONE_TIME", 100), ...FEES]);
+    expect(await service.admissionFormFees(M, 1)).toEqual({
+      admission_form: 100,
+      admission: 600,
+      monthly: [{ name: "বেতন", amount: 500 }],
+    });
+
+    repository.findActiveStructuresForBilling.mockResolvedValue(FEES);
+    expect(await service.admissionFormFees(M, 1)).toMatchObject({ admission_form: null, admission: 600 });
+  });
+});
+
 describe("FeeService.previewStudentFeesSummary", () => {
   it("sums net amounts: one-time once, monthly x months; skips unknown ids; dedupes", async () => {
     const { service } = setup();

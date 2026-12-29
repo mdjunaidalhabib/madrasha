@@ -32,6 +32,8 @@ const fields: Record<string, string> = {
   theme: "থিম", template: "টেমপ্লেট", template_id: "টেমপ্লেট আইডি", access: "প্রবেশাধিকার", can_receive_donations: "অনুদান গ্রহণের অনুমতি",
   donation_enabled: "অনুদান চালু", is_enabled: "চালু", channel_type: "বার্তার মাধ্যম", unitPrice: "একক মূল্য",
   rate: "দর", validity_days: "মেয়াদ (দিন)", balance: "ব্যালেন্স", adjustment: "সমন্বয়", description: "বিবরণ",
+  unicodeSingle: "বাংলায় ১টি SMS-এর অক্ষর", unicodeMulti: "বাংলায় একাধিক SMS হলে প্রতিটির অক্ষর",
+  gsmSingle: "ইংরেজিতে ১টি SMS-এর অক্ষর", gsmMulti: "ইংরেজিতে একাধিক SMS হলে প্রতিটির অক্ষর",
   reg_block_sizes: "রেজিস্ট্রেশন নম্বরের বরাদ্দ", validityDays: "মেয়াদ (দিন)",
   balanceAmount: "ব্যালেন্সে যোগ হবে (৳)", lowBalanceThreshold: "কম ব্যালেন্সের সীমা (৳)", minRecharge: "সর্বনিম্ন রিচার্জ (৳)",
   label: "নাম", subLabel: "সহায়ক লেখা", sub_label: "সহায়ক লেখা", frequency: "ফির পুনরাবৃত্তি", feeType: "ফির ধরন",

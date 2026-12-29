@@ -107,16 +107,6 @@ export interface TeacherMessageList {
 
 export const MESSAGE_MAX = 1000;
 
-/** SMS parts for a body: Unicode (Bangla) = 70 / 67 per part, GSM = 160 / 153. */
-export function smsSegments(text: string) {
-  const unicode = /[^\x20-\x7E\n\r]/.test(text);
-  const length = [...text].length;
-  const single = unicode ? 70 : 160;
-  const multi = unicode ? 67 : 153;
-  const segments = length === 0 ? 0 : length <= single ? 1 : Math.ceil(length / multi);
-  return { unicode, length, segments, perSegment: segments > 1 ? multi : single };
-}
-
 const DHAKA_OFFSET_MS = 6 * 60 * 60 * 1000;
 
 /** ISO instant -> Dhaka "YYYY-MM-DD" + "HH:mm" for the form inputs. */

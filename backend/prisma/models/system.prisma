@@ -62,6 +62,22 @@ model PlatformSmsConfig {
   @@map("platform_sms_configs")
 }
 
+/// How many characters one SMS holds, for every institution (Super Admin ->
+/// Settings -> SMS). Drives both the charge and every on-screen counter.
+/// Own table: PlatformSmsConfig only exists once a gateway is set up.
+/// "At most one row" singleton; no row => the standard limits.
+model PlatformSmsLimit {
+  id            Int      @id @default(1)
+  unicodeSingle Int      @default(70) @map("unicode_single")
+  unicodeMulti  Int      @default(67) @map("unicode_multi")
+  gsmSingle     Int      @default(160) @map("gsm_single")
+  gsmMulti      Int      @default(153) @map("gsm_multi")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @default(now()) @updatedAt @map("updated_at")
+
+  @@map("platform_sms_limits")
+}
+
 /// Platform-wide SMTP account used to send Email notifications for every
 /// madrasa - configured from Super Admin Settings, replacing the old
 /// SMTP_* env vars. SMTP has no "balance" concept, so the Settings page

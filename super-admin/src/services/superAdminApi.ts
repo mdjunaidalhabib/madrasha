@@ -1,4 +1,5 @@
 import type { PlanDisplayFields } from "./subscriptionApi";
+import type { SmsLimits } from "@madrasha/shared-ui/src/utils/smsLength";
 import api, { cachedGet } from "./adminApi";
 import type { InstitutionType, Lang } from "@madrasha/shared-ui/src/i18n";
 import type { ActivityLogParams, ActivityRow } from "@madrasha/shared-ui/src/activity/ActivityLogView";
@@ -306,6 +307,17 @@ export async function savePlatformSmsConfig(payload: {
 }) {
   const res = await api.put("/super/platform-settings/sms", payload);
   return res.data;
+}
+
+/** Characters per SMS, for every institution's charge and counters. */
+export async function getPlatformSmsLimits() {
+  const res = await api.get("/super/platform-settings/sms/limits");
+  return res.data.data as { limits: SmsLimits; defaults: SmsLimits };
+}
+
+export async function savePlatformSmsLimits(limits: SmsLimits) {
+  const res = await api.put("/super/platform-settings/sms/limits", limits);
+  return res.data.data as SmsLimits;
 }
 
 export async function checkPlatformSmsBalance() {

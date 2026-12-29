@@ -28,10 +28,25 @@ const GSM_7BIT_EXTENDED = "^{}\\[~]|€";
 const GSM_BASIC_SET = new Set(GSM_7BIT_BASIC);
 const GSM_EXTENDED_SET = new Set(GSM_7BIT_EXTENDED);
 
-const GSM_SINGLE_SEGMENT_LIMIT = 160;
-const GSM_MULTIPART_SEGMENT_LIMIT = 153;
-const UNICODE_SINGLE_SEGMENT_LIMIT = 70;
-const UNICODE_MULTIPART_SEGMENT_LIMIT = 67;
+/** How many characters one SMS holds: `Single` when the text is a single SMS,
+ * `Multi` per part once it needs more than one. */
+export interface SmsLimits {
+  unicodeSingle: number;
+  unicodeMulti: number;
+  gsmSingle: number;
+  gsmMulti: number;
+}
+
+/** The standard limits, used until Super Admin -> Settings -> SMS changes them. */
+export const DEFAULT_SMS_LIMITS: SmsLimits = { unicodeSingle: 70, unicodeMulti: 67, gsmSingle: 160, gsmMulti: 153 };
+
+// Kept in memory so every count stays synchronous; sms-limits.service.ts loads
+// it from the database and is the only caller of setSmsLimits.
+let limits: SmsLimits = DEFAULT_SMS_LIMITS;
+export const getSmsLimits = (): SmsLimits => limits;
+export const setSmsLimits = (next: SmsLimits): void => {
+  limits = next;
+};
 
 const segmentsFor = (effectiveLength: number, singleLimit: number, multipartLimit: number): number => {
   if (effectiveLength <= 0) return 0;
@@ -72,7 +87,7 @@ export function analyzeSmsContent(message: string): SmsSegmentAnalysis {
       encoding: "GSM_7",
       characterCount,
       effectiveLength: septetLength,
-      segmentCount: segmentsFor(septetLength, GSM_SINGLE_SEGMENT_LIMIT, GSM_MULTIPART_SEGMENT_LIMIT),
+      segmentCount: segmentsFor(septetLength, limits.gsmSingle, limits.gsmMulti),
     };
   }
 
@@ -80,7 +95,7 @@ export function analyzeSmsContent(message: string): SmsSegmentAnalysis {
     encoding: "UNICODE",
     characterCount,
     effectiveLength: characterCount,
-    segmentCount: segmentsFor(characterCount, UNICODE_SINGLE_SEGMENT_LIMIT, UNICODE_MULTIPART_SEGMENT_LIMIT),
+    segmentCount: segmentsFor(characterCount, limits.unicodeSingle, limits.unicodeMulti),
   };
 }
 

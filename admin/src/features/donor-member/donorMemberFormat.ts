@@ -57,13 +57,3 @@ export const toAsciiNumber = (value: string) => Number(localizeDigits(value, "en
 export const collectorPath = (id: number) => `/donor-members/collectors/${id}`;
 export const receiptBookPath = (id: number) => `/donor-members/receipt-books/${id}`;
 
-/** Rough SMS segment count: Bangla (UCS-2) 70/67 chars, Latin (GSM) 160/153. */
-export const smsSegments = (text: string) => {
-  const len = [...text].length;
-  if (!len) return 0;
-  // eslint-disable-next-line no-control-regex
-  const unicode = /[^\u0000-\u007f]/.test(text);
-  const single = unicode ? 70 : 160;
-  const multi = unicode ? 67 : 153;
-  return len <= single ? 1 : Math.ceil(len / multi);
-};

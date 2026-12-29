@@ -962,21 +962,22 @@ export class FeeService {
     return { students, now_total: round2(nowTotal), monthly_total: round2(monthlyTotal) };
   }
 
-  /** ছাপার ভর্তি ফরমের অফিস অংশ: শিক্ষার্থীর নিজের ভর্তি ফি (ভর্তি-ধরণের সব
-   * ফি-র যোগফল) আর মাসিক ফিগুলো (ফি ধরণের নাম অনুযায়ী), দাঁড়ানো ছাড় বাদ দিয়ে।
+  /** ছাপার ভর্তি ফরমের অফিস অংশ: শিক্ষার্থীর নিজের ভর্তি ফরমের ফি (আলাদা),
+   * ভর্তি ফি (ভর্তি-ধরণের বাকি সব ফি-র যোগফল) আর মাসিক ফিগুলো (ফি ধরণের নাম অনুযায়ী), দাঁড়ানো ছাড় বাদ দিয়ে।
    * বিলিং যে কাঠামো ও নিয়ম (applyBillingRules) মানে, এটাও তাই মানে - তবে
    * previewStudentFees-এর মতো কিছু লেখে না (ensureSessionFeeStructures নেই),
-   * তাই শুধু students.read দিয়েই প্রিন্ট করা যায়। ফি না থাকলে admission = null। */
+   * তাই শুধু students.read দিয়েই প্রিন্ট করা যায়। ফি না থাকলে admission_form / admission = null। */
   async admissionFormFees(madrasaId: number, studentId: number) {
     const student = await studentRepository.findByIdForTenant(studentId, madrasaId);
     if (!student) throw new NotFoundError(t({ bn: "শিক্ষার্থী পাওয়া যায়নি", en: "Student not found" }));
 
     const session = await this.repository.findSessionForTenant(madrasaId, student.sessionId);
-    const [structures, admissionNames, sessionChargeNames, discounts] = await Promise.all([
+    const [structures, admissionNames, formNames, sessionChargeNames, discounts] = await Promise.all([
       this.repository
         .findActiveStructuresForBilling(madrasaId, student.classId, student.sessionId)
         .then((rows) => this.applyBillingRules(madrasaId, studentId, session?.name ?? student.academicYear, rows)),
       this.repository.findAdmissionCategoryNames(madrasaId),
+      this.repository.findAdmissionFormCategoryNames(madrasaId),
       this.repository.findSessionChargeCategoryNames(madrasaId),
       this.repository.findDiscountsForStudent(madrasaId, studentId),
     ]);
@@ -986,7 +987,8 @@ export class FeeService {
     const waivedById = new Map(discounts.map((d) => [d.feeStructureId, Number(d.waivedAmount)]));
     const net = (s: { id: number; amount: unknown }) => Math.max(0, Number(s.amount) - (waivedById.get(s.id) ?? 0));
 
-    const admissionRows = structures.filter((s) => admissionTypes.has(s.feeType));
+    const formTypes = new Set(formNames);
+    const sumOrNull = (rows: typeof structures) => (rows.length ? rows.reduce((sum, s) => sum + net(s), 0) : null);
     const monthly = new Map<string, number>();
     for (const s of structures) {
       if (s.frequency !== "MONTHLY" || admissionTypes.has(s.feeType)) continue;
@@ -994,7 +996,8 @@ export class FeeService {
     }
 
     return {
-      admission: admissionRows.length ? admissionRows.reduce((sum, s) => sum + net(s), 0) : null,
+      admission_form: sumOrNull(structures.filter((s) => formTypes.has(s.feeType))),
+      admission: sumOrNull(structures.filter((s) => admissionTypes.has(s.feeType) && !formTypes.has(s.feeType))),
       monthly: [...monthly].map(([name, amount]) => ({ name, amount })),
     };
   }

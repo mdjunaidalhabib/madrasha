@@ -46,9 +46,11 @@ export const billingText = defineText({
     balanceEmpty: (ch: string) => `আপনার ${ch} ব্যালেন্স শেষ — মেসেজ পাঠাতে আগে রিচার্জ করুন`,
     balanceLeft: (taka: string) => `আপনার ব্যালেন্স: ৳${taka}`,
     approxLeft: (n: string, ch: string) => ` (প্রায় ${n} টি ${ch})`,
-    smsRules:
-      "শুধু ইংরেজি/সংখ্যা দিয়ে লিখলে ১৬০ অক্ষর পর্যন্ত = ১টি SMS, তারপর প্রতি ১৫৩ অক্ষরে আরেকটি SMS যোগ হয়। মেসেজে বাংলা অক্ষর, আরবি বা ইমোজি থাকলে ৭০ অক্ষর পর্যন্ত = ১টি SMS, তারপর প্রতি ৬৭ অক্ষরে আরেকটি SMS যোগ হয়।",
-    lengthLine: (used: string, limit: string, sms: string) => `${used}/${limit} অক্ষর · প্রতি জনে ${sms}টি SMS`,
+    smsRules: (gsm: string, gsmMulti: string, bn: string, bnMulti: string) =>
+      `শুধু ইংরেজি/সংখ্যা দিয়ে লিখলে ${gsm} অক্ষর পর্যন্ত = ১টি SMS, এর বেশি হলে প্রতি ${gsmMulti} অক্ষরে ১টি SMS। মেসেজে বাংলা অক্ষর, আরবি বা ইমোজি থাকলে ${bn} অক্ষর পর্যন্ত = ১টি SMS, এর বেশি হলে প্রতি ${bnMulti} অক্ষরে ১টি SMS।`,
+    charsUsed: (used: string, limit: string) => `${used}/${limit} অক্ষর`,
+    smsCount: (n: string) => `${n}টি SMS`,
+    smsPerPerson: (n: string) => `প্রতি জনে ${n}টি SMS`,
     trimToOne: (n: string) => `আর ${n} অক্ষর কমালে ১টি SMS-এ হয়ে যাবে`,
     longForSome: (n: string) => `নাম বসানোর পর ${n} জনের SMS ১টির বেশি হবে`,
     recipients: "প্রাপক",
@@ -143,9 +145,11 @@ export const billingText = defineText({
     balanceEmpty: (ch) => `Your ${ch} balance is used up — recharge to send messages`,
     balanceLeft: (taka) => `Your balance: ৳${taka}`,
     approxLeft: (n, ch) => ` (about ${n} ${ch})`,
-    smsRules:
-      "English/numbers only: up to 160 characters = 1 SMS, then one more SMS per 153 characters. With Bangla, Arabic or emoji: up to 70 characters = 1 SMS, then one more SMS per 67 characters.",
-    lengthLine: (used, limit, sms) => `${used}/${limit} characters · ${sms} SMS per person`,
+    smsRules: (gsm, gsmMulti, bn, bnMulti) =>
+      `English/numbers only: up to ${gsm} characters = 1 SMS; longer texts cost 1 SMS per ${gsmMulti} characters. With Bangla, Arabic or emoji: up to ${bn} characters = 1 SMS; longer texts cost 1 SMS per ${bnMulti} characters.`,
+    charsUsed: (used, limit) => `${used}/${limit} characters`,
+    smsCount: (n) => `${n} SMS`,
+    smsPerPerson: (n) => `${n} SMS per person`,
     trimToOne: (n) => `Remove ${n} more characters to fit in 1 SMS`,
     longForSome: (n) => `With names filled in, ${n} people will need more than 1 SMS`,
     recipients: "Recipients",

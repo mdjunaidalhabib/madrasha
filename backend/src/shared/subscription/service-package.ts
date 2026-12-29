@@ -48,6 +48,7 @@ export const WEBSITE_ONLY_ALLOWED_PREFIXES = [
   "/permissions",
   "/activity",
   "/platform-brand",
+  "/sms-limits",
 ] as const;
 
 /** Read-only paths allowed for GET only (harmless empty lists the shell may still request). */
