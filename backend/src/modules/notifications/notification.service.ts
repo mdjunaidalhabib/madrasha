@@ -34,6 +34,23 @@ const MAX_FAILED_ROWS = 1000;
 const DAY_MS = 86_400_000;
 const DHAKA_OFFSET_MS = 6 * 3_600_000;
 
+/** Start (Dhaka midnight) of the last `days` days; 1 = today. */
+const sinceDays = (days: number): Date => {
+  const today = Math.floor((Date.now() + DHAKA_OFFSET_MS) / DAY_MS) * DAY_MS - DHAKA_OFFSET_MS;
+  return new Date(today - (days - 1) * DAY_MS);
+};
+
+/** Period of the "delete failed SMS" dialog: 1-30 days, or "all" (null). A
+ * delete never falls back to a default period. */
+const deletePeriod = (raw: unknown): Date | null => {
+  if (raw === "all") return null;
+  const days = Number(raw);
+  if (!raw || !Number.isInteger(days) || days < 1 || days > 30) {
+    throw new BadRequestError(t({ bn: "সময়সীমা সঠিক নয়", en: "Invalid period" }));
+  }
+  return sinceDays(days);
+};
+
 const friendlyFailure = (logTag: string, err: unknown, friendlyMessage: string): never => {
   logger.error(logTag, err);
   throw new ApiError(friendlyMessage, 500);
@@ -218,9 +235,7 @@ export class NotificationService {
 
   /** What "resend all failed SMS" of the last `days` days (1 = today) would send and cost. */
   async getFailedSmsSummary(madrasaId: number, daysRaw?: unknown) {
-    const days = Math.min(30, Math.max(1, Math.trunc(Number(daysRaw)) || 7));
-    const today = Math.floor((Date.now() + DHAKA_OFFSET_MS) / DAY_MS) * DAY_MS - DHAKA_OFFSET_MS;
-    const since = new Date(today - (days - 1) * DAY_MS);
+    const since = sinceDays(Math.min(30, Math.max(1, Math.trunc(Number(daysRaw)) || 7)));
 
     const [{ rows, hasMore }, wallet] = await Promise.all([
       this.repository.findResendableSms(madrasaId, since, MAX_FAILED_ROWS),
@@ -269,6 +284,24 @@ export class NotificationService {
     };
     await Promise.all(Array.from({ length: RESEND_CONCURRENCY }, worker));
     return { sent, failed, skipped, error: error as string | null };
+  }
+
+  /** How many failed SMS rows a delete would remove. `upToId` goes back with
+   * the delete, so an SMS failing after this count is not removed unseen. */
+  async countFailedSms(madrasaId: number, period: unknown) {
+    const result = await this.repository.countFailedSms(madrasaId, deletePeriod(period));
+    return { count: result._count._all, upToId: result._max.id };
+  }
+
+  /** Removes failed SMS from the history for good. Balance and billing records stay. */
+  async deleteFailedSms(madrasaId: number, period: unknown, upToIdRaw: unknown) {
+    const since = deletePeriod(period);
+    const upToId = Number(upToIdRaw);
+    if (!Number.isInteger(upToId) || upToId <= 0 || upToId > 2_147_483_647) {
+      throw new BadRequestError(t({ bn: "আইডি সঠিক নয়", en: "Invalid id" }));
+    }
+    const { count } = await this.repository.deleteFailedSms(madrasaId, since, upToId);
+    return { deleted: count };
   }
 
   async list(madrasaId: number, query: NotificationQueryDto) {

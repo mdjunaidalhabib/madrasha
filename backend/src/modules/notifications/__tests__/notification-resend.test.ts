@@ -17,6 +17,7 @@ vi.mock("../../ResultPanel/result-panel.repository", () => ({ resultPanelReposit
 vi.mock("../../billing/billing.service", () => ({ billingService: billing }));
 
 import { BadRequestError } from "../../../shared/errors";
+import { findBulkDescriber } from "../../../shared/utils/activityBulkDetails";
 import { NotificationRepository } from "../notification.repository";
 import { NotificationService } from "../notification.service";
 
@@ -128,4 +129,33 @@ describe("send", () => {
     await service.send(10, undefined, dto);
     expect(repo.markFailed).not.toHaveBeenCalled();
   });
+});
+
+describe("delete failed SMS", () => {
+  it("removes only this institution's failed SMS, up to the counted one", async () => {
+    db.notificationLog = { deleteMany: vi.fn().mockResolvedValue({ count: 4 }) };
+    const service = new NotificationService(new NotificationRepository());
+    await expect(service.deleteFailedSms(10, "all", "99")).resolves.toEqual({ deleted: 4 });
+    expect(db.notificationLog.deleteMany).toHaveBeenCalledWith({
+      where: { madrasaId: 10, channel: "SMS", status: "FAILED", id: { lte: 99 } },
+    });
+    await service.deleteFailedSms(10, "7", "99");
+    expect(db.notificationLog.deleteMany.mock.calls[1][0].where.createdAt.gte).toBeInstanceOf(Date);
+  });
+
+  it.each([[undefined, 99], ["", 99], ["0", 99], ["31", 99], ["x", 99], ["all", undefined], ["all", "0"]])(
+    "deletes nothing for period %s, id %s",
+    async (period, upToId) => {
+      db.notificationLog = { deleteMany: vi.fn() };
+      const service = new NotificationService(new NotificationRepository());
+      await expect(service.deleteFailedSms(10, period, upToId)).rejects.toMatchObject({ statusCode: 400 });
+      expect(db.notificationLog.deleteMany).not.toHaveBeenCalled();
+    },
+  );
+});
+
+it("the activity log says how many failed SMS were deleted", async () => {
+  const response = { success: true, data: { deleted: 4 } };
+  const text = await findBulkDescriber("notifications/failed-sms")!.describe({ madrasaId: 10, body: {}, response, before: null });
+  expect(text).toContain("মোট 4টি");
 });

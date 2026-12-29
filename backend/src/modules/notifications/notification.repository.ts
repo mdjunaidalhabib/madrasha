@@ -99,6 +99,28 @@ export class NotificationRepository {
     return { rows, hasMore: failed.length === limit };
   }
 
+  private failedSmsWhere(madrasaId: number, since: Date | null, upToId?: number): Prisma.NotificationLogWhereInput {
+    return {
+      madrasaId,
+      channel: "SMS",
+      status: "FAILED",
+      ...(since && { createdAt: { gte: since } }),
+      ...(upToId && { id: { lte: upToId } }),
+    };
+  }
+
+  countFailedSms(madrasaId: number, since: Date | null) {
+    return prisma.notificationLog.aggregate({
+      where: this.failedSmsWhere(madrasaId, since),
+      _count: { _all: true },
+      _max: { id: true },
+    });
+  }
+
+  deleteFailedSms(madrasaId: number, since: Date | null, upToId: number) {
+    return prisma.notificationLog.deleteMany({ where: this.failedSmsWhere(madrasaId, since, upToId) });
+  }
+
   /** After a resend from the history: the failed queue row of the same SMS is
    * done too, so it can't be sent once more from the একক পাঠান page. */
   settleFailedQueueRows(madrasaId: number, recipient: string, message: string) {

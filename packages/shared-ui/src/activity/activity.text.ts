@@ -648,6 +648,7 @@ const SPECIAL_LABEL_ROWS: SpecialRow[] = [
   { key: "notifications/queue/retry|CREATE", bn: "ব্যর্থ SMS আবার পাঠানো হয়েছে", en: "Failed SMS sent again" },
   { key: "notifications/resend|CREATE", bn: "ব্যর্থ SMS/ইমেইল আবার পাঠানো হয়েছে", en: "Failed SMS/email sent again" },
   { key: "notifications/resend-failed|CREATE", bn: "সব ব্যর্থ SMS আবার পাঠানো হয়েছে", en: "All failed SMS sent again" },
+  { key: "notifications/failed-sms|DELETE", bn: "সব ব্যর্থ SMS মুছে ফেলা হয়েছে", en: "All failed SMS deleted" },
   { key: "notifications/templates|CREATE", bn: "SMS-এর ডেমো টেক্সট সেভ করা হয়েছে", en: "SMS text saved" },
   { key: "notifications/templates|UPDATE", bn: "SMS-এর ডেমো টেক্সট আপডেট করা হয়েছে", en: "SMS text updated" },
   { key: "notifications/templates|DELETE", bn: "SMS-এর ডেমো টেক্সট মুছে ফেলা হয়েছে", en: "SMS text deleted" },

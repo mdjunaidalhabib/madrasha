@@ -28,6 +28,7 @@ const ResendFailedModal = ({ onClose }: ResendFailedModalProps) => {
   const [days, setDays] = useState<number>(7);
   const [loaded, setLoaded] = useState<{ days: number; summary: FailedSmsSummary | null } | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  const [confirming, setConfirming] = useState(false);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const sending = useRef(false);
 
@@ -91,7 +92,7 @@ const ResendFailedModal = ({ onClose }: ResendFailedModalProps) => {
               key={range}
               type="button"
               aria-pressed={days === range}
-              disabled={progress !== null}
+              disabled={confirming}
               onClick={() => setDays(range)}
               className={`h-11 rounded-xl border px-2 text-sm font-medium transition disabled:opacity-60 ${
                 days === range
@@ -146,11 +147,18 @@ const ResendFailedModal = ({ onClose }: ResendFailedModalProps) => {
           </>
         )}
 
+        {confirming && summary && (
+          <p role="alert" className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm font-medium text-amber-900 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-300">
+            <AlertTriangle size={18} className="mt-0.5 shrink-0" aria-hidden />
+            {t.confirmResend(num(summary.smsCount), money(summary.totalCost), `৳${taka(Math.max(0, after), lang)}`)}
+          </p>
+        )}
+
         <div className="flex flex-wrap justify-end gap-2 max-sm:*:h-11 max-sm:*:flex-1">
           <button
             type="button"
             disabled={progress !== null}
-            onClick={() => onClose(false)}
+            onClick={() => (confirming ? setConfirming(false) : onClose(false))}
             className="h-10 rounded-xl bg-slate-100 px-4 text-sm font-medium text-slate-600 disabled:opacity-60 dark:bg-slate-800 dark:text-slate-300"
           >
             {c.cancel}
@@ -158,12 +166,19 @@ const ResendFailedModal = ({ onClose }: ResendFailedModalProps) => {
           <button
             type="button"
             disabled={blocked || progress !== null}
-            onClick={() => void send()}
+            // detail > 1 is a double click: it must not answer the second question too.
+            onClick={(e) => {
+              if (e.detail > 1) return;
+              if (confirming) void send();
+              else setConfirming(true);
+            }}
             className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
           >
             {progress && <Loader2 size={16} className="animate-spin" aria-hidden />}
             {progress
               ? t.resendAllProgress(num(progress.done), num(progress.total))
+              : confirming
+                ? t.yesSend
               : summary && summary.ids.length > 0
                 ? t.resendAllConfirm(num(summary.smsCount), money(summary.totalCost))
                 : t.resend}

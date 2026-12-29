@@ -288,6 +288,10 @@ const BULK_DESCRIBERS: Record<string, BulkDescriber> = {
       `মোট ${Math.trunc(Number(body?.batchTotal)) || list(body?.ids).length}টি ব্যর্থ SMS একসাথে আবার পাঠানো শুরু হয়েছে`,
   },
 
+  "notifications/failed-sms": {
+    describe: async ({ response }) => `মোট ${Number(response?.data?.deleted) || 0}টি ব্যর্থ SMS ইতিহাস থেকে স্থায়ীভাবে মুছে ফেলা হয়েছে`,
+  },
+
   "teachers/bulk": {
     describe: async ({ madrasaId, response }) => {
       const preview = list(response?.preview);

@@ -37,6 +37,17 @@ export const resendFailedNotifications = asyncHandler(async (req: Request, res: 
   return ApiResponse.success(res, { data });
 });
 
+export const getFailedSmsCount = asyncHandler(async (req: Request, res: Response) => {
+  const data = await notificationService.countFailedSms(getMadrasaId(req), req.query.period);
+  return ApiResponse.success(res, { data });
+});
+
+export const deleteFailedSms = asyncHandler(async (req: Request, res: Response) => {
+  const data = await notificationService.deleteFailedSms(getMadrasaId(req), req.query.period, req.query.upToId);
+  if (!data.deleted) res.locals.skipActivityLog = true;
+  return ApiResponse.success(res, { data });
+});
+
 export const getNotifications = asyncHandler(async (req: Request, res: Response) => {
   const data = await notificationService.list(getMadrasaId(req), req.query as any);
   res.json({ success: true, data });

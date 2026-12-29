@@ -7,6 +7,8 @@ import {
   resendNotification,
   resendFailedNotifications,
   getFailedSmsSummary,
+  getFailedSmsCount,
+  deleteFailedSms,
   getNotifications,
   getNotificationDashboardSummary,
   getAudienceStudents,
@@ -41,6 +43,8 @@ router.post("/send", rbacMiddleware("notifications.send"), sendNotification);
 router.post("/:id/resend", rbacMiddleware("notifications.send"), resendNotification);
 router.get("/failed-summary", rbacMiddleware("notifications.send"), getFailedSmsSummary);
 router.post("/resend-failed", rbacMiddleware("notifications.send"), resendFailedNotifications);
+router.get("/failed-sms", rbacMiddleware("notifications.send"), getFailedSmsCount);
+router.delete("/failed-sms", rbacMiddleware("notifications.send"), deleteFailedSms);
 router.get("/", rbacMiddleware("notifications.read"), getNotifications);
 router.get("/dashboard-summary", rbacMiddleware("notifications.read"), getNotificationDashboardSummary);
 

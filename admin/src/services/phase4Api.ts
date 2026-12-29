@@ -147,6 +147,12 @@ export const notificationApi = {
       { timeout: 120_000 },
     ),
 
+  /** How many failed SMS "delete all" would remove. */
+  failedSmsCount: (period: number | "all") =>
+    api.get<{ data: { count: number; upToId: number | null } }>("/notifications/failed-sms", { params: { period } }),
+  deleteFailedSms: (period: number | "all", upToId: number) =>
+    api.delete<{ data: { deleted: number } }>("/notifications/failed-sms", { params: { period, upToId } }),
+
   list: (params?: { channel?: NotificationChannel; status?: NotificationStatus; limit?: number }) =>
     api.get("/notifications", { params }),
 
