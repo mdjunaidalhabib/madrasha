@@ -1,3 +1,4 @@
+import { reportSms } from "../../shared/notifications/sms-report";
 import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { env } from "../../shared/config/env";
 import { ConflictError, NotFoundError } from "../../shared/errors";
@@ -181,6 +182,7 @@ export class DonorMemberClaimsService {
 
     const phone = claim.submittedPhone || claim.member.phone;
     const smsQueued = Boolean(body.sendSms && claim.member.smsOptIn && phone);
+    if (smsQueued && this.isProduction()) reportSms("queued");
     if (smsQueued) void this.sendRejectSms(madrasaId, userId, claim, body.reason, phone as string);
 
     const updated = await this.repository.find(madrasaId, claim.id);

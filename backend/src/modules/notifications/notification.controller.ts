@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { ApiResponse } from "../../shared/responses";
 import { BadRequestError, TenantNotFoundInRequestError } from "../../shared/errors";
+import { publicSendError } from "../../shared/notifications/send-error.util";
 import { notificationService } from "./notification.service";
 import { t } from "../../shared/i18n";
 
@@ -12,7 +13,9 @@ const getMadrasaId = (req: Request): number => {
 };
 
 export const sendNotification = asyncHandler(async (req: Request, res: Response) => {
-  const data = await notificationService.send(getMadrasaId(req), req.user?.id, req.body);
+  const sent = await notificationService.send(getMadrasaId(req), req.user?.id, req.body);
+  const results = sent.results.map((r) => ("error" in r ? { ...r, error: publicSendError(r.error, req.body.channel) } : r));
+  const data = { ...sent, results };
   return ApiResponse.success(res, { message: t({ bn: "নোটিফিকেশন প্রক্রিয়া করা হয়েছে", en: "Notification(s) processed" }), data });
 });
 

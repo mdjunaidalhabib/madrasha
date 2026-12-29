@@ -29,8 +29,7 @@ export const examFeeTableText = defineText({
       `"${name}" পরীক্ষার ফি বন্ধ হবে — {{student}}দের যে ইনভয়েস এখনো পরিশোধ হয়নি সেগুলো বাতিল হয়ে যাবে। যেসব ইনভয়েসে টাকা জমা বা মওকুফ হয়েছে সেগুলো থাকবে। আবার চালু করলে ইনভয়েস নতুন করে তৈরি হবে।`,
     enable: "চালু করুন",
     disable: "বন্ধ করুন",
-    enabledToast: (created: string, notified: string) =>
-      `ফি চালু হয়েছে — ${created}টি ইনভয়েস তৈরি, ${notified} জন অভিভাবককে এসএমএস`,
+    enabledToast: (created: string) => `ফি চালু হয়েছে — ${created}টি ইনভয়েস তৈরি`,
     disabledToast: (name: string, removed: string) => `"${name}" পরীক্ষার ফি বন্ধ হয়েছে — ${removed}টি ইনভয়েস বাতিল`,
     keptSuffix: (kept: string) => `, টাকা জমা/মওকুফ থাকায় ${kept}টি রাখা হয়েছে`,
     enableFailed: "ফি চালু করা যায়নি",
@@ -97,7 +96,7 @@ export const examFeeTableText = defineText({
       `The fee for "${name}" will be disabled — unpaid {{student}} invoices will be cancelled. Invoices with payments or waivers are kept. Re-enabling creates the invoices again.`,
     enable: "Enable",
     disable: "Disable",
-    enabledToast: (created, notified) => `Fee enabled — ${created} invoices created, SMS to ${notified} guardians`,
+    enabledToast: (created) => `Fee enabled — ${created} invoices created`,
     disabledToast: (name, removed) => `Fee for "${name}" disabled — ${removed} invoices cancelled`,
     keptSuffix: (kept) => `, ${kept} kept because of payments/waivers`,
     enableFailed: "Could not enable the fee",

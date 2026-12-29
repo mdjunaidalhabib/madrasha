@@ -3,6 +3,7 @@ import { attachLanguageHeader, commonText, getLang, getText, localizeDigits } fr
 import { appText } from "../app/app.text";
 import { useTeacherAuthStore } from "../store/teacherAuthStore";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
+import { showSmsReport } from "@madrasha/shared-ui/src/utils/smsReportToast";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 import { getTenantSlugFromPath, getTenantTeacherBase } from "../utils/tenantSlug";
 import { tenantBlockFromError } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
@@ -26,7 +27,10 @@ teacherPortalApi.interceptors.request.use((config) => {
 export const TEACHER_TENANT_BLOCK_STORAGE_KEY = "ems:teacher-tenant-block";
 
 teacherPortalApi.interceptors.response.use(
-  (res) => res,
+  (res) => {
+    showSmsReport(res);
+    return res;
+  },
   (err) => {
     if (axios.isCancel(err)) return Promise.reject(err);
     const status = err?.response?.status;

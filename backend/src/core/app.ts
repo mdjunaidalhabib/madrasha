@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from "../shared/middleware/error.middle
 import { requestLogger } from "../shared/middleware/requestLogger.middleware";
 import { activityLoggerMiddleware } from "../shared/middleware/activityLogger.middleware";
 import { requestLanguageMiddleware } from "../shared/i18n";
+import { SMS_REPORT_HEADER, smsReportMiddleware } from "../shared/notifications/sms-report";
 
 const app = express();
 
@@ -37,13 +38,14 @@ app.use(
     // JS — it's not in the default CORS-safelisted response headers — so
     // the frontend's 429 handler could never read a wait time even though
     // the server was sending one correctly.
-    exposedHeaders: ["Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy", "Content-Disposition"],
+    exposedHeaders: ["Retry-After", "RateLimit-Limit", "RateLimit-Remaining", "RateLimit-Reset", "RateLimit-Policy", "Content-Disposition", SMS_REPORT_HEADER],
   }),
 );
 app.use(express.json({ limit: config.upload.jsonBodyLimit })); // raised to allow branding logo/banner/watermark base64 uploads
 app.use(express.urlencoded({ extended: true }));
 app.use(cookieParser()); // reads the httpOnly refresh-token cookie into req.cookies
 app.use(requestLanguageMiddleware); // Accept-Language -> t() in services (shared/i18n)
+app.use(smsReportMiddleware); // auto SMS results -> X-Sms-Report header
 app.use(requestLogger);
 app.use(activityLoggerMiddleware);
 

@@ -297,8 +297,9 @@ export class AttendanceService {
         if ((err as { code?: string })?.code !== "P2002") throw err;
         result = await run();
       }
-      // After commit, fire-and-forget: an SMS problem never fails the save.
-      void attendanceManualSmsService.notify(madrasaId, date, smsChanges);
+      // After commit; never throws, so an SMS problem never fails the save.
+      // Awaited so the page can say how many SMS are going out.
+      await attendanceManualSmsService.notify(madrasaId, date, smsChanges);
       return result;
     } catch (err) {
       if (err instanceof MarkRuleViolation) throw ruleError(err, policy.editWindowDays);
@@ -360,7 +361,7 @@ export class AttendanceService {
         return updated;
       });
       if (status !== row.status) {
-        void attendanceManualSmsService.notify(madrasaId, date, [
+        await attendanceManualSmsService.notify(madrasaId, date, [
           { attendanceId: row.id, attendeeType: row.attendeeType, attendeeId: row.attendeeId, newStatus: status },
         ]);
       }

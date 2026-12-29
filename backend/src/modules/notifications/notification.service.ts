@@ -1,4 +1,6 @@
 import { ApiError, BadRequestError, ConflictError, NotFoundError } from "../../shared/errors";
+import { reportSms } from "../../shared/notifications/sms-report";
+import { publicSendError } from "../../shared/notifications/send-error.util";
 import { analyzeSmsContent } from "../../shared/utils/sms-segment.util";
 import { logger } from "../../shared/logger/logger";
 import { emailService } from "../../shared/notifications/email.service";
@@ -223,7 +225,7 @@ export class NotificationService {
 
     const result = await this.deliver(log, charge.usageLogId, smsConfig, emailConfig);
     if (result.status === "FAILED") {
-      throw new BadRequestError(result.error || t({ bn: "পাঠানো যায়নি", en: "Could not send" }));
+      throw new BadRequestError(publicSendError(result.error, log.channel) || t({ bn: "পাঠানো যায়নি", en: "Could not send" }));
     }
     if (log.channel === "SMS") {
       await this.repository
@@ -311,7 +313,8 @@ export class NotificationService {
     const limit = query.limit ? Math.min(Number(query.limit), 200) : 50;
 
     try {
-      return await this.repository.findMany(madrasaId, where, limit);
+      const rows = await this.repository.findMany(madrasaId, where, limit);
+      return rows.map((row) => ({ ...row, errorMessage: publicSendError(row.errorMessage, row.channel) }));
     } catch (err) {
       return friendlyFailure("listNotifications error:", err, t({ bn: "নোটিফিকেশনের ইতিহাস লোড করা যায়নি", en: "Failed to load notification history" }));
     }
@@ -478,17 +481,21 @@ export class NotificationService {
     phone: string | null | undefined,
     vars: Record<string, string | number>,
   ) {
+    let due = false;
     try {
       if (!phone) return;
 
       const config = await this.resolveEventConfig(madrasaId, eventKey);
       if (!config.enabled) return;
+      due = true;
 
       const message = renderTemplate(config.template, vars);
 
-      await this.send(madrasaId, undefined, { channel: "SMS", recipients: [phone], message });
+      const { results } = await this.send(madrasaId, undefined, { channel: "SMS", recipients: [phone], message });
+      for (const r of results) reportSms(r.status === "SENT" ? "sent" : "failed", "error" in r ? r.error : null);
     } catch (err) {
       logger.error(`triggerEvent(${eventKey}) failed:`, err);
+      if (due) reportSms("failed");
     }
   }
 }

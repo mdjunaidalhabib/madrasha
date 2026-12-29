@@ -3,6 +3,7 @@ import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { ApiResponse } from "../../shared/responses";
 import { BadRequestError, TenantNotFoundInRequestError } from "../../shared/errors";
 import { t } from "../../shared/i18n";
+import { publicSendError } from "../../shared/notifications/send-error.util";
 import { smsComposeService } from "./sms-compose.service";
 
 const tenantId = (req: Request): number => {
@@ -29,7 +30,8 @@ export const enqueueSms = asyncHandler(async (req: Request, res: Response) => {
 });
 
 export const getSmsQueue = asyncHandler(async (req: Request, res: Response) => {
-  const data = await smsComposeService.list(tenantId(req), req.query.limit);
+  const rows = await smsComposeService.list(tenantId(req), req.query.limit);
+  const data = rows.map((row) => ({ ...row, lastError: publicSendError(row.lastError) }));
   return ApiResponse.success(res, { data });
 });
 

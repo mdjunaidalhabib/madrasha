@@ -68,7 +68,7 @@ describe("resend", () => {
   it("gateway failure: FAILED again and refunded", async () => {
     sms.send.mockResolvedValue({ success: false, provider: "sms-gateway", errorMessage: "down" });
     const { repo, service } = build();
-    await expect(service.resend(10, 9)).rejects.toThrow("down");
+    await expect(service.resend(10, 9)).rejects.toThrow("সাময়িক কারিগরি কারণে SMS পাঠানো যায়নি");
     expect(repo.markFailed).toHaveBeenCalledWith(9, "sms-gateway", "down");
     expect(billing.releaseSendFailure).toHaveBeenCalledWith(3, "down");
     expect(repo.settleFailedQueueRows).not.toHaveBeenCalled();
@@ -90,7 +90,12 @@ describe("resend all failed", () => {
     const { repo, service } = build();
     repo.claimFailedForResend.mockImplementation(async (_m: number, id: number) => (id === 2 ? "ALREADY_SENT" : { ...log, id }));
     sms.send.mockResolvedValueOnce({ success: false, provider: "g", errorMessage: "down" });
-    await expect(service.resendMany(10, [1, 2, 3, 3])).resolves.toEqual({ sent: 1, failed: 1, skipped: 1, error: "down" });
+    await expect(service.resendMany(10, [1, 2, 3, 3])).resolves.toEqual({
+      sent: 1,
+      failed: 1,
+      skipped: 1,
+      error: expect.stringContaining("সাময়িক কারিগরি কারণে SMS পাঠানো যায়নি"),
+    });
     expect(sms.send).toHaveBeenCalledTimes(2);
   });
 

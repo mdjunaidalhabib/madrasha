@@ -2,6 +2,7 @@ import { Request, Response } from "express";
 import { asyncHandler } from "../../shared/utils/async-handler.util";
 import { ApiResponse } from "../../shared/responses";
 import { BadRequestError, TenantNotFoundInRequestError } from "../../shared/errors";
+import { publicSendError } from "../../shared/notifications/send-error.util";
 import { billingService } from "./billing.service";
 import { isBillingChannel } from "./billing.types";
 import { t } from "../../shared/i18n";
@@ -43,13 +44,19 @@ export const previewSms = asyncHandler(async (req: Request, res: Response) => {
 
 export const getTransactions = asyncHandler(async (req: Request, res: Response) => {
   const channelRaw = req.query.channel ? getChannelParam(req.query.channel) : undefined;
-  const data = await billingService.findTransactions(getMadrasaId(req), channelRaw, Number(req.query.limit) || 50);
+  const rows = await billingService.findTransactions(getMadrasaId(req), channelRaw, Number(req.query.limit) || 50);
+  const data = rows.map((row) =>
+    row.type === "REFUND" && row.performedByType === "SYSTEM"
+      ? { ...row, note: t({ bn: "বার্তা পাঠানো যায়নি, তাই টাকা ফেরত দেওয়া হয়েছে", en: "The message could not be sent, so the money was returned" }) }
+      : row,
+  );
   return ApiResponse.success(res, { data });
 });
 
 export const getUsage = asyncHandler(async (req: Request, res: Response) => {
   const channelRaw = req.query.channel ? getChannelParam(req.query.channel) : undefined;
-  const data = await billingService.findUsageLogs(getMadrasaId(req), channelRaw, Number(req.query.limit) || 50);
+  const rows = await billingService.findUsageLogs(getMadrasaId(req), channelRaw, Number(req.query.limit) || 50);
+  const data = rows.map((row) => ({ ...row, failureReason: publicSendError(row.failureReason, row.channel) }));
   return ApiResponse.success(res, { data });
 });
 

@@ -130,7 +130,7 @@ export const onlineClassApi = {
   },
 
   notifyAbsent: async (id: number): Promise<{ sent: number; skipped: number }> => {
-    const res = await api.post(`${BASE}/${id}/notify-absent`, {});
+    const res = await api.post(`${BASE}/${id}/notify-absent`, {}, { skipSmsToast: true });
     return unwrap<{ sent: number; skipped: number }>(res.data);
   },
 

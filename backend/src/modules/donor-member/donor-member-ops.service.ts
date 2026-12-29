@@ -3,6 +3,7 @@
  * রিমাইন্ডার SMS, আদায়কারী/রসিদ অডিট reports and the caller's own
  * collector card. Member/payment logic stays in donor-member.service.ts.
  */
+import { publicSendError } from "../../shared/notifications/send-error.util";
 import { Prisma } from "@prisma/client";
 import { env } from "../../shared/config/env";
 import { BadRequestError, ConflictError, NotFoundError } from "../../shared/errors";
@@ -1097,7 +1098,7 @@ export class DonorMemberOpsService {
       channel: r.channel,
       kind: r.kind,
       status: r.status,
-      error: r.error,
+      error: r.status === "FAILED" ? publicSendError(r.error) : r.error,
       member: { memberNo: r.member.memberNo, name: r.member.name, phone: r.member.phone },
       createdByName: r.createdById ? names.get(r.createdById) ?? null : null,
       createdAt: r.createdAt.toISOString(),

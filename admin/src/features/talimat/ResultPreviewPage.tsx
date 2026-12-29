@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ChevronRight, FolderOpen, GraduationCap, PenLine, RefreshCw } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import api, { cachedGet } from "../../services/api";
+import api, { cachedGet, BULK_SMS_TIMEOUT_MS } from "../../services/api";
 import ProgressOverlay from "@madrasha/shared-ui/src/components/ui/ProgressOverlay";
 import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgressTask";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -408,7 +408,7 @@ export default function ResultPreviewPage() {
       await progressTask.run(
         { title: t.progPublishTitle, steps: [t.progPublishStep, t.progressStepRefresh] },
         async ({ advance }) => {
-          await api.post("/results/publish", { result_master_id: resultMasterId });
+          await api.post("/results/publish", { result_master_id: resultMasterId }, { timeout: BULK_SMS_TIMEOUT_MS });
           advance();
           await loadSummary();
           await loadOverview();

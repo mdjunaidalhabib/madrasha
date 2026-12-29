@@ -1,4 +1,4 @@
-import api from "./api";
+import api, { BULK_SMS_TIMEOUT_MS } from "./api";
 
 /**
  * Phase 2 API bindings: Student Fee Management + Student Account
@@ -118,7 +118,7 @@ export const examFeeApi = {
         invoicesCreated: number;
         studentsNotified: number;
       };
-    }>(`/fee-structures/exam-fees/${examId}/status`, { is_active: isActive }),
+    }>(`/fee-structures/exam-fees/${examId}/status`, { is_active: isActive }, { timeout: BULK_SMS_TIMEOUT_MS }),
 };
 
 /* ================= পরীক্ষার ফি — শ্রেণিভিত্তিক একসাথে গ্রহণ ================= */
@@ -172,7 +172,7 @@ export const examFeeCollectApi = {
       params: { exam_id: examId, class_id: classId },
     }),
   bulkPay: (payload: ExamFeeBulkPayPayload) =>
-    api.post<{ success: boolean; data: ExamFeeBulkPayResult }>("/invoices/exam-fee/bulk-pay", payload),
+    api.post<{ success: boolean; data: ExamFeeBulkPayResult }>("/invoices/exam-fee/bulk-pay", payload, { timeout: BULK_SMS_TIMEOUT_MS }),
 };
 
 /* ================= FEE CATEGORY SETTINGS (ফি ধরণ সেটিংস) ================= */

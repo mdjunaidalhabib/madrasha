@@ -7,6 +7,7 @@ import { usePlanStore } from "../store/planStore";
 import { tenantBlockFromError } from "@madrasha/shared-ui/src/components/ui/TenantBlockedScreen";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
 
+import { showSmsReport } from "@madrasha/shared-ui/src/utils/smsReportToast";
 import { API_BASE_URL } from "@madrasha/shared-ui/src/services/apiConfig";
 
 declare module "axios" {
@@ -23,6 +24,9 @@ const baseURL = API_BASE_URL;
 // /auth/login and /auth/refresh, scoped to /api/auth) is sent back on the
 // refresh/logout calls below - it's never readable from JS, only the
 // browser attaches it automatically.
+/** For actions that text many guardians one by one before they answer. */
+export const BULK_SMS_TIMEOUT_MS = 300_000;
+
 const api = axios.create({ baseURL, timeout: 20_000, withCredentials: true });
 attachLanguageHeader(api);
 
@@ -220,6 +224,7 @@ api.interceptors.response.use(
   (res) => {
     const method = String(res.config.method || "get").toLowerCase();
     if (method !== "get") clearGetCache();
+    showSmsReport(res);
     return res;
   },
   async (err) => {

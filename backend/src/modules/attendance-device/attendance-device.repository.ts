@@ -1,3 +1,4 @@
+import { reportSms } from "../../shared/notifications/sms-report";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../shared/database/prisma";
 import { MAX_REPROCESS_LOGS, MAX_TODAY_LOGS, PersonType } from "./attendance-device.constants";
@@ -99,8 +100,10 @@ export class AttendanceDeviceRepository {
   /* ================= SMS enqueue ================= */
 
   /** Atomic dedupe: returns count 0 when the dedupe key already exists. */
-  enqueueSms(data: Prisma.SmsQueueCreateManyInput) {
-    return prisma.smsQueue.createMany({ data: [data], skipDuplicates: true });
+  async enqueueSms(data: Prisma.SmsQueueCreateManyInput) {
+    const result = await prisma.smsQueue.createMany({ data: [data], skipDuplicates: true });
+    if (result.count > 0) reportSms("queued");
+    return result;
   }
 
   /* ================= reprocess ================= */

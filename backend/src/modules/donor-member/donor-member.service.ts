@@ -1,3 +1,4 @@
+import { reportSms } from "../../shared/notifications/sms-report";
 import { firstOneSmsText } from "../../shared/utils/sms-segment.util";
 import { Prisma } from "@prisma/client";
 import { env } from "../../shared/config/env";
@@ -1079,6 +1080,7 @@ export class DonorMemberService {
     });
 
     const smsQueued = Boolean(body.sendSms && member.smsOptIn && member.phone);
+    if (smsQueued && env.nodeEnv === "production") reportSms("queued");
     if (smsQueued) void this.sendThankYouSms(madrasaId, userId, member, body.amount, payment.receiptNo);
 
     return { payment: this.paymentDTO(payment, names), receipt, smsQueued };

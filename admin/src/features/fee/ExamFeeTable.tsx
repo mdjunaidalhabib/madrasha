@@ -246,7 +246,7 @@ export default function ExamFeeTable() {
             .getState()
             .show(
               next
-                ? t.enabledToast(toBn(result?.invoicesCreated ?? 0), toBn(result?.studentsNotified ?? 0))
+                ? t.enabledToast(toBn(result?.invoicesCreated ?? 0))
                 : `${t.disabledToast(exam.name, toBn(result?.invoicesRemoved ?? 0))}${
                     result?.invoicesKept ? t.keptSuffix(toBn(result.invoicesKept)) : ""
                   }`,
