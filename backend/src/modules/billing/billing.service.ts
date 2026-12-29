@@ -606,16 +606,19 @@ export class BillingService {
     });
 
     const totalUnits = allTime._sum.creditUsed || 0;
+    // A recharge is money held for the institution; it is earned only as messages are sent.
+    const usedTotal = allTime._sum.totalCost || new Prisma.Decimal(0);
     const providerCostTotal = (pricing?.providerCost ?? new Prisma.Decimal(DEFAULT_PROVIDER_COST)).mul(totalUnits);
 
     return {
       channel,
-      revenue: totals.totalRevenue,
+      received: totals.totalReceived,
+      revenue: usedTotal,
       totalUnits,
       totalBalance: totals.totalBalance,
       activeWallets: totals.activeWallets,
       providerCostTotal,
-      profit: totals.totalRevenue.sub(providerCostTotal),
+      profit: usedTotal.sub(providerCostTotal),
       today: usage(today),
       month: usage(month),
       lowBalanceMadrasas: lowBalance.map((s) => ({

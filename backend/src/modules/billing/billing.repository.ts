@@ -214,7 +214,7 @@ export class BillingRepository {
     ]);
 
     return {
-      totalRevenue: paid._sum.amount || new Prisma.Decimal(0),
+      totalReceived: paid._sum.amount || new Prisma.Decimal(0),
       totalBalance: wallets._sum.balance || new Prisma.Decimal(0),
       activeWallets,
     };

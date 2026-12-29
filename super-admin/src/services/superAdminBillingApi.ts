@@ -52,6 +52,9 @@ export type PurchaseRequest = {
 
 export type BillingReport = {
   channel: BillingChannel;
+  /** Taka institutions paid in (recharges + packages); not income until used. */
+  received: string;
+  /** Balance used on sent messages: the actual sales. */
   revenue: string;
   /** Messages actually sent (SMS parts / emails). */
   totalUnits: number;

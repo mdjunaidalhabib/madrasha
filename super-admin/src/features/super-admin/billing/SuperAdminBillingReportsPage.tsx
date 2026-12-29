@@ -54,7 +54,7 @@ export default function SuperAdminBillingReportsPage() {
 
       {loading && (
         <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 6 }).map((_, i) => (
+          {Array.from({ length: 7 }).map((_, i) => (
             <SkeletonCard key={i} lines={1} />
           ))}
         </div>
@@ -63,15 +63,20 @@ export default function SuperAdminBillingReportsPage() {
       {!loading && report && (
         <>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label={t.revenue} value={`৳ ${fmtMoney(report.revenue)}`} />
-            <StatCard label={t.providerCostTotal} value={`৳ ${fmtMoney(report.providerCostTotal)}`} />
+            <StatCard label={t.revenue} value={`৳ ${fmtMoney(report.revenue)}`} hint={t.revenueHint} />
             <StatCard
-              label={t.profit}
+              label={t.providerCostTotal}
+              value={`৳ ${fmtMoney(report.providerCostTotal)}`}
+              hint={t.providerCostTotalHint}
+            />
+            <StatCard
+              label={Number(report.profit) < 0 ? t.loss : t.profit}
               value={`৳ ${fmtMoney(report.profit)}`}
-              hint={Number(report.profit) < 0 ? t.loss : undefined}
+              hint={t.profitHint}
             />
             <StatCard label={t.totalSent(unit)} value={fmtInt(report.totalUnits)} />
-            <StatCard label={t.totalBalance} value={`৳ ${fmtMoney(report.totalBalance)}`} />
+            <StatCard label={t.received} value={`৳ ${fmtMoney(report.received)}`} hint={t.receivedHint} />
+            <StatCard label={t.totalBalance} value={`৳ ${fmtMoney(report.totalBalance)}`} hint={t.totalBalanceHint} />
             <StatCard label={t.activeWallets} value={fmtInt(report.activeWallets)} />
           </div>
 
