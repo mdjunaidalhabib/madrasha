@@ -110,6 +110,14 @@ const RESET_BTN =
 // Comparable form of a layout value: colors case-insensitive, "" = null.
 const normLayoutValue = (v: unknown) => (typeof v === "string" ? v.trim().toLowerCase() || null : v ?? null);
 
+// Set elsewhere (own section, or the ID/admit card report panels) - not part of the header-footer reset.
+const OWN_SECTION_LAYOUT_KEYS: (keyof BrandLayout)[] = [
+  "signature_text",
+  "admission_form_design",
+  "id_card_name_scale",
+  "admit_card_name_scale",
+];
+
 // The report-design values as last saved on the server (the draft's baseline).
 function savedOf(branding: BrandingPayload | null | undefined) {
   return {
@@ -254,7 +262,7 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
   const isLayoutDefault = useMemo(
     () =>
       (Object.keys(BRAND_LAYOUT_DEFAULTS) as (keyof BrandLayout)[])
-        .filter((k) => k !== "signature_text" && k !== "admission_form_design")
+        .filter((k) => !OWN_SECTION_LAYOUT_KEYS.includes(k))
         .every((k) => normLayoutValue(brandLayout[k]) === normLayoutValue(BRAND_LAYOUT_DEFAULTS[k])),
     [brandLayout],
   );
@@ -417,13 +425,12 @@ export default function BrandingSettingsPage({ section = "branding" }: { section
 
   // Resets every knob in "ডিফল্ট হেডার-ফুটার ডিজাইন" back to the defaults -
   // in the draft only, so no confirm needed: "বাতিল" undoes it.
-  // signature_text and the admission form design live in their own sections,
+  // OWN_SECTION_LAYOUT_KEYS live in their own sections/report panels,
   // so this reset never touches them.
   const resetBrandLayoutToDefault = () => {
     if (isLayoutDefault) return;
     const defaults: BrandLayoutPatch = { ...BRAND_LAYOUT_DEFAULTS };
-    delete defaults.signature_text;
-    delete defaults.admission_form_design;
+    OWN_SECTION_LAYOUT_KEYS.forEach((k) => delete defaults[k]);
     patchLayoutDraft(defaults);
   };
 

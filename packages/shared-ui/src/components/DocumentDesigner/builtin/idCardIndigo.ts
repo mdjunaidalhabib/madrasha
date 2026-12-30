@@ -51,8 +51,6 @@ export const indigoFront = (): BuiltinDesign => {
     layers: [
       k.rect(0, 0, W, H, FRONT_ART),
       k.text("{{madrasa_name}}", 10, 6, W - 20, 50, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
-      k.rect(146, 78, 52, 17, "#ffffff", { radius: 4 }),
-      k.text("পরিচয়পত্র", 146, 78, 52, 17, { size: 10.5, bold: true, color: INDIGO }),
       k.photo("image", 63, 60, 78, 90, { border: "2px solid #ffffff", boxShadow: "0 2px 7px rgba(35,35,122,0.35)" }),
       k.text("{{student_name}}", 6, 153, W - 12, 35, { size: 16.5, bold: true, color: INDIGO, wrap: true, lineHeight: 1.05 }),
       ...rows.flatMap(([label, value], i) => [
@@ -87,8 +85,8 @@ export const indigoBack = (): BuiltinDesign => {
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, W, H, BACK_ART),
-      ...k.logoBadge(W / 2 - 22, 12, 44, { stroke: "#ffffff", strokeWidth: 2 }),
-      k.text("{{madrasa_name}}", 8, 57, W - 16, 52, { size: 17.5, bold: true, color: RED, wrap: true, lineHeight: 1.1, sub: { template: "{{madrasa_address}}", size: 12, color: INK } }),
+      ...k.logoBadge(W / 2 - 28, 5, 56, { stroke: "#38a3e8", strokeWidth: 2 }),
+      k.text("{{madrasa_name}}", 8, 63, W - 16, 45, { size: 17.5, bold: true, color: RED, wrap: true, lineHeight: 1.1, sub: { template: "{{madrasa_address}}", size: 12, color: INK } }),
       k.text(
         "এই কার্ডটি প্রতিষ্ঠানের নিজস্ব পরিচিতি, ব্যবহারকারী ব্যতীত অন্য কোথাও পাওয়া গেলে অনুগ্রহ করে নিচের ঠিকানায় পৌঁছে দেয়ার জন্য অনুরোধ করা হলো।",
         8, 109, W - 16, 34, { size: 9.5, bold: true, color: INK, wrap: true, lineHeight: 1.28 },

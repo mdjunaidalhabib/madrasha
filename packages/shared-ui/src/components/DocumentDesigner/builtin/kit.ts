@@ -30,7 +30,7 @@ export type TextOpts = {
   /** flex না হয়ে সাধারণ block (অনুচ্ছেদ/justify টেক্সটের জন্য)। */
   block?: boolean;
   /** ঠিক নিচে লাগোয়া ছোট লেখা - মাপ px-এ, মূল লেখা ছোট হলে এটাও আনুপাতিক ছোট হয়। */
-  sub?: { template: string; size: number; color?: string };
+  sub?: { template: string; size: number; color?: string; maxWidth?: number };
   style?: CSSProperties;
 };
 
@@ -102,6 +102,7 @@ export const createKit = () => {
     };
     const sub = o.sub && {
       template: o.sub.template,
+      maxWidth: o.sub.maxWidth,
       style: { fontSize: `${o.sub.size / (o.size ?? 12)}em`, color: o.sub.color, fontWeight: 400, lineHeight: 1.2, marginTop: "0.12em" },
     };
     return base("text", x, y, w, h, sub ? { template, sub } : { template }, style);
@@ -149,15 +150,20 @@ export const createKit = () => {
   const logo = (x: number, y: number, size: number, style?: CSSProperties) =>
     base("logo", x, y, size, size, { field: "madrasa_logo", fit: "contain", alt: "" }, style);
 
+  /** চারপাশের সাদা/স্বচ্ছ ফাঁকা ছাড়া লোগো - বক্স পুরো ভরে (দেখুন admin-এর useLogoBadge)। */
+  const fullLogo = (x: number, y: number, size: number, style?: CSSProperties) =>
+    base("logo", x, y, size, size, { field: "madrasa_logo_full", fit: "contain", alt: "" }, style);
+
   /**
    * গোল ব্যাজে লোগো - পিছনে বৃত্ত, লোগোটা বৃত্তের ভিতরের অংশ জুড়ে গোল করে কাটা।
+   * লোগো-ফাইলের চারপাশের ফাঁকা ছাঁটা থাকে (fullLogo), তাই ঘর পুরো ভরে।
    * বর্গাকার লোগো-ছবির (সাদা/রঙিন জমিনসহ) চার কোণা আর বৃত্তের বাইরে বেরোয় না।
    */
   const logoBadge = (x: number, y: number, size: number, o: { fill?: string; stroke?: string; strokeWidth?: number } = {}) => {
-    const inset = (o.stroke ? (o.strokeWidth ?? 1) : 0) + 1;
+    const inset = o.stroke ? (o.strokeWidth ?? 1) : 0;
     return [
       circle(x, y, size, o.fill ?? "#ffffff", { stroke: o.stroke, strokeWidth: o.strokeWidth }),
-      logo(x + inset, y + inset, size - inset * 2, { borderRadius: "50%" }),
+      fullLogo(x + inset, y + inset, size - inset * 2, { borderRadius: "50%" }),
     ];
   };
 
@@ -222,7 +228,7 @@ export const createKit = () => {
       text(template, x + 3, y, 86, 16, { size: 10.5, bold: true, color: o.color }),
     ]);
 
-  return { text, validityChips, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, qrBadge, image };
+  return { text, validityChips, rect, circle, line, vline, diamond, photo, logo, fullLogo, logoBadge, signature, qr, qrBadge, image };
 };
 
 export type Kit = ReturnType<typeof createKit>;

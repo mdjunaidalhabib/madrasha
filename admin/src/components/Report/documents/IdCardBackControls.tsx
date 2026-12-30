@@ -15,6 +15,7 @@ import { useAuthStore } from "../../../store/authStore";
 import { hasPermission } from "../../../utils/permissions";
 import { EMPTY_ID_CARD_BACK, saveIdCardBack, type IdCardBackSettings } from "../../../services/idCardBackApi";
 import { defaultExpiryDate, defaultIssueDate } from "./engine/idCardDates";
+import { CardNameScaleControl } from "./CardNameScaleControl";
 import { idCardBackPanelText } from "./idCardBackPanel.text";
 import { usePrintText } from "@madrasha/shared-ui/src/i18n";
 import { reportText } from "../report.text";
@@ -282,6 +283,7 @@ export const IdCardSettingsPanel = ({ onClose, backVisible }: { onClose: () => v
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <CardNameScaleControl field="id_card_name_scale" />
           {!backVisible && (
             <p className="mb-3 rounded-lg bg-blue-50 px-2.5 py-2 text-xs text-blue-800 dark:bg-blue-950/40 dark:text-blue-300">
               {t.backHiddenHint}

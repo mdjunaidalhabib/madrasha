@@ -12,6 +12,9 @@ export const ADMIT_CARD_WIDTH = 718;
 export const ADMIT_CARD_HEIGHT = 499;
 export const W = ADMIT_CARD_WIDTH;
 export const H = ADMIT_CARD_HEIGHT;
+/** নামের নিচে বসা লোগোর x, আর মাঝের ঠিকানার সর্বোচ্চ চওড়া (লোগোর ওপর যেন না ওঠে)। */
+export const ADMIT_LOGO_X = 68;
+export const ADMIT_ADDRESS_W = W - 2 * (ADMIT_LOGO_X + 92);
 
 /** "লেবেল ........ মান" সারি - বাম দিকে লেবেল, ডানে বোল্ড মান, নিচে বিন্দু-রেখা। */
 export const fieldRow = (
@@ -117,7 +120,7 @@ export const shrink = (layer: DocumentLayer): DocumentLayer => ({
 export const buildPairedFieldRows = (
   k: Kit,
   fields: AdmitCardFieldSetting[],
-  o: { x: number; width: number; topY: number; bottomLimit: number; labelColor: string; ruleColor: string },
+  o: { x: number; width: number; topY: number; bottomLimit: number; labelColor: string; ruleColor: string; bold?: boolean },
 ): DocumentLayer[] => {
   const rows: string[][] = [];
   let open: string[] | null = null;
@@ -152,7 +155,7 @@ export const buildPairedFieldRows = (
         labelColor: o.labelColor,
         ruleColor: o.ruleColor,
       });
-      return [label, shrink({ ...value, style: { ...value.style, fontWeight: 700 } })];
+      return [label, shrink({ ...value, style: { ...value.style, fontWeight: o.bold === false ? 400 : 700 } })];
     });
   });
 };
@@ -171,6 +174,13 @@ export const ADMIT_SIGN = {
   headLabel: "admit_head_label",
   contact: "madrasa_contact",
 } as const;
+
+/** "পরীক্ষার নাম - সাল" - পরীক্ষা জানা না থাকলে পুরোটাই ফাঁকা (শুধু "— — ২০২৬" ছাপা হতো); AdmitCardGrid ভরে। */
+export const ADMIT_EXAM_TITLE = "admit_exam_title";
+export const examTitle = (layer: DocumentLayer): DocumentLayer => ({
+  ...layer,
+  content: { ...(layer.content as object), centerHyphen: true },
+});
 
 export type RulesSpec = {
   chrome: (k: Kit, title: string) => DocumentLayer[];

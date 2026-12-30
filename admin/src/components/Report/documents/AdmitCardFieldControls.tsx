@@ -9,13 +9,14 @@ import {
   type AdmitCardFieldItem,
 } from "../../../services/brandingApi";
 import { getText, useText } from "@madrasha/shared-ui/src/i18n";
+import { CardNameScaleControl } from "./CardNameScaleControl";
 import { reportUiText } from "../reportUi.text";
 
 /** Reads/writes the admit card's "ডিফল্ট (সাধারণ)" design field settings
  * (visibility/order - one stored list, same pattern as marksheet_fields, see
  * MarksheetSignatureControls.tsx). Optimistic update, rolled back with a
  * toast on save failure. Only affects the plain builtin design - the other
- * ready-made admit-card designs (formal blue/islamic green/modern sidebar)
+ * ready-made admit-card designs (formal blue/islamic green)
  * and any DB template keep their own fixed layout. */
 const useAdmitCardFieldSettings = () => {
   const branding = useBrandingStore((s) => s.branding);
@@ -109,6 +110,7 @@ export const AdmitCardControlsPanel = () => {
 
   return (
     <div>
+      <CardNameScaleControl field="admit_card_name_scale" />
       <p className="mb-1 text-xs font-semibold text-gray-500 dark:text-slate-400">
         {ui.infoFieldsHint}
       </p>

@@ -27,6 +27,7 @@ import {
   DEFAULT_ID_CARD_BACK_ID,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
+import { useLogoBadge } from "../../store/logoBadgeStore";
 import { useIdCardBackStore } from "../../store/idCardBackStore";
 import { bottomMarginIsHeaderGap, isDocumentPrintable, usesImageBleed } from "./pagination/imageBleed";
 import { useImageAspect } from "../../store/imageAspectStore";
@@ -777,6 +778,7 @@ const PaginatedReportPreview = ({
   // আইডি কার্ডে কাগজ (মার্জিনসহ) সমান ঘরে ভাগ হয় (প্রবেশপত্রের মতো) - কয়টি ঘর আঁটে তা কার্ডের
   // মাপ থেকে হিসাব হয়, তাই এখানেই কার্ডের লেআউট (সামনের ডিজাইন, বা "আইডি কার্ড ব্যাক" রিপোর্টে পিছনের) লাগে।
   const isIdCard = report.printable === "id-card";
+  const { settled: logoBadgeSettled } = useLogoBadge();
   const idCardSettingsLoaded = useIdCardBackStore((s) => s.loaded);
   const idCardTemplateId = useSelectedTemplateOverrideStore((s) => s.templateId);
   const idCardFront = useDocumentLayout("ID_CARD", isIdCard && !report.backOnly ? idCardTemplateId : null).layout;
@@ -1296,6 +1298,7 @@ const PaginatedReportPreview = ({
     headerSettled &&
     // আইডি কার্ডের তারিখ/স্বাক্ষর সেটিং থেকে আসে - আগে PDF হলে ভুল ডিফল্ট ছাপা হতো।
     (!isIdCard || idCardSettingsLoaded) &&
+    (!(isIdCard || isAdmitCardSheet(report.printable)) || logoBadgeSettled) &&
     (rows.length === 0 || (resolvedPages !== null && pagesSettled));
 
   // columnsPerPage:2 only: fold the flat chunk sequence back into columns

@@ -1,6 +1,10 @@
 import { createKit, type Kit } from "./kit";
 import type { BuiltinDesign } from "./types";
 import {
+  ADMIT_ADDRESS_W,
+  ADMIT_EXAM_TITLE,
+  examTitle,
+  ADMIT_LOGO_X,
   ADMIT_SIGN,
   DEFAULT_ADMIT_CARD_FIELDS,
   H,
@@ -92,12 +96,11 @@ export const blueWave = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FI
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, W, H, FRONT_ART),
-      ...k.logoBadge(24, 16, 100, { stroke: DEEP, strokeWidth: 2.5 }),
-      // লোগোর সমান জায়গা ডানেও ছাড়া - নাম ও ঠিকানা পুরো কার্ডের ঠিক মাঝে বসে।
-      shrink(k.text("{{madrasa_name}}", 130, 20, W - 260, 50, { size: 35, bold: true, color: "#ffffff" })),
-      shrink(k.text(`{{${ADMIT_SIGN.contact}}}`, 130, 64, W - 260, 28, { size: 18.5, bold: true, color: INK })),
+      // নাম পুরো চওড়ায়, লোগো তার নিচে।
+      shrink(k.text("{{madrasa_name}}", 16, 8, W - 32, 96, { size: 35, bold: true, color: "#ffffff", sub: { template: `{{${ADMIT_SIGN.contact}}}`, size: 18.5, color: INK, maxWidth: ADMIT_ADDRESS_W } })),
+      ...k.logoBadge(ADMIT_LOGO_X, 96, 84, { stroke: DEEP, strokeWidth: 2.5 }),
       ...titlePill(k, "প্রবেশপত্র", 157, 156, 38, 40),
-      shrink(k.text("{{exam_name}}  —  {{exam_year}}", 60, 199, W - 120, 28, { size: 20, bold: true, color: DEEP })),
+      examTitle(shrink(k.text(`{{${ADMIT_EXAM_TITLE}}}`, 60, 199, W - 120, 28, { size: 20, bold: true, color: DEEP }))),
       ...buildPairedFieldRows(k, fields, {
         x: 44,
         width: W - 88,

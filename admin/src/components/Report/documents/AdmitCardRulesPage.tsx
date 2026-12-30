@@ -4,6 +4,7 @@ import {
   buildAdmitRulesDesign,
   type AdmitRulesContent,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
+import { withInstitutionName } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/institutionName";
 import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { renderTemplateText } from "@madrasha/shared-ui/src/components/DocumentDesigner/engine";
 import { usePrintText } from "@madrasha/shared-ui/src/i18n";
@@ -100,7 +101,7 @@ const AdmitCardRulesPage = ({ rows, templateId }: AdmitCardRulesPageProps) => {
     width: design.width,
     height: design.height,
     background: design.background,
-    layers: design.layers,
+    layers: withInstitutionName(design.layers, design.width, branding?.report_brand_layout?.admit_card_name_scale, true),
     watermarkBox: design.watermarkBox,
   };
 

@@ -201,6 +201,11 @@ function mergeBrandLayoutPatch(
     next.admission_form_design = design;
   }
 
+  for (const key of ["id_card_name_scale", "admit_card_name_scale"] as const) {
+    const scale = parseBoundedNumber(patch[key], BRAND_LAYOUT_LIMITS[key], key);
+    if (scale !== undefined) next[key] = scale;
+  }
+
   const footerFontSize = parseBoundedNumber(
     patch.footer_font_size,
     BRAND_LAYOUT_LIMITS.footer_font_size,
@@ -369,6 +374,8 @@ const BRAND_LAYOUT_LABELS_BN: Record<keyof BrandLayoutData, { label: string; uni
   footer_text: { label: "ফুটারের লেখা" },
   signature_text: { label: "স্বাক্ষরের লেখা" },
   admission_form_design: { label: "ভর্তি ফরমের ডিজাইন" },
+  id_card_name_scale: { label: "আইডি কার্ডে প্রতিষ্ঠানের নামের মাপ", unit: "%" },
+  admit_card_name_scale: { label: "প্রবেশপত্রে প্রতিষ্ঠানের নামের মাপ", unit: "%" },
   footer_font_size: { label: "ফুটারের ফন্ট সাইজ", unit: "px" },
   footer_color: { label: "ফুটারের রং" },
   footer_height: { label: "ফুটারের উচ্চতা", unit: "mm" },

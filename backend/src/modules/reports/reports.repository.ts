@@ -1680,7 +1680,7 @@ export class ReportsRepository {
    * authoritative per-slot source).
    *
    * Falls back to the plain active-student roster (same shape as before
-   * this fix, no seat/room, exam_name "—") with a warning when zero
+   * this fix, no seat/room, but still the exam's name) with a warning when zero
    * candidates are registered for the resolved exam - a madrasa that never
    * adopted exam candidate registration must keep getting admit cards for
    * its whole roster, not a suddenly-empty report. */
@@ -1778,7 +1778,7 @@ export class ReportsRepository {
     if (await this.examHasAnyCandidates(madrasaId, examId)) {
       return result;
     }
-    return this.admitCardRosterFallback(madrasaId, filters);
+    return this.admitCardRosterFallback(madrasaId, examId, filters);
   }
 
   /** Resolves the same "requested exam, or most recent if omitted" exam
@@ -1812,15 +1812,31 @@ export class ReportsRepository {
 
   private async admitCardRosterFallback(
     madrasaId: number,
+    examId: number | undefined,
     filters: RosterFilters,
   ): Promise<OptionalQueryResult<any>> {
-    const roster = await this.findActiveStudentRoster(madrasaId, filters);
+    // No registered candidates, but the exam itself is known - its name still belongs on the card.
+    const [roster, [exam]] = await Promise.all([
+      this.findActiveStudentRoster(madrasaId, filters),
+      this.runQuery<{ id: number; name: string; year: string | number | null }>(
+        `
+        SELECT e.id, e.name, e.year
+        FROM exams e
+        WHERE e.madrasa_id = $1
+          AND e.deleted_at IS NULL
+          AND ($2::int IS NULL OR e.id = $2::int)
+        ORDER BY e.id DESC
+        LIMIT 1
+        `,
+        [madrasaId, examId || null],
+      ),
+    ]);
     return {
       rows: roster.map((row: any) => ({
         ...row,
-        exam_id: null,
-        exam_name: "—",
-        exam_year: row.academic_year || "—",
+        exam_id: exam?.id ?? null,
+        exam_name: exam?.name || "—",
+        exam_year: exam?.year || row.academic_year || "—",
         exam_candidate_id: null,
         exam_registration_no: null,
         candidate_no: null,

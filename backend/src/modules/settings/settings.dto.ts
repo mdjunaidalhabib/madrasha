@@ -14,6 +14,8 @@ export interface UpdateBrandLayoutRequestDto {
   footer_text?: string | null;
   signature_text?: string | null;
   admission_form_design?: number | null;
+  id_card_name_scale?: number | string;
+  admit_card_name_scale?: number | string;
   footer_font_size?: number | string;
   footer_color?: string | null;
   footer_height?: number | string;

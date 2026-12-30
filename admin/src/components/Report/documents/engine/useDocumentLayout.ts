@@ -9,6 +9,8 @@ import {
   isBuiltinDesignId,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { buildAdmitCardDesign } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
+import { withInstitutionName } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/institutionName";
+import { useLogoBadge } from "../../../../store/logoBadgeStore";
 import { useBrandingStore } from "../../../../store/brandingStore";
 import { DEFAULT_ADMIT_CARD_FIELDS } from "../../../../services/brandingApi";
 
@@ -33,10 +35,18 @@ export const useDocumentLayout = (
   type: BackendDocumentType,
   rawTemplateId: number | null | undefined,
 ): ResolvedDocumentLayout => {
-  const templateId = isBuiltinDesignId(rawTemplateId) ? rawTemplateId : null;
+  // বাদ দেওয়া ডিজাইনের id (পুরোনো লিংক) এলেও ডিফল্ট ডিজাইনই আসে।
+  const templateId = getBuiltinDesign(rawTemplateId)?.id ?? null;
   // ADMIT_CARD-এর চারটা বিল্ট-ইন ডিজাইনেই লাগে - কোন তথ্য-ফিল্ড দেখাবে/কোন ক্রমে
   // (দেখুন brandingApi.ts-এর admit_card_fields)।
   const admitCardFields = useBrandingStore((s) => s.branding?.admit_card_fields);
+  const nameScale = useBrandingStore((s) =>
+    type === "ID_CARD"
+      ? s.branding?.report_brand_layout?.id_card_name_scale
+      : type === "ADMIT_CARD"
+        ? s.branding?.report_brand_layout?.admit_card_name_scale
+        : undefined,
+  );
 
   return useMemo(() => {
     // ADMIT_CARD-এ templateId null/undefined (ডিফল্ট) অথবা কোনো বিল্ট-ইন id (ঋণাত্মক)
@@ -64,14 +74,17 @@ export const useDocumentLayout = (
           width: design.width,
           height: design.height,
           background: design.background,
-          layers: design.layers,
+          layers:
+            type === "ID_CARD" || type === "ADMIT_CARD"
+              ? withInstitutionName(design.layers, design.width, nameScale, type === "ADMIT_CARD")
+              : design.layers,
           watermarkBox: design.watermarkBox,
         },
       };
     }
 
     return { layout: null, loaded: true };
-  }, [type, templateId, admitCardFields]);
+  }, [type, templateId, admitCardFields, nameScale]);
 };
 
 /**
@@ -96,6 +109,7 @@ export const useBrandedRows = (rows: Record<string, any>[]) => {
   useEffect(() => {
     fetchBranding();
   }, [fetchBranding]);
+  const { src: fullLogo } = useLogoBadge();
 
   return useMemo((): Record<string, any>[] => {
     const extra = {
@@ -104,7 +118,8 @@ export const useBrandedRows = (rows: Record<string, any>[]) => {
       madrasa_phone: branding?.phones?.filter(Boolean).join(", ") || " ",
       madrasa_email: branding?.emails?.find(Boolean) || " ",
       madrasa_logo: branding?.report_logo || "",
+      madrasa_logo_full: fullLogo || "",
     };
     return rows.map((row) => ({ ...row, ...extra }));
-  }, [rows, branding]);
+  }, [rows, branding, fullLogo]);
 };

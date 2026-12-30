@@ -10,6 +10,7 @@ import {
   updateBranding,
   deleteBrandingImage,
   previewBrandIcons,
+  getLogoBadge,
   getDocumentTemplates,
   updateDocumentTemplates,
   getIdCardBack,
@@ -42,6 +43,7 @@ router.put(
   rbacMiddleware("settings.manage"),
   updateBranding,
 );
+router.get("/branding/logo-badge", tenantMiddleware, authMiddleware, getLogoBadge);
 router.post(
   "/branding/icon-preview",
   tenantMiddleware,

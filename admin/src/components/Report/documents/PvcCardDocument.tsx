@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import DocumentPreview from "@madrasha/shared-ui/src/components/DocumentDesigner/DocumentPreview";
 import type { DocumentLayout } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { useBrandingStore } from "../../../store/brandingStore";
+import { isLogoBadgeSettled } from "../../../store/logoBadgeStore";
 import { useIdCardBackStore } from "../../../store/idCardBackStore";
 import { ScaledCanvas } from "./engine/CardSheet";
 import { bleedLayoutOf, pvcBleedPx, type PvcPaperSize } from "./engine/pvcCard";
@@ -116,6 +117,7 @@ const PvcCardDocument = ({ rows, loading, size, templateId, backOnly }: Props) =
     const settled = () =>
       useBrandingStore.getState().loaded &&
       useIdCardBackStore.getState().loaded &&
+      isLogoBadgeSettled() &&
       document.fonts.status === "loaded" &&
       Array.from(areaRef.current?.querySelectorAll("img") ?? []).every((img) => img.complete);
     const poll = (settledBefore: boolean) => {

@@ -94,6 +94,8 @@ export const BRAND_LAYOUT_DEFAULTS = {
   footer_text: null as string | null,
   signature_text: null as string | null,
   admission_form_design: null as number | null,
+  id_card_name_scale: 100,
+  admit_card_name_scale: 100,
   footer_font_size: 10,
   footer_color: "#334155",
   footer_height: 12,
@@ -172,6 +174,8 @@ export const BRAND_LAYOUT_LIMITS = {
   header_height: { min: 20, max: 80 }, // mm
   footer_font_size: { min: 8, max: 20 },
   footer_height: { min: 8, max: 40 }, // mm
+  id_card_name_scale: { min: 40, max: 160 }, // %
+  admit_card_name_scale: { min: 40, max: 160 }, // %
 };
 
 // Allow-list of SectionCard keys that can be toggled enabled/disabled from

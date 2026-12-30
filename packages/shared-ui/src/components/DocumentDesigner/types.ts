@@ -84,8 +84,16 @@ export interface TextLayerContent {
   template?: string;
   /** লেখা বক্সে না আঁটলে কেটে না গিয়ে ফন্ট ছোট হয়ে আঁটে (দেখুন TextElement)। */
   shrinkToFit?: boolean;
+  /** " - " হাইফেন বাংলা অক্ষরের ঠিক মাঝ বরাবর তোলে (Kalpurush-এ একটু নিচে আঁকা)। */
+  centerHyphen?: boolean;
+  /** দিলে মূল লেখা এক লাইনে (আঁটতে যত ছোট লাগে), আর মাপ এই গুণে ছোট/বড় - প্রতিষ্ঠানের নাম (দেখুন withInstitutionName)। */
+  singleLineScale?: number;
+  /** singleLineScale-এর সাথে: ১ = বক্সের চওড়া/উচ্চতায় যত বড় আঁটে তত বড় (ডিজাইনের fontSize-এ থামে না)। */
+  singleLineFill?: boolean;
+  /** singleLineScale-এর সাথে: এক লাইনে বেশি ছোট হয়ে গেলে লেখা দুই লাইনে ভাঙে (আইডি কার্ড)। */
+  twoLineWhenLong?: boolean;
   /** মূল লেখার ঠিক নিচে লাগোয়া ছোট লেখা (যেমন নামের নিচে ঠিকানা) - দুটো মিলে এক ব্লক। shrinkToFit লাগে। */
-  sub?: { template: string; style: CSSProperties };
+  sub?: { template: string; style: CSSProperties; /** px - পাশের লোগোর ওপর যেন না ওঠে (শুধু এক লাইনের নামে)। */ maxWidth?: number };
 }
 
 /** Content shape for image-like elements (image, photo, logo, signature). */

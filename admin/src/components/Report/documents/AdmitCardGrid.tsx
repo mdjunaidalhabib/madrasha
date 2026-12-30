@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ADMIT_SIGN } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardShared";
+import { ADMIT_EXAM_TITLE, ADMIT_SIGN } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardShared";
 import type { DocumentLayer } from "@madrasha/shared-ui/src/components/DocumentDesigner/types";
 import { useDocumentLayout, useBrandedRows } from "./engine/useDocumentLayout";
 import { CardSheet } from "./engine/CardSheet";
@@ -20,6 +20,13 @@ type AdmitCardGridProps = {
 
 /** স্বাক্ষরের ছবি ডিজাইনের ঘরে আঁটে (১০০%) - সেটিংসে এর চেয়ে বড় দিলেও তথ্য-ফিল্ডে যেন বেশি না ওঠে। */
 const SIGNATURE_MAX_SCALE = 1.2;
+
+/** পরীক্ষার নাম না থাকলে (বা API-র "—") একটি স্পেস - একেবারে ফাঁকা মান রেন্ডারার "—" দেখায়। */
+const examTitle = (row: Record<string, any>) => {
+  const known = (value: unknown) => (value && value !== "—" ? String(value) : "");
+  const name = known(row.exam_name);
+  return name ? [name, known(row.exam_year)].filter(Boolean).join(" - ") : " ";
+};
 
 /** সেটিংসের মাপ অনুযায়ী স্বাক্ষরের ছবি ছোট/বড় - নিচের কিনারা (দাগ) স্থির থাকে। */
 const scaleSignature = (layer: DocumentLayer, scale: number): DocumentLayer => ({
@@ -54,7 +61,7 @@ const AdmitCardGrid = ({ rows, templateId, cardsPerSheet }: AdmitCardGridProps) 
       [ADMIT_SIGN.contact]:
         [branding?.address, branding?.phones?.find(Boolean)].filter(Boolean).join("  •  ") || " ",
     };
-    return baseRows.map((row) => ({ ...row, ...extra }));
+    return baseRows.map((row) => ({ ...row, ...extra, [ADMIT_EXAM_TITLE]: examTitle(row) }));
   }, [baseRows, branding, examImage, examLabel, headImage, headLabel]);
 
   const signedLayout = useMemo(() => {

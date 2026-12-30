@@ -129,6 +129,86 @@ export const renderBrandIcon = async (logo: Buffer, file: string): Promise<Buffe
     .toBuffer();
 };
 
+/* ---------- logo badge (ID / admit cards) ---------- */
+
+const BADGE_SIZE = 480;
+/** Breathing room around the logo, so the round edge never shaves its outline. */
+const BADGE_PADDING = 1.03;
+const BADGE_SCAN_SIDE = 400;
+
+/** Box of the visible logo as fractions of the image (everything but white / transparent margin), and `radius`:
+ * how far its farthest point lies from the box centre, as a fraction of the image width. */
+const findLogoBounds = async (upright: Buffer) => {
+  const { data, info } = await sharp(upright)
+    .resize({ width: BADGE_SCAN_SIDE, height: BADGE_SCAN_SIDE, fit: "inside", withoutEnlargement: true })
+    .ensureAlpha()
+    .toColourspace("srgb")
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height, channels } = info;
+  const columns = new Array<number>(width).fill(0);
+  const rows = new Array<number>(height).fill(0);
+  const isVisible = (x: number, y: number) => {
+    const i = (y * width + x) * channels;
+    return data[i + 3] >= 24 && Math.min(data[i], data[i + 1], data[i + 2]) <= 246;
+  };
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      if (!isVisible(x, y)) continue;
+      columns[x]++;
+      rows[y]++;
+    }
+  }
+  // A stray speck of compression noise is not part of the logo.
+  const isInk = (count: number) => count >= 2;
+  const left = columns.findIndex(isInk);
+  const top = rows.findIndex(isInk);
+  if (left < 0 || top < 0) return null;
+  const right = width - [...columns].reverse().findIndex(isInk);
+  const bottom = height - [...rows].reverse().findIndex(isInk);
+  let radius = 0;
+  for (let y = top; y < bottom; y++) {
+    for (let x = left; x < right; x++) {
+      if (isVisible(x, y)) radius = Math.max(radius, Math.hypot(x + 0.5 - (left + right) / 2, y + 0.5 - (top + bottom) / 2));
+    }
+  }
+  return { left: left / width, top: top / height, right: right / width, bottom: bottom / height, radius: radius / width };
+};
+
+/** Pure: the logo without its empty margin, on a transparent square whose inscribed circle holds ALL of it - a round
+ * logo fills the badge, a square one keeps its corners. Exported for tests. */
+export const renderLogoBadge = async (logo: Buffer): Promise<Buffer> => {
+  const { data: upright, info } = await sharp(logo, { limitInputPixels: 50_000_000, density: 300 })
+    .rotate()
+    .png()
+    .toBuffer({ resolveWithObject: true });
+  const bounds = await findLogoBounds(upright);
+  const left = Math.floor((bounds?.left ?? 0) * info.width);
+  const top = Math.floor((bounds?.top ?? 0) * info.height);
+  const width = Math.max(1, Math.min(info.width, Math.ceil((bounds?.right ?? 1) * info.width)) - left);
+  const height = Math.max(1, Math.min(info.height, Math.ceil((bounds?.bottom ?? 1) * info.height)) - top);
+  const side = Math.max(width, height, Math.ceil((bounds?.radius ?? 0) * info.width * 2 * BADGE_PADDING));
+  const padX = side - width;
+  const padY = side - height;
+  // Separate pass: in one sharp pipeline the resize would run before the extend.
+  const square = await sharp(upright)
+    .extract({ left, top, width, height })
+    .ensureAlpha()
+    .extend({
+      left: Math.floor(padX / 2),
+      right: Math.ceil(padX / 2),
+      top: Math.floor(padY / 2),
+      bottom: Math.ceil(padY / 2),
+      background: CLEAR,
+    })
+    .png()
+    .toBuffer();
+  return sharp(square)
+    .resize({ width: BADGE_SIZE, height: BADGE_SIZE })
+    .webp({ quality: 92 })
+    .toBuffer();
+};
+
 /** One generated icon, ready to show in a preview (PNG as a data URI). */
 export interface BrandIconPreview {
   file: string;
@@ -184,6 +264,26 @@ const normalizeSlug = (value: unknown) =>
     .replace(/[^a-z0-9-]/g, "");
 
 export const brandIconService = {
+  /** The saved logo trimmed for the round badge on cards, as a data URI; null when there is no usable logo. */
+  async getLogoBadge(madrasaId: number): Promise<string | null> {
+    const madrasa = await prisma.madrasa.findFirst({ where: { id: madrasaId }, select: { reportLogo: true } });
+    const logo = madrasa?.reportLogo;
+    if (!logo) return null;
+    const key = `badge:${madrasaId}:${createHash("sha1").update(logo).digest("hex")}`;
+    try {
+      let badge = cache.get(key);
+      if (!badge) {
+        badge = await renderLogoBadge(await loadLogoBuffer(logo));
+        remember(key, badge);
+      }
+      return `data:image/webp;base64,${badge.toString("base64")}`;
+    } catch (err) {
+      // Cards then print the logo as uploaded.
+      logger.warn("[brand-icon] could not render logo badge", { madrasaId, error: (err as Error)?.message });
+      return null;
+    }
+  },
+
   /** Resolves to the PNG for `file`, or throws NotFoundError when the madrasa
    * does not exist / is inactive / has no logo set. */
   async getIcon(slugInput: string, file: string): Promise<Buffer> {

@@ -47,6 +47,15 @@ export const previewBrandIcons = async (req: Request, res: Response) => {
   }
 };
 
+/** The saved logo trimmed to fill the round badge on ID / admit cards. */
+export const getLogoBadge = async (req: Request, res: Response) => {
+  try {
+    res.json({ data: { src: await brandIconService.getLogoBadge(req.tenant!.madrasa_id) } });
+  } catch (error) {
+    respondError(res, error);
+  }
+};
+
 export const updateBranding = async (req: Request, res: Response) => {
   try {
     const madrasa_id = req.tenant!.madrasa_id;

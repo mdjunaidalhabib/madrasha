@@ -21,6 +21,9 @@ export type BrandLayout = {
   signature_text: string | null;
   /** ভর্তি ফরমের ডিফল্ট ডিজাইন (admissionFormDesigns.ts-এর id); null = নীল। */
   admission_form_design: number | null;
+  /** আইডি কার্ড / প্রবেশপত্রে প্রতিষ্ঠানের নামের মাপ (%), ১০০ = আইডি কার্ডে ডিজাইনের নিজস্ব মাপ, প্রবেশপত্রে নামের পুরো জায়গা। */
+  id_card_name_scale: number;
+  admit_card_name_scale: number;
   footer_font_size: number;
   footer_color: string;
   footer_height: number;
@@ -44,10 +47,15 @@ export const BRAND_LAYOUT_DEFAULTS: BrandLayout = {
   footer_text: null,
   signature_text: null,
   admission_form_design: null,
+  id_card_name_scale: 100,
+  admit_card_name_scale: 100,
   footer_font_size: 10,
   footer_color: "#334155",
   footer_height: 12,
 };
+
+/** Mirrors backend BRAND_LAYOUT_LIMITS.id_card_name_scale / admit_card_name_scale. */
+export const CARD_NAME_SCALE_LIMITS = { min: 40, max: 160 };
 
 export type MarksheetSignaturePosition = "left" | "center" | "right";
 
@@ -211,6 +219,12 @@ export async function saveReportSignatures(patch: ReportSignaturesPatch) {
 export async function getBranding(): Promise<BrandingPayload> {
   const res = await cachedGet("/settings/branding");
   return res.data?.data || {};
+}
+
+/** চারপাশের ফাঁকা ছাঁটা লোগো (data URI); লোগো না থাকলে বা পড়া না গেলে null। */
+export async function getLogoBadge(): Promise<string | null> {
+  const res = await api.get("/settings/branding/logo-badge");
+  return res.data?.data?.src ?? null;
 }
 
 export async function saveBranding(payload: BrandingPayload) {
