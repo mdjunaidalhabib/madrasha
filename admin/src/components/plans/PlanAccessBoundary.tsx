@@ -1,4 +1,13 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import PageLoader from "@madrasha/shared-ui/src/components/ui/PageLoader";
 import { LanguageSwitcher, useLang, useText } from "@madrasha/shared-ui/src/i18n";
@@ -18,9 +27,9 @@ import { hasPermission } from "../../utils/permissions";
 import AdminShellSkeleton from "../common/AdminShellSkeleton";
 import { probeConnection } from "@madrasha/shared-ui/src/pwa/NetworkStatus";
 
-/* Last good plan per tenant+user, so a reload while offline opens the app
-   (PWA offline shell) instead of a dead "could not load" screen. The server
-   still enforces the plan on every API call; this is display state only. */
+/* Last good plan per tenant+user, so a reload opens the app at once (the plan
+   is re-checked in the background) and still opens while offline. The server
+   enforces the plan on every API call; this is display state only. */
 const cacheKey = (slug: string | null | undefined, userId: unknown) =>
   slug && userId != null ? `ems.plan.${slug}.${userId}` : null;
 function readCachedPlan(key: string | null): MyPlan | null {
@@ -39,6 +48,14 @@ function writeCachedPlan(key: string | null, plan: MyPlan) {
   } catch {
     /* storage full / blocked: the cache is optional */
   }
+}
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Whether a cached plan may open the shell before the server has answered.
+ * days_remaining is as old as the cache, so the end date (last valid day) is
+ * checked against today; anything suspended or lapsed waits for the server. */
+function canOpenWithCachedPlan(plan: MyPlan) {
+  if (plan.suspension || isPlanSuspended(plan)) return false;
+  return !plan.end_date || Date.now() < new Date(plan.end_date).getTime() + DAY_MS;
 }
 /** "Offline" only when the device really has no connection. A timeout, a
  * slow server or an unreachable API is not the user's internet: calling it
@@ -75,8 +92,18 @@ export default function PlanAccessBoundary({ children }: { children: ReactNode }
   const sequence = useRef(0);
   const blocked = block !== null;
 
-  // Download code during the plan round trip without mounting a protected
-  // page or starting its data effects before access has been checked.
+  // Open with the last good plan right away; the refresh below replaces it,
+  // and a 423 from any API call shows the suspended screen meanwhile.
+  // Layout effect: the skeleton is never painted when a cached plan exists.
+  useLayoutEffect(() => {
+    const state = usePlanStore.getState();
+    if (state.plan || state.block) return;
+    const cached = readCachedPlan(cacheKey(slug, userId));
+    if (cached && canOpenWithCachedPlan(cached)) state.setPlan(cached);
+  }, [slug, userId]);
+
+  // No usable cached plan (first login on this device, lapsed plan): download
+  // the page's code during the plan round trip without mounting it.
   useEffect(() => {
     if (!blocked && !plan) prefetchAdminRoute(location.pathname);
   }, [blocked, plan, location.pathname]);

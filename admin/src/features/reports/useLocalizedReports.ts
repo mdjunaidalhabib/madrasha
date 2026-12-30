@@ -28,15 +28,24 @@ const applyColumnDefaults = (reports: ReportMenuItem[], col: ReportText["col"]):
  * Builds a page's report menu twice: in the user's UI language (sidebar,
  * picker, Excel headers) and in the institution print language (the printed
  * page's title and column headers) - see ReportShell's `printReports`.
+ *
+ * `columnMenu: false` = no "কলাম" menu, for pages whose prints are fixed
+ * designs rather than column tables (ডকুমেন্ট সমূহ).
  */
-export const useLocalizedReports = (build: ReportBuilder) => {
+export const useLocalizedReports = (build: ReportBuilder, { columnMenu = true }: { columnMenu?: boolean } = {}) => {
   const isMadrasa = useIsMadrasa();
   const t = useText(reportsText);
   const col = useText(reportText).col;
   const pt = usePrintText(reportsText);
   const pcol = usePrintText(reportText).col;
 
-  const reports = useMemo(() => applyColumnDefaults(build(t, col, isMadrasa), col), [build, t, col, isMadrasa]);
-  const printReports = useMemo(() => applyColumnDefaults(build(pt, pcol, isMadrasa), pcol), [build, pt, pcol, isMadrasa]);
+  const reports = useMemo(() => {
+    const list = build(t, col, isMadrasa);
+    return columnMenu ? applyColumnDefaults(list, col) : list;
+  }, [build, t, col, isMadrasa, columnMenu]);
+  const printReports = useMemo(() => {
+    const list = build(pt, pcol, isMadrasa);
+    return columnMenu ? applyColumnDefaults(list, pcol) : list;
+  }, [build, pt, pcol, isMadrasa, columnMenu]);
   return { reports, printReports, t };
 };

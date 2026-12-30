@@ -9,6 +9,16 @@ export type IdCardBackSettings = {
   lost_return_text: string | null;
   /** ডিফল্ট পিছনের ডিজাইনের id (বিল্ট-ইন, ঋণাত্মক); null = "সাধারণ পিছন"। */
   default_design_id: number | null;
+  /** শিক্ষাবর্ষগুলোর শেষ তারিখ (শুধু পড়ার) - মেয়াদ না দিলে এখান থেকে ডিফল্ট হয় (দেখুন idCardDates)। */
+  sessions?: IdCardSession[];
+};
+
+export type IdCardSession = {
+  name: string;
+  end_date: string;
+  is_active: boolean;
+  /** ফাঁকা = সকল বিভাগ। */
+  division_ids: number[];
 };
 
 export const EMPTY_ID_CARD_BACK: IdCardBackSettings = {
@@ -24,7 +34,7 @@ export async function getIdCardBack(): Promise<IdCardBackSettings> {
   return { ...EMPTY_ID_CARD_BACK, ...(res.data?.data || {}) };
 }
 
-export async function saveIdCardBack(payload: Partial<IdCardBackSettings>) {
+export async function saveIdCardBack({ sessions: _sessions, ...payload }: Partial<IdCardBackSettings>) {
   const res = await api.put("/settings/id-card-back", payload);
   return res.data;
 }

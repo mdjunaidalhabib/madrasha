@@ -1051,6 +1051,23 @@ export class SettingsService {
     };
   }
 
+  /** কার্ড সেটিং + শিক্ষাবর্ষের শেষ তারিখ। সেশনের তালিকা JSON-এ সেভ হয় না, তাই getIdCardBack থেকে আলাদা। */
+  async getIdCardBackWithSessions(madrasaId: number) {
+    const [settings, sessions] = await Promise.all([
+      this.getIdCardBack(madrasaId),
+      this.repository.findSessionEndDates(madrasaId),
+    ]);
+    return {
+      ...settings,
+      sessions: sessions.map((session) => ({
+        name: session.name,
+        end_date: session.endDate.toISOString().slice(0, 10),
+        is_active: session.isActive,
+        division_ids: session.divisions.map((d) => d.divisionId),
+      })),
+    };
+  }
+
   async updateIdCardBack(madrasaId: number, body: UpdateIdCardBackRequestDto) {
     const { issue_date, expiry_date, show_signature, lost_return_text, default_design_id } = body;
 

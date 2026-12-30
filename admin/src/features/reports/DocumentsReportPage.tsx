@@ -260,7 +260,7 @@ const withDonorReport = (list: ReportMenuItem[], donor: ReportMenuItem | null) =
 
 const DocumentsReportPage = ({ printMode }: { printMode?: boolean }) => {
   const [searchParams] = useSearchParams();
-  const { reports: baseReports, printReports: basePrintReports } = useLocalizedReports(buildReports);
+  const { reports: baseReports, printReports: basePrintReports } = useLocalizedReports(buildReports, { columnMenu: false });
   const [donorReport, donorPrintReport] = useDonorIdCardReport();
   // Without report permissions (only donor_member.read) the page offers just the donor ID card.
   const { donorOnly } = useDocumentsAccess();

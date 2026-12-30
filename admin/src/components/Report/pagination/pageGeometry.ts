@@ -1,9 +1,28 @@
 import { PaperSize, Orientation, PageMargins } from "../../common/DataExportPrintActions";
 import { isPlainAdmitCardDesign } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/admitCardDesigns";
+import { TRANSCRIPT_MARKSHEET_ID } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 
 /** প্রবেশপত্র ও পরীক্ষার নিয়মাবলী - একই ডিজাইন, মাপ, মার্জিন ও শিট-বিন্যাস। */
 export const isAdmitCardSheet = (printable?: string) =>
   printable === "admit-card" || printable === "admit-card-with-rules";
+
+/** মার্কশিটের ডিফল্ট "একাডেমিক ট্রান্সক্রিপ্ট" ডিজাইন - নিজের বর্ডারসহ পুরো পাতা জুড়ে বসে। */
+export const isTranscriptMarksheet = (printable?: string, templateId?: number | null) =>
+  printable === "marksheet" && (templateId == null || templateId === TRANSCRIPT_MARKSHEET_ID);
+
+/**
+ * ল্যান্ডস্কেপ কাগজে দুই A5 পোর্ট্রেট পাতা পাশাপাশি: মার্কশিট (A4 ও A5), আর শুধু A4-এ প্রবেশপত্র/নিয়মাবলী
+ * ও "একক শিক্ষার্থী" আইডি কার্ড।
+ */
+export const isTwoUpSheet = (
+  printable: string | undefined,
+  paperSize: PaperSize,
+  orientation: Orientation,
+  idCardSingle: boolean,
+) =>
+  orientation === "landscape" &&
+  (printable === "marksheet" ||
+    (paperSize === "a4" && (isAdmitCardSheet(printable) || (printable === "id-card" && idCardSingle))));
 
 export const MM_TO_CSS_PX = 96 / 25.4;
 
@@ -41,6 +60,8 @@ export const getReportDefaultMargins = (
   templateId?: number | null,
   /** কাস্টম হেডার/ফুটারের ছবি কিনারা পর্যন্ত (usesImageBleed) - ডিফল্ট মার্জিন ০। */
   imageBleed = false,
+  /** twoUp: দেখুন isTwoUpSheet। cardGrid: এক পাতায় অনেক কার্ড/লেবেল (কাটার ফাঁকসহ ঘর)। */
+  { twoUp = false, cardGrid = false }: { twoUp?: boolean; cardGrid?: boolean } = {},
 ): PageMargins => {
   if (imageBleed) return { top: 0, right: 0, bottom: 0, left: 0 };
   // ভর্তি ফরমের নিজস্ব ডিজাইন পুরো পাতা জুড়ে (হেডার ব্যান্ডসহ) - তাই ডিফল্ট মার্জিন ০।
@@ -51,6 +72,9 @@ export const getReportDefaultMargins = (
     const m = isPlainAdmitCardDesign(templateId) ? ADMIT_CARD_PLAIN_MARGIN_MM : 0;
     return { top: m, right: m, bottom: m, left: m };
   }
-  const margins = getDefaultPageMargins(paperSize);
-  return margins;
+  // পুরো পাতার মার্কশিট নিজের বর্ডার নিয়ে কিনারা পর্যন্ত যায়; কার্ডের গ্রিডে ঘরের ভেতরেই কাটার ফাঁক আছে।
+  if (isTranscriptMarksheet(printable, templateId) || cardGrid) return { top: 0, right: 0, bottom: 0, left: 0 };
+  // পাশাপাশি দুই পাতার প্রতিটি অর্ধেকের মার্জিন; A5 কাগজে অর্ধেক পাতা ~৭০% মাপে ছোট, তাই মার্জিনও কম।
+  if (twoUp) return paperSize === "a5" ? { top: 8, right: 7, bottom: 7, left: 7 } : getDefaultPageMargins("a5");
+  return getDefaultPageMargins(paperSize);
 };

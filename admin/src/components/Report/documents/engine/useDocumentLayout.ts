@@ -102,6 +102,7 @@ export const useBrandedRows = (rows: Record<string, any>[]) => {
       madrasa_name: branding?.name || " ",
       madrasa_address: branding?.address || " ",
       madrasa_phone: branding?.phones?.filter(Boolean).join(", ") || " ",
+      madrasa_email: branding?.emails?.find(Boolean) || " ",
       madrasa_logo: branding?.report_logo || "",
     };
     return rows.map((row) => ({ ...row, ...extra }));

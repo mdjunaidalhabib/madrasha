@@ -15,7 +15,7 @@ import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { getPrintText, usePrintLang, useText } from "@madrasha/shared-ui/src/i18n";
 import { reportText } from "./report.text";
 import { reportUiText } from "./reportUi.text";
-import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins, isAdmitCardSheet } from "./pagination/pageGeometry";
+import { MM_TO_CSS_PX, getPaperWidthMm, getPaperHeightMm, getDefaultPageMargins, getReportDefaultMargins, isAdmitCardSheet, isTranscriptMarksheet, isTwoUpSheet } from "./pagination/pageGeometry";
 import { paginateBlocks, type MeasuredBlock } from "./pagination/paginateBlocks";
 import { splitTextToFit } from "./pagination/splitTextToFit";
 import { getPrintableConfig, isPerSubjectExamSheet } from "./pagination/printableConfig";
@@ -25,9 +25,9 @@ import { PX_TO_MM, computeContentGrid, resolveCardsPerSheet } from "./documents/
 import { useBackLayout, useDocumentLayout } from "./documents/engine/useDocumentLayout";
 import {
   DEFAULT_ID_CARD_BACK_ID,
-  TRANSCRIPT_MARKSHEET_ID,
 } from "@madrasha/shared-ui/src/components/DocumentDesigner/builtin/registry";
 import { useBrandingStore } from "../../store/brandingStore";
+import { useIdCardBackStore } from "../../store/idCardBackStore";
 import { bottomMarginIsHeaderGap, isDocumentPrintable, usesImageBleed } from "./pagination/imageBleed";
 import { useImageAspect } from "../../store/imageAspectStore";
 import { useNoticeBoardReportStore } from "../../store/noticeBoardReportStore";
@@ -636,12 +636,7 @@ const PaginatedReportPreview = ({
   // আইডি কার্ডও A4 ল্যান্ডস্কেপে "একক শিক্ষার্থী" মোডে একই: দুই A5 পোর্ট্রেট পাতা পাশাপাশি, প্রতিটিতে একজনের
   // (দুই পাশ হলে উপরে সামনে + নিচে পিছনে)। "সকল শিক্ষার্থী" মোডে কাগজ নিজেই ঘরে ভাগ হয়, তাই ২-আপ নয়।
   const idCardSingleMode = useSelectedTemplateOverrideStore((s) => s.cardsPerPage) === "1";
-  const marksheetTwoUp =
-    sheetOrientation === "landscape" &&
-    (report.printable === "marksheet" ||
-      (sheetPaperSize === "a4" &&
-        (isAdmitCardSheet(report.printable) ||
-          (report.printable === "id-card" && idCardSingleMode))));
+  const marksheetTwoUp = isTwoUpSheet(report.printable, sheetPaperSize, sheetOrientation, idCardSingleMode);
   const twoUpTile = sheetPaperSize === "a4" ? TWO_UP_TILE_A4 : TWO_UP_TILE_A5;
   const paperSize: PaperSize = marksheetTwoUp ? "a5" : sheetPaperSize;
   const orientation: Orientation = marksheetTwoUp ? "portrait" : sheetOrientation;
@@ -653,15 +648,9 @@ const PaginatedReportPreview = ({
     report.pageColumns === 2 && paperSize === "a5" && orientation === "landscape";
   const typePaperSize: PaperSize = twoColA4Type ? "a4" : paperSize;
   const typeOrientation: Orientation = twoColA4Type ? "portrait" : orientation;
-  // ২-আপ মোডে প্রতিটি অর্ধেকের চার পাশে A5-এর সমান মার্জিন (৭মিমি) - মাঝখানে কাটলে দুই টুকরোর
-  // চার পাশেই সমান জায়গা থাকে, তাই ব্যবহারকারীর মার্জিন এখানে প্রযোজ্য নয়।
-  // "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট: নকশা-করা বর্ডার কাগজের কিনারা পর্যন্ত যায় - মার্জিন ০, ব্র্যান্ড হেডার/ব্যাকগ্রাউন্ড বন্ধ।
+  // "একাডেমিক ট্রান্সক্রিপ্ট" মার্কশিট: নকশা-করা বর্ডার মার্জিনের (ডিফল্ট ০) ভেতরের পুরো জায়গা জুড়ে - ব্র্যান্ড হেডার/ব্যাকগ্রাউন্ড বন্ধ।
   const selectedDesignId = useSelectedTemplateOverrideStore((s) => s.templateId);
-  const fullBleedMarksheet =
-    report.printable === "marksheet" && (selectedDesignId == null || selectedDesignId === TRANSCRIPT_MARKSHEET_ID);
-  // প্রবেশপত্র ২-আপেও ইউজার/ডিজাইনের মার্জিন মানে (রেডিমেড ডিজাইনে ০ = প্রতিটি অর্ধেকের কিনারা পর্যন্ত কার্ড) -
-  // অর্ধেকের জোর-করা ১২/১০ মিমি প্যাডিং CSS-এ .report-own-margins দিয়ে বাতিল হয়।
-  const twoUpOwnMargins = marksheetTwoUp && isAdmitCardSheet(report.printable);
+  const fullBleedMarksheet = isTranscriptMarksheet(report.printable, selectedDesignId);
   // কাস্টম হেডার/ফুটারের ছবি থাকলে ইউজারের মার্জিন ছবিসহ পুরো পাতাকে সরায়, আর লেখার চারপাশে তার
   // ভেতরে স্বাভাবিক মার্জিনটুকু যোগ হয় (ছবি শুধু সেই ভেতরের অংশটুকু পেরিয়ে যায় - --report-bleed-*)।
   const imageBleed = useBrandingStore((s) => usesImageBleed(report, s.branding)) && !fullBleedMarksheet;
@@ -671,11 +660,18 @@ const PaginatedReportPreview = ({
   const { margins, userMargins } = useMemo(() => {
     const zero: PageMargins = { top: 0, right: 0, bottom: 0, left: 0 };
     const same = (m: PageMargins) => ({ margins: m, userMargins: m });
-    if (fullBleedMarksheet) return same(zero);
-    const forced = marksheetTwoUp && !twoUpOwnMargins;
-    const base = getDefaultPageMargins(forced ? "a5" : paperSize);
-    if (!imageBleed) return same(forced ? base : marginsProp ?? base);
-    const asked = forced ? zero : marginsProp ?? zero;
+    // ২-আপ মোডে ইউজারের মার্জিন প্রতিটি অর্ধেকের চার দিকে বসে। অর্ধেক পাতা ছোট করে আঁকা হলে (A5 কাগজ)
+    // সেই স্কেল দিয়ে ভাগ - ছাপায় যেন ঠিক যত মিমি দেওয়া তত মিমিই হয়।
+    if (marksheetTwoUp) {
+      const m =
+        marginsProp ??
+        getReportDefaultMargins(sheetPaperSize, report.printable, selectedDesignId, false, { twoUp: true });
+      const k = twoUpTile.scale;
+      return same({ top: m.top / k, right: m.right / k, bottom: m.bottom / k, left: m.left / k });
+    }
+    const base = getDefaultPageMargins(paperSize);
+    if (!imageBleed) return same(marginsProp ?? (fullBleedMarksheet ? zero : base));
+    const asked = marginsProp ?? zero;
     const user = bottomIsHeaderGap ? { ...asked, bottom: 0 } : asked;
     return {
       userMargins: user,
@@ -686,7 +682,18 @@ const PaginatedReportPreview = ({
         left: user.left + base.left,
       },
     };
-  }, [fullBleedMarksheet, marksheetTwoUp, twoUpOwnMargins, marginsProp, paperSize, imageBleed, bottomIsHeaderGap]);
+  }, [
+    fullBleedMarksheet,
+    marksheetTwoUp,
+    twoUpTile,
+    marginsProp,
+    paperSize,
+    sheetPaperSize,
+    report.printable,
+    selectedDesignId,
+    imageBleed,
+    bottomIsHeaderGap,
+  ]);
   // ফুটারের ছবি সবসময় কাগজের নিচেই থাকে।
   const footerBottomMm = imageBleed ? 0 : userMargins.bottom;
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -770,6 +777,7 @@ const PaginatedReportPreview = ({
   // আইডি কার্ডে কাগজ (মার্জিনসহ) সমান ঘরে ভাগ হয় (প্রবেশপত্রের মতো) - কয়টি ঘর আঁটে তা কার্ডের
   // মাপ থেকে হিসাব হয়, তাই এখানেই কার্ডের লেআউট (সামনের ডিজাইন, বা "আইডি কার্ড ব্যাক" রিপোর্টে পিছনের) লাগে।
   const isIdCard = report.printable === "id-card";
+  const idCardSettingsLoaded = useIdCardBackStore((s) => s.loaded);
   const idCardTemplateId = useSelectedTemplateOverrideStore((s) => s.templateId);
   const idCardFront = useDocumentLayout("ID_CARD", isIdCard && !report.backOnly ? idCardTemplateId : null).layout;
   const idCardBack = useBackLayout(isIdCard && report.backOnly ? (idCardBackId ?? DEFAULT_ID_CARD_BACK_ID) : null);
@@ -780,15 +788,15 @@ const PaginatedReportPreview = ({
   const gridCardLayout = isBookLabel ? bookLabelLayout : idCardLayout;
   const idCardGridCount = useMemo(() => {
     if (!(isIdCard || isBookLabel) || !gridCardLayout) return 1;
-    // পুরো কাগজ (মার্জিনসহ) ভাগ হয় - CardSheet-এর সাথে একই হিসাব।
+    // মার্জিনের ভেতরের জায়গা ভাগ হয় - CardSheet-এর সাথে একই হিসাব।
     const grid = computeContentGrid(
-      getPaperWidthMm(paperSize, orientation),
-      getPaperHeightMm(paperSize, orientation),
+      getPaperWidthMm(paperSize, orientation) - margins.left - margins.right,
+      getPaperHeightMm(paperSize, orientation) - margins.top - (margins.bottom + getFooterBandReserveMm(branding)),
       gridCardLayout.width * PX_TO_MM,
       gridCardLayout.height * PX_TO_MM,
     );
     return grid.cols * grid.rows;
-  }, [isIdCard, isBookLabel, gridCardLayout, paperSize, orientation]);
+  }, [isIdCard, isBookLabel, gridCardLayout, paperSize, orientation, margins, branding]);
   const cardsPerSheet =
     config.kind === "grid"
       ? resolveCardsPerSheet(
@@ -1239,11 +1247,11 @@ const PaginatedReportPreview = ({
       orientation,
       margins,
       footerReserveMm,
-      ...(twoUpOwnMargins
+      ...(marksheetTwoUp
         ? { paperWidthMm: twoUpTile.widthMm / twoUpTile.scale, paperHeightMm: twoUpTile.heightMm / twoUpTile.scale }
         : {}),
     }),
-    [paperSize, orientation, margins, footerReserveMm, twoUpOwnMargins, twoUpTile],
+    [paperSize, orientation, margins, footerReserveMm, marksheetTwoUp, twoUpTile],
   );
 
   const statusPage: ResolvedPage = {
@@ -1283,7 +1291,12 @@ const PaginatedReportPreview = ({
   // resolvedPages starts null and is filled in asynchronously after
   // `document.fonts.ready` (see the useLayoutEffect above).
   const isReportReady =
-    !loading && fontReady && headerSettled && (rows.length === 0 || (resolvedPages !== null && pagesSettled));
+    !loading &&
+    fontReady &&
+    headerSettled &&
+    // আইডি কার্ডের তারিখ/স্বাক্ষর সেটিং থেকে আসে - আগে PDF হলে ভুল ডিফল্ট ছাপা হতো।
+    (!isIdCard || idCardSettingsLoaded) &&
+    (rows.length === 0 || (resolvedPages !== null && pagesSettled));
 
   // columnsPerPage:2 only: fold the flat chunk sequence back into columns
   // (a column can hold several stacked chunks when classes packed together -
@@ -1311,12 +1324,9 @@ const PaginatedReportPreview = ({
       <section
         key={page.key}
         className={
-          fullBleedMarksheet
-            ? `${className} report-full-bleed`
-            : // imageBleed: প্রিন্টের সময় DataExportPrintActions শুধু ইউজারের মার্জিন বসায় - আসল প্যাডিং যেন জেতে।
-              twoUpOwnMargins || (imageBleed && !marksheetTwoUp)
-              ? `${className} report-own-margins`
-              : className
+          // প্রিন্টের সময় DataExportPrintActions শুধু ইউজারের মার্জিন বসায়, আর ২-আপ অর্ধেকে CSS-এর নিজস্ব
+          // প্যাডিং আছে - দুই ক্ষেত্রেই এখানকার আসল প্যাডিং যেন জেতে।
+          marksheetTwoUp || imageBleed ? `${className} report-own-margins` : className
         }
         data-report={report.printable || "table"}
         data-paper-size={typePaperSize}

@@ -29,6 +29,8 @@ export type TextOpts = {
   spacing?: number;
   /** flex না হয়ে সাধারণ block (অনুচ্ছেদ/justify টেক্সটের জন্য)। */
   block?: boolean;
+  /** ঠিক নিচে লাগোয়া ছোট লেখা - মাপ px-এ, মূল লেখা ছোট হলে এটাও আনুপাতিক ছোট হয়। */
+  sub?: { template: string; size: number; color?: string };
   style?: CSSProperties;
 };
 
@@ -98,7 +100,11 @@ export const createKit = () => {
           }),
       ...o.style,
     };
-    return base("text", x, y, w, h, { template }, style);
+    const sub = o.sub && {
+      template: o.sub.template,
+      style: { fontSize: `${o.sub.size / (o.size ?? 12)}em`, color: o.sub.color, fontWeight: 400, lineHeight: 1.2, marginTop: "0.12em" },
+    };
+    return base("text", x, y, w, h, sub ? { template, sub } : { template }, style);
   };
 
   const rect = (x: number, y: number, w: number, h: number, fill: string, o: BoxOpts = {}) =>
@@ -176,10 +182,10 @@ export const createKit = () => {
     x: number,
     y: number,
     size: number,
-    o: { accent?: string; caption?: string; captionColor?: string; radius?: number; shadow?: boolean } = {},
+    o: { accent?: string; caption?: string; captionColor?: string; captionHeight?: number; radius?: number; shadow?: boolean } = {},
   ) => {
     const pad = Math.max(3, Math.round(size * 0.07));
-    const capH = o.caption ? Math.max(10, Math.round(size * 0.24)) : 0;
+    const capH = o.caption ? o.captionHeight ?? Math.max(10, Math.round(size * 0.24)) : 0;
     const radius = o.radius ?? 6;
     const accent = o.accent ?? "#0f172a";
     const layers: DocumentLayer[] = [
@@ -206,7 +212,17 @@ export const createKit = () => {
     return layers.map((layer) => ({ ...layer, tag: ATTENDANCE_QR_TAG }));
   };
 
-  return { text, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, qrBadge, image };
+  /** "ইস্যু: … | মেয়াদ: …" - এক সারিতে দুটি চিপ (আইডি কার্ডের পিছনে)। */
+  const validityChips = (y: number, o: { fill: string; color: string }) =>
+    [
+      { x: 8, template: "ইস্যু: {{id_issue_date}}" },
+      { x: 104, template: "মেয়াদ: {{id_expiry_date}}" },
+    ].flatMap(({ x, template }) => [
+      rect(x, y, 92, 16, o.fill, { radius: 5 }),
+      text(template, x + 3, y, 86, 16, { size: 10.5, bold: true, color: o.color }),
+    ]);
+
+  return { text, validityChips, rect, circle, line, vline, diamond, photo, logo, logoBadge, signature, qr, qrBadge, image };
 };
 
 export type Kit = ReturnType<typeof createKit>;

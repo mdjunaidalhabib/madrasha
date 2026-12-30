@@ -81,6 +81,15 @@ export class SettingsRepository {
     });
   }
 
+  /** শিক্ষাবর্ষের শেষ তারিখ - আইডি কার্ডের মেয়াদের ডিফল্ট। */
+  findSessionEndDates(madrasaId: number) {
+    return prisma.session.findMany({
+      where: { madrasaId },
+      select: { name: true, endDate: true, isActive: true, divisions: { select: { divisionId: true } } },
+      orderBy: { startDate: "desc" },
+    });
+  }
+
   updateIdCardBack(madrasaId: number, data: Prisma.MadrasaUpdateInput) {
     return prisma.madrasa.update({ where: { id: madrasaId }, data });
   }

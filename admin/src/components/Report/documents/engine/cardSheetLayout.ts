@@ -54,13 +54,15 @@ export const computeSingleScale = (
 ): number => Math.min(contentWidthMm / cardWidthMm, contentHeightMm / cardHeightMm, 1);
 
 /** কার্ডকে টুকরো/কনটেন্ট-বক্সের পুরো জায়গা জুড়ে বসানোর সময় এক দিকে সর্বোচ্চ কতটা বাড়তি টানা চলে।
- * প্রবেশপত্র (১৯০×১৩২, অনুপাত ১.৪৩৯) আর ISO কাগজ/অর্ধেক (১.৪১৪)-এর তফাত ~১.৮% - চোখে পড়ে না। */
-const MAX_FILL_STRETCH = 0.03;
+ * এক পাশে মার্জিন দিলে শুধু সেই পাশেই জায়গা ছাড়ে (বাকি পাশ জায়গাতেই থাকে) - A5-এর অর্ধেকেও
+ * ~২০ মিমি পর্যন্ত। এর বেশি টানলে লেখা চোখে পড়ার মতো চাপা দেখায়। */
+const MAX_FILL_STRETCH = 0.25;
 
 /**
  * "পূর্ণ জায়গা" স্কেল (প্রবেশপত্র): কার্ড ছোট-বড় দুই দিকেই স্কেল হয় (১-এ আটকে থাকে না), যাতে মার্জিনের
- * ভেতরের জায়গা পুরোটা ভরে - মার্জিন ০ হলে কাগজের কিনারা পর্যন্ত। অনুপাতের সামান্য তফাত (≤ MAX_FILL_STRETCH)
- * অন্য দিকে একটু টেনে মিলিয়ে দেওয়া হয়, যাতে কোনো দিকে সরু ফাঁকা না থাকে; তফাত বেশি হলে সমান স্কেলে মাঝখানে।
+ * ভেতরের জায়গা পুরোটা ভরে - মার্জিন ০ হলে কাগজের কিনারা পর্যন্ত। অনুপাতের তফাত অন্য দিকে
+ * টেনে মিলিয়ে দেওয়া হয় (সর্বোচ্চ MAX_FILL_STRETCH), যাতে এক পাশের মার্জিন অন্য পাশে ফাঁকা না বানায়; তফাত আরও
+ * বেশি হলে বাকিটুকু মাঝখানে সমান ভাগ।
  */
 export const computeFillScale = (
   areaWidthMm: number,
@@ -71,9 +73,8 @@ export const computeFillScale = (
   const byWidth = areaWidthMm / cardWidthMm;
   const byHeight = areaHeightMm / cardHeightMm;
   const scale = Math.max(Math.min(byWidth, byHeight), 0.01);
-  const stretch = Math.max(byWidth, byHeight) / scale - 1;
-  if (stretch > MAX_FILL_STRETCH) return { scaleX: scale, scaleY: scale };
-  return { scaleX: byWidth, scaleY: byHeight };
+  const max = scale * (1 + MAX_FILL_STRETCH);
+  return { scaleX: Math.min(Math.max(byWidth, scale), max), scaleY: Math.min(Math.max(byHeight, scale), max) };
 };
 
 export type PaperSplit = {
@@ -92,7 +93,7 @@ export type PaperSplit = {
 export const CARD_CUT_PAD_MM = 2.8;
 
 /**
- * অনেক কার্ড (আইডি কার্ড, "সকল শিক্ষার্থী"): পুরো কাগজ (মার্জিনসহ) সমান ঘরে ভাগ হয় - কার্ডের চার পাশে
+ * অনেক কার্ড (আইডি কার্ড, "সকল শিক্ষার্থী"): মার্জিনের ভেতরের জায়গা (ডিফল্ট মার্জিন ০ = পুরো কাগজ) সমান ঘরে ভাগ হয় - কার্ডের চার পাশে
  * অন্তত `padMm` ফাঁকা রেখে যত কলাম/সারি আঁটে (A4 পোর্ট্রেটে ৩×৩ = ৯টি)। কার্ড ঘরের মাঝখানে বসে, ঘরের
  * সীমানায় কাগজের এক প্রান্ত থেকে অন্য প্রান্ত পর্যন্ত কাটার-রেখা। কার্ড ঘরের চেয়ে বড় হলে স্কেল < ১।
  */
@@ -101,12 +102,17 @@ export const computeContentGrid = (
   contentHeightMm: number,
   cardWidthMm: number,
   cardHeightMm: number,
+  /** পুরো কাগজের মাপ: দিলে ঘর মার্জিন-ছাড়া অবস্থার চেয়ে বড় হয় না - কলাম/সারি কমলে বাকি জায়গা ডানে/নিচে
+   * একসাথে থাকে, চার পাশে ছড়ায় না। */
+  paper?: { width: number; height: number },
   padMm: number = CARD_CUT_PAD_MM,
 ) => {
   const cols = Math.max(1, Math.floor(contentWidthMm / (cardWidthMm + 2 * padMm)));
   const rows = Math.max(1, Math.floor(contentHeightMm / (cardHeightMm + 2 * padMm)));
-  const cellWidthMm = contentWidthMm / cols;
-  const cellHeightMm = contentHeightMm / rows;
+  const fullCols = paper ? Math.max(1, Math.floor(paper.width / (cardWidthMm + 2 * padMm))) : cols;
+  const fullRows = paper ? Math.max(1, Math.floor(paper.height / (cardHeightMm + 2 * padMm))) : rows;
+  const cellWidthMm = Math.min(contentWidthMm / cols, (paper?.width ?? contentWidthMm) / fullCols);
+  const cellHeightMm = Math.min(contentHeightMm / rows, (paper?.height ?? contentHeightMm) / fullRows);
   const scale = Math.min(
     (cellWidthMm - 2 * padMm) / cardWidthMm,
     (cellHeightMm - 2 * padMm) / cardHeightMm,
@@ -117,8 +123,7 @@ export const computeContentGrid = (
 
 /**
  * শিট মোডে ২+ কার্ড: পুরো কাগজকে সমান টুকরোয় ভাগ করে (উপর-নিচ বা পাশাপাশি, যেটায় কার্ড
- * বড় থাকে)। প্রতিটি কার্ড নিজের টুকরোর ঠিক মাঝখানে বসে, চার পাশে অন্তত `marginMm`
- * (পাতার মার্জিন) ফাঁকা রেখে - কাটলে কার্ডের চার পাশে (প্রায়) সমান জায়গা থাকে।
+ * বড় থাকে)। প্রতিটি কার্ড নিজের টুকরোর ভেতরে, চার দিকে সেই দিকের পাতার মার্জিনটুকু ফাঁকা রেখে বসে।
  */
 export const computePaperSplit = (
   paperWidthMm: number,
@@ -126,14 +131,16 @@ export const computePaperSplit = (
   cardWidthMm: number,
   cardHeightMm: number,
   perPage: number,
-  marginMm: number,
+  /** বাঁ + ডান, আর উপর + নিচ মার্জিনের যোগফল। */
+  marginXMm: number,
+  marginYMm: number,
 ): PaperSplit => {
   const build = (cols: number, rows: number): PaperSplit => {
     const pieceWidthMm = paperWidthMm / cols;
     const pieceHeightMm = paperHeightMm / rows;
     const scale = Math.min(
-      (pieceWidthMm - 2 * marginMm) / cardWidthMm,
-      (pieceHeightMm - 2 * marginMm) / cardHeightMm,
+      (pieceWidthMm - marginXMm) / cardWidthMm,
+      (pieceHeightMm - marginYMm) / cardHeightMm,
       1,
     );
     return { cols, rows, pieceWidthMm, pieceHeightMm, scale };

@@ -48,8 +48,6 @@ export type PageSheetMm = {
   /** কনটেন্ট-বক্সের বাঁ/উপরের কোণ কাগজের কোণ থেকে কত দূরে। */
   offsetLeft: number;
   offsetTop: number;
-  /** কার্ডের চারপাশে ন্যূনতম ফাঁকা - সবচেয়ে বড় মার্জিন (নিচেরটা ফুটার-ব্যান্ডসহ)। */
-  margin: number;
   /** প্রতিটি দিকের আসল মার্জিন (নিচেরটা ফুটার-ব্যান্ডসহ) - ০.৫ মিমি সেফটি ছাড়া। পূর্ণ-জায়গা (fill) কার্ড
    * এটা দিয়ে মাপে, যাতে মার্জিন ০ হলে কিনারায় সরু সাদা দাগ না থাকে (পাতা overflow:hidden, বাড়তি পাতা হয় না)। */
   exact: { top: number; right: number; bottom: number; left: number };
@@ -62,13 +60,11 @@ export const usePageSheetMm = (): PageSheetMm | null => {
 
   const { paperSize, orientation, margins } = geometry;
   const exactBottom = margins.bottom + geometry.footerReserveMm;
-  const bottom = exactBottom + 0.5;
   return {
     paperWidth: geometry.paperWidthMm ?? getPaperWidthMm(paperSize, orientation),
     paperHeight: geometry.paperHeightMm ?? getPaperHeightMm(paperSize, orientation),
     offsetLeft: margins.left,
     offsetTop: margins.top,
-    margin: Math.max(margins.top, margins.right, bottom, margins.left),
     exact: { top: margins.top, right: margins.right, bottom: exactBottom, left: margins.left },
   };
 };

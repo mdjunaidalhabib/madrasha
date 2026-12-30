@@ -197,6 +197,7 @@ export class ReportsRepository {
         s.mother_name,
         s.guardian_phone,
         s.dob AS date_of_birth,
+        s.blood_group,
         s.image,
         ${classNameSql("c")} AS class_name,
         ${divisionNameSql("d")} AS division_name

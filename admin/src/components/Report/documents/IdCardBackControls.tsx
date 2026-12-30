@@ -14,6 +14,7 @@ import { useIdCardBackStore } from "../../../store/idCardBackStore";
 import { useAuthStore } from "../../../store/authStore";
 import { hasPermission } from "../../../utils/permissions";
 import { EMPTY_ID_CARD_BACK, saveIdCardBack, type IdCardBackSettings } from "../../../services/idCardBackApi";
+import { defaultExpiryDate, defaultIssueDate } from "./engine/idCardDates";
 import { idCardBackPanelText } from "./idCardBackPanel.text";
 import { usePrintText } from "@madrasha/shared-ui/src/i18n";
 import { reportText } from "../report.text";
@@ -108,7 +109,7 @@ const IdCardBackForm = () => {
   const defaultDesignId = draft.default_design_id ?? DEFAULT_ID_CARD_BACK_ID;
   const headSignature = branding?.report_signatures?.head || null;
   const headCaption = branding?.report_brand_layout?.signature_text?.trim() || headTitle;
-  const fallbackReturn = [branding?.address, branding?.phones?.filter(Boolean).join(", ")].filter(Boolean).join("\n");
+  const fallbackReturn = branding?.phones?.filter(Boolean).join(", ") || "";
 
   return (
     <div className="space-y-4">
@@ -141,19 +142,19 @@ const IdCardBackForm = () => {
         </Field>
 
         <div className="grid grid-cols-2 gap-2.5">
-          <Field label={t.issueDate}>
+          <Field label={t.issueDate} hint={draft.issue_date ? t.dateClearHint : t.issueDefaultHint}>
             <input
               type="date"
               className={inputClass}
-              value={draft.issue_date || ""}
+              value={draft.issue_date || defaultIssueDate()}
               onChange={(e) => patch({ issue_date: e.target.value || null })}
             />
           </Field>
-          <Field label={t.expiryDate}>
+          <Field label={t.expiryDate} hint={draft.expiry_date ? t.dateClearHint : t.expiryDefaultHint}>
             <input
               type="date"
               className={inputClass}
-              value={draft.expiry_date || ""}
+              value={draft.expiry_date || defaultExpiryDate(draft.sessions) || ""}
               min={draft.issue_date || undefined}
               onChange={(e) => patch({ expiry_date: e.target.value || null })}
             />

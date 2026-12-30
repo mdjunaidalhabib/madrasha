@@ -2,8 +2,8 @@ import { useContext, type CSSProperties } from "react";
 import { useBrandingStore } from "../../../store/brandingStore";
 import type { NoticePadDesign } from "../../../store/noticeBoardReportStore";
 import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
-import { PageGeometryContext } from "../pagination/PageGeometryContext";
-import { getPaperHeightMm, getPaperWidthMm } from "../pagination/pageGeometry";
+import { PageGeometryContext, type PageGeometry } from "../pagination/PageGeometryContext";
+import { getDefaultPageMargins, getPaperHeightMm, getPaperWidthMm } from "../pagination/pageGeometry";
 
 /**
  * "নোটিশ বোর্ড"-এর মাদরাসা প্যাড ডিজাইন (দুইটা):
@@ -35,12 +35,15 @@ const CONTENT_GAP_MM = 5;
 /** নোটিশের লেখা পাতার কতটা ভেতরে বসবে - মার্জিন বাদ দিয়ে (মার্জিন আগেই পাতার padding-এ আছে)। */
 export const getNoticePadInsetsMm = (
   design: NoticePadDesign,
-  margins: { top: number; bottom: number },
+  geometry: PageGeometry | null,
 ): { top: number; bottom: number } => {
   if (design === "plain") return { top: 0, bottom: 0 };
   const m = METRICS[design];
+  const margins = geometry?.margins ?? { top: 0, bottom: 0 };
+  // ডিফল্টের চেয়ে যতটা বেশি উপরের মার্জিন দেওয়া হয়, লেখা হেডারের নিচ থেকে ততটাই নামে।
+  const extraTop = geometry ? Math.max(0, margins.top - getDefaultPageMargins(geometry.paperSize).top) : 0;
   return {
-    top: Math.max(0, m.headerMm + CONTENT_GAP_MM - margins.top),
+    top: Math.max(0, m.headerMm + CONTENT_GAP_MM + extraTop - margins.top),
     bottom: Math.max(0, m.footerMm + CONTENT_GAP_MM - margins.bottom),
   };
 };

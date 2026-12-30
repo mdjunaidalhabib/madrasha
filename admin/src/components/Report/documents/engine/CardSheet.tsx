@@ -77,17 +77,25 @@ export const ScaledCanvas = ({
 /**
  * সনদ/প্রত্যয়ন/ছাড়পত্র/মার্কশিটের টেমপ্লেট - পাতার কনটেন্ট-বক্সে ঠিক আঁটে এমন
  * স্কেলে (কখনো বড় নয়) এবং অনুভূমিকভাবে মাঝখানে আঁকে। ডিজাইন কাগজের চেয়ে বড়
- * হলে ডান/নিচ থেকে কেটে যাওয়ার বদলে ছোট হয়ে আঁটে।
+ * হলে ডান/নিচ থেকে কেটে যাওয়ার বদলে ছোট হয়ে আঁটে। কাগজের সমান অনুপাতের ডিজাইনে মার্জিন শুধু
+ * যে পাশে দেওয়া সেই পাশেই বসে (দেখুন computeFillScale)।
  */
 export const FittedCanvas = ({ layout, row }: { layout: DocumentLayout; row: Row }) => {
   const box = usePageContentBoxMm();
-  const scale = box
-    ? Math.min(box.width / (layout.width * PX_TO_MM), box.height / (layout.height * PX_TO_MM), 1)
-    : 1;
+  const sheet = usePageSheetMm();
+  const widthMm = layout.width * PX_TO_MM;
+  const heightMm = layout.height * PX_TO_MM;
+  const scale = box ? Math.min(box.width / widthMm, box.height / heightMm, 1) : 1;
+  const fillsPaper =
+    !!sheet && Math.abs(widthMm / heightMm / (sheet.paperWidth / sheet.paperHeight) - 1) < 0.05;
+  const fillScale =
+    box && fillsPaper
+      ? computeFillScale(Math.min(box.width, widthMm), Math.min(box.height, heightMm), widthMm, heightMm)
+      : { scaleX: scale, scaleY: scale };
 
   return (
     <div className="print-page-break" style={{ display: "flex", justifyContent: "center" }}>
-      <ScaledCanvas layout={layout} row={row} scale={scale} />
+      <ScaledCanvas layout={layout} row={row} scale={fillScale.scaleX} scaleY={fillScale.scaleY} />
     </div>
   );
 };
@@ -173,9 +181,8 @@ const CardPairSheet = ({
 
 /**
  * একটি পাতা = `perPage` টি কার্ড। ১টি হলে কনটেন্ট-বক্সের মাঝখানে একটি কার্ড। ২টি হলে
- * পুরো কাগজ (মার্জিনসহ) সমান দুই অর্ধেকে ভাগ হয়, প্রতিটি কার্ড নিজের অর্ধেকের ঠিক
- * মাঝখানে বসে - চার পাশে অন্তত পাতার মার্জিন পরিমাণ ফাঁকা, আর মাঝ বরাবর কাগজ-জোড়া
- * ডটেড কাটার-রেখা; ফলে কাটলে চার পাশে (প্রায়) সমান জায়গা থাকে, যেকোনো কাগজে।
+ * পুরো কাগজ সমান দুই অর্ধেকে ভাগ হয়, প্রতিটি কার্ড নিজের অর্ধেকে চার দিকের মার্জিন রেখে
+ * বসে, আর মাঝ বরাবর কাগজ-জোড়া ডটেড কাটার-রেখা।
  */
 export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, watermark = false }: CardSheetProps) => {
   const box = usePageContentBoxMm();
@@ -243,10 +250,19 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
     );
   }
 
-  // ২টির বেশি = আইডি কার্ডের গ্রিড: পুরো কাগজ (মার্জিনসহ) সমান ঘরে ভাগ (যত কলাম × সারি আঁটে)।
-  // কাগজের কোণ থেকে মাপা ঘর → কনটেন্ট-বক্সের কোণ থেকে মাপে রূপান্তর (offsetLeft/Top)।
-  if (perPage > 2) {
-    const grid = computeContentGrid(sheet.paperWidth, sheet.paperHeight, cardWidthMm, cardHeightMm);
+  // আইডি কার্ড/বই-লেবেলের গ্রিড: মার্জিনের ভেতরের জায়গা সমান ঘরে ভাগ (যত কলাম × সারি আঁটে) -
+  // PaginatedReportPreview-এর idCardGridCount-এর সাথে একই হিসাব।
+  const grid = computeContentGrid(
+    sheet.paperWidth - sheet.exact.left - sheet.exact.right,
+    sheet.paperHeight - sheet.exact.top - sheet.exact.bottom,
+    cardWidthMm,
+    cardHeightMm,
+    { width: sheet.paperWidth, height: sheet.paperHeight },
+  );
+  // শেষ কলাম/সারির পরে জায়গা বাকি থাকলে সেখানেও কাটার-রেখা।
+  const colGuides = grid.cols * grid.cellWidthMm < sheet.paperWidth - sheet.exact.left - sheet.exact.right - 1 ? grid.cols : grid.cols - 1;
+  const rowGuides = grid.rows * grid.cellHeightMm < sheet.paperHeight - sheet.exact.top - sheet.exact.bottom - 1 ? grid.rows : grid.rows - 1;
+  if (!fill && (perPage > 2 || grid.cols * grid.rows === perPage)) {
     const gridScaledWidth = cardWidthMm * grid.scale;
     const gridScaledHeight = cardHeightMm * grid.scale;
     return (
@@ -258,11 +274,10 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
           const row = rows[index];
           if (!row) return null;
           const left =
-            (index % grid.cols) * grid.cellWidthMm + (grid.cellWidthMm - gridScaledWidth) / 2 - sheet.offsetLeft;
+            (index % grid.cols) * grid.cellWidthMm + (grid.cellWidthMm - gridScaledWidth) / 2;
           const top =
             Math.floor(index / grid.cols) * grid.cellHeightMm +
-            (grid.cellHeightMm - gridScaledHeight) / 2 -
-            sheet.offsetTop;
+            (grid.cellHeightMm - gridScaledHeight) / 2;
           return (
             <div
               key={index}
@@ -273,7 +288,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
             </div>
           );
         })}
-        {Array.from({ length: grid.cols - 1 }, (_, i) => (
+        {Array.from({ length: colGuides }, (_, i) => (
           <div
             key={`v${i}`}
             aria-hidden
@@ -281,12 +296,12 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
               position: "absolute",
               top: `${-sheet.offsetTop}mm`,
               height: `${sheet.paperHeight}mm`,
-              left: `${(i + 1) * grid.cellWidthMm - sheet.offsetLeft}mm`,
+              left: `${(i + 1) * grid.cellWidthMm}mm`,
               borderLeft: guide,
             }}
           />
         ))}
-        {Array.from({ length: grid.rows - 1 }, (_, i) => (
+        {Array.from({ length: rowGuides }, (_, i) => (
           <div
             key={`h${i}`}
             aria-hidden
@@ -294,7 +309,7 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
               position: "absolute",
               left: `${-sheet.offsetLeft}mm`,
               width: `${sheet.paperWidth}mm`,
-              top: `${(i + 1) * grid.cellHeightMm - sheet.offsetTop}mm`,
+              top: `${(i + 1) * grid.cellHeightMm}mm`,
               borderTop: guide,
             }}
           />
@@ -303,17 +318,18 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
     );
   }
 
-  const split = computePaperSplit(sheet.paperWidth, sheet.paperHeight, cardWidthMm, cardHeightMm, perPage, sheet.margin);
-  // পূর্ণ-জায়গা মোড: টুকরো − চার পাশে আসল মার্জিন (০.৫ মিমি সেফটি ছাড়া) - পুরোটা কার্ড (ছোট/বড় দুই দিকেই)।
-  const fillMarginMm = Math.max(sheet.exact.top, sheet.exact.right, sheet.exact.bottom, sheet.exact.left);
+  // প্রতিটি টুকরোর চার দিকে সেই দিকের মার্জিন। পূর্ণ-জায়গা মোডে মার্জিন ০ যে দিকে, সেদিকে bleed - কাগজের
+  // কিনারায় সাদা দাগ নেই, মাঝের কাটার-রেখায় দুই কার্ড সামান্য মিশে যায়।
+  const inset = (side: number) => (fill && side <= 0 ? -FILL_BLEED_MM : side);
+  const insetLeft = inset(sheet.exact.left);
+  const insetTop = inset(sheet.exact.top);
+  const insetX = insetLeft + inset(sheet.exact.right);
+  const insetY = insetTop + inset(sheet.exact.bottom);
+  const split = computePaperSplit(sheet.paperWidth, sheet.paperHeight, cardWidthMm, cardHeightMm, perPage, insetX, insetY);
+  const areaWidthMm = split.pieceWidthMm - insetX;
+  const areaHeightMm = split.pieceHeightMm - insetY;
   const fillScale = fill
-    ? computeFillScale(
-        // মার্জিন ০ হলে চার পাশে bleed - কাগজের কিনারায় সাদা দাগ নেই, মাঝের কাটার-রেখায় দুই কার্ড সামান্য মিশে যায়।
-        split.pieceWidthMm - 2 * fillMarginMm + (fillMarginMm <= 0 ? 2 * FILL_BLEED_MM : 0),
-        split.pieceHeightMm - 2 * fillMarginMm + (fillMarginMm <= 0 ? 2 * FILL_BLEED_MM : 0),
-        cardWidthMm,
-        cardHeightMm,
-      )
+    ? computeFillScale(areaWidthMm, areaHeightMm, cardWidthMm, cardHeightMm)
     : { scaleX: split.scale, scaleY: split.scale };
   const scaledWidthMm = cardWidthMm * fillScale.scaleX;
   const scaledHeightMm = cardHeightMm * fillScale.scaleY;
@@ -328,9 +344,9 @@ export const CardSheet = ({ layout, rows, perPage, backLayout, fill = false, wat
         if (!row) return null;
         const col = index % split.cols;
         const line = Math.floor(index / split.cols);
-        // কাগজের কোণ থেকে মাপা টুকরোর কেন্দ্র → কনটেন্ট-বক্সের কোণ থেকে মাপে রূপান্তর।
-        const left = (col + 0.5) * split.pieceWidthMm - scaledWidthMm / 2 - sheet.offsetLeft;
-        const top = (line + 0.5) * split.pieceHeightMm - scaledHeightMm / 2 - sheet.offsetTop;
+        // কাগজের কোণ থেকে মাপা জায়গার (টুকরো − মার্জিন) মাঝখান → কনটেন্ট-বক্সের কোণ থেকে মাপে রূপান্তর।
+        const left = col * split.pieceWidthMm + insetLeft + (areaWidthMm - scaledWidthMm) / 2 - sheet.offsetLeft;
+        const top = line * split.pieceHeightMm + insetTop + (areaHeightMm - scaledHeightMm) / 2 - sheet.offsetTop;
         return (
           <div
             key={index}

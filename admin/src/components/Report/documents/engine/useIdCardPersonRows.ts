@@ -6,6 +6,12 @@ import {
 
 const text = (value: unknown) => (value === null || value === undefined || value === "" ? " " : String(value));
 
+/** রক্তের গ্রুপের সারি - মান না থাকলে লেবেলও ফাঁকা (শিক্ষক/স্টাফ/দাতার row-তে এই তথ্য নেই)। */
+const bloodTokens = (row: Record<string, any>) => {
+  const group = String(row.blood_group ?? "").trim();
+  return { blood_label: group ? "রক্তের গ্রুপ" : " ", blood_value: group ? `: ${group}` : " " };
+};
+
 const personTypeOf = (row: Record<string, any>): IdCardPersonType =>
   row.person_type === "TEACHER" || row.person_type === "STAFF" || row.person_type === "DONOR" ? row.person_type : "STUDENT";
 
@@ -27,11 +33,12 @@ export const useIdCardPersonRows = (rows: Record<string, any>[]) =>
     () =>
       rows.map((row) => {
         const type = personTypeOf(row);
-        if (type === "STUDENT") return { ...ID_CARD_LABELS.STUDENT, ...row };
+        if (type === "STUDENT") return { ...ID_CARD_LABELS.STUDENT, ...bloodTokens(row), ...row };
         if (type === "DONOR") {
           return {
             ...row,
             ...ID_CARD_LABELS.DONOR,
+            ...bloodTokens({}),
             student_name: text(row.name),
             class_name: text(row.type_name),
             roll: text(row.area_name),
@@ -45,6 +52,7 @@ export const useIdCardPersonRows = (rows: Record<string, any>[]) =>
         return {
           ...row,
           ...ID_CARD_LABELS[type],
+          ...bloodTokens({}),
           student_name: text(row.name),
           class_name: text(row.designation),
           roll: text(row.division_name || row.department),

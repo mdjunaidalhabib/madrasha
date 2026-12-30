@@ -1,109 +1,25 @@
 import { createKit, type Kit } from "./kit";
 import type { BuiltinDesign } from "./types";
-import type { DocumentLayer, WatermarkBox } from "../types";
+import type { WatermarkBox } from "../types";
 import { HERITAGE as T, heritageFrame, logoMedallion, ornamentDivider, titleRibbon } from "./heritage";
+import {
+  ADMIT_CARD_FIELD_KEYS,
+  ADMIT_CARD_HEIGHT,
+  ADMIT_CARD_WIDTH,
+  DEFAULT_ADMIT_CARD_FIELDS,
+  FIELD_ROW_DEFS,
+  H,
+  W,
+  buildFieldRows,
+  fieldRow,
+  type AdmitCardFieldSetting,
+  type RulesSpec,
+} from "./admitCardShared";
+import { BLUE_WAVE_RULES, blueWave } from "./admitCardBlueWave";
+import { BLUE_BORDER_RULES, blueBorder } from "./admitCardBlueBorder";
 
-/**
- * প্রবেশপত্র - ল্যান্ডস্কেপ 190 × 132 mm (718 × 499 px)।
- *
- * এই মাপে বানানোর কারণ: A4 পোর্ট্রেটে ঠিক ২টি উপর-নিচে বসে - প্রতিটি A4-এর
- * অর্ধেক - আবার A5 ল্যান্ডস্কেপে একটি ১০০% মাপে বসে। পাতার ডিফল্ট মার্জিন:
- * সাধারণ ডিজাইনে চার পাশে ৫ মিমি, বাকি ডিজাইনে ০ (দেখুন getReportDefaultMargins)।
- */
-export const ADMIT_CARD_WIDTH = 718;
-export const ADMIT_CARD_HEIGHT = 499;
-const W = ADMIT_CARD_WIDTH;
-const H = ADMIT_CARD_HEIGHT;
-
-/** "লেবেল ........ মান" সারি - বাম দিকে লেবেল, ডানে বোল্ড মান, নিচে বিন্দু-রেখা। */
-const fieldRow = (
-  k: Kit,
-  label: string,
-  token: string,
-  x: number,
-  y: number,
-  width: number,
-  o: { labelW?: number; labelColor?: string; ruleColor?: string; size?: number; labelSize?: number; height?: number } = {},
-) => {
-  const labelW = o.labelW ?? 132;
-  const height = o.height ?? 28;
-  return [
-    k.text(label, x, y, labelW, height, { size: o.labelSize ?? 14, color: o.labelColor ?? "#374151", align: "left" }),
-    k.text(`: ${token}`, x + labelW, y, width - labelW, height, {
-      size: o.size ?? 16.5,
-      align: "left",
-      style: { borderBottom: `1px dotted ${o.ruleColor ?? "#6b7280"}` },
-    }),
-  ];
-};
-
-/** "ডিফল্ট (সাধারণ)" ডিজাইনের তথ্য-ফিল্ড - কোনটা দেখাবে/কোন ক্রমে তা মাদরাসার
- * branding-এ সংরক্ষিত (দেখুন admin/.../brandingApi.ts-এর admit_card_fields,
- * backend/.../settings.constants.ts-এর ADMIT_CARD_FIELD_KEYS - এই তিন জায়গায়
- * একই কী-লিস্ট, MARKSHEET_FIELD_KEYS-এর মতোই)। চারটা বিল্ট-ইন ডিজাইনই এই একই
- * সেটিংস মেনে চলে (দেখুন buildFieldRows ও buildAdmitCardDesign)। */
-export const ADMIT_CARD_FIELD_KEYS = [
-  "student_name",
-  "father_name",
-  "class_name",
-  "roll",
-  "registration_no",
-  "academic_year",
-] as const;
-
-export type AdmitCardFieldSetting = { key: string; visible: boolean };
-
-export const DEFAULT_ADMIT_CARD_FIELDS: AdmitCardFieldSetting[] = ADMIT_CARD_FIELD_KEYS.map((key) => ({
-  key,
-  visible: true,
-}));
-
-const FIELD_ROW_DEFS: Record<string, { label: string; token: string }> = {
-  student_name: { label: "পরীক্ষার্থীর নাম", token: "{{student_name}}" },
-  father_name: { label: "পিতার নাম", token: "{{father_name}}" },
-  class_name: { label: "শ্রেণি", token: "{{class_name}}" },
-  roll: { label: "রোল নম্বর", token: "{{roll}}" },
-  registration_no: { label: "রেজি. নম্বর", token: "{{registration_no}}" },
-  academic_year: { label: "শিক্ষাবর্ষ", token: "{{academic_year}}" },
-};
-
-/** কয়টা ফিল্ড দৃশ্যমান তার ওপর ভিত্তি করে `topY`-`bottomLimit` বাজেট সমান ভাগ হয়ে
- * সারির ফাঁক ও ফন্ট সাইজ বসায় - কম ফিল্ড দেখালে বাকিগুলো এমনিই বড় হয়ে আসে, ৬টাই
- * দেখালে (ডিফল্ট) যতটা বড় নিরাপদে আঁটে ততটাই। চারটা বিল্ট-ইন ডিজাইনই এই একই
- * হেল্পার ব্যবহার করে, শুধু জ্যামিতি/রং আলাদা। */
-const buildFieldRows = (
-  k: Kit,
-  fields: AdmitCardFieldSetting[],
-  o: {
-    x: number;
-    width: number;
-    topY: number;
-    bottomLimit: number;
-    labelW: number;
-    maxSpacing?: number;
-    maxValueSize?: number;
-    labelColor?: string;
-    ruleColor?: string;
-  },
-) => {
-  const visibleKeys = fields.filter((f) => f.visible && FIELD_ROW_DEFS[f.key]).map((f) => f.key);
-  const count = Math.max(visibleKeys.length, 1);
-  const spacing = Math.min(o.maxSpacing ?? 58, (o.bottomLimit - o.topY) / count);
-  const rowHeight = spacing - 6;
-  const valueSize = Math.min(o.maxValueSize ?? 32, Math.round(rowHeight / 1.3));
-  const labelSize = Math.round(valueSize * 0.86);
-  return visibleKeys.flatMap((key, index) => {
-    const def = FIELD_ROW_DEFS[key];
-    return fieldRow(k, def.label, def.token, o.x, o.topY + index * spacing, o.width, {
-      size: valueSize,
-      labelSize,
-      labelW: o.labelW,
-      height: rowHeight,
-      labelColor: o.labelColor,
-      ruleColor: o.ruleColor,
-    });
-  });
-};
+export { ADMIT_CARD_FIELD_KEYS, ADMIT_CARD_HEIGHT, ADMIT_CARD_WIDTH, DEFAULT_ADMIT_CARD_FIELDS };
+export type { AdmitCardFieldSetting };
 
 /* প্রতিটি ডিজাইনের স্থির অংশ (হেডার, ফ্রেম, শিরোনাম, জমিন) - প্রবেশপত্র ও "পরীক্ষার নিয়মাবলী"
  * (buildAdmitRulesDesign) একই ফাংশন ব্যবহার করে, তাই একটা বদলালে দুটোই একসাথে বদলায়।
@@ -447,13 +363,15 @@ const tealSemester = (fields: AdmitCardFieldSetting[] = DEFAULT_ADMIT_CARD_FIELD
   };
 };
 
-/** id অনুযায়ী চারটা বিল্ট-ইন প্রবেশপত্র ডিজাইনের যেকোনোটা লাইভ ফিল্ড-সেটিংসসহ বানায় -
+/** id অনুযায়ী বিল্ট-ইন প্রবেশপত্র ডিজাইনের যেকোনোটা লাইভ ফিল্ড-সেটিংসসহ বানায় -
  * useDocumentLayout এটাই কল করে ADMIT_CARD-এ কোনো DB টেমপ্লেট বাছা না থাকলে (id
- * null/undefined বা এই চারটার কোনো একটার ঋণাত্মক id)। */
+ * null/undefined বা এগুলোর কোনো একটার ঋণাত্মক id)। */
 const COLOURED_ADMIT_CARD_BUILDERS: Record<number, (fields: AdmitCardFieldSetting[]) => BuiltinDesign> = {
   [-202]: formalBlue,
   [-204]: modernSidebar,
   [-206]: tealSemester,
+  [-207]: blueWave,
+  [-208]: blueBorder,
 };
 
 const PLAIN_ADMIT_CARD_ID = -201;
@@ -474,7 +392,15 @@ export const buildAdmitCardDesign = (
     fields,
   );
 
-export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [plain(), tealSemester(), formalBlue(), modernSidebar()];
+/** ড্রপডাউনের ক্রম: নতুন দুটি আগে, "সাধারণ" সবার শেষে (ডিফল্ট "আধুনিক" আলাদা অপশন হিসেবে উপরে থাকে)। */
+export const ADMIT_CARD_DESIGNS: BuiltinDesign[] = [
+  blueWave(),
+  blueBorder(),
+  tealSemester(),
+  formalBlue(),
+  modernSidebar(),
+  plain(),
+];
 
 /* ------------------------------ পরীক্ষার নিয়মাবলী ------------------------------ */
 
@@ -498,19 +424,6 @@ export type AdmitRulesContent = {
 
 export const ADMIT_RULES_LINE_HEIGHT = 1.5;
 
-type RulesSpec = {
-  chrome: (k: Kit, title: string) => DocumentLayer[];
-  x: number;
-  width: number;
-  top: number;
-  /** স্বাক্ষরের দাগের y। */
-  signY: number;
-  ink: string;
-  accent: string;
-  /** লেখার পেছনের প্যানেল (ফরমাল ব্লু)। */
-  panel?: { fill: string; stroke: string };
-};
-
 const RULES_SPECS: Record<number, RulesSpec> = {
   [-201]: {
     chrome: (k, title) => [...plainChrome(k, title, 300), k.line(24, 132, W - 48, "#111827", 1.5)],
@@ -529,6 +442,8 @@ const RULES_SPECS: Record<number, RulesSpec> = {
     chrome: (k, title) => tealSemesterChrome(k, title, 290),
     x: 36, width: W - 72, top: 212, signY: 436, ink: TEAL_INK, accent: "#4b7f90",
   },
+  [-207]: BLUE_WAVE_RULES,
+  [-208]: BLUE_BORDER_RULES,
 };
 
 const SIGN_W = 190;
@@ -583,8 +498,12 @@ export const buildAdmitRulesDesign = (
               (layer) => ({ ...layer, content: { src: sign.image, fit: "contain", alt: "" } }),
             )
           : []),
-        k.line(signXs[i] + 15, spec.signY, SIGN_W - 30, spec.accent, 1),
-        k.text(sign.label, signXs[i], spec.signY + 4, SIGN_W, 22, { size: 15, color: spec.ink }),
+        ...(spec.signBand ? [] : [k.line(signXs[i] + 15, spec.signY, SIGN_W - 30, spec.accent, 1)]),
+        k.text(sign.label, signXs[i], spec.signY + (spec.signBand ? 17 : 4), SIGN_W, spec.signBand ? 34 : 22, {
+          size: spec.signBand ? 20 : 15,
+          bold: spec.signBand,
+          color: spec.signBand ? spec.accent : spec.ink,
+        }),
       ]),
     ],
   };

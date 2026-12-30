@@ -3,7 +3,7 @@ import { toBanglaDigits } from "@madrasha/shared-ui/src/utils/reportUtils";
 import { getSubjectResult } from "@madrasha/shared-ui/src/utils/subjectResult";
 import { useBrandingStore } from "../../../store/brandingStore";
 import { useDivisionGradeScales } from "../../ResultPanel/useClassGrading";
-import { usePageContentBoxMm } from "../pagination/PageGeometryContext";
+import { usePageContentBoxMm, usePageSheetMm } from "../pagination/PageGeometryContext";
 import { PX_TO_MM } from "../documents/engine/cardSheetLayout";
 import { printCell, printValue } from "../printFormat";
 import type { ReportText } from "../report.text";
@@ -78,18 +78,23 @@ const gradeRange = (grade: any) => ({
 
 const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadrasa, showWatermark = true, showGradeScale = true }: Props) => {
   const box = usePageContentBoxMm();
+  const paper = usePageSheetMm();
   const branding = useBrandingStore((s) => s.branding);
   const { generalGrades, madrasaGrades } = useDivisionGradeScales<any>(row?.class_id, row?.division_id);
 
   const scale = box
     ? Math.min(box.width / (STAGE_W * PX_TO_MM), box.height / (STAGE_H * PX_TO_MM))
     : 1;
+  // মঞ্চ মার্জিনের ভেতরের জায়গার অনুপাতেই লম্বা/চওড়া হয় (কখনো মূল মাপের ছোট নয়) - এক পাশে মার্জিন দিলে
+  // বর্ডার শুধু সেই পাশেই সরে, অন্য পাশে ফাঁকা তৈরি হয় না।
+  const stageW = box ? Math.max(STAGE_W, Math.floor(box.width / (scale * PX_TO_MM))) : STAGE_W;
+  const stageH = box ? Math.max(STAGE_H, Math.floor(box.height / (scale * PX_TO_MM))) : STAGE_H;
 
   const instituteName = String(branding?.name || "").trim();
   const address = String(branding?.address || "").trim();
   const logo = branding?.report_logo || "";
 
-  const border = useMemo(() => transcriptBorderUri(STAGE_W, STAGE_H), []);
+  const border = useMemo(() => transcriptBorderUri(stageW, stageH), [stageW, stageH]);
 
   const gradeScale = useMemo(() => {
     const source = isMadrasa && madrasaGrades.length ? madrasaGrades : generalGrades.length ? generalGrades : madrasaGrades;
@@ -107,7 +112,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
   const rowH = Math.max(22, Math.min(36, Math.floor(390 / Math.max(rowCount, 1))));
   // ছোট কাগজে (A5 ইত্যাদি) পুরো মঞ্চ ~৭০%-এ ছোট হয়ে বসে - লেখা পড়া যায় না। তাই সেখানে মূল লেখার
   // ফন্ট বাড়তি গুণকে বড়; টেবিলের ফন্ট সারির উচ্চতার মধ্যে আটকে রাখা, যাতে পাতা উপচে না পড়ে।
-  const fz = scale < 0.85 ? 1.2 : 1;
+  // কাগজের মাপ দেখে ঠিক হয়, মার্জিন দেখে নয় - মার্জিন বাড়ালে যেন ফন্ট হঠাৎ না বদলায়।
+  const fz = (paper ? paper.paperWidth / (STAGE_W * PX_TO_MM) : scale) < 0.85 ? 1.2 : 1;
   const cellFont = Math.min(Math.round((rowH < 30 ? 16 : 18) * fz), Math.floor(rowH * 0.74));
   const labelStyle: CSSProperties = { fontSize: 18 * fz, color: MUTED, fontWeight: 500, whiteSpace: "nowrap" };
   const valueStyle: CSSProperties = { fontSize: 19 * fz, color: INK, fontWeight: 700 };
@@ -180,8 +186,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
     <div className="transcript-sheet"
       style={{
         position: "relative",
-        width: STAGE_W,
-        height: STAGE_H,
+        width: stageW,
+        height: stageH,
         background: "#fdfcf6",
         overflow: "hidden",
         fontFamily: "inherit",
@@ -189,7 +195,7 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
         printColorAdjust: "exact",
       }}
     >
-      <img src={border} alt="" style={{ position: "absolute", inset: 0, width: STAGE_W, height: STAGE_H }} />
+      <img src={border} alt="" style={{ position: "absolute", inset: 0, width: stageW, height: stageH }} />
 
       {/* লোগো-ওয়াটারমার্ক: পাতার ঠিক মাঝখানে (আড়াআড়ি ও লম্বালম্বি), কনটেন্টের ওপরে। */}
       {showWatermark && logo && (
@@ -198,8 +204,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
           alt=""
           style={{
             position: "absolute",
-            left: (STAGE_W - WATERMARK_SIZE) / 2,
-            top: (STAGE_H - WATERMARK_SIZE) / 2,
+            left: (stageW - WATERMARK_SIZE) / 2,
+            top: (stageH - WATERMARK_SIZE) / 2,
             width: WATERMARK_SIZE,
             height: WATERMARK_SIZE,
             objectFit: "contain",
@@ -395,8 +401,8 @@ const TranscriptMarksheet = ({ row, subjects, infoFields, signatures, t, isMadra
 
   return (
     <div className="print-page-break" style={{ display: "flex", justifyContent: "center" }}>
-      <div style={{ width: STAGE_W * scale * PX_TO_MM + "mm", height: STAGE_H * scale * PX_TO_MM + "mm", overflow: "hidden", flex: "none" }}>
-        <div style={{ width: STAGE_W, height: STAGE_H, transform: `scale(${scale})`, transformOrigin: "top left" }}>
+      <div style={{ width: stageW * scale * PX_TO_MM + "mm", height: stageH * scale * PX_TO_MM + "mm", overflow: "hidden", flex: "none" }}>
+        <div style={{ width: stageW, height: stageH, transform: `scale(${scale})`, transformOrigin: "top left" }}>
           {sheet}
         </div>
       </div>

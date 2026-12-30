@@ -3,8 +3,8 @@ import { Link, useSearchParams } from "react-router-dom";
 import api, { cachedGet } from "../../services/api";
 import PaginatedReportPreview from "../../components/Report/PaginatedReportPreview";
 import { Orientation, PaperSize, PageMargins } from "../../components/common/DataExportPrintActions";
-import { getReportDefaultMargins, isAdmitCardSheet } from "../../components/Report/pagination/pageGeometry";
-import { bottomMarginIsHeaderGap, usesImageBleed } from "../../components/Report/pagination/imageBleed";
+import { getReportDefaultMargins, isAdmitCardSheet, isTwoUpSheet } from "../../components/Report/pagination/pageGeometry";
+import { bottomMarginIsHeaderGap, isDocumentPrintable, usesImageBleed } from "../../components/Report/pagination/imageBleed";
 import { useBrandingStore } from "../../store/brandingStore";
 import ReportFilterBar from "../../components/Report/ReportFilterBar";
 import { MarksheetSettingsPanel } from "../../components/Report/student/MarksheetSignatureControls";
@@ -230,14 +230,14 @@ const ReportShell = ({
     }
   };
   // মার্কশিটের তথ্য-ফিল্ড ও স্বাক্ষর নিজস্ব "মার্কশিট সেটিং" প্যানেল থেকে চলে - তাই সেখানে টুলবারের
-  // সাধারণ "কলাম" ও "নিচে স্বাক্ষর" বোতাম দেখানো হয় না (দুই জায়গায় একই সেটিং বিভ্রান্তিকর)।
+  // সাধারণ "কলাম" বোতাম দেখানো হয় না (দুই জায়গায় একই সেটিং বিভ্রান্তিকর)।
   const isMarksheetReport = activeReport.printable === "marksheet";
-  // ভর্তি ফরমের (পূরণকৃত + ফাঁকা) স্বাক্ষর ফরমেরই অংশ, এই বোতামে বদলায় না - তাই সেখানেও দেখানো হয় না।
-  const supportsSignatureToggle = !isMarksheetReport && activeReport.documentType !== "ADMISSION_FORM";
+  // ডকুমেন্টের (সনদ, প্রত্যয়ন পত্র, কার্ড, ফরম...) স্বাক্ষর ডিজাইনেরই অংশ - বোতাম নেই, সবসময় ছাপা হয়।
+  const supportsSignatureToggle = !isDocumentPrintable(activeReport.printable);
   const [hideSignaturePref, setHideSignaturePref] = useState<boolean>(() =>
     printMode ? searchParams.get("hide_signature") !== "0" : readHideSignaturePref(madrasaSlug),
   );
-  const hideSignature = hideSignaturePref;
+  const hideSignature = supportsSignatureToggle && hideSignaturePref;
   const toggleSignature = () => {
     const next = !hideSignaturePref;
     setHideSignaturePref(next);
@@ -591,11 +591,17 @@ const ReportShell = ({
   // কাস্টম হেডার/ফুটারের ছবি থাকলে ডিফল্ট মার্জিন ০ (ব্র্যান্ডিং পরে লোড হলেও ঠিক হয়)।
   const imageBleed = useBrandingStore((s) => usesImageBleed(effectiveReport, s.branding));
   const bottomIsHeaderGap = useBrandingStore((s) => bottomMarginIsHeaderGap(effectiveReport, s.branding));
-  const defaultMargins = getReportDefaultMargins(paperSize, activeReport.printable, marginDesignKey, imageBleed);
+  const defaultMargins = getReportDefaultMargins(paperSize, activeReport.printable, selectedTemplateId, imageBleed, {
+    twoUp: isTwoUpSheet(activeReport.printable, paperSize, orientation, cardsPerPage === "1"),
+    cardGrid:
+      (activeReport.printable === "id-card" || activeReport.printable === "book-label") && cardsPerPage !== "1",
+  });
+  // ডিজাইন/কাগজের দিক/পাতার বিন্যাস বদলে ডিফল্ট মার্জিনই বদলে গেলে (যেমন পুরো পাতার মার্কশিট → সাধারণ) রিসেট।
+  const defaultMarginsKey = Object.values(defaultMargins).join(",");
   useEffect(() => {
     setMargins(printMargins ?? defaultMargins);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paperSize, activeReport.printable, marginDesignKey, imageBleed]);
+  }, [paperSize, activeReport.printable, marginDesignKey, imageBleed, defaultMarginsKey]);
 
   // Print-mode only, runs once on mount: hydrates the filter state a headless
   // browser can't set by clicking through the UI, straight from the URL

@@ -78,7 +78,7 @@ const NoticeBoardReportView = ({ rows: _rows }: NoticeBoardReportViewProps) => {
   }
 
   // মাদরাসা প্যাড: ব্যাকগ্রাউন্ড (হেডার/ফুটার/ওয়াটারমার্ক) পুরো কাগজে আঁকা, লেখা তার উপর - হেডারের নিচ থেকে শুরু।
-  const insets = getNoticePadInsetsMm(padDesign, geometry?.margins ?? { top: 0, bottom: 0 });
+  const insets = getNoticePadInsetsMm(padDesign, geometry);
 
   return (
     <div className="relative">

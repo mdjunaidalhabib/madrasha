@@ -145,20 +145,31 @@ export default function DashboardPage() {
         setError(false);
       }
       try {
-        // Commit summary and charts together; cancelled requests can never
+        // The page shows as soon as the summary arrives; charts keep their own
+        // loading state until the trends come in. Cancelled requests can never
         // replace the currently selected session with an older response.
-        const [summary, trend] = await Promise.all([
-          cachedGet("/dashboard", { params: { session: selection }, signal }, 0),
-          cachedGet<DashboardTrends>(
-            "/dashboard/trends",
-            { params: { session: selection, groupBy: "monthly" }, signal },
-            0,
-          ),
-        ]);
+        const trendRequest = cachedGet<DashboardTrends>(
+          "/dashboard/trends",
+          { params: { session: selection, groupBy: "monthly" }, signal },
+          0,
+        )
+          .then((trend) => {
+            if (!signal.aborted) setTrends(trend.data);
+          })
+          .catch(() => undefined) // summary still usable; charts show empty
+          .finally(() => {
+            if (!signal.aborted) setTrendsLoading(false);
+          });
+        const summary = await cachedGet(
+          "/dashboard",
+          { params: { session: selection }, signal },
+          0,
+        );
         if (signal.aborted) return;
         setSessions(summary.data.sessionContext.sessions);
         setData(summary.data);
-        setTrends(trend.data);
+        await trendRequest;
+        if (signal.aborted) return;
         lastLoadedAt = Date.now();
       } catch {
         // A failed background refresh keeps the numbers already on screen.
@@ -166,7 +177,6 @@ export default function DashboardPage() {
       } finally {
         if (!signal.aborted) {
           inFlight = false;
-          setTrendsLoading(false);
         }
       }
     };
@@ -331,7 +341,47 @@ export default function DashboardPage() {
     },
   ];
 
-  // Rendered twice: after the summary on mobile, in the sidebar on xl.
+  // Both are rendered twice: after the summary on mobile, in the sidebar on xl.
+  const importantLinks = (
+    <Card>
+      <CardHeader title={t.importantLinks} subtitle={t.importantLinksSub} />
+      <div className="space-y-2">
+        {(data?.importantLinks || []).length === 0 && !loading && (
+          <p className="py-2 text-center text-xs text-slate-400 dark:text-slate-500">
+            {t.noLinks}
+          </p>
+        )}
+        {(data?.importantLinks || []).map((link: any) => (
+          <a
+            key={link.id}
+            href={link.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 transition hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/30"
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
+              <Link2 className="h-5 w-5" strokeWidth={1.75} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-200">
+                {link.label}
+              </span>
+              {link.subLabel && (
+                <span className="block text-xs text-slate-400 dark:text-slate-500">
+                  {link.subLabel}
+                </span>
+              )}
+            </span>
+            <ExternalLink
+              className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600"
+              strokeWidth={1.75}
+            />
+          </a>
+        ))}
+      </div>
+    </Card>
+  );
+
   const quickActions = (
     <Card>
       <CardHeader
@@ -540,8 +590,11 @@ export default function DashboardPage() {
                 </DashboardSection>
               )}
 
-              {/* মোবাইল/ট্যাবলেটে দ্রুত কাজ শ্রেণিভিত্তিক কার্ডের আগে; xl-এ ডান কলামে থাকে। */}
-              <div className="xl:hidden">{quickActions}</div>
+              {/* মোবাইল/ট্যাবলেটে দ্রুত কাজ ও গুরুত্বপূর্ণ লিংক শ্রেণিভিত্তিক কার্ডের আগে; xl-এ ডান কলামে থাকে। */}
+              <div className="space-y-6 xl:hidden">
+                {quickActions}
+                {importantLinks}
+              </div>
 
               {!loading && (
                 <ClassWiseStudents rows={data.studentsByClass || []} />
@@ -757,45 +810,10 @@ export default function DashboardPage() {
             </div>
 
             <div className="min-w-0 space-y-6 xl:col-span-1">
-              <div className="hidden xl:block">{quickActions}</div>
-
-              <Card>
-                <CardHeader title={t.importantLinks} subtitle={t.importantLinksSub} />
-                <div className="space-y-2">
-                  {(data?.importantLinks || []).length === 0 && !loading && (
-                    <p className="py-2 text-center text-xs text-slate-400 dark:text-slate-500">
-                      {t.noLinks}
-                    </p>
-                  )}
-                  {(data?.importantLinks || []).map((link: any) => (
-                    <a
-                      key={link.id}
-                      href={link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-3 rounded-xl border border-slate-200 px-3 py-2.5 transition hover:border-indigo-300 hover:bg-indigo-50/60 dark:border-slate-700 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/30"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/40 dark:text-indigo-400">
-                        <Link2 className="h-5 w-5" strokeWidth={1.75} />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-semibold text-slate-800 dark:text-slate-200">
-                          {link.label}
-                        </span>
-                        {link.subLabel && (
-                          <span className="block text-xs text-slate-400 dark:text-slate-500">
-                            {link.subLabel}
-                          </span>
-                        )}
-                      </span>
-                      <ExternalLink
-                        className="h-4 w-4 shrink-0 text-slate-300 dark:text-slate-600"
-                        strokeWidth={1.75}
-                      />
-                    </a>
-                  ))}
-                </div>
-              </Card>
+              <div className="hidden space-y-6 xl:block">
+                {quickActions}
+                {importantLinks}
+              </div>
 
               <Card>
                 <CardHeader

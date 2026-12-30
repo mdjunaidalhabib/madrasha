@@ -26,7 +26,12 @@ export const useIdCardSides = (rows: Record<string, any>[], templateId?: number 
   //  - আইডি কার্ড ব্যাক রিপোর্ট: "দুই পাশ" বাছলে সামনের ডিজাইনের নিচে chosenBack
   const pairLayout = useBackLayout(!backOnly && singleMode ? pairBackId : null);
   const backWithFrontActive = !!backOnly && singleMode && backWithFront;
-  const brandedRows = useIdCardBackRows(useBrandedRows(useIdCardPersonRows(rows)), !!(chosenBack || pairLayout));
+  // কিছু সামনের ডিজাইনেও প্রতিষ্ঠান প্রধানের স্বাক্ষর থাকে - তখন পিছন ছাড়াও স্বাক্ষরের টোকেন লাগে।
+  const frontHasSignature = !!frontLayout?.layers.some((layer) => layer.tag === ID_CARD_SIGNATURE_TAG);
+  const brandedRows = useIdCardBackRows(
+    useBrandedRows(useIdCardPersonRows(rows)),
+    !!(chosenBack || pairLayout) || frontHasSignature,
+  );
   // "কার্ড সেটিং"-এ স্বাক্ষর বন্ধ: স্বাক্ষরের ছবি, রেখা ও পদবি - পুরো দলটাই কার্ড থেকে বাদ।
   const showSignature = useIdCardBackStore((s) => s.settings?.show_signature) !== false;
   // দাতা সদস্যের কার্ডে হাজিরা QR নেই (QR হাজিরা স্টেশন শুধু শিক্ষার্থী/শিক্ষক/স্টাফের) - পুরো QR ব্যাজ বাদ।

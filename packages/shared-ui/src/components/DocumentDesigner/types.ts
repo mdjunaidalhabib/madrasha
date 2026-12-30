@@ -82,6 +82,10 @@ export interface DocumentElementProps<TContent = unknown> {
 export interface TextLayerContent {
   text?: string;
   template?: string;
+  /** লেখা বক্সে না আঁটলে কেটে না গিয়ে ফন্ট ছোট হয়ে আঁটে (দেখুন TextElement)। */
+  shrinkToFit?: boolean;
+  /** মূল লেখার ঠিক নিচে লাগোয়া ছোট লেখা (যেমন নামের নিচে ঠিকানা) - দুটো মিলে এক ব্লক। shrinkToFit লাগে। */
+  sub?: { template: string; style: CSSProperties };
 }
 
 /** Content shape for image-like elements (image, photo, logo, signature). */

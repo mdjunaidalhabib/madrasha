@@ -1,20 +1,21 @@
 import { createKit, type Kit } from "./kit";
-import type { DocumentLayer } from "../types";
+import type { DocumentLayer, TextLayerContent } from "../types";
 import type { BuiltinDesign } from "./types";
+import { ID_CARD_BACK_WATERMARK_BOX, ID_CARD_HEIGHT, ID_CARD_SIGNATURE_TAG, ID_CARD_WIDTH, cardArtFill, signatureGroup } from "./idCardShared";
+import { navyLimeFront } from "./idCardNavyFront";
+import { navyLimeBack } from "./idCardNavyBack";
+import { indigoBack, indigoFront } from "./idCardIndigo";
+import { greenCurveFront } from "./idCardGreenCurve";
+
+export { ID_CARD_HEIGHT, ID_CARD_SIGNATURE_TAG, ID_CARD_WIDTH };
 
 /**
  * আইডি কার্ড - CR80 পোর্ট্রেট (54 × 85.6 mm = 204 × 324 px), ছাপার পর কেটে
  * ল্যামিনেট করার আসল মাপ। ব্র্যান্ডিং টোকেন ({{madrasa_name}}, {{madrasa_address}},
  * madrasa_logo) রেন্ডারের সময় মাদরাসার সেটিং থেকে row-তে যোগ হয়।
  */
-export const ID_CARD_WIDTH = 204;
-export const ID_CARD_HEIGHT = 324;
 const W = ID_CARD_WIDTH;
 const H = ID_CARD_HEIGHT;
-
-/** স্বাক্ষরের লেয়ার-দল (ছবি, রেখা, পদবি) - "কার্ড সেটিং"-এ স্বাক্ষর বন্ধ থাকলে IdCardGrid এগুলো বাদ দেয়। */
-export const ID_CARD_SIGNATURE_TAG = "signature";
-const signatureGroup = (layers: DocumentLayer[]) => layers.map((layer) => ({ ...layer, tag: ID_CARD_SIGNATURE_TAG }));
 
 export type IdCardPersonType = "STUDENT" | "TEACHER" | "STAFF" | "DONOR";
 
@@ -31,7 +32,7 @@ export const ID_CARD_LABELS: Record<IdCardPersonType, Record<"l_class" | "l_roll
   DONOR: { l_class: "ধরণ", l_roll: "এলাকা", l_roll_no: "এলাকা", l_reg: "সদস্য নং", l_role: "দাতা সদস্য" },
 };
 
-/** সাধারণ - সাদামাটা, অন্যান্য রিপোর্টের মতো কালো-সাদা (রেডিমেড তালিকায়; ডিফল্ট = ডিপ ব্লু ক্লাসিক)। */
+/** সাধারণ - সাদামাটা, অন্যান্য রিপোর্টের মতো কালো-সাদা (রেডিমেড তালিকায়; ডিফল্ট = নীল ঢেউ)। */
 const plain = (): BuiltinDesign => {
   const k = createKit();
   return {
@@ -47,13 +48,10 @@ const plain = (): BuiltinDesign => {
     background: { color: "#ffffff" },
     layers: [
       k.rect(3, 3, W - 6, H - 6, "transparent", { stroke: "#1f2937", strokeWidth: 1, radius: 6 }),
-      ...k.logoBadge(12, 12, 34),
-      k.text("{{madrasa_name}}", 52, 8, 142, 30, { size: 13.5, bold: true, align: "left", wrap: true, lineHeight: 1.1 }),
-      k.text("{{madrasa_address}}", 52, 39, 142, 13, { size: 9.5, color: "#4b5563", align: "left" }),
+      k.text("{{madrasa_name}}", 12, 8, W - 24, 45, { size: 18, bold: true, wrap: true, lineHeight: 1.1 }),
       k.line(12, 55, W - 24, "#1f2937", 1),
       k.text("পরিচয়পত্র", 12, 58, W - 24, 18, { size: 14, bold: true, spacing: 1 }),
       k.photo("image", (W - 78) / 2, 78, 78, 92, { border: "1px solid #1f2937" }),
-      ...k.qrBadge(148, 110, 48, { accent: "#1f2937", caption: "হাজিরা QR", radius: 4, shadow: false }),
       k.text("{{student_name}}", 8, 173, W - 16, 36, { size: 17, wrap: true, lineHeight: 1.05 }),
       k.text("{{l_class}}: {{class_name}}", 12, 210, W - 24, 18, { size: 14.5, align: "left" }),
       k.text("{{l_roll}}: {{roll}}", 12, 228.5, W - 24, 18, { size: 14.5, align: "left" }),
@@ -83,14 +81,11 @@ const emerald = (): BuiltinDesign => {
     layers: [
       k.rect(0, 0, W, 96, "linear-gradient(135deg,#0a4d31 0%,#137a4c 100%)"),
       k.rect(0, 96, W, 3, "#c9a24b"),
-      ...k.logoBadge(14, 14, 40, { stroke: "#c9a24b", strokeWidth: 2 }),
-      k.text("{{madrasa_name}}", 60, 11, 138, 34, { size: 14, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
-      k.text("{{madrasa_address}}", 60, 46, 138, 24, { size: 9.5, color: "#d7efe2", align: "left", wrap: true, lineHeight: 1.15, valign: "top" }),
+      k.text("{{madrasa_name}}", 10, 10, W - 20, 56, { size: 20, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
       k.rect(46, 73, 112, 20, "#c9a24b", { radius: 10 }),
       k.text("পরিচয়পত্র", 46, 73, 112, 20, { size: 13, bold: true, color: "#0a4d31", spacing: 1 }),
       k.circle(58, 104, 88, "#ffffff", { stroke: "#c9a24b", strokeWidth: 3 }),
       k.photo("image", 62, 108, 80, 80, { borderRadius: "50%" }),
-      ...k.qrBadge(152, 128, 44, { accent: "#c9a24b", caption: "হাজিরা QR", captionColor: "#0a4d31" }),
       k.text("{{student_name}}", 6, 194, W - 12, 36, { size: 17, color: "#0a4d31", wrap: true, lineHeight: 1.05 }),
       k.line(72, 233, 60, "#c9a24b", 1.5),
       k.text("{{l_class}}", 14, 238, 64, 18, { size: 12.5, color: "#6b7280", align: "left" }),
@@ -124,11 +119,8 @@ const royal = (): BuiltinDesign => {
     layers: [
       k.circle(-58, -214, 320, "linear-gradient(160deg,#0b2a5b 0%,#1d4ed8 100%)"),
       k.circle(W - 40, -34, 84, "rgba(255,255,255,0.08)"),
-      ...k.logoBadge(82, 8, 40, { stroke: "#93c5fd", strokeWidth: 2 }),
-      k.text("{{madrasa_name}}", 6, 49, W - 12, 29, { size: 13.5, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.05 }),
-      k.text("{{madrasa_address}}", 8, 78, W - 16, 12, { size: 9, color: "#c7dcff" }),
+      k.text("{{madrasa_name}}", 12, 12, W - 24, 62, { size: 20, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
       k.photo("image", 62, 92, 80, 80, { borderRadius: 16, border: "4px solid #ffffff", boxShadow: "0 3px 10px rgba(11,42,91,0.35)" }),
-      ...k.qrBadge(150, 118, 44, { accent: "#1d4ed8", caption: "হাজিরা QR", radius: 8 }),
       k.text("{{student_name}}", 6, 177, W - 12, 36, { size: 17, color: "#0b2a5b", wrap: true, lineHeight: 1.05 }),
       k.rect(68, 214, 68, 16, "#dbeafe", { radius: 8 }),
       k.text("{{l_role}}", 68, 214, 68, 16, { size: 10.5, color: "#1d4ed8", bold: true }),
@@ -168,11 +160,8 @@ const modern = (): BuiltinDesign => {
       k.rect(0, 0, W, 130, "linear-gradient(135deg,#0f766e 0%,#14b8a6 100%)", {
         style: { clipPath: "polygon(0 0, 100% 0, 100% 62%, 0 100%)" },
       }),
-      ...k.logoBadge(10, 10, 34),
-      k.text("{{madrasa_name}}", 50, 7, 148, 31, { size: 13, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.1 }),
-      k.text("{{madrasa_address}}", 50, 39, 148, 13, { size: 9.5, color: "#d1faf5", align: "left" }),
+      k.text("{{madrasa_name}}", 10, 6, W - 20, 48, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
       k.photo("image", 62, 58, 80, 96, { borderRadius: 12, border: "3px solid #ffffff", boxShadow: "0 3px 10px rgba(15,118,110,0.35)" }),
-      ...k.qrBadge(150, 102, 44, { accent: "#0f766e", caption: "হাজিরা QR", radius: 8 }),
       k.text("{{student_name}}", 6, 158, W - 12, 38, { size: 17.5, color: "#134e4a", wrap: true, lineHeight: 1.05 }),
       k.rect(87, 197, 30, 3, "#14b8a6", { radius: 2 }),
       k.rect(12, 206, 88, 42, "#ecfdf9", { radius: 8 }),
@@ -215,7 +204,6 @@ const deepBlue = (): BuiltinDesign => {
     height: H,
     // ওয়াটারমার্ক তথ্য-তালিকার জায়গায় (দেখুন DocumentLayout.watermarkBox)।
     watermarkBox: { x: 12, y: 210, width: W - 24, height: 86 },
-    isDefault: true,
     background: { color: "#ffffff" },
     layers: [
       k.rect(0, 0, W, 128, "#f4b400", {
@@ -224,11 +212,8 @@ const deepBlue = (): BuiltinDesign => {
       k.rect(0, 0, W, 124, "linear-gradient(135deg,#0b4a7a 0%,#0f7ea6 100%)", {
         style: { clipPath: "polygon(0 0, 100% 0, 100% 80%, 0 100%)" },
       }),
-      ...k.logoBadge(8, 8, 36, { stroke: "#f4b400", strokeWidth: 1.5 }),
-      k.text("{{madrasa_name}}", 48, 6, 150, 40, { size: 13.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
+      k.text("{{madrasa_name}}", 10, 4, W - 20, 44, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
       k.photo("image", 60, 50, 84, 96, { borderRadius: 14, border: "4px solid #ffffff", boxShadow: "0 3px 10px rgba(11,74,122,0.35)" }),
-      // হেডারের ঢেউয়ের ওপর "পিন করা" QR টাইল - নামের লেখার (y 150) আগেই শেষ।
-      ...k.qrBadge(151, 95, 44, { accent: "#0b4a7a", caption: "হাজিরা QR", captionColor: "#f4b400", radius: 7 }),
       k.text("{{student_name}}", 6, 150, W - 12, 36, { size: 17, bold: true, color: "#0b4a7a", wrap: true, lineHeight: 1.05 }),
       k.rect(58, 188, 88, 18, "#0b4a7a", { radius: 4 }),
       k.text("পরিচয় পত্র", 58, 188, 88, 18, { size: 12, bold: true, color: "#ffffff", spacing: 0.5 }),
@@ -269,13 +254,11 @@ const plum = (): BuiltinDesign => {
       k.rect(0, 0, W, 108, "linear-gradient(135deg,#7a1536 0%,#4b1a6b 100%)", {
         style: { borderRadius: "0 0 50% 50% / 0 0 22px 22px" },
       }),
-      ...k.logoBadge(8, 8, 36, { stroke: "#e0b252", strokeWidth: 1.5 }),
-      k.text("{{madrasa_name}}", 48, 6, 150, 40, { size: 13.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.15 }),
-      k.text("পরিচয় পত্র", 48, 46, 150, 17, { size: 11, bold: true, color: "#f6d98a", align: "left", spacing: 0.5 }),
+      k.text("{{madrasa_name}}", 10, 4, W - 20, 42, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
+      k.text("পরিচয় পত্র", 10, 47, W - 20, 17, { size: 11, bold: true, color: "#f6d98a", spacing: 0.5 }),
       k.circle(57, 66, 90, "#e0b252"),
       k.circle(60, 69, 84, "#ffffff"),
       k.photo("image", 63, 72, 78, 78, { borderRadius: "50%" }),
-      ...k.qrBadge(154, 106, 40, { accent: "#7a1536", caption: "হাজিরা QR", captionColor: "#f6d98a", radius: 7 }),
       k.text("{{student_name}}", 6, 158, W - 12, 36, { size: 17, bold: true, color: "#7a1536", wrap: true, lineHeight: 1.05 }),
       k.rect(36, 195, 132, 19, "#7a1536", { radius: 10 }),
       k.text("আইডি নং: {{registration_no}}", 36, 195, 132, 19, { size: 12, bold: true, color: "#ffffff" }),
@@ -292,8 +275,8 @@ const plum = (): BuiltinDesign => {
 };
 
 /**
- * স্মার্ট QR - QR-হাজিরার জন্য বানানো: গাঢ় ইন্ডিগো হেডারে লোগো ও "পরিচয়পত্র" পিল, নিচে ছবি আর
- * বড় হাজিরা-QR পাশাপাশি সমান ওজনে (দূর থেকেও ক্যামেরা পড়তে পারে), তথ্য-চিপ ও অ্যাম্বার রেখার ফুটার।
+ * স্মার্ট QR - গাঢ় ইন্ডিগো হেডারে "পরিচয়পত্র" পিল, মাঝে ছবি, তথ্য-চিপ ও অ্যাম্বার রেখার
+ * ফুটার। হাজিরার বড় QR পিছনের পাতায়।
  */
 const smartQr = (): BuiltinDesign => {
   const k = createKit();
@@ -310,7 +293,7 @@ const smartQr = (): BuiltinDesign => {
     key: "id-smartqr",
     type: "ID_CARD",
     name: "স্মার্ট QR",
-    description: "ছবি ও বড় হাজিরা-QR পাশাপাশি, ইন্ডিগো-অ্যাম্বার থিম",
+    description: "ইন্ডিগো-অ্যাম্বার থিম, মাঝে ছবি ও তথ্য-চিপ (QR পিছনে)",
     width: W,
     height: H,
     watermarkBox: { x: 12, y: 212, width: W - 24, height: 76 },
@@ -323,13 +306,10 @@ const smartQr = (): BuiltinDesign => {
       k.rect(0, 0, W, 104, "rgba(255,255,255,0.07)", {
         style: { clipPath: "polygon(62% 0,100% 0,100% 100%,38% 100%)", borderRadius: "0 0 50% 50% / 0 0 18px 18px" },
       }),
-      ...k.logoBadge(10, 9, 36, { stroke: amber, strokeWidth: 1.5 }),
-      k.text("{{madrasa_name}}", 52, 6, 146, 32, { size: 13.5, bold: true, color: "#ffffff", align: "left", wrap: true, lineHeight: 1.12 }),
-      k.text("{{madrasa_address}}", 52, 38, 146, 13, { size: 9, color: "#c7d2fe", align: "left" }),
-      k.rect(10, 52, 72, 17, amber, { radius: 9 }),
-      k.text("পরিচয়পত্র", 10, 52, 72, 17, { size: 11, bold: true, color: "#1e1b4b", spacing: 0.5 }),
-      k.photo("image", 14, 74, 78, 92, { borderRadius: 12, border: "3px solid #ffffff", boxShadow: "0 3px 10px rgba(30,27,75,0.35)" }),
-      ...k.qrBadge(114, 74, 76, { accent: indigo, caption: "হাজিরা QR", captionColor: "#fde68a", radius: 10 }),
+      k.text("{{madrasa_name}}", 10, 5, W - 20, 46, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
+      k.rect(66, 53, 72, 17, amber, { radius: 9 }),
+      k.text("পরিচয়পত্র", 66, 53, 72, 17, { size: 11, bold: true, color: "#1e1b4b", spacing: 0.5 }),
+      k.photo("image", 63, 74, 78, 92, { borderRadius: 12, border: "3px solid #ffffff", boxShadow: "0 3px 10px rgba(30,27,75,0.35)" }),
       k.text("{{student_name}}", 6, 170, W - 12, 34, { size: 17, bold: true, color: "#1e1b4b", wrap: true, lineHeight: 1.05 }),
       k.rect(84, 204, 36, 3, amber, { radius: 2 }),
       ...chips.flatMap(([label, token, x, y]) => [
@@ -344,10 +324,124 @@ const smartQr = (): BuiltinDesign => {
   };
 };
 
-export const ID_CARD_DESIGNS: BuiltinDesign[] = [plain(), emerald(), royal(), modern(), deepBlue(), plum(), smartQr()];
+const BLUE_WAVE_GRADIENT =
+  '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0a56b8"/><stop offset="1" stop-color="#062f78"/></linearGradient></defs>';
 
-/** পিছনের পাতা কিছু না বাছলে (ডিফল্ট) এই ডিজাইনটাই ব্যবহৃত হয় - "ডিপ ব্লু ক্লাসিক (পিছন)"। */
-export const DEFAULT_ID_CARD_BACK_ID = -117;
+const BLUE_WAVE_FRONT_ART = cardArtFill(
+  BLUE_WAVE_GRADIENT +
+    '<path d="M0 0H204V74C160 62 128 76 96 98C64 120 32 138 0 140Z" fill="#a5dcf7"/>' +
+    '<path d="M0 0H204V65C158 54 122 68 92 90C60 112 30 126 0 126Z" fill="#1c9ce2"/>' +
+    '<path d="M0 0H204V55C156 46 118 60 88 80C58 100 28 110 0 108Z" fill="url(#g)"/>' +
+    '<path d="M0 287C50 315 130 318 204 280V324H0Z" fill="#a5dcf7"/>' +
+    '<path d="M0 292C50 320 130 322 204 286V324H0Z" fill="url(#g)"/>',
+);
+
+const BLUE_WAVE_BACK_ART = cardArtFill(
+  BLUE_WAVE_GRADIENT +
+    '<path d="M22 0H182C172 0 170 11 158 11H46C34 11 32 0 22 0Z" fill="url(#g)"/>' +
+    '<path d="M22 324H182C172 324 170 313 158 313H46C34 313 32 324 22 324Z" fill="url(#g)"/>',
+);
+
+/**
+ * নীল ঢেউ - মাঝখানে গোল ছবি (লোগো ও হাজিরা QR পিছনে), উপরে-নিচে নীল ঢেউ ও লেবেল : মান ধাঁচের তথ্য-তালিকা।
+ */
+const blueWave = (): BuiltinDesign => {
+  const k = createKit();
+  const rows: [string, string][] = [
+    ["পিতার নাম", "{{father_name}}"],
+    ["{{l_class}}", "{{class_name}}"],
+    ["{{l_reg}}", "{{registration_no}}"],
+    ["মোবাইল নং", "{{guardian_phone}}"],
+    ["শিক্ষাবর্ষ", "{{academic_year}}"],
+  ];
+  return {
+    id: -110,
+    key: "id-bluewave",
+    type: "ID_CARD",
+    name: "নীল ঢেউ",
+    description: "নীল ঢেউয়ের নকশা, মাঝখানে গোল ছবি",
+    width: W,
+    height: H,
+    isDefault: true,
+    watermarkBox: { x: 12, y: 188, width: W - 24, height: 96 },
+    background: { color: "#ffffff" },
+    layers: [
+      k.rect(0, 0, W, H, BLUE_WAVE_FRONT_ART),
+      k.text("{{madrasa_name}}", 8, 6, W - 16, 44, { size: 19, bold: true, color: "#ffffff", wrap: true, lineHeight: 1.1 }),
+      k.circle(W / 2 - 40, 52, 80, "#ffffff"),
+      k.photo("image", W / 2 - 37, 55, 74, 74, { borderRadius: "50%" }),
+      k.text("পরিচয় পত্র", 40, 133, W - 80, 17, { size: 13.5, bold: true, color: "#0a56b8" }),
+      k.text("{{student_name}}", 6, 150, W - 12, 36, { size: 17, bold: true, color: "#062f78", wrap: true, lineHeight: 1.05 }),
+      ...rows.flatMap(([label, token], i) => [
+        k.text(label, 12, 187 + i * 19.5, 62, 19, { size: 13, color: "#111827", align: "left" }),
+        k.text(`: ${token}`, 74, 187 + i * 19.5, 124, 19, { size: 14, bold: true, color: "#111827", align: "left" }),
+      ]),
+    ],
+  };
+};
+
+/** নীল ঢেউ (পিছন) - নাম, লোগো, যোগাযোগ, কার্ড পেলে পৌঁছে দেওয়ার অনুরোধ ও মাঝখানে বড় হাজিরা QR। */
+const blueWaveBack = (): BuiltinDesign => {
+  const k = createKit();
+  const ink = "#111827";
+  return {
+    id: DEFAULT_ID_CARD_BACK_ID,
+    key: "id-back-bluewave",
+    type: "ID_CARD",
+    name: "নীল ঢেউ (পিছন)",
+    description: "যোগাযোগের ঠিকানা, পৌঁছে দেওয়ার অনুরোধ ও বড় হাজিরা QR",
+    width: W,
+    height: H,
+    side: "back",
+    watermarkBox: ID_CARD_BACK_WATERMARK_BOX,
+    background: { color: "#ffffff" },
+    layers: [
+      k.rect(0, 0, W, H, BLUE_WAVE_BACK_ART),
+      k.text("{{madrasa_name}}", 8, 12, W - 16, 48, { size: 17.5, bold: true, color: ink, wrap: true, lineHeight: 1.1, sub: { template: "{{madrasa_address}}", size: 12, color: ink } }),
+      ...k.logoBadge(W / 2 - 23, 61, 46),
+      // ইমেইল ব্র্যান্ডিং-এ না থাকলে ফাঁকা লাইনও থাকে না।
+      k.text("{{id_lost_return}}", 8, 107, W - 16, 28, { size: 10.5, bold: true, color: ink, wrap: true, lineHeight: 1.28, sub: { template: "{{madrasa_email}}", size: 10.5, color: ink } }),
+      k.line(24, 136, W - 48, ink, 1),
+      k.diamond(W / 2, 136.5, 5, ink),
+      k.text(
+        "এই কার্ডটি যদি ব্যবহারকারী ব্যতীত অন্য কোথাও পাওয়া যায়, তাহলে উল্লিখিত ঠিকানায় পৌঁছে দেয়ার জন্য অনুরোধ করা গেল।",
+        8, 139, W - 16, 33, { size: 9.5, bold: true, color: ink, wrap: true, lineHeight: 1.28 },
+      ),
+      // হাজিরার বড় QR - দূর থেকেও সহজে স্ক্যান হয়।
+      ...k.validityChips(173, { fill: "#e3f0fc", color: "#062f78" }),
+      ...k.qrBadge(W / 2 - 50, 191, 100, { accent: "#0a4a9e", caption: "হাজিরা QR", captionHeight: 11, radius: 7, shadow: false }),
+      // কাটার পর সামনে-পিছন মেলাতে।
+      k.text("{{l_reg}}: {{registration_no}}", 12, 302, W - 24, 11, { size: 8.5, color: "#4b5563" }),
+    ],
+  };
+};
+
+/** সব লেখা বক্সে না আঁটলে ছোট হয়ে আঁটে - লম্বা নাম/শ্রেণি/ঠিকানা কাটা বা পাশের লেখার ওপর পড়ে না। */
+const withShrinkText = (design: BuiltinDesign): BuiltinDesign => ({
+  ...design,
+  layers: design.layers.map((layer) =>
+    layer.type === "text"
+      ? { ...layer, content: { ...(layer.content as TextLayerContent), shrinkToFit: true } }
+      : layer,
+  ),
+});
+
+export const ID_CARD_DESIGNS: BuiltinDesign[] = [
+  blueWave(),
+  navyLimeFront(),
+  indigoFront(),
+  greenCurveFront(),
+  plain(),
+  emerald(),
+  royal(),
+  modern(),
+  deepBlue(),
+  plum(),
+  smartQr(),
+].map(withShrinkText);
+
+/** পিছনের পাতা কিছু না বাছলে (ডিফল্ট) এই ডিজাইনটাই ব্যবহৃত হয় - "নীল ঢেউ (পিছন)"। */
+export const DEFAULT_ID_CARD_BACK_ID = -120;
 
 type BackTheme = {
   id: number;
@@ -394,27 +488,26 @@ const backDesign = (t: BackTheme): BuiltinDesign => {
   }
   layers.push(
     ...k.logoBadge(10, 9, 34, { stroke: t.accent, strokeWidth: 1.5 }),
-    k.text("{{madrasa_name}}", 50, 6, 146, 42, { size: 13, bold: true, color: t.titleColor, align: "left", wrap: true, lineHeight: 1.15 }),
+    k.text("{{madrasa_name}}", 50, 6, 146, 44, { size: 16.5, bold: true, color: t.titleColor, align: "left", wrap: true, lineHeight: 1.1, sub: { template: "{{madrasa_address}}", size: 11.5, color: t.titleColor } }),
   );
   if (!t.band) layers.push(k.line(12, 54, W - 24, t.accent, 1));
 
   layers.push(
-    k.rect(12, 66, 88, 38, t.chip, { radius: 6 }),
-    k.text("ইস্যু তারিখ", 19, 69, 76, 12, { size: 9, color: t.muted, align: "left" }),
-    k.text("{{id_issue_date}}", 19, 82, 76, 19, { size: 12.5, bold: true, color: t.ink, align: "left" }),
-    k.rect(104, 66, 88, 38, t.chip, { radius: 6 }),
-    k.text("মেয়াদ শেষ", 111, 69, 76, 12, { size: 9, color: t.muted, align: "left" }),
-    k.text("{{id_expiry_date}}", 111, 82, 76, 19, { size: 12.5, bold: true, color: t.ink, align: "left" }),
-    k.line(12, 116, W - 24, t.accent, 1),
-    k.text("কার্ড হারিয়ে গেলে ফেরত দিন:", 14, 121, W - 28, 17, { size: 10.5, bold: true, color: t.ink, align: "left" }),
-    k.text("{{id_lost_return}}", 14, 140, W - 28, 70, { size: 11, color: t.ink, align: "left", valign: "top", wrap: true, lineHeight: 1.45 }),
-    // হাজিরার QR (বড় - গেটে দূর থেকেও পড়া যায়) + ডানে রেজি. নং (কাটার পর সামনে-পিছন মেলাতে)।
-    ...k.qrBadge(14, 214, 68, { accent: t.qrAccent, caption: "হাজিরা QR", captionColor: t.qrCaption, radius: 7 }),
-    k.text("{{l_reg}}: {{registration_no}}", 96, 216, 96, 16, { size: 9.5, bold: true, color: t.muted, align: "right" }),
+    k.rect(12, 59, 88, 31, t.chip, { radius: 6 }),
+    k.text("ইস্যু তারিখ", 19, 60, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
+    k.text("{{id_issue_date}}", 19, 72, 76, 17, { size: 12, bold: true, color: t.ink, align: "left" }),
+    k.rect(104, 59, 88, 31, t.chip, { radius: 6 }),
+    k.text("মেয়াদ শেষ", 111, 60, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
+    k.text("{{id_expiry_date}}", 111, 72, 76, 17, { size: 12, bold: true, color: t.ink, align: "left" }),
+    k.text("কার্ড হারিয়ে গেলে ফেরত দিন:", 14, 93, W - 28, 15, { size: 10.5, bold: true, color: t.ink, align: "left" }),
+    k.text("{{id_lost_return}}", 14, 109, W - 28, 60, { size: 10.5, color: t.ink, align: "left", valign: "top", wrap: true, lineHeight: 1.4 }),
+    // হাজিরার বড় QR (~৩০ মিমি - দূর থেকেও সহজে স্ক্যান হয়) + ডানে রেজি. নং (কাটার পর সামনে-পিছন মেলাতে)।
+    ...k.qrBadge(10, 175, 114, { accent: t.qrAccent, caption: "হাজিরা QR", captionColor: t.qrCaption, captionHeight: 14, radius: 7 }),
+    k.text("{{l_reg}}\n{{registration_no}}", 130, 178, 66, 34, { size: 10.5, bold: true, color: t.muted, wrap: true, lineHeight: 1.35 }),
     ...signatureGroup([
-      k.signature("principal_signature", 108, 236, 80, 38),
-      k.line(104, 278, 88, t.muted, 1),
-      k.text("{{principal_title}}", 100, 281, 96, 17, { size: 10, bold: true, color: t.ink }),
+      k.signature("principal_signature", 131, 244, 64, 34),
+      k.line(131, 281, 64, t.muted, 1),
+      k.text("{{principal_title}}", 128, 283, 70, 17, { size: 10, bold: true, color: t.ink }),
     ]),
   );
 
@@ -432,8 +525,7 @@ const backDesign = (t: BackTheme): BuiltinDesign => {
     height: H,
     isDefault: t.isDefault,
     side: "back",
-    // ফেরতের ঠিকানার লেখার জায়গায়।
-    watermarkBox: { x: 12, y: 120, width: W - 24, height: 116 },
+    watermarkBox: ID_CARD_BACK_WATERMARK_BOX,
     background: { color: t.bg },
     layers,
   };
@@ -469,29 +561,29 @@ const noticeBack = (t: NoticeBackTheme): BuiltinDesign => {
     width: W,
     height: H,
     side: "back",
-    // যোগাযোগ ও ইস্যু-মেয়াদের জায়গায়।
-    watermarkBox: { x: 12, y: 150, width: W - 24, height: 100 },
+    watermarkBox: ID_CARD_BACK_WATERMARK_BOX,
     background: { color: t.bg },
     layers: [
       k.rect(0, 0, W, 8, t.bar),
-      k.text("এই কার্ডটি ব্যবহারকারী ব্যতীত অন্য কেউ পেলে মাদরাসায় পৌঁছে দিবেন।", 12, 14, W - 24, 46, { size: 10.5, bold: true, color: t.ink, wrap: true, lineHeight: 1.35 }),
-      ...k.logoBadge(W / 2 - 24, 62, 48, { stroke: t.accent, strokeWidth: 1.5 }),
-      k.text("{{madrasa_name}}", 8, 113, W - 16, 32, { size: 13, bold: true, color: t.title, wrap: true, lineHeight: 1.15 }),
-      k.line(32, 148, W - 64, t.accent, 1.5),
-      k.text("যোগাযোগ:", 14, 152, W - 28, 17, { size: 11, bold: true, color: t.title }),
-      k.text("{{id_lost_return}}", 12, 170, W - 24, 46, { size: 10.5, color: t.ink, valign: "top", wrap: true, lineHeight: 1.4 }),
-      k.rect(12, 218, 88, 30, t.chip, { radius: 6 }),
-      k.text("ইস্যু তারিখ", 18, 219, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
-      k.text("{{id_issue_date}}", 18, 230, 76, 17, { size: 12, bold: true, color: t.ink, align: "left" }),
-      k.rect(104, 218, 88, 30, t.chip, { radius: 6 }),
-      k.text("মেয়াদ শেষ", 110, 219, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
-      k.text("{{id_expiry_date}}", 110, 230, 76, 17, { size: 12, bold: true, color: t.ink, align: "left" }),
-      ...k.qrBadge(14, 251, 42, { accent: t.title, caption: "হাজিরা QR", captionColor: t.accent, radius: 6 }),
-      k.text("{{l_reg}}\n{{registration_no}}", 60, 254, 42, 48, { size: 8.5, color: t.muted, align: "left", valign: "bottom", wrap: true, lineHeight: 1.3 }),
+      k.text("এই কার্ডটি ব্যবহারকারী ব্যতীত অন্য কেউ পেলে মাদরাসায় পৌঁছে দিবেন।", 12, 10, W - 24, 28, { size: 10, bold: true, color: t.ink, wrap: true, lineHeight: 1.3 }),
+      ...k.logoBadge(10, 43, 36, { stroke: t.accent, strokeWidth: 1.5 }),
+      k.text("{{madrasa_name}}", 51, 40, 145, 42, { size: 16, bold: true, color: t.title, align: "left", wrap: true, lineHeight: 1.1, sub: { template: "{{madrasa_address}}", size: 11.5, color: t.ink } }),
+      k.line(12, 83, W - 24, t.accent, 1.5),
+      k.text("যোগাযোগ:", 14, 86, W - 28, 14, { size: 10.5, bold: true, color: t.title }),
+      k.text("{{id_lost_return}}", 10, 101, W - 20, 42, { size: 10.5, color: t.ink, valign: "top", wrap: true, lineHeight: 1.35 }),
+      k.rect(12, 145, 88, 28, t.chip, { radius: 6 }),
+      k.text("ইস্যু তারিখ", 18, 145, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
+      k.text("{{id_issue_date}}", 18, 156, 76, 16, { size: 11.5, bold: true, color: t.ink, align: "left" }),
+      k.rect(104, 145, 88, 28, t.chip, { radius: 6 }),
+      k.text("মেয়াদ শেষ", 110, 145, 76, 12, { size: 8.5, color: t.muted, align: "left" }),
+      k.text("{{id_expiry_date}}", 110, 156, 76, 16, { size: 11.5, bold: true, color: t.ink, align: "left" }),
+      // হাজিরার বড় QR (~৩০ মিমি - দূর থেকেও সহজে স্ক্যান হয়), ডানে রেজি. নং ও স্বাক্ষর।
+      ...k.qrBadge(10, 177, 112, { accent: t.title, caption: "হাজিরা QR", captionColor: t.accent, captionHeight: 13, radius: 7 }),
+      k.text("{{l_reg}}\n{{registration_no}}", 128, 180, 68, 34, { size: 10.5, bold: true, color: t.muted, wrap: true, lineHeight: 1.35 }),
       ...signatureGroup([
-        k.signature("principal_signature", 108, 252, 80, 30),
-        k.line(104, 284, 88, t.muted, 1),
-        k.text("{{principal_title}}", 100, 286, 96, 17, { size: 10, bold: true, color: t.ink }),
+        k.signature("principal_signature", 129, 244, 66, 34),
+        k.line(129, 281, 66, t.muted, 1),
+        k.text("{{principal_title}}", 126, 283, 72, 17, { size: 10, bold: true, color: t.ink }),
       ]),
       k.rect(0, 306, W, 2, t.accent),
       k.rect(0, 308, W, 16, t.bar),
@@ -501,6 +593,22 @@ const noticeBack = (t: NoticeBackTheme): BuiltinDesign => {
 };
 
 export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
+  blueWaveBack(),
+  navyLimeBack(),
+  indigoBack(),
+  noticeBack({
+    id: -122,
+    key: "id-back-greencurve",
+    name: "সবুজ বাঁক (পিছন)",
+    description: "নোটিশ, যোগাযোগ ও সবুজ ফুটার",
+    bg: "#ffffff",
+    ink: "#111827",
+    muted: "#4b5563",
+    accent: "#8fd14f",
+    title: "#0b5d2e",
+    bar: "linear-gradient(135deg,#0a4f27 0%,#12803f 100%)",
+    chip: "#e8f5ec",
+  }),
   backDesign({
     id: -111,
     key: "id-back-plain",
@@ -570,7 +678,7 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     qrCaption: "#ffffff",
   }),
   noticeBack({
-    id: DEFAULT_ID_CARD_BACK_ID,
+    id: -117,
     key: "id-back-deepblue",
     name: "ডিপ ব্লু ক্লাসিক (পিছন)",
     description: "নোটিশ, যোগাযোগ ও নীল ফুটার",
@@ -608,4 +716,4 @@ export const ID_CARD_BACK_DESIGNS: BuiltinDesign[] = [
     bar: "linear-gradient(135deg,#1e1b4b 0%,#312e81 100%)",
     chip: "#eef2ff",
   }),
-];
+].map(withShrinkText);

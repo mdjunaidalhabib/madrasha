@@ -2,6 +2,7 @@ import { prisma } from "../../shared/database/prisma";
 import { Prisma } from "@prisma/client";
 import {
   DashboardScope,
+  DashboardSession,
   sessionDateSql,
   sessionDateWhere,
   studentSessionWhere,
@@ -24,31 +25,35 @@ import {
   UpcomingExamRow,
 } from "./dashboard.types";
 import { startOfTodayUTC, endOfTodayUTC } from "../../shared/utils/date.util";
-import {
-  tenantClassNameSelect,
-  tenantClassName,
-  tenantDivisionNameSelect,
-  withTenantDivisionName,
-} from "../../shared/utils/tenant-name.util";
+
+type DashboardSessionRow = DashboardSession & {
+  divisions: { id: number; name: string | null; nameBn: string | null }[];
+};
 
 export class DashboardRepository {
-  async findDashboardSessions(madrasaId: number) {
-    const rows = await prisma.session.findMany({
-      where: { madrasaId },
-      select: {
-        id: true,
-        name: true,
-        startDate: true,
-        endDate: true,
-        isActive: true,
-        divisions: { select: { division: { select: { id: true, ...tenantDivisionNameSelect(madrasaId) } } } },
-      },
-      orderBy: [{ startDate: "desc" }, { id: "desc" }],
-    });
-    return rows.map(({ divisions, ...row }) => {
-      const named = divisions.map((d) => withTenantDivisionName(d.division)!);
-      return { ...row, divisionIds: named.map((d) => d.id), divisions: named };
-    });
+  // One SQL round trip on purpose: every dashboard query waits for this one,
+  // and nested Prisma selects cost one trip per relation level.
+  findDashboardSessions(madrasaId: number) {
+    return prisma.$queryRaw<DashboardSessionRow[]>`
+      SELECT s.id, s.name, s.start_date AS "startDate", s.end_date AS "endDate",
+        s.is_active AS "isActive",
+        COALESCE(dv.ids, '[]'::jsonb) AS "divisionIds",
+        COALESCE(dv.rows, '[]'::jsonb) AS divisions
+      FROM sessions s
+      LEFT JOIN LATERAL (
+        SELECT jsonb_agg(d.id ORDER BY d.id) AS ids,
+          jsonb_agg(jsonb_build_object(
+            'id', d.id, 'name', d.name,
+            'nameBn', COALESCE(NULLIF(md.name_bn, ''), NULLIF(d.name_bn, ''), NULLIF(d.name, ''))
+          ) ORDER BY d.id) AS rows
+        FROM session_divisions sd
+        JOIN divisions d ON d.id = sd.division_id
+        LEFT JOIN madrasa_divisions md ON md.madrasa_id = ${madrasaId} AND md.division_id = d.id
+        WHERE sd.session_id = s.id
+      ) dv ON TRUE
+      WHERE s.madrasa_id = ${madrasaId}
+      ORDER BY s.start_date DESC, s.id DESC
+    `;
   }
   // A PENDING admission isn't a real enrolled student yet (see
   // student.service.ts:admitStudent), and a REJECTED one never became one -
@@ -369,48 +374,45 @@ export class DashboardRepository {
     });
   }
 
-  async findUpcomingExams(madrasaId: number, scope: DashboardScope): Promise<UpcomingExamRow[]> {
-    const rows = await prisma.examRoutine.findMany({
-      // Active exams only - dormant (demo / not yet started) exams keep
-      // their routines but aren't really "upcoming". Same-day slots follow
-      // start time, then শ্রেণি order, so the list reads like the routine.
-      where: {
-        madrasaId,
-        examDate: { gte: startOfTodayUTC() },
-        exam: { deletedAt: null, isActive: true },
-        ...(scope.mode !== "all"
-          ? {
-              OR: scope.selected.map((session) => ({
-                examDate: { gte: session.startDate, lte: session.endDate },
-                ...(session.divisionIds.length
-                  ? { class: { divisionId: { in: session.divisionIds } } }
-                  : {}),
-              })),
-            }
-          : {}),
-      },
-      orderBy: [
-        { examDate: "asc" },
-        { startTime: "asc" },
-        { class: { sortOrder: "asc" } },
-        { id: "asc" },
-      ],
-      take: DASHBOARD_UPCOMING_EXAMS_LIMIT,
-      include: {
-        exam: { select: { name: true } },
-        class: { select: tenantClassNameSelect(madrasaId) },
-      },
-    });
-
-    return rows.map((row) => ({
-      id: row.id,
-      examName: row.exam.name,
-      className: tenantClassName(row.class) || "",
-      subject: row.subject,
-      examDate: row.examDate,
-      startTime: row.startTime,
-      endTime: row.endTime,
-    }));
+  // Active exams only - dormant (demo / not yet started) exams keep their
+  // routines but aren't really "upcoming". Same-day slots follow start time,
+  // then শ্রেণি order, so the list reads like the routine. Joined in one query
+  // to avoid a round trip per relation.
+  findUpcomingExams(madrasaId: number, scope: DashboardScope): Promise<UpcomingExamRow[]> {
+    const day = (value: Date) => Prisma.sql`${value.toISOString().slice(0, 10)}::date`;
+    const sessionFilter =
+      scope.mode === "all"
+        ? Prisma.sql`TRUE`
+        : scope.selected.length
+          ? Prisma.sql`(${Prisma.join(
+              scope.selected.map(
+                (session) => Prisma.sql`(
+                  r.exam_date BETWEEN ${day(session.startDate)} AND ${day(session.endDate)}
+                  AND ${
+                    session.divisionIds.length
+                      ? Prisma.sql`c.division_id IN (${Prisma.join(session.divisionIds)})`
+                      : Prisma.sql`TRUE`
+                  }
+                )`,
+              ),
+              " OR ",
+            )})`
+          : Prisma.sql`FALSE`;
+    return prisma.$queryRaw<UpcomingExamRow[]>`
+      SELECT r.id, e.name AS "examName",
+        COALESCE(NULLIF(mc.name_bn, ''), NULLIF(c.name_bn, ''), c.name, '') AS "className",
+        r.subject, r.exam_date AS "examDate",
+        r.start_time AS "startTime", r.end_time AS "endTime"
+      FROM exam_routines r
+      JOIN exams e ON e.id = r.exam_id AND e.deleted_at IS NULL AND e.is_active
+      JOIN classes c ON c.id = r.class_id
+      LEFT JOIN madrasa_classes mc ON mc.madrasa_id = ${madrasaId} AND mc.class_id = c.id
+      WHERE r.madrasa_id = ${madrasaId}
+        AND r.exam_date >= ${day(startOfTodayUTC())}
+        AND ${sessionFilter}
+      ORDER BY r.exam_date, r.start_time, c.sort_order, r.id
+      LIMIT ${DASHBOARD_UPCOMING_EXAMS_LIMIT}
+    `;
   }
 }
 

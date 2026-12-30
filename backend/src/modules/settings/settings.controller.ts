@@ -91,7 +91,7 @@ export const updateDocumentTemplates = async (req: Request, res: Response) => {
 export const getIdCardBack = async (req: Request, res: Response) => {
   try {
     const madrasa_id = req.tenant!.madrasa_id;
-    const data = await settingsService.getIdCardBack(madrasa_id);
+    const data = await settingsService.getIdCardBackWithSessions(madrasa_id);
     res.json({ data });
   } catch (error) {
     respondError(res, error);
