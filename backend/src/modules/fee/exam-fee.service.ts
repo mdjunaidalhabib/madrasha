@@ -258,6 +258,12 @@ export class ExamFeeService {
       );
     }
 
+    if (await this.repository.isExamFeeTypeOff(madrasaId)) {
+      throw new BadRequestError(
+        t({ bn: "পরীক্ষার ফি ধরণটি বন্ধ আছে — আগে ফি ধরণ সেটিংস থেকে চালু করুন", en: "The exam fee type is off — switch it on from Fee type settings first" }),
+      );
+    }
+
     const wasLive = isFeeLive(exam, await this.repository.findExamFeeRows(madrasaId, examId));
 
     // Every covered class gets its row first (e.g. a class added since the

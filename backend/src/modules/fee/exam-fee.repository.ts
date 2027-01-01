@@ -76,6 +76,11 @@ export class ExamFeeRepository {
     });
   }
 
+  /** Whether the পরীক্ষার ফি ধরণ itself is switched off in ফি ধরণ সেটিংস. */
+  async isExamFeeTypeOff(madrasaId: number) {
+    return (await prisma.feeCategory.count({ where: { madrasaId, name: EXAM_FEE_CATEGORY_NAME, isActive: false } })) > 0;
+  }
+
   /** Amount a class last had for any exam - the default when an exam newly
    * covers this class (e.g. its বিভাগ scope just grew). */
   findLatestExamFeeAmount(madrasaId: number, classId: number) {

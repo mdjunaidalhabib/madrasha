@@ -330,6 +330,8 @@ export class ExamService {
       if (err instanceof NotFoundError) throw err;
       return friendlyFailure("deleteExam error:", err, t({ bn: "পরীক্ষা মুছে ফেলা যায়নি", en: "Failed to delete exam" }));
     }
+    // A deleted exam's fee stops too, like switching the exam off.
+    await this.deactivateExamFeeSafely(madrasaId, id);
   }
 
   /** Switches a dormant exam on the first time it gets a routine (see

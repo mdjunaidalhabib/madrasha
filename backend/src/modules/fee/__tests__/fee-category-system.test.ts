@@ -32,6 +32,7 @@ const makeRepo = () => ({
   createCategory: vi.fn(async () => undefined),
   updateCategory: vi.fn(async () => undefined),
   updateStructuresActiveByFeeType: vi.fn(async () => undefined),
+  withdrawUntouchedInvoicesByFeeType: vi.fn(async () => ({ count: 0 })),
   deleteCategory: vi.fn(async () => undefined),
   findCategoryByName: vi.fn(async (_m: number, name: string, excludeId?: number) =>
     CATS.find((c) => c.name === name && c.id !== excludeId) ?? null,
@@ -91,12 +92,15 @@ describe("updateCategory", () => {
     await service.updateCategory(2, M, { name: "পুরাতন ভর্তি ফি", is_active: false } as never);
     expect(repo.renameCategoryCascade).toHaveBeenCalledWith(M, 2, "সেশন চার্জ", "পুরাতন ভর্তি ফি");
     expect(repo.updateStructuresActiveByFeeType).toHaveBeenCalledWith(M, "পুরাতন ভর্তি ফি", false);
+    expect(repo.withdrawUntouchedInvoicesByFeeType).not.toHaveBeenCalled();
   });
 
   it("allows a system category's same name + on/off without touching the name", async () => {
     await service.updateCategory(3, M, { name: ` ${EXAM_FEE_CATEGORY_NAME} `, is_active: false } as never);
     expect(repo.updateCategory).toHaveBeenCalledWith(3, { isActive: false });
     expect(repo.updateStructuresActiveByFeeType).toHaveBeenCalledWith(M, EXAM_FEE_CATEGORY_NAME, false);
+    // বন্ধ করলে অপরিশোধিত পরীক্ষার ফি-ও উঠে যায়
+    expect(repo.withdrawUntouchedInvoicesByFeeType).toHaveBeenCalledWith(M, EXAM_FEE_CATEGORY_NAME);
   });
 
   it("still fails 'nothing to update' when only the same name / flags are sent", async () => {

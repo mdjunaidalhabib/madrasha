@@ -21,7 +21,7 @@ export const feeStructureText = defineText({
     deleteFailed: "মুছতে সমস্যা হয়েছে",
     deleteTitle: "ফি কাঠামো মুছবেন?",
     deleteMessage: (name: string, amount: string) =>
-      `"${name}" (৳${amount}) ফি কাঠামোটি স্থায়ীভাবে মুছে যাবে। আগে তৈরি হওয়া ইনভয়েস থেকে যাবে, কিন্তু এই ফি-তে দেয়া {{student}}ভিত্তিক ছাড় মুছে যাবে। শুধু সাময়িকভাবে বিল বন্ধ রাখতে চাইলে মোছার বদলে টগল বন্ধ করুন।`,
+      `"${name}" (৳${amount}) ফি কাঠামোটি স্থায়ীভাবে মুছে যাবে। আগে তৈরি হওয়া ইনভয়েস থেকে যাবে এবং একই ফি আবার যোগ করলে আগে বিল হওয়া {{student}}দের দ্বিতীয়বার বিল হবে না। তবে এই ফি-তে দেয়া {{student}}ভিত্তিক ছাড় মুছে যাবে। শুধু সাময়িকভাবে বিল বন্ধ রাখতে চাইলে মোছার বদলে টগল বন্ধ করুন।`,
     deleteConfirm: "হ্যাঁ, মুছুন",
     toggleFailed: "আপডেট করতে সমস্যা হয়েছে",
     activatedWithInvoices: (inv: string, students: string) =>
@@ -132,7 +132,7 @@ export const feeStructureText = defineText({
     deleteFailed: "Could not delete",
     deleteTitle: "Delete fee structure?",
     deleteMessage: (name, amount) =>
-      `"${name}" (৳${amount}) will be permanently deleted. Invoices already created are kept, but {{student}}-wise discounts on this fee will be removed. To just pause billing, turn the toggle off instead of deleting.`,
+      `"${name}" (৳${amount}) will be permanently deleted. Invoices already created are kept, and adding the same fee again will not bill those {{student}}s twice. However, {{student}}-wise discounts on this fee will be removed. To just pause billing, turn the toggle off instead of deleting.`,
     deleteConfirm: "Yes, delete",
     toggleFailed: "Could not update",
     activatedWithInvoices: (inv, students) => `Fee structure enabled — ${inv} invoices created (for ${students} {{student}}s)`,

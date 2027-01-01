@@ -347,6 +347,10 @@ export class TrashRepository {
       prisma.mark.deleteMany({ where: { examId: id } }),
       prisma.resultMaster.deleteMany({ where: { examId: id } }),
       prisma.examRoutine.deleteMany({ where: { examId: id } }),
+      // Its fee rows lose the exam link (SetNull): unbilled ones go, billed
+      // ones stay hidden so they can never turn into an ordinary fee.
+      prisma.feeStructure.deleteMany({ where: { examId: id, invoices: { none: {} } } }),
+      prisma.feeStructure.updateMany({ where: { examId: id }, data: { isActive: false, deletedAt: new Date() } }),
       prisma.exam.delete({ where: { id } }),
     ]);
     return 1;
@@ -459,6 +463,10 @@ export class TrashRepository {
         prisma.mark.deleteMany({ where: { examId: { in: examIds } } }),
         prisma.resultMaster.deleteMany({ where: { examId: { in: examIds } } }),
         prisma.examRoutine.deleteMany({ where: { examId: { in: examIds } } }),
+        // Its fee rows lose the exam link (SetNull): unbilled ones go, billed
+        // ones stay hidden so they can never turn into an ordinary fee.
+        prisma.feeStructure.deleteMany({ where: { examId: { in: examIds }, invoices: { none: {} } } }),
+        prisma.feeStructure.updateMany({ where: { examId: { in: examIds } }, data: { isActive: false, deletedAt: new Date() } }),
         prisma.exam.deleteMany({ where: { id: { in: examIds } } }),
       ]);
     }

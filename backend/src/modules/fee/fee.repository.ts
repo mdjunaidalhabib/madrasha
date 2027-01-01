@@ -9,8 +9,8 @@ import {
 } from "../../shared/session/session-scope";
 import { TransactionClient } from "../../shared/database/transaction";
 import { endOfTodayUTC } from "../../shared/utils/date.util";
-import { feeCategoryDefaultsFor } from "./fee.constants";
-import { pickMostSpecificStructures } from "./fee-override.util";
+import { EXAM_FEE_CATEGORY_NAME, feeCategoryDefaultsFor } from "./fee.constants";
+import { feeOverrideKey, pickMostSpecificStructures } from "./fee-override.util";
 import { tenantClassNameSelect, tenantDivisionNameSelect, withTenantClassName, withTenantDivisionName, tenantClassName } from "../../shared/utils/tenant-name.util";
 
 export class FeeRepository {
@@ -20,6 +20,7 @@ export class FeeRepository {
     const rows = await prisma.feeStructure.findMany({
       where: {
         madrasaId,
+        deletedAt: null,
         ...(classId ? { classId } : {}),
         ...(sessionId ? { sessionId } : {}),
         ...(academicYear ? { academicYear } : {}),
@@ -69,7 +70,7 @@ export class FeeRepository {
   }
 
   findStructureForTenant(id: number, madrasaId: number) {
-    return prisma.feeStructure.findFirst({ where: { id, madrasaId } });
+    return prisma.feeStructure.findFirst({ where: { id, madrasaId, deletedAt: null } });
   }
 
   async findSessionForTenant(madrasaId: number, id: number) {
@@ -117,14 +118,14 @@ export class FeeRepository {
   }
 
   countStructuresForSessionOnTx(tx: TransactionClient, madrasaId: number, sessionId: number) {
-    return tx.feeStructure.count({ where: { madrasaId, sessionId } });
+    return tx.feeStructure.count({ where: { madrasaId, sessionId, deletedAt: null } });
   }
 
   /** Read-only twin of countStructuresForSessionOnTx (any class, active or
    * not) - used by FeeService.previewPromotionBilling to predict whether
    * ensureSessionFeeStructures would copy fees in. */
   countStructuresForSession(madrasaId: number, sessionId: number) {
-    return prisma.feeStructure.count({ where: { madrasaId, sessionId } });
+    return prisma.feeStructure.count({ where: { madrasaId, sessionId, deletedAt: null } });
   }
 
   /** Total amount (and count) of these students' invoices billed from these
@@ -205,7 +206,8 @@ export class FeeRepository {
    * class without বিভাগ. */
   async findCopyableStructures(madrasaId: number, sessionId: number) {
     const rows = await prisma.feeStructure.findMany({
-      where: { madrasaId, sessionId, isActive: true, examId: null },
+      // A পরীক্ষার ফি without its exam never bills, so it isn't carried over.
+      where: { madrasaId, sessionId, isActive: true, examId: null, feeType: { not: EXAM_FEE_CATEGORY_NAME } },
       select: {
         classId: true,
         divisionId: true,
@@ -252,23 +254,53 @@ export class FeeRepository {
    * it from being billed, not just hides it from the picklist. Matches by
    * feeType text since FeeStructure.feeType is a decoupled plain string. */
   updateStructuresActiveByFeeType(madrasaId: number, feeType: string, isActive: boolean) {
-    // Switching on never touches exam-linked rows: each exam's পরীক্ষার ফি
-    // is started only by ইহতেমাম, and only while its exam is on
+    // Switching on never starts a পরীক্ষার ফি: each exam's fee is started
+    // only by ইহতেমাম, and only while its exam is on
     // (ExamFeeService.setFeeActive). Switching off stops them all.
+    if (isActive && feeType === EXAM_FEE_CATEGORY_NAME) return Promise.resolve({ count: 0 });
     return prisma.feeStructure.updateMany({
-      where: { madrasaId, feeType, ...(isActive ? { examId: null } : {}) },
+      where: { madrasaId, feeType, deletedAt: null, ...(isActive ? { examId: null } : {}) },
       data: { isActive },
     });
   }
 
+  /** Removes a fee. One that was never billed is really deleted; one with
+   * invoices is hidden and switched off instead (deletedAt), so its invoices
+   * keep pointing at it. Losing that link (feeStructureId → NULL) made the
+   * billing forget who was already billed, and adding the same fee again
+   * billed everyone twice. Standing discounts on it go either way. */
   deleteStructure(id: number, madrasaId: number) {
-    return prisma.feeStructure.deleteMany({ where: { id, madrasaId } });
+    return prisma.$transaction(async (tx) => {
+      const hidden = await tx.feeStructure.updateMany({
+        where: { id, madrasaId, deletedAt: null, invoices: { some: {} } },
+        data: { isActive: false, deletedAt: new Date() },
+      });
+      if (!hidden.count) return tx.feeStructure.deleteMany({ where: { id, madrasaId, deletedAt: null } });
+      await tx.studentFeeDiscount.deleteMany({ where: { madrasaId, feeStructureId: id } });
+      return hidden;
+    });
+  }
+
+  /** ফি ধরণ বন্ধ করলে: removes the not-yet-touched invoices of every fee of
+   * this ধরণ. Anything with a payment or মওকুফ is kept. */
+  withdrawUntouchedInvoicesByFeeType(madrasaId: number, feeType: string) {
+    return prisma.invoice.deleteMany({
+      where: {
+        madrasaId,
+        feeStructure: { madrasaId, feeType },
+        status: { in: ["UNPAID", "OVERDUE"] },
+        paidAmount: 0,
+        waivedAmount: 0,
+        payments: { none: {} },
+      },
+    });
   }
 
   /* ---------- সাধারণ বনাম নির্দিষ্ট: invoice sync & copy helpers ---------- */
 
   /** Every row of one override key (ফি ধরণ + exam) in a session - general
-   * and class-specific, active or not. */
+   * and class-specific, active or not, deleted-but-billed ones included
+   * (their unpaid invoices must follow the fee that replaced them). */
   findStructuresForKey(
     madrasaId: number,
     sessionId: number,
@@ -359,7 +391,7 @@ export class FeeRepository {
   /** Own (class-specific, non-exam) fee rows of one class in a session. */
   findOwnStructures(madrasaId: number, classId: number, sessionId: number) {
     return prisma.feeStructure.findMany({
-      where: { madrasaId, classId, sessionId, examId: null },
+      where: { madrasaId, classId, sessionId, examId: null, deletedAt: null },
     });
   }
 
@@ -443,6 +475,10 @@ export class FeeRepository {
     // that বিভাগ - so this class's own বিভাগ is looked up first.
     const cls = await prisma.class.findUnique({ where: { id: classId }, select: { divisionId: true } });
     const classDivisionId = cls?.divisionId ?? null;
+    // A switched-off ফি ধরণ never bills, whatever state its fee rows are in.
+    const offTypes = (
+      await prisma.feeCategory.findMany({ where: { madrasaId, isActive: false }, select: { name: true } })
+    ).map((c) => c.name);
     const rows = await prisma.feeStructure.findMany({
       where: {
         madrasaId,
@@ -457,21 +493,48 @@ export class FeeRepository {
           },
           // বিভাগভিত্তিক পরীক্ষা: an exam-linked fee bills only students whose
           // class belongs to a division the (live) exam is held for - no
-          // ExamDivision rows = সকল বিভাগ.
+          // ExamDivision rows = সকল বিভাগ. The exam itself must be on, and a
+          // পরীক্ষার ফি that lost its exam (the exam was deleted) never bills.
           {
             OR: [
-              { examId: null },
-              { exam: { deletedAt: null, divisions: { none: {} } } },
-              { exam: { deletedAt: null, divisions: { some: { division: { classes: { some: { id: classId } } } } } } },
+              { examId: null, feeType: { not: EXAM_FEE_CATEGORY_NAME } },
+              { exam: { deletedAt: null, isActive: true, divisions: { none: {} } } },
+              { exam: { deletedAt: null, isActive: true, divisions: { some: { division: { classes: { some: { id: classId } } } } } } },
             ],
           },
+          ...(offTypes.length ? [{ feeType: { notIn: offTypes } }] : []),
         ],
         ...(feeTypes && feeTypes.length ? { feeType: { in: feeTypes as any } } : {}),
       },
     });
     // "প্রযোজ্য নয়" = a class-specific row with amount 0: it still replaces
     // the general row above, then bills nothing itself.
-    return pickMostSpecificStructures(rows).filter((row) => includeExempt || Number(row.amount) > 0);
+    const billing = pickMostSpecificStructures(rows).filter((row) => includeExempt || Number(row.amount) > 0);
+    return this.withSessionSiblings(madrasaId, sessionId, billing);
+  }
+
+  /** Widens siblingIds to every row of the same fee in the session: other
+   * classes' rows (the student may have changed class after being billed)
+   * and deleted-but-billed ones. One fee = one bill per slot per session. */
+  private async withSessionSiblings<T extends { id: number; name: string; feeType: string; examId: number | null }>(
+    madrasaId: number,
+    sessionId: number,
+    rows: T[],
+  ): Promise<Array<T & { siblingIds: number[] }>> {
+    if (!rows.length) return [];
+    const all = await prisma.feeStructure.findMany({
+      where: { madrasaId, sessionId, feeType: { in: [...new Set(rows.map((r) => r.feeType))] } },
+      select: { id: true, name: true, feeType: true, examId: true },
+    });
+    const idsByKey = new Map<string, number[]>();
+    for (const row of all) {
+      const key = feeOverrideKey(row);
+      idsByKey.set(key, [...(idsByKey.get(key) ?? []), row.id]);
+    }
+    return rows.map((row) => ({
+      ...row,
+      siblingIds: (idsByKey.get(feeOverrideKey(row)) ?? []).filter((id) => id !== row.id),
+    }));
   }
 
   /** ভর্তি ফরম / নতুন ভর্তি ফি / সেশন চার্জ ফি ধরণ, switched-off ones included
@@ -602,6 +665,11 @@ export class FeeRepository {
       });
       return { structures: structures.count, invoices: invoices.count };
     });
+  }
+
+  /** Whether this ফি ধরণ is switched off (false when it has no row at all). */
+  async isCategoryOff(madrasaId: number, name: string) {
+    return (await prisma.feeCategory.count({ where: { madrasaId, name, isActive: false } })) > 0;
   }
 
   findCategories(madrasaId: number, activeOnly = false) {
@@ -746,9 +814,16 @@ export class FeeRepository {
    * approval).
    *
    * `siblingIds`: the other rows of the same fee (general + class-specific,
-   * see pickMostSpecificStructures). A student already billed by one of
+   * see withSessionSiblings). A student already billed by one of
    * those for the same month/one-time slot is skipped too, so changing which
-   * row applies never double-bills a period already billed. */
+   * row applies never double-bills a period already billed.
+   *
+   * `unlinkedWindow` (session dates): also counts an old invoice that lost
+   * its fee row before deleted fees were kept (feeStructureId NULL), matched
+   * by title + slot. Left out for exam fees - every exam's has one title.
+   *
+   * One billing run per student at a time (advisory lock), so a double click
+   * or an overlapping scheduler run can't both pass the check. */
   async generateInvoicesOnTx(
     tx: TransactionClient,
     rows: Array<{
@@ -760,15 +835,30 @@ export class FeeRepository {
       dueDate: Date;
       month: string | null;
       siblingIds?: number[];
+      unlinkedWindow?: { from: Date; to: Date };
     }>,
   ) {
+    for (const studentId of [...new Set(rows.map((r) => r.studentId))].sort((a, b) => a - b)) {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`student-billing:${studentId}`}, 0))`;
+    }
     let created = 0;
-    for (const { siblingIds, ...row } of rows) {
+    for (const { siblingIds, unlinkedWindow, ...row } of rows) {
       const existing = await tx.invoice.findFirst({
         where: {
           studentId: row.studentId,
-          feeStructureId: siblingIds?.length ? { in: [row.feeStructureId, ...siblingIds] } : row.feeStructureId,
           month: row.month,
+          OR: [
+            { feeStructureId: { in: [row.feeStructureId, ...(siblingIds ?? [])] } },
+            ...(unlinkedWindow
+              ? [
+                  {
+                    feeStructureId: null,
+                    title: row.title,
+                    ...(row.month == null ? { dueDate: { gte: unlinkedWindow.from, lte: unlinkedWindow.to } } : {}),
+                  },
+                ]
+              : []),
+          ],
         },
         select: { id: true },
       });

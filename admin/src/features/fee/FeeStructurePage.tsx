@@ -470,8 +470,8 @@ const FeeStructurePage = () => {
     }
   };
 
-  // মুছলে আগের ইনভয়েস থেকে যায় (feeStructureId → NULL), কিন্তু এই ফি-তে দেয়া
-  // ছাত্রভিত্তিক ছাড় cascade-এ মুছে যায় - তাই সরাসরি না মুছে আগে নিশ্চিত করা হয়।
+  // মুছলে আগের ইনভয়েস থেকে যায় (backend বিল হওয়া ফি শুধু লুকিয়ে রাখে, তাই আবার
+  // যোগ করলে ডাবল বিল হয় না), কিন্তু এই ফি-তে দেয়া ছাত্রভিত্তিক ছাড় মুছে যায় - তাই সরাসরি না মুছে আগে নিশ্চিত করা হয়।
   const handleDeleteStructure = (row: FeeStructureRow) => {
     const tx = getText(feeStructureText);
     useConfirmStore.getState().show({

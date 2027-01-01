@@ -231,7 +231,7 @@ export const feeCategoryText = defineText({
     deleteFailed: "মুছতে সমস্যা হয়েছে",
     disableTitle: "ফি ধরণ বন্ধ করুন",
     disableMessage: (name: string) =>
-      `"${name}" বন্ধ করলে এই ধরণ ব্যবহার করা সব ফি কাঠামোও (Fee Structure পেজে) বন্ধ হয়ে যাবে - সেগুলো আর কোনো {{student}}র জন্য বিল হবে না। এগিয়ে যেতে চান?`,
+      `"${name}" বন্ধ করলে এই ধরণ ব্যবহার করা সব ফি কাঠামোও (Fee Structure পেজে) বন্ধ হয়ে যাবে - সেগুলো আর কোনো {{student}}র জন্য বিল হবে না।${name === "পরীক্ষার ফি" ? " পরীক্ষার ফি-র যেসব ইনভয়েসে কোনো টাকা জমা বা মওকুফ হয়নি সেগুলোও মুছে যাবে।" : ""} এগিয়ে যেতে চান?`,
     disableConfirm: "বন্ধ করুন",
     deleteTitle: "ফি ধরণ ডিলিট করুন",
     deleteMessage: (name: string) =>
@@ -265,7 +265,7 @@ export const feeCategoryText = defineText({
     deleteFailed: "Could not delete",
     disableTitle: "Disable Fee Type",
     disableMessage: (name) =>
-      `Disabling "${name}" also disables every fee structure using this type (on the Fee Structure page) - they will no longer be billed to any {{student}}. Continue?`,
+      `Disabling "${name}" also disables every fee structure using this type (on the Fee Structure page) - they will no longer be billed to any {{student}}.${name === "পরীক্ষার ফি" ? " Exam fee invoices with no payment or waiver will also be removed." : ""} Continue?`,
     disableConfirm: "Disable",
     deleteTitle: "Delete Fee Type",
     deleteMessage: (name) =>

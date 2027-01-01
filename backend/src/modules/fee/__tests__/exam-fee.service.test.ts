@@ -35,7 +35,7 @@ type Row = {
   _count: { invoices: number };
 };
 
-function build(opts: { examActive?: boolean; divisions?: number[]; rows?: Partial<Row>[]; template?: number | null }) {
+function build(opts: { examActive?: boolean; divisions?: number[]; rows?: Partial<Row>[]; template?: number | null; typeOff?: boolean }) {
   let nextId = 500;
   const exam = {
     id: 7,
@@ -59,6 +59,7 @@ function build(opts: { examActive?: boolean; divisions?: number[]; rows?: Partia
     findExams: vi.fn(async () => [exam]),
     findActiveClasses: vi.fn(async () => CLASSES),
     findExamFeeRows: vi.fn(async () => rows.map((r) => ({ ...r }))),
+    isExamFeeTypeOff: vi.fn(async () => opts.typeOff ?? false),
     findLatestExamFeeAmount: vi.fn(async () => null),
     findTemplateExamFeeAmount: vi.fn(async () =>
       opts.template == null ? null : { classId: null, amount: new Prisma.Decimal(opts.template) },
@@ -223,5 +224,14 @@ describe("ExamFeeService.setFeeActive - ইহতেমাম's per-exam switch"
     const { service } = build({ examActive: false, rows: [{ classId: 101, isActive: true }] });
     const overview = await service.getOverview(M);
     expect(overview.exams[0].fee_active).toBe(false);
+  });
+});
+
+describe("ExamFeeService.setFeeActive - ফি ধরণ বন্ধ", () => {
+  it("refuses to switch an exam's fee on while the পরীক্ষার ফি ধরণ is off", async () => {
+    const { service, repository } = build({ examActive: true, typeOff: true, rows: [{ classId: 101 }] });
+    await expect(service.setFeeActive(M, 7, true)).rejects.toBeInstanceOf(BadRequestError);
+    expect(repository.updateRow).not.toHaveBeenCalled();
+    expect(feeService.backfillInvoicesForExam).not.toHaveBeenCalled();
   });
 });

@@ -168,7 +168,7 @@ const applyDiscount = (
 const buildAutoInvoiceRows = (
   madrasaId: number,
   studentId: number,
-  structures: Array<{ id: number; name: string; amount: any; frequency: string; siblingIds?: number[] }>,
+  structures: Array<{ id: number; name: string; amount: any; frequency: string; examId?: number | null; siblingIds?: number[] }>,
   session: { startDate: Date; endDate: Date },
   admissionDate: Date,
   today: Date = new Date(),
@@ -188,6 +188,7 @@ const buildAutoInvoiceRows = (
     waivedAt: Date | null;
     status: ReturnType<typeof deriveStatus>;
     siblingIds?: number[];
+    unlinkedWindow?: { from: Date; to: Date };
   }> = [];
 
   const effectiveStart = admissionDate > session.startDate ? admissionDate : session.startDate;
@@ -202,6 +203,7 @@ const buildAutoInvoiceRows = (
 
   for (const structure of structures) {
     const discount = discountsByStructureId.get(structure.id);
+    const unlinkedWindow = structure.examId == null ? { from: session.startDate, to: session.endDate } : undefined;
 
     if (structure.frequency !== "MONTHLY") {
       // ONE_TIME/YEARLY fees (admission fee, exam fee, etc.) are still
@@ -217,6 +219,7 @@ const buildAutoInvoiceRows = (
         dueDate: oneTimeDueDate,
         month: null,
         siblingIds: structure.siblingIds,
+        unlinkedWindow,
         ...applyDiscount({ amount: structure.amount }, discount),
       });
       continue;
@@ -239,6 +242,7 @@ const buildAutoInvoiceRows = (
         dueDate,
         month: monthStr,
         siblingIds: structure.siblingIds,
+        unlinkedWindow,
         ...applyDiscount({ amount: structure.amount }, discount),
       });
     }
@@ -363,6 +367,8 @@ export class FeeService {
     const fromMonth = parseFromMonth(dto.from_month);
     const session = await this.resolveSession(madrasaId, dto);
     const examId = await this.resolveExamId(madrasaId, dto.exam_id);
+    const feeType = isEmpty(dto.fee_type) ? DEFAULT_FEE_CATEGORY_NAME : String(dto.fee_type).trim();
+    await this.assertCategoryOn(madrasaId, feeType);
 
     let created: { id: number };
     try {
@@ -372,7 +378,7 @@ export class FeeService {
         name: String(dto.name).trim(),
         amount,
         frequency: dto.frequency,
-        feeType: isEmpty(dto.fee_type) ? DEFAULT_FEE_CATEGORY_NAME : String(dto.fee_type).trim(),
+        feeType,
         sessionId: session.id,
         academicYear: session.name,
         examId,
@@ -432,6 +438,7 @@ export class FeeService {
       if (existing?.examId) {
         throw new BadRequestError(t({ bn: "পরীক্ষার ফি 'পরীক্ষার ফি' টেবিলের চালু/বন্ধ সুইচ থেকে চালু করুন", en: "Enable exam fees from the on/off switch in the 'Exam fee' table" }));
       }
+      await this.assertCategoryOn(madrasaId, String(data.feeType ?? existing.feeType));
     }
 
     try {
@@ -630,7 +637,21 @@ export class FeeService {
     return { created, updated, skipped, invoicesCreated };
   }
 
+  /** A fee of a switched-off ফি ধরণ would never bill (see
+   * findActiveStructuresForBilling) - say so instead of saving it silently. */
+  private async assertCategoryOn(madrasaId: number, feeType: string) {
+    if (await this.repository.isCategoryOff(madrasaId, feeType)) {
+      throw new BadRequestError(
+        t({ bn: `"${feeType}" ফি ধরণটি বন্ধ আছে — আগে ফি ধরণ সেটিংস থেকে চালু করুন`, en: `The fee type "${feeType}" is off — switch it on from Fee type settings first` }),
+      );
+    }
+  }
+
   async deleteStructure(id: number, madrasaId: number) {
+    const current = await this.repository.findStructureForTenant(id, madrasaId);
+    if (current?.examId) {
+      throw new BadRequestError(t({ bn: "পরীক্ষার ফি 'পরীক্ষার ফি' টেবিল থেকে বন্ধ করুন", en: "Switch exam fees off from the 'Exam fee' table" }));
+    }
     try {
       const result = await this.repository.deleteStructure(id, madrasaId);
       if (!result.count) throw new NotFoundError(t({ bn: "ফি কাঠামো পাওয়া যায়নি", en: "Fee structure not found" }));
@@ -769,6 +790,12 @@ export class FeeService {
           newName ?? existing.name,
           data.isActive as boolean,
         );
+        // পরীক্ষার ফি বন্ধ = কারো কাছে আর পাওনা নয়, same as switching one
+        // exam's fee off (ExamFeeService.deactivateFee); ইহতেমাম switching an
+        // exam's fee on again re-issues them.
+        if (data.isActive === false && existing.name === EXAM_FEE_CATEGORY_NAME) {
+          await this.repository.withdrawUntouchedInvoicesByFeeType(madrasaId, existing.name);
+        }
       }
     } catch (err) {
       return friendlyFailure("updateFeeCategory error:", err, t({ bn: "ফি ধরণ আপডেট করা যায়নি", en: "Failed to update fee category" }));
@@ -1478,7 +1505,7 @@ export class FeeService {
 
     for (const group of groups.values()) {
       let session: Awaited<ReturnType<FeeRepository["findSessionForTenant"]>>;
-      let structures: Array<{ id: number; name: string; amount: any; frequency: string; siblingIds?: number[] }>;
+      let structures: Array<{ id: number; name: string; amount: any; frequency: string; examId?: number | null; siblingIds?: number[] }>;
       try {
         session = await this.repository.findSessionForTenant(group.madrasaId, group.sessionId);
         if (!session) continue;
