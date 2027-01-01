@@ -13,6 +13,8 @@ import { studentPath } from "./studentRoute";
 import { admissionApi } from "../../services/phase1Api";
 import { studentFeeDiscountApi, type FeePreviewRow } from "../../services/phase2Api";
 import { AdmissionFeeTotals, AdmissionFeeWhen } from "./AdmissionFeeTotals";
+import { AdmissionFeeWarning } from "./AdmissionFeeStatus";
+import { missingFeeText } from "./missingFeeText";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -201,10 +203,25 @@ const RejectedAdmissionsPage = () => {
     });
   };
 
-  const handleApprove = (student: RejectedStudent) => {
+  /** সেট না থাকা ভর্তি ফি-র সতর্কতা; হিসাব না পেলেও অনুমোদন আটকায় না। */
+  const feeWarning = async (students: RejectedStudent[]) => {
+    try {
+      const res = await studentFeeDiscountApi.summary(students.map((student) => Number(student.id)));
+      const warning = missingFeeText(res.data?.data, false);
+      return warning && ` ${warning}`;
+    } catch (err) {
+      logger.error("ADMISSION FEE CHECK ERROR:", err);
+      return "";
+    }
+  };
+
+  const handleApprove = async (student: RejectedStudent) => {
+    setBusyId(student.id);
+    const warning = await feeWarning([student]);
+    setBusyId(null);
     useConfirmStore.getState().show({
       title: t.reapproveTitle,
-      message: t.reapproveMessage(student.name_bn || t.thisApplication),
+      message: t.reapproveMessage(student.name_bn || t.thisApplication) + warning,
       confirmText: t.approveConfirm,
       onConfirm: async () => {
         try {
@@ -228,11 +245,12 @@ const RejectedAdmissionsPage = () => {
 
   // Same endpoint as the pending page's bulk approve - the backend treats a
   // REJECTED row as a re-approval and logs it as one (see reviewAdmissionsBulk).
-  const handleBulkApprove = (students: RejectedStudent[]) => {
+  const handleBulkApprove = async (students: RejectedStudent[]) => {
     if (students.length === 0) return;
+    const warning = await feeWarning(students);
     useConfirmStore.getState().show({
       title: t.reapproveTitle,
-      message: t.reapproveBulkMessage(localizeDigits(students.length, lang)),
+      message: t.reapproveBulkMessage(localizeDigits(students.length, lang)) + warning,
       confirmText: t.approveConfirm,
       onConfirm: async () => {
         setBulkBusy(true);
@@ -652,6 +670,7 @@ const RejectedAdmissionsPage = () => {
                   <AdmissionFeeTotals rows={feePreview} />
                 </div>
               )}
+              {!feePreviewLoading && <AdmissionFeeWarning studentId={detailTarget.id} />}
               <p className="mt-1 text-[11px] text-gray-400 dark:text-slate-500">
                 {t.reapproveFeeNote}
               </p>

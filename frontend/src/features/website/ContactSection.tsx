@@ -4,6 +4,7 @@ import PlatformSocialLinks, { getWebsiteSocialLinks } from "./PlatformSocialLink
 import type { ThemeTokens } from "./themes";
 import MapPreview from "./MapPreview";
 import { useText } from "@madrasha/shared-ui/src/i18n";
+import ExpandableText from "./ExpandableText";
 import { websiteText } from "./website.text";
 import { getBrandingContact } from "./brandingContact";
 
@@ -77,9 +78,12 @@ export default function ContactSection({
             {pageMap.contact?.title || t.contact}
           </h1>
           {pageMap.contact?.content && (
-            <p className="mx-auto mt-3 max-w-2xl whitespace-pre-line text-sm leading-7 text-slate-600">
-              {pageMap.contact.content}
-            </p>
+            <ExpandableText
+              text={pageMap.contact.content}
+              lines={6}
+              className="mx-auto mt-3 max-w-2xl text-sm leading-7 text-slate-600"
+              buttonColor={accentSolid}
+            />
           )}
         </div>
 

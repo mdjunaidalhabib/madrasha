@@ -24,7 +24,7 @@ import { feeService } from "../fee/fee.service";
 import { notificationService } from "../notifications/notification.service";
 import { logger } from "../../shared/logger/logger";
 import { logActivity } from "../../shared/utils/activity.util";
-import { describeStudentsByClass } from "../../shared/utils/activityDetails";
+import { admissionTypeBn, describeStudentsByClass } from "../../shared/utils/activityDetails";
 import { t } from "../../shared/i18n";
 import { publishSidebarChange } from "../sidebar/sidebar.events";
 import { assertStudentCapacity } from "../../shared/subscription/student-limit";
@@ -417,14 +417,14 @@ export class StudentService {
         const actionText =
           result.action === "re_admitted"
             ? "পুরনো শিক্ষার্থীকে পুনরায় ভর্তি আবেদন জমা দেওয়া হয়েছে"
-            : "নতুন শিক্ষার্থী ভর্তির আবেদন জমা দেওয়া হয়েছে";
+            : "শিক্ষার্থী ভর্তির আবেদন জমা দেওয়া হয়েছে";
         await logActivity({
           madrasa_id: madrasaId,
           user_id: createdById ?? null,
           action: "CREATE",
           entity: "students/admission",
           entity_id: result.studentId,
-          details: `নাম: ${student.nameBn}, শ্রেণি: ${(student as any).classRef?.nameBn || "অজানা"} — ${actionText} (অবস্থা: পেন্ডিং, মুহতামিমের অনুমোদনের অপেক্ষায়)`,
+          details: `নাম: ${student.nameBn}, শ্রেণি: ${(student as any).classRef?.nameBn || "অজানা"}, ভর্তির ধরন: ${admissionTypeBn(student.admissionType)} — ${actionText} (অবস্থা: পেন্ডিং, মুহতামিমের অনুমোদনের অপেক্ষায়)`,
         });
       }
     } catch (err) {
@@ -615,13 +615,15 @@ export class StudentService {
     // Non-fatal: the admissions already committed above.
     try {
       if (result.preview.length) {
-        const notes = new Map(
-          result.preview.map((row) => [row.id, row.action === "update" ? "পুনঃভর্তি" : "নতুন"] as const),
+        // The saved type, not created/updated: a first-time row can still be
+        // marked পুরাতন in the sheet.
+        const { notes, oldCount: reAdmitted } = await this.admissionTypeNotes(
+          madrasaId,
+          result.preview.map((row) => row.id),
         );
-        const reAdmitted = result.preview.filter((row) => row.action === "update").length;
         const headline =
           `মোট ${result.preview.length} জন শিক্ষার্থীর ভর্তি আবেদন জমা দেওয়া হয়েছে` +
-          ` (নতুন: ${result.preview.length - reAdmitted}, পুনঃভর্তি: ${reAdmitted})` +
+          ` (নতুন: ${notes.size - reAdmitted}, পুরাতন: ${reAdmitted})` +
           ` — অবস্থা: পেন্ডিং, মুহতামিমের অনুমোদনের অপেক্ষায়`;
         await logActivity({
           madrasa_id: madrasaId,
@@ -1384,7 +1386,7 @@ export class StudentService {
     // PATCH by id. Non-fatal - the approval already committed above.
     // The bulk path (approveAdmissionsBulk) writes one row for the batch instead.
     if (!options.skipActivityLog) try {
-      const who = `নাম: ${existing.nameBn}, শ্রেণি: ${(existing as any).classRef?.nameBn || "অজানা"}`;
+      const who = `নাম: ${existing.nameBn}, শ্রেণি: ${(existing as any).classRef?.nameBn || "অজানা"}, ভর্তির ধরন: ${admissionTypeBn(existing.admissionType)}`;
       const numbers = `(রোল: ${assignedRoll}, রেজিস্ট্রেশন নম্বর: ${assignedRegistrationNo})`;
       await logActivity({
         madrasa_id: madrasaId,
@@ -1446,7 +1448,7 @@ export class StudentService {
         action: "UPDATE",
         entity: "students/reject",
         entity_id: id,
-        details: `নাম: ${existing.nameBn}, শ্রেণি: ${(existing as any).classRef?.nameBn || "অজানা"} — মুহতামিম কর্তৃক ভর্তির আবেদন বাতিল করা হয়েছে, কারণ: ${reason.trim()}`,
+        details: `নাম: ${existing.nameBn}, শ্রেণি: ${(existing as any).classRef?.nameBn || "অজানা"}, ভর্তির ধরন: ${admissionTypeBn(existing.admissionType)} — মুহতামিম কর্তৃক ভর্তির আবেদন বাতিল করা হয়েছে, কারণ: ${reason.trim()}`,
       });
     } catch (err) {
       logger.error("Activity log for admission rejection failed:", err);
@@ -1491,6 +1493,15 @@ export class StudentService {
   ) {
     if (!reason || !reason.trim()) throw new BadRequestError(t({ bn: "প্রত্যাখ্যানের কারণ আবশ্যক", en: "Rejection reason is required" }));
     return this.reviewAdmissionsBulk(madrasaId, reviewerId, ids, "reject", reason.trim());
+  }
+
+  /** Per-student নতুন / পুরাতন suffix for describeStudentsByClass. */
+  private async admissionTypeNotes(madrasaId: number, ids: number[]) {
+    const rows = await this.repository.findAdmissionTypesForTenant(madrasaId, ids);
+    return {
+      notes: new Map(rows.map((row) => [row.id, admissionTypeBn(row.admissionType)] as const)),
+      oldCount: rows.filter((row) => row.admissionType === "RE_ADMISSION").length,
+    };
   }
 
   private async reviewAdmissionsBulk(
@@ -1539,10 +1550,13 @@ export class StudentService {
         const failedNames = failed.length
           ? new Map((await this.repository.findNamesForTenant(madrasaId, failed.map((f) => f.id))).map((s) => [s.id, s.nameBn]))
           : new Map<number, string>();
+        const { notes, oldCount } = await this.admissionTypeNotes(madrasaId, succeeded);
+        const typeCounts = `নতুন: ${notes.size - oldCount} জন, পুরাতন: ${oldCount} জন`;
         const text = await describeStudentsByClass(
           madrasaId,
           succeeded,
-          failed.length ? `${headline} (ব্যর্থ: ${failed.length} জন)` : headline,
+          `${headline} (${typeCounts}${failed.length ? `, ব্যর্থ: ${failed.length} জন` : ""})`,
+          notes,
         );
         const reapprovedNames = reapprovedIds.length && !allReapproved
           ? (await this.repository.findNamesForTenant(madrasaId, reapprovedIds)).map((s) => s.nameBn)

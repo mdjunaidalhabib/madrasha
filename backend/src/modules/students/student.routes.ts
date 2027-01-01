@@ -23,6 +23,8 @@ import {
   permanentlyDeleteRejectedApplicationsBulk,
   getFeePreview,
   getFeePreviewSummary,
+  getAdmissionFeeStatus,
+
   getAdmissionFormFees,
   setFeeDiscount,
   bulkDeleteStudents,
@@ -214,6 +216,15 @@ router.get(
   authMiddleware,
   rbacMiddleware("students.approve_admission"),
   getFeePreview,
+);
+// কোন ভর্তি ফি কেন বিল হয়েছে / হয়নি (অনুমোদনের সতর্কতা + প্রোফাইলের ফি ট্যাব) - read-only।
+router.get(
+  "/:id/admission-fee-status",
+  tenantMiddleware,
+  authMiddleware,
+  rbacMiddleware("students.read"),
+  validate(studentIdParamSchema),
+  getAdmissionFeeStatus,
 );
 // ছাপার ভর্তি ফরমের ফি (ভর্তি ফি + মাসিক ফি) - read-only, প্রোফাইল দেখার অনুমতিই যথেষ্ট।
 router.get(

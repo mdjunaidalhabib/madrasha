@@ -394,6 +394,7 @@ function InstitutionDetail({ id }: { id: number }) {
             <ToolButton icon={Globe2} label={t.openDomainSettings} onClick={() => navigate(`/madrasas/${m.id}/domain`)} disabled={busy} />
             {!websiteOnly && <ToolButton icon={Send} label={t.openSms} onClick={() => navigate(`/madrasas/${m.id}/sms`)} disabled={busy} />}
             <ToolButton icon={Wallet} label={tb.adjustBalance} onClick={() => setAdjusting(true)} disabled={busy} />
+            <InstitutionWebsiteLink slug={m.slug} className={`${TOOL_BASE} ${TOOL_TONES.neutral}`} />
           </div>
           <div className="grid grid-cols-3 gap-2 border-t border-slate-200/70 pt-3 dark:border-slate-800 sm:flex sm:flex-wrap lg:border-0 lg:pt-0">
             <ToolButton
@@ -729,6 +730,9 @@ const TOOL_TONES = {
     "border-rose-200 bg-white text-rose-600 hover:border-rose-300 hover:bg-rose-50 dark:border-rose-900/70 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40",
 };
 
+const TOOL_BASE =
+  "inline-flex h-9 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3 text-sm font-medium shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-900";
+
 function ToolButton({
   icon: Icon,
   label,
@@ -746,7 +750,7 @@ function ToolButton({
     <button
       type="button"
       {...rest}
-      className={`inline-flex h-9 min-w-0 items-center justify-center gap-2 whitespace-nowrap rounded-lg border px-3 text-sm font-medium shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 dark:focus-visible:ring-offset-slate-900 ${TOOL_TONES[tone]} ${className}`}
+      className={`${TOOL_BASE} ${TOOL_TONES[tone]} ${className}`}
     >
       <Icon size={16} className={`shrink-0 ${tone === "neutral" ? iconClassName || "text-slate-500 dark:text-slate-400" : ""}`} aria-hidden="true" />
       <span className="truncate">{label}</span>

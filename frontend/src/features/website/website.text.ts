@@ -91,6 +91,8 @@ export const websiteText = defineText({
     // Teacher cards
     teacherSubject: "বিষয়",
     teacherQualification: "শিক্ষাগত যোগ্যতা",
+    showMore: "আরও দেখুন",
+    showLess: "কম দেখুন",
     readMore: "আরও পড়ুন",
     readLess: "সংক্ষেপ করুন",
     // Service not part of this institution's package
@@ -184,6 +186,8 @@ export const websiteText = defineText({
     directions: "Directions",
     teacherSubject: "Subject",
     teacherQualification: "Qualification",
+    showMore: "Show more",
+    showLess: "Show less",
     readMore: "Read more",
     readLess: "Show less",
     admissionClosedTitle: "Online admission is not available",

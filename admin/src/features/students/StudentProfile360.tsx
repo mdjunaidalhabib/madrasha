@@ -8,6 +8,9 @@ import { BookOpen, CalendarCheck, GraduationCap, Wallet } from "lucide-react";
 import StudentProfileHeader from "../../components/studentProfile/StudentProfileHeader";
 import StudentProfileActions from "./StudentProfileActions";
 import StudentQuickNav from "./StudentQuickNav";
+import { AdmissionFeeStatusCard } from "./AdmissionFeeStatus";
+import { useAuthStore } from "../../store/authStore";
+import { hasPermission } from "../../utils/permissions";
 import StudentProfileOverview from "../../components/studentProfile/StudentProfileOverview";
 import { studentProfilePageClass } from "../../components/studentProfile/profileStyles";
 import StatTile from "@madrasha/shared-ui/src/components/ui/StatTile";
@@ -41,6 +44,9 @@ export default function StudentProfile360() {
   const money = (value: number | string | undefined) => formatCurrency(value || 0, lang);
   const dateBn = (value: string | Date | null | undefined) => (value ? formatDate(value, lang) : "-");
   const navigate = useNavigate();
+  const authUser = useAuthStore((s) => s.user);
+  const authPermissions = useAuthStore((s) => s.permissions);
+  const canManageFees = hasPermission(authUser, authPermissions, "fee.manage");
 
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -352,6 +358,8 @@ export default function StudentProfile360() {
             <StatTile label={tx.waived} value={feeSummary?.totalWaived ?? 0} variant="currency" tone="amber" />
             <StatTile label={tx.due} value={feeSummary?.totalDue ?? 0} variant="currency" tone="rose" />
           </div>
+
+          <AdmissionFeeStatusCard studentId={id} revision={data} canManage={canManageFees} />
 
           <div className="overflow-hidden rounded-2xl border bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
             <div className="border-b px-5 py-4 dark:border-slate-700">

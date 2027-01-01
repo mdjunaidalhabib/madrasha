@@ -30,6 +30,7 @@ import { Skeleton } from "@madrasha/shared-ui/src/components/ui/Skeleton";
 import { getPublicWebsite, resolvePublicFeatures } from "../../services/publicWebsiteApi";
 import WebsiteMaintenancePage, { type WebsiteUnavailableInstitution } from "./WebsiteMaintenancePage";
 import TeacherCard from "./TeacherCard";
+import ExpandableText from "./ExpandableText";
 import ServiceUnavailableNotice from "./ServiceUnavailableNotice";
 import { getResolvedDomainSlugSync } from "../../services/domainResolve";
 import { getTenantGuardianBase, getTenantTeacherBase } from "../../utils/tenantSlug";
@@ -736,9 +737,7 @@ export default function PublicWebsitePage({
                       )}
                     </div>
                     {notice.content && (
-                      <p className="mt-1 line-clamp-2 text-xs leading-6 text-slate-500">
-                        {notice.content}
-                      </p>
+                      <ExpandableText text={notice.content} lines={2} className="mt-1 text-xs leading-6 text-slate-500" buttonColor={accentLabel} />
                     )}
                     {parts && (
                       <p className="mt-1 text-[11px] font-medium text-slate-400">
@@ -798,7 +797,7 @@ export default function PublicWebsitePage({
                 {person.message && (
                   <>
                     <Quote size={22} className="mt-3" style={{ color: withAlpha(accentSolid, 0.4) }} />
-                    <p className="mt-2 whitespace-pre-line text-sm leading-7 text-slate-600">{person.message}</p>
+                    <ExpandableText text={person.message} lines={8} className="mt-2 text-sm leading-7 text-slate-600" buttonColor={accentLabel} />
                   </>
                 )}
               </div>
@@ -867,7 +866,7 @@ export default function PublicWebsitePage({
         <section key={key} id={key} className="scroll-mt-28">
           <SectionHeader eyebrow={t.customEyebrow} title={page.title} accentSolid={accentSolid} accentLabel={accentLabel} theme={theme} />
           <div className="reveal mt-6 border-s-4 ps-4 md:ps-5" style={{ borderColor: accentSolid }}>
-            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">{page.content}</p>
+            <ExpandableText text={page.content ?? ""} lines={8} className="text-base leading-7 text-slate-600 md:text-lg md:leading-8" buttonColor={accentLabel} />
           </div>
         </section>
       );
@@ -886,9 +885,7 @@ export default function PublicWebsitePage({
             className="reveal mt-6 border-s-4 ps-4 md:ps-5"
             style={{ borderColor: accentSolid }}
           >
-            <p className="whitespace-pre-line text-base leading-7 text-slate-600 md:text-lg md:leading-8">
-              {pageMap.about.content}
-            </p>
+            <ExpandableText text={pageMap.about.content ?? ""} lines={8} className="text-base leading-7 text-slate-600 md:text-lg md:leading-8" buttonColor={accentLabel} />
           </div>
 
         </section>
@@ -1305,9 +1302,11 @@ export default function PublicWebsitePage({
                 theme={theme}
                 />
                 <div className={`reveal mt-10 ${theme.panel} bg-white/10 p-6 ring-1 ring-white/20 backdrop-blur md:p-10`}>
-                  <p className="whitespace-pre-line text-sm leading-8 text-white/90 md:text-base md:leading-9">
-                    {pageMap.admission.content}
-                  </p>
+                  <ExpandableText
+                    text={pageMap.admission.content ?? ""}
+                    lines={8}
+                    className="text-sm leading-8 text-white/90 md:text-base md:leading-9"
+                  />
                   <div className="mt-8 flex flex-wrap gap-3">
                     <Link
                       to={admissionUrl}

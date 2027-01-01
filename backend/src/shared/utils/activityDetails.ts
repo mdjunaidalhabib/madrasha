@@ -74,6 +74,7 @@ export const STUDENT_FIELD_LABELS: Record<string, string> = {
   previousInstitution: "পূর্ববর্তী প্রতিষ্ঠান",
   previousResult: "পূর্ববর্তী ফলাফল",
   admissionDate: "ভর্তির তারিখ",
+  admissionType: "ভর্তির ধরন",
   fatherName: "পিতার নাম",
   fatherArabicName: "পিতার নাম (আরবি)",
   fatherNameEn: "পিতার নাম (ইংরেজি)",
@@ -102,6 +103,9 @@ export const STUDENT_FIELD_LABELS: Record<string, string> = {
   isActive: "অবস্থা",
 };
 
+/** নতুন / পুরাতন, worded the same everywhere in the activity log. */
+export const admissionTypeBn = (type: unknown) => (type === "RE_ADMISSION" ? "পুরাতন (পুনঃভর্তি)" : "নতুন");
+
 const STUDENT_STATUS: Record<number, string> = { 1: "সক্রিয়", 0: "বহিষ্কৃত", 2: "নিষ্ক্রিয়" };
 
 /** Formats one Student field value; class/division ids go through the given name maps. */
@@ -118,6 +122,8 @@ export const formatStudentValue = (
       return Number(value) === 1 ? "আবাসিক" : Number(value) === 2 ? "অনাবাসিক" : formatValue(value);
     case "isOrphan":
       return value === true || Number(value) === 1 ? "হ্যাঁ" : "না";
+    case "admissionType":
+      return admissionTypeBn(value);
     case "isActive":
       return STUDENT_STATUS[Number(value)] ?? formatValue(value);
     case "classId":

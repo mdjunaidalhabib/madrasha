@@ -140,7 +140,7 @@ describe("FeeService.previewStudentFeesSummary", () => {
     const data = await service.previewStudentFeesSummary(M, [1, 2, 2, 999, -4, 1.5, "x"], TODAY);
     // student 1: (1000-400)*1 + 500*3 + 150*1 = 2250 ; monthly 500
     // student 2: 1000*1 + 0*1 (Jun, fully waived) + 150*1 = 1150 ; monthly 0
-    expect(data).toEqual({ students: 2, now_total: 3400, monthly_total: 500 });
+    expect(data).toEqual({ students: 2, now_total: 3400, monthly_total: 500, missing_fees: [] });
   });
 
   it("rounds to 2 decimals", async () => {
@@ -148,12 +148,12 @@ describe("FeeService.previewStudentFeesSummary", () => {
     repository.findActiveStructuresForBilling.mockResolvedValue([fee(20, "মাসিক", "বেতন", "MONTHLY", 100.125)] as any);
     repository.findDiscountsForStudent.mockResolvedValue([]);
     const data = await service.previewStudentFeesSummary(M, [1], TODAY);
-    expect(data).toEqual({ students: 1, now_total: 300.38, monthly_total: 100.13 });
+    expect(data).toEqual({ students: 1, now_total: 300.38, monthly_total: 100.13, missing_fees: [] });
   });
 
   it("returns zeros for an empty selection", async () => {
     const { service } = setup();
-    expect(await service.previewStudentFeesSummary(M, [], TODAY)).toEqual({ students: 0, now_total: 0, monthly_total: 0 });
+    expect(await service.previewStudentFeesSummary(M, [], TODAY)).toEqual({ students: 0, now_total: 0, monthly_total: 0, missing_fees: [] });
   });
 
   it("rejects more than 500 ids", async () => {
@@ -166,5 +166,45 @@ describe("FeeService.previewStudentFeesSummary", () => {
     const { service, repository } = setup();
     repository.findDiscountsForStudent.mockRejectedValueOnce(new Error("db down"));
     await expect(service.previewStudentFeesSummary(M, [1], TODAY)).rejects.toThrow("db down");
+  });
+});
+
+describe("FeeService.admissionFeeStatus", () => {
+  const CATS = [
+    { name: "ভর্তি ফরম", isAdmissionType: true, isSessionCharge: false, systemKey: "ADMISSION_FORM", isActive: true },
+    { name: "নতুন ভর্তি ফি", isAdmissionType: true, isSessionCharge: false, systemKey: "ADMISSION_FEE", isActive: true },
+    { name: "পুরাতন ভর্তি ফি", isAdmissionType: false, isSessionCharge: true, systemKey: "SESSION_CHARGE", isActive: true },
+  ];
+  const build = (opts: { kind: string | null; rows: Array<[string, number]>; billed?: Array<[string, number]>; cats?: any[] }) => {
+    const { service, repository } = setup();
+    Object.assign(repository, {
+      findAdmissionRelatedCategories: vi.fn(async () => opts.cats ?? CATS),
+      findContinuingKind: vi.fn(async () => opts.kind),
+      findBilledAmountsByFeeType: vi.fn(async () => new Map(opts.billed ?? [])),
+      findActiveStructuresForBilling: vi.fn(async () => opts.rows.map(([feeType, amount], i) => ({ ...fee(i + 1, feeType, feeType, "ONE_TIME", amount) }))),
+    });
+    return service;
+  };
+  const codes = (data: any) => data.fees.map((f: any) => [f.status, f.warn]);
+
+  it("warns when a পুনঃভর্তি student's সেশন চার্জ isn't set", async () => {
+    const service = build({ kind: "readmitted", rows: [["ভর্তি ফরম", 100], ["নতুন ভর্তি ফি", 700]], billed: [["ভর্তি ফরম", 100]] });
+    const data = await service.admissionFeeStatus(M, 1);
+    expect(data.student_kind).toBe("READMITTED");
+    expect(codes(data)).toEqual([["BILLED", false], ["NOT_APPLICABLE", false], ["NOT_SET", true]]);
+    const summary = await service.previewStudentFeesSummary(M, [1, 2], TODAY);
+    expect(summary.missing_fees).toEqual([{ fee_name: "পুরাতন ভর্তি ফি", class_name: null, students: 2 }]);
+  });
+
+  it("new and promoted students pay only their own fee", async () => {
+    const rows: Array<[string, number]> = [["ভর্তি ফরম", 100], ["নতুন ভর্তি ফি", 700], ["পুরাতন ভর্তি ফি", 300]];
+    expect(codes(await build({ kind: null, rows }).admissionFeeStatus(M, 1))).toEqual([["SET", false], ["SET", false], ["NOT_APPLICABLE", false]]);
+    expect(codes(await build({ kind: "promoted", rows }).admissionFeeStatus(M, 1))).toEqual([["NOT_APPLICABLE", false], ["NOT_APPLICABLE", false], ["SET", false]]);
+  });
+
+  it("doesn't warn for ৳0, a switched-off ধরণ or a missing form fee", async () => {
+    expect(codes(await build({ kind: null, rows: [["নতুন ভর্তি ফি", 0]] }).admissionFeeStatus(M, 1))).toEqual([["NOT_SET", false], ["EXEMPT", false], ["NOT_APPLICABLE", false]]);
+    const cats = CATS.map((c) => (c.isSessionCharge ? { ...c, isActive: false } : c));
+    expect(codes(await build({ kind: "promoted", rows: [], cats }).admissionFeeStatus(M, 1))[2]).toEqual(["OFF", false]);
   });
 });

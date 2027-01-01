@@ -436,6 +436,8 @@ export class FeeRepository {
     classId: number,
     sessionId: number,
     feeTypes?: string[],
+    /** Also return the ৳0 ("প্রযোজ্য নয়") rows - for explaining, never for billing. */
+    includeExempt = false,
   ) {
     // বিভাগভিত্তিক ফি: a row with only a divisionId applies to the classes of
     // that বিভাগ - so this class's own বিভাগ is looked up first.
@@ -469,7 +471,31 @@ export class FeeRepository {
     });
     // "প্রযোজ্য নয়" = a class-specific row with amount 0: it still replaces
     // the general row above, then bills nothing itself.
-    return pickMostSpecificStructures(rows).filter((row) => Number(row.amount) > 0);
+    return pickMostSpecificStructures(rows).filter((row) => includeExempt || Number(row.amount) > 0);
+  }
+
+  /** ভর্তি ফরম / নতুন ভর্তি ফি / সেশন চার্জ ফি ধরণ, switched-off ones included
+   * (see FeeService.admissionFeeStatus). */
+  findAdmissionRelatedCategories(madrasaId: number) {
+    return prisma.feeCategory.findMany({
+      where: { madrasaId, OR: [{ isAdmissionType: true }, { isSessionCharge: true }] },
+      select: { name: true, isAdmissionType: true, isSessionCharge: true, systemKey: true, isActive: true },
+      orderBy: [{ sortOrder: "asc" }, { id: "asc" }],
+    });
+  }
+
+  /** What one student was already billed in one session, per ফি ধরণ. */
+  async findBilledAmountsByFeeType(madrasaId: number, studentId: number, sessionId: number) {
+    const invoices = await prisma.invoice.findMany({
+      where: { madrasaId, studentId, feeStructure: { sessionId } },
+      select: { amount: true, feeStructure: { select: { feeType: true } } },
+    });
+    const byType = new Map<string, number>();
+    for (const inv of invoices) {
+      const type = inv.feeStructure?.feeType;
+      if (type) byType.set(type, (byType.get(type) ?? 0) + Number(inv.amount));
+    }
+    return byType;
   }
 
   /** Guardian phone/name for every currently-enrolled student in one

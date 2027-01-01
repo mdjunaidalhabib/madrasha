@@ -29,6 +29,11 @@ import { useNowLabels } from "../hooks/useNowLabels";
 import { logger } from "@madrasha/shared-ui/src/utils/logger";
 import { useLanguageStore } from "@madrasha/shared-ui/src/i18n";
 
+// Student profile tabs are URLs of one page (/students/1045/fees): they share a
+// key, otherwise every tab click would remount and reload the whole profile.
+const STUDENT_PROFILE_TAB = /^(\/students\/[^/]+)\/(?:academic|attendance|fees|library)\/?$/;
+const pageKey = (pathname: string) => pathname.replace(STUDENT_PROFILE_TAB, "$1");
+
 export default function DashboardLayout() {
   return (
     <PlanAccessBoundary>
@@ -156,7 +161,7 @@ function DashboardShell() {
               নিজের কন্টেন্টের সমান height claim করবে, ফলে ভেতরের পেজ (যেমন
               ছাত্র তালিকা) main-এর প্রকৃত খালি জায়গা জানতে পারবে না। */}
           <div className="flex min-h-0 flex-1 flex-col">
-            <RouteErrorBoundary key={`${location.pathname}:${refreshKey}`}>
+            <RouteErrorBoundary key={`${pageKey(location.pathname)}:${refreshKey}`}>
               <>
                 {/* Owner-only. Expiry warning on every page (dismissible for
                     the session); the over-limit notice stays on the dashboard. */}

@@ -309,9 +309,30 @@ export interface FeePreviewSummary {
   students: number;
   now_total: number;
   monthly_total: number;
+  /** প্রযোজ্য কিন্তু সেট না থাকা ভর্তি ফি, ফি + শ্রেণি অনুযায়ী */
+  missing_fees?: { fee_name: string; class_name: string | null; students: number }[];
+}
+
+export interface AdmissionFeeStatusRow {
+  name: string;
+  status: "BILLED" | "SET" | "NOT_SET" | "NOT_APPLICABLE" | "EXEMPT" | "OFF";
+  amount: number | null;
+  /** মূল ভর্তি ফি প্রযোজ্য, কিন্তু সেট করা নেই */
+  warn: boolean;
+}
+
+/** কোন ভর্তি ফি কেন বিল হয়েছে / হয়নি - backend admissionFeeStatus */
+export interface AdmissionFeeStatus {
+  student_kind: "NEW" | "READMITTED" | "PROMOTED";
+  approved: boolean;
+  class_name: string | null;
+  session_name: string;
+  fees: AdmissionFeeStatusRow[];
 }
 
 export const studentFeeDiscountApi = {
+  status: (studentId: number) =>
+    api.get<{ success: boolean; data: AdmissionFeeStatus }>(`/students/${studentId}/admission-fee-status`),
   preview: (studentId: number) => api.get(`/students/${studentId}/fee-preview`),
   summary: (ids: number[]) =>
     api.post<{ success: boolean; data: FeePreviewSummary }>("/students/fee-preview/summary", { ids }),

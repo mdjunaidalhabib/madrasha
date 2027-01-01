@@ -1,6 +1,8 @@
 import { activityRepository, ActivityRepository } from "./activity.repository";
 import { ACTIVITY_LOG_DEFAULT_DAYS, ACTIVITY_LOG_DEFAULT_LIMIT, ACTIVITY_LOG_MAX_LIMIT } from "./activity.constants";
 import { describeLoggedQrCodes } from "../../shared/utils/activityQrScan";
+import { withAdmissionTypes } from "../../shared/utils/activityAdmissionType";
+import { logger } from "../../shared/logger/logger";
 import { ActivityLogListResult, ActivityLogQuery, ActivityLogRow } from "./activity.types";
 
 function parseDate(value?: string): Date | undefined {
@@ -50,7 +52,12 @@ export class ActivityService {
       search: query.search,
     });
     const named = await this.withScannedPeople(madrasaId, await this.withNames(madrasaId, rows));
-    return { rows: named, total, page, limit };
+    // Only a display aid - the log must still open if it fails.
+    const typed = await withAdmissionTypes(madrasaId, named).catch((err) => {
+      logger.error("Activity log admission types failed:", err);
+      return named;
+    });
+    return { rows: typed, total, page, limit };
   }
 
   /** Older QR scan rows hold only the card's raw code - show whose card it was. */

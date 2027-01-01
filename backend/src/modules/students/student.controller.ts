@@ -502,6 +502,17 @@ export const getFeePreviewSummary = async (req: Request, res: Response) => {
   }
 };
 
+/** কোন ভর্তি ফি কেন বিল হয়েছে / হয়নি - শুধু পড়ে (see FeeService.admissionFeeStatus). */
+export const getAdmissionFeeStatus = async (req: Request, res: Response) => {
+  try {
+    const madrasaId = Number(req.tenant?.madrasa_id);
+    const data = await feeService.admissionFeeStatus(madrasaId, Number(req.params.id));
+    return res.json({ success: true, data });
+  } catch (error) {
+    return respondWithError(res, error, "GET ADMISSION FEE STATUS ERROR:");
+  }
+};
+
 /** ছাপার ভর্তি ফরমে শিক্ষার্থীর নিজের ভর্তি ফি ও মাসিক ফি - শুধু পড়ে
  * (see FeeService.admissionFormFees). */
 export const getAdmissionFormFees = async (req: Request, res: Response) => {

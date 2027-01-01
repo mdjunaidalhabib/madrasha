@@ -16,7 +16,6 @@ import {
   Video,
   Wallet,
   X,
-  ChevronDown,
 } from "lucide-react";
 import guardianApi from "../services/guardianApi";
 import { useGuardianAuthStore } from "../store/guardianAuthStore";
@@ -32,6 +31,7 @@ import { LanguageSwitcher, localizeDigits, useLang, useText } from "@madrasha/sh
 import { guardianText } from "../features/guardian/guardian.text";
 import { useGuardianBrand } from "../features/guardian/useGuardianBrand";
 import { useGuardianLightTheme } from "../features/guardian/useGuardianLightTheme";
+import GuardianChildSwitcher from "../features/guardian/GuardianChildSwitcher";
 import GuardianAppInstall from "../features/guardian/GuardianAppInstall";
 import {
   fetchGuardianClasses,
@@ -136,6 +136,13 @@ export default function GuardianLayout() {
       window.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
+  const switchChild = (studentId: number) => {
+    selectStudent(studentId);
+    // An open marksheet belongs to the previous child only.
+    if (location.pathname.startsWith(`${base}/results/`)) nav(`${base}/results`, { replace: true });
+  };
+  // Notices are institution-wide, so choosing a child there would change nothing.
+  const showChildSwitcher = location.pathname !== `${base}/notices`;
   const breadcrumbs = useMemo(() => {
     const home = { label: t.home, to: `${base}/dashboard` };
     if (location.pathname.startsWith(`${base}/results/`))
@@ -250,24 +257,6 @@ export default function GuardianLayout() {
             </div>
           </div>
           <div className="guardian-topbar-actions">
-            {children.length > 1 && (
-              <div className="guardian-child-select">
-                <UserRound size={17} />
-                <select
-                  aria-label={t.selectChild}
-                  value={selectedStudentId ?? ""}
-                  onChange={(e) => selectStudent(Number(e.target.value))}
-                >
-                  {children.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.nameBn}
-                      {item.className ? ` (${item.className})` : ""}
-                    </option>
-                  ))}
-                </select>
-                <ChevronDown size={15} />
-              </div>
-            )}
             <LanguageSwitcher />
             <Link
               to={`${base}/messages`}
@@ -296,6 +285,14 @@ export default function GuardianLayout() {
           <div className="guardian-breadcrumbs">
             <PageNavBar breadcrumbs={breadcrumbs} />
           </div>
+          {showChildSwitcher && (
+            <GuardianChildSwitcher
+              items={children}
+              selectedId={selectedStudentId}
+              onSelect={switchChild}
+              compact={location.pathname !== `${base}/dashboard`}
+            />
+          )}
           <RouteErrorBoundary key={`${location.pathname}:${refreshKey}`}>
             <Outlet key={selectedStudentId} />
           </RouteErrorBoundary>

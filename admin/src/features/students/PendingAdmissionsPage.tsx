@@ -5,6 +5,8 @@ import { admissionApi } from "../../services/phase1Api";
 import { studentFeeDiscountApi, type FeePreviewRow } from "../../services/phase2Api";
 import { AdmissionFeeTotals, AdmissionFeeWhen } from "./AdmissionFeeTotals";
 import { admissionFeeTotalsText } from "./AdmissionFeeTotals.text";
+import { AdmissionFeeWarning } from "./AdmissionFeeStatus";
+import { missingFeeText } from "./missingFeeText";
 import { refreshSidebarCounts } from "../../services/sidebarApi";
 import Modal from "@madrasha/shared-ui/src/components/ui/Modal";
 import { useToastStore } from "@madrasha/shared-ui/src/store/toastStore";
@@ -356,7 +358,28 @@ const PendingAdmissionsPage = () => {
     });
   };
 
+  // প্রযোজ্য ভর্তি ফি সেট না থাকলে আগে জিজ্ঞেস করে; নইলে সোজা অনুমোদন।
   const handleApprove = async (student: PendingStudent) => {
+    let warning = "";
+    try {
+      setBusyId(student.id);
+      const res = await studentFeeDiscountApi.summary([Number(student.id)]);
+      warning = missingFeeText(res.data?.data, true);
+    } catch (err) {
+      logger.error("ADMISSION FEE CHECK ERROR:", err);
+    } finally {
+      setBusyId(null);
+    }
+    if (!warning) return approveOne(student);
+    useConfirmStore.getState().show({
+      title: t.approveTitle,
+      message: warning,
+      confirmText: t.approveConfirm,
+      onConfirm: () => approveOne(student),
+    });
+  };
+
+  const approveOne = async (student: PendingStudent) => {
     try {
       setBusyId(student.id);
       await progressTask.run(
@@ -403,6 +426,8 @@ const PendingAdmissionsPage = () => {
           " " +
           ft.bulkTotal(countText(sum.students), money(sum.now_total)) +
           (sum.monthly_total > 0 ? ` · ${ft.bulkMonthly(money(sum.monthly_total))}` : "");
+        const warning = missingFeeText(sum, false);
+        if (warning) totalLine += `। ${warning}`;
       }
     } catch (err) {
       logger.error("BULK ADMISSION FEE SUMMARY ERROR:", err);
@@ -1017,6 +1042,7 @@ const PendingAdmissionsPage = () => {
                   <AdmissionFeeTotals rows={feePreview} />
                 </div>
               )}
+              {!feePreviewLoading && <AdmissionFeeWarning studentId={detailTarget.id} />}
             </div>
 
             <DetailSection title={t.guardianInfo}>

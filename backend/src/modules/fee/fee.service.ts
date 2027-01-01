@@ -247,6 +247,8 @@ const buildAutoInvoiceRows = (
   return rows;
 };
 
+export type AdmissionFeeStatusCode = "BILLED" | "SET" | "NOT_SET" | "NOT_APPLICABLE" | "EXEMPT" | "OFF";
+
 export class FeeService {
   constructor(private readonly repository: FeeRepository = feeRepository) {}
 
@@ -912,6 +914,58 @@ export class FeeService {
     });
   }
 
+  /** Why each ভর্তি-related fee does or doesn't bill for one student, in the
+   * same terms applyBillingRules uses. Read-only.
+   *  BILLED = an invoice exists · SET = applies, amount set, not billed yet ·
+   *  NOT_SET = applies but no fee is set for the class/session ·
+   *  NOT_APPLICABLE = not for this kind of student · EXEMPT = ৳0 on purpose ·
+   *  OFF = the ফি ধরণ is switched off.
+   * `warn` marks a missing main ভর্তি ফি (নতুন / পুরাতন). A missing ভর্তি ফরম
+   * fee doesn't warn - many institutions simply don't charge one. */
+  async admissionFeeStatus(madrasaId: number, studentId: number) {
+    const student = await studentRepository.findByIdForTenant(studentId, madrasaId);
+    if (!student) throw new NotFoundError(t({ bn: "শিক্ষার্থী পাওয়া যায়নি", en: "Student not found" }));
+
+    const session = await this.repository.findSessionForTenant(madrasaId, student.sessionId);
+    const sessionName = session?.name ?? student.academicYear;
+    const [categories, structures, kind, billed] = await Promise.all([
+      this.repository.findAdmissionRelatedCategories(madrasaId),
+      this.repository.findActiveStructuresForBilling(madrasaId, student.classId, student.sessionId, undefined, true),
+      this.repository.findContinuingKind(madrasaId, studentId, sessionName),
+      this.repository.findBilledAmountsByFeeType(madrasaId, studentId, student.sessionId),
+    ]);
+
+    const fees = categories.map((cat) => {
+      const isForm = cat.systemKey === "ADMISSION_FORM";
+      const applies = cat.isSessionCharge ? kind != null : kind == null || (kind === "readmitted" && isForm);
+      const rows = structures.filter((s) => s.feeType === cat.name);
+      const setAmount = rows.reduce((sum, s) => sum + Number(s.amount), 0);
+      const billedAmount = billed.get(cat.name);
+
+      let status: AdmissionFeeStatusCode;
+      if (billedAmount !== undefined) status = "BILLED";
+      else if (!applies) status = "NOT_APPLICABLE";
+      else if (!cat.isActive) status = "OFF";
+      else if (setAmount > 0) status = "SET";
+      else status = rows.length ? "EXEMPT" : "NOT_SET";
+
+      return {
+        name: cat.name,
+        status,
+        amount: status === "BILLED" ? billedAmount! : status === "SET" ? setAmount : null,
+        warn: status === "NOT_SET" && !isForm,
+      };
+    });
+
+    return {
+      student_kind: kind === "promoted" ? "PROMOTED" : kind === "readmitted" ? "READMITTED" : "NEW",
+      approved: student.admissionStatus === "APPROVED",
+      class_name: student.classRef?.nameBn ?? null,
+      session_name: sessionName,
+      fees,
+    };
+  }
+
   /** Combined total for a bulk approve on the "পেন্ডিং ভর্তি অনুমোদন" page:
    * per student, previewStudentFees' rows net of discount - now_total is what
    * approving them all today bills (net x billedNowCount), monthly_total the
@@ -937,6 +991,8 @@ export class FeeService {
     let students = 0;
     let nowTotal = 0;
     let monthlyTotal = 0;
+    // ভর্তি ফি that applies but isn't set, grouped by ফি + শ্রেণি.
+    const missing = new Map<string, { fee_name: string; class_name: string | null; students: number }>();
 
     const CHUNK = 10;
     for (let i = 0; i < ids.length; i += CHUNK) {
@@ -948,6 +1004,27 @@ export class FeeService {
           }),
         ),
       );
+      // After the previews: they may have just copied the session's fees over.
+      // Only a hint - a failure here must not hide the totals.
+      const statuses = await Promise.all(
+        ids.slice(i, i + CHUNK).map((id, n) =>
+          previews[n]
+            ? this.admissionFeeStatus(madrasaId, id).catch((err) => {
+                logger.error("ADMISSION FEE STATUS (summary) ERROR:", err);
+                return null;
+              })
+            : null,
+        ),
+      );
+      for (const status of statuses) {
+        for (const fee of status?.fees ?? []) {
+          if (!fee.warn) continue;
+          const key = `${fee.name}|${status!.class_name ?? ""}`;
+          const entry = missing.get(key) ?? { fee_name: fee.name, class_name: status!.class_name, students: 0 };
+          entry.students += 1;
+          missing.set(key, entry);
+        }
+      }
       for (const rows of previews) {
         if (!rows) continue;
         students += 1;
@@ -959,7 +1036,12 @@ export class FeeService {
       }
     }
 
-    return { students, now_total: round2(nowTotal), monthly_total: round2(monthlyTotal) };
+    return {
+      students,
+      now_total: round2(nowTotal),
+      monthly_total: round2(monthlyTotal),
+      missing_fees: [...missing.values()],
+    };
   }
 
   /** ছাপার ভর্তি ফরমের অফিস অংশ: শিক্ষার্থীর নিজের ভর্তি ফরমের ফি (আলাদা),

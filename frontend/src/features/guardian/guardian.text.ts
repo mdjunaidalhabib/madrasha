@@ -136,7 +136,10 @@ export const guardianText = defineText({
     loginWelcome: "সন্তানের অগ্রগতির সাথে থাকুন",
     loginDescription: "হাজিরা, পরীক্ষার ফলাফল, ফি ও প্রতিষ্ঠানের নোটিশ — সব তথ্য এক প্যানেলে।",
     loginHint: "আপনার নিবন্ধিত মোবাইল নম্বর ও পাসওয়ার্ড দিন",
-    selectChild: "সন্তান নির্বাচন করুন",
+    childrenCount: (n: string) => `এই প্রতিষ্ঠানে আপনার ${n} জন সন্তান`,
+    switchChildHint: "যার তথ্য দেখতে চান, তার নামে চাপ দিন",
+    viewingChild: "এখন দেখছেন",
+    viewThisChild: "তথ্য দেখুন",
     logout: "লগআউট",
     // Common
     noChild: "কোনো সন্তান যুক্ত নেই",
@@ -463,7 +466,10 @@ export const guardianText = defineText({
     loginDescription:
       "Attendance, exam results, fees and institution notices — together in one place.",
     loginHint: "Enter your registered mobile number and password",
-    selectChild: "Select child",
+    childrenCount: (n: string) => `You have ${n} children at this institution`,
+    switchChildHint: "Tap a name to see that child's information",
+    viewingChild: "Now viewing",
+    viewThisChild: "View details",
     logout: "Logout",
     noChild: "No child linked",
     noChildHint: "No {{student}} was found linked to this login.",

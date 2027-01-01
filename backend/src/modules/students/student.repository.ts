@@ -245,6 +245,13 @@ export class StudentRepository {
     });
   }
 
+  findAdmissionTypesForTenant(madrasaId: number, ids: number[]) {
+    return prisma.student.findMany({
+      where: { madrasaId, id: { in: ids } },
+      select: { id: true, admissionType: true },
+    });
+  }
+
   findIdsForTenant(madrasaId: number, ids: number[]) {
     return prisma.student.findMany({
       where: { madrasaId, id: { in: ids }, deletedAt: null },

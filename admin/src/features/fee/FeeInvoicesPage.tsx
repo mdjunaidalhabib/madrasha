@@ -24,6 +24,7 @@ import { useProgressTask } from "@madrasha/shared-ui/src/components/ui/useProgre
 import { feeInvoicesText } from "./FeeInvoicesPage.text";
 import { invoiceStatusText } from "./fee.text";
 import PreviousSessionDuesCard from "./PreviousSessionDuesCard";
+import { AdmissionFeeStatusCard } from "../students/AdmissionFeeStatus";
 import { previousDuesText } from "./PreviousSessionDues.text";
 import SearchInput from "../../components/common/SearchInput";
 import { searchPeople } from "../../utils/personSearch";
@@ -753,6 +754,7 @@ const FeeInvoicesPage = () => {
             the row's own header checkbox is ticked, so a month is only ever
             collected on a deliberate two-step action. "পরিমাণ" reflects only
             what's currently ticked (1 month × rate, 2 months × rate, ...). */}
+        <AdmissionFeeStatusCard studentId={selectedStudent?.id} canManage={canManageFees} />
         <PreviousSessionDuesCard
           studentId={selectedStudent?.id ?? null}
           carried={carriedInvoices}
